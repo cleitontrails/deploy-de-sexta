@@ -49,6 +49,7 @@ var _stuck_time: float = 0.0
 var _step_left: float = 0.0
 var _stride: float = 0.0
 var _voice_left: float = 0.0
+var _venting_left: float = 0.0 ## While the complaint about a rescue is still being heard.
 var _occlusion_left: float = 0.0
 var _look_time: float = 0.0
 var _look_yaw: float = 0.0
@@ -110,7 +111,9 @@ func escalate(level: int, escalation: EscalationTuning, director: DirectorTuning
 ## Complains about the last colleague he lost, loud enough for the whole floor.
 func vent() -> void:
 	if active and _anger > 0 and brain.state != ManagerBrain.State.CHASE:
-		_say([angry_lines[mini(_anger, angry_lines.size()) - 1]] as Array[VoiceLine], true)
+		var line: VoiceLine = angry_lines[mini(_anger, angry_lines.size()) - 1]
+		_say([line] as Array[VoiceLine], true)
+		_venting_left = line.stream.get_length()
 
 
 func guard(points: PackedInt32Array) -> void:
@@ -350,6 +353,7 @@ func _update_occlusion(delta: float) -> void:
 
 func _update_voice(delta: float) -> void:
 	_voice_left -= delta
+	_venting_left -= delta
 	if _voice_left > 0.0:
 		return
 	match brain.state:
@@ -430,7 +434,8 @@ func _on_brain_state_changed(previous: ManagerBrain.State, current: ManagerBrain
 		ManagerBrain.State.SEARCH:
 			_say(search_lines)
 		ManagerBrain.State.INVESTIGATE:
-			_say(noise_lines)
+			if _venting_left <= 0.0: # The chase and the warnings do cut it: they matter more.
+				_say(noise_lines)
 		ManagerBrain.State.INSPECT:
 			_say(inspect_lines)
 	state_changed.emit(previous, current)
