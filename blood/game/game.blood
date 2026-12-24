@@ -172,7 +172,7 @@ fn Game.draw_interface(g: Game) needs { deploy.rl.Rl } {
     match s.screen {
         .Title => {
             let _ = g.ui.text("DEPLOY DE SEXTA", 160.0, 38.0, 0.0, .Middle, 2.0, red)
-            let _ = g.ui.text("Grupo Koch. Sexta, 22h47. O $DEPLOY_SYSTEM caiu.", 160.0, 68.0, 300.0, .Middle, 1.0, pale)
+            let _ = g.ui.text("$COMPANY_LONG. Sexta, 22h47. O $DEPLOY_SYSTEM caiu.", 160.0, 68.0, 300.0, .Middle, 1.0, pale)
             let _ = g.ui.text("WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Esc pausa\nUse fones de ouvido.", 160.0, 178.0, 0.0, .Middle, 1.0, grey)
         }
         .Playing => {}

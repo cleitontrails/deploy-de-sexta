@@ -1,8 +1,6 @@
 # Deploy de Sexta em Blood
 
-Port do jogo para a linguagem [Blood](https://github.com/anomalyco/blood), com a raylib para janela, vídeo, teclado, mouse e som. É uma **primeira fatia jogável**, não o jogo inteiro: a versão completa continua sendo a do Godot, na raiz do repositório.
-
-Nesta fatia você começa na mesa, pega o crachá na sala do Daniel e sai pelo leitor do fim do corredor. O Daniel chega de elevador, patrulha, ouve, vê, persegue, procura e revista esconderijos.
+Port do jogo para a linguagem [Blood](https://github.com/anomalyco/blood), com a raylib para janela, vídeo, teclado, mouse e som. Tem o jogo inteiro da versão Godot v0.4.1: a missão do Brian, os três colegas e suas ajudas, o rollback, os pontos de controle, os quatro finais e as opções. A versão principal continua sendo a do Godot, na raiz do repositório; as diferenças estão no fim desta página.
 
 ## Versões
 
@@ -48,7 +46,27 @@ Dentro de `blood/`:
 ./build/deploy    # joga
 ```
 
-O programa procura a pasta `assets` ao lado dele e, se não achar, duas pastas acima (é o caso de `blood/build/`). Para levar o jogo a outro lugar, copie `build/deploy` e `assets/` juntos. A máquina de destino precisa de X11 e OpenGL 3.3.
+O programa procura a pasta `assets` ao lado dele e, se não achar, duas pastas acima (é o caso de `blood/build/`).
+
+As opções ficam em `~/.config/deploy-de-sexta-blood/settings.cfg` (ou em `$XDG_CONFIG_HOME`).
+
+## Pacote para Linux
+
+```sh
+./package.sh        # gera build/deploy-de-sexta-blood-linux.tar.gz
+./test_package.sh   # extrai em outra pasta e abre no xvfb
+```
+
+O pacote leva o programa e os assets, e abre de qualquer pasta. O sistema precisa ter:
+
+| O quê | Quando |
+| --- | --- |
+| x86_64 com SSE4.2 (`x86-64-v2`), glibc 2.38 ou mais nova (Ubuntu 24.04, Debian 13, Fedora 39) | sempre |
+| `libX11.so.6` (que traz libxcb, libXau e libXdmcp) | ao abrir |
+| `libGL.so.1` com OpenGL 3.3, `libXrandr.so.2`, `libXinerama.so.1`, `libXcursor.so.1`, `libXi.so.6` | carregadas ao criar a janela |
+| `libpulse.so.0` ou `libasound.so.2` | para ter som; sem elas o jogo abre mudo |
+
+`build.sh` sozinho usa o padrão do Blood, que exige AVX2 (`x86-64-v3`).
 
 Sem monitor, com `xvfb` e Mesa:
 
@@ -67,25 +85,25 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x1024x24" ./build/deploy b
 | WASD e mouse | andar e olhar |
 | Shift | correr |
 | Ctrl ou C | agachar |
-| E | usar portas, itens, esconderijos e leitor; confirmar nos menus |
+| E | usar portas, itens, esconderijos, terminal, totem e ramais; confirmar nos menus |
 | F | lanterna |
-| Esc | pausa; sai no título e no fim |
-| Q | sair, na pausa |
+| Esc | pausa; fecha as opções |
+| Setas, WASD ou mouse | escolher nos menus e mover as barras das opções |
 
 ## Onde está cada coisa
 
 | Pasta | Conteúdo |
 | --- | --- |
 | `core/` | regras puras: sentidos, fôlego, bateria, patrulha, diretor de tensão e a cabeça do Daniel |
-| `world/` | o andar gerado por código, colisão, navegação, jogador, Daniel e a simulação sem janela |
+| `world/` | o andar gerado por código, colisão, navegação, jogador, Daniel, colegas, missões, preparo dos sons, robôs que jogam e a simulação sem janela |
 | `gfx/` | ligação com a raylib, shaders, renderizador, fonte, HUD e áudio |
-| `game/` | telas, ponto de entrada, capturas e medição |
+| `game/` | menus e fluxo, opções em arquivo, ponto de entrada, capturas e medição |
 | `proof.blood` | a prova inicial, um corredor 3D (`./build.sh deploy.proof.main build/proof`) |
 
-## O que falta em relação ao Godot
+## Diferenças em relação ao Godot
 
-- Os colegas e tudo o que depende deles: Brian, Gabriel, Michel e Ben Hur, rollback, painel, totem, ramais, pontos de controle, piora do Daniel e finais.
-- Menu de opções (volume, tela cheia, sensibilidade) e configurações salvas.
-- Sombras da lanterna, balões e luzes da árvore em movimento, telas que mudam.
-- Reverberação e abafamento de sons atrás de paredes: aqui eles só ficam mais baixos.
-- Versão para Windows.
+- **Som:** o eco, os agudos perdidos com a distância e o abafamento das paredes são calculados ao abrir o jogo, não ao vivo. O eco é mono, e só zumbem as três lâmpadas mais próximas.
+- **Luz:** as contas são as do shader deste port, não as do Godot. Só a lanterna faz sombra.
+- **Menus:** desenhados à mão, sem os controles do Godot.
+- **Nomes:** são constantes em `core/names.blood`. Trocar um nome pede recompilar.
+- **Windows:** o código compila para `windows-x64`, mas a ligação não foi feita (falta o `lld-link`, as bibliotecas da Microsoft e a raylib para Windows).

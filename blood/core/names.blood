@@ -2,6 +2,7 @@
 namespace deploy
 
 pub const COMPANY: str = "KOCH"
+pub const COMPANY_LONG: str = "Grupo Koch"
 pub const MANAGER: str = "Daniel"
 pub const COWORKER: str = "Brian"
 pub const DEPLOY_SYSTEM: str = "SGL"
