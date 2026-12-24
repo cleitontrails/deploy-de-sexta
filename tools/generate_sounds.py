@@ -315,6 +315,41 @@ def main():
     spin = [math.tanh(2 * v) for v in lowpass(tone(1.8, 70, 260, shape=square), 900)]
     save("rollback_done", fade(mix((gain(spin, 0.6), 0), (beep(988, 0.18), 1.2), (beep(988, 0.18), 1.5),
                                    (beep(1319, 0.7), 1.8), (gain(slam, 1.2), 0))), 0.95)
+
+    # Fase 4, também no fim pelo mesmo motivo.
+    angry = {
+        "voice_quem": ("k e m _ s o U t o U _ e l i", 104, 128, 1.05),
+        "voice_onde": ("o n d i _ s e s _ v a U", 112, 90, 1.1),
+        "voice_saida": ("n i N U e m _ s a i _ s e m _ S a l a R", 122, 84, 1.0),
+    }
+    for name, (phonemes, f0, f1, speed) in angry.items():
+        save(name, voice(phonemes, f0, f1, rng, speed), 0.95)
+    others = {
+        "voice_g_nota": ("e R a _ s o _ u m _ k a S E", 118, 96, 1.05),
+        "voice_g_espera": ("t o _ a k i _ v a i _ l a", 112, 98, 1.1),
+        "voice_m_acabou": ("a k a d o U _ a _ R e u n i a U", 128, 110, 1.15),
+        "voice_m_grito": ("t e m _ u m _ m i n u X i N U", 150, 196, 0.95),
+        "voice_m_espera": ("e s s a _ d a v a _ p R a _ s e R _ u m _ i m e i U", 130, 112, 1.25),
+        "voice_h_renovado": ("a s i n e i _ s e m _ l e R", 98, 82, 1.0),
+        "voice_h_porta": ("d e S a _ k i _ e U _ s e k u R U", 104, 92, 1.15),
+        "voice_h_espera": ("k u i d a d U _ k o m _ e l i", 100, 84, 1.05),
+    }
+    for name, (phonemes, f0, f1, speed) in others.items():
+        save(name, voice(phonemes, f0, f1, rng, speed), 0.9 if name == "voice_m_grito" else 0.65)
+    relay = mix((gain(decay(highpass(noise(0.03, rng), 1400), 200), 0.9), 0), (gain(slam, 0.7), 0.01))
+    save("switch_off", fade(relay, 0.002), 0.7)
+    dying = [math.tanh(1.8 * v) for v in lowpass(tone(1.9, 240, 32, shape=square), 800)]
+    save("meeting_off", fade(mix((gain(slam, 1.3), 0), (gain(dying, 0.7), 0.05),
+                                 (gain(decay(lowpass(noise(1.4, rng), 900), 4), 0.8), 0.05))), 0.95)
+    save("totem_step", fade(mix((beep(740, 0.14), 0), (beep(988, 0.26), 0.16)), 0.004), 0.7)
+    save("totem_busy", fade(mix((gain(beep(520, 0.05), 0.5), 0), (gain(beep(520, 0.05), 0.5), 0.5),
+                                (silence(0.45), 0.55))), 0.3)
+    ring = lambda d: [a * (0.6 + 0.4 * math.sin(TAU * 22 * i / RATE))
+                      for i, a in enumerate(mix((tone(d, 1240), 0), (gain(tone(d, 1560), 0.8), 0)))]
+    save("phone_call", fade(mix((gain(latch, 0.7), 0), (gain(fade(ring(0.35)), 0.5), 0.15),
+                                (gain(fade(ring(0.35)), 0.5), 0.65))), 0.5)
+    save("door_held", fade(mix((gain(slam, 1.3), 0), (gain(rattle, 0.9), 0.1), (gain(slam, 0.9), 0.55),
+                               (gain(rattle, 0.8), 0.7), (gain(slam, 1.0), 1.15)), 0.002), 0.9)
     files = list(OUT.glob("*.wav"))
     print(f"{len(files)} sons, {sum(f.stat().st_size for f in files) / 1024:.0f} KiB em {OUT}")
 
