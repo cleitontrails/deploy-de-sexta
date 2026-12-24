@@ -15,6 +15,8 @@ func _run() -> void:
 	await _test_hears_running()
 	await _test_hidden_unseen()
 	await _test_hidden_seen()
+	await _test_door_closed_on_manager()
+	await _test_door_closes_while_he_waits()
 	await _test_capture_and_restart()
 
 
@@ -38,6 +40,28 @@ func _place_player(at: Vector3) -> void:
 
 func _state() -> ManagerBrain.State:
 	return _level.manager.brain.state
+
+
+func _door(id: String) -> Door:
+	return _level.get_node("Doors/" + id) as Door
+
+
+## What the player's E does.
+func _use_door(door: Door) -> void:
+	(door.get_node("Hinge/Handle") as Interactable).interact(_level.player)
+
+
+## Manager in the corridor with a reason to go into the meeting room, and the player out of the way.
+func _send_manager_to_meeting() -> void:
+	_level.player.enter_hiding(_level.find_child("PantryLocker") as HidingSpot)
+	_level.summon_manager(Vector3(0, 0.02, -17.5), -PI * 0.5)
+	await frames(2)
+	_level.manager.hear(Vector3(4.5, 0, -18.8), 60.0)
+
+
+func _manager_gets_in() -> bool:
+	return await wait_until(
+			func() -> bool: return _level.manager.global_position.x > 2.4, 15.0)
 
 
 func _reachable(from: Vector3, to: Vector3, tolerance: float) -> bool:
@@ -138,6 +162,36 @@ func _test_hidden_seen() -> void:
 	_level.player.enter_hiding(spot)
 	await wait_until(func() -> bool: return not caught.is_empty(), 10.0)
 	check(caught == [ManagerBrain.Reason.HIDING], "hiding: if he saw it, he pulls the player out")
+	await _close_level()
+
+
+func _test_door_closed_on_manager() -> void:
+	await _open_level()
+	var door: Door = _door("Meeting")
+	await _send_manager_to_meeting()
+	await wait_until(func() -> bool: return door.is_open, 5.0)
+	_use_door(door)
+	check(not door.is_open, "door: the player can close it while he opens it")
+	# Closing makes a noise at the door itself; give him back the reason to go in.
+	await frames(2)
+	_level.manager.hear(Vector3(4.5, 0, -18.8), 60.0)
+	check(await _manager_gets_in(), "door: closed in his face, he opens it again and goes in")
+	await _close_level()
+
+
+func _test_door_closes_while_he_waits() -> void:
+	await _open_level()
+	var door: Door = _door("Meeting")
+	await _send_manager_to_meeting()
+	await wait_until(func() -> bool: return door.is_open, 5.0)
+	# Noises beside him hold him there until the door closes by itself.
+	var here: Vector3 = _level.manager.global_position
+	for i: int in 5:
+		_level.manager.hear(here, 60.0)
+		await frames(60)
+	check(not door.is_open, "door: closes by itself while a noise holds him")
+	_level.manager.hear(Vector3(4.5, 0, -18.8), 60.0)
+	check(await _manager_gets_in(), "door: he opens it again after it closed by itself")
 	await _close_level()
 
 

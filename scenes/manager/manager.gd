@@ -201,6 +201,9 @@ func _turn(delta: float, direction: Vector3) -> void:
 func _wait_for_door(direction: Vector3) -> bool:
 	if _waiting_door != null:
 		if _waiting_door.is_blocking():
+			# Somebody closed it meanwhile: he opens it again, or he would wait forever.
+			if not _waiting_door.is_open:
+				_waiting_door.open_for_manager()
 			return true
 		_waiting_door = null
 	var origin: Vector3 = global_position + Vector3.UP
