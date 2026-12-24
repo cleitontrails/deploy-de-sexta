@@ -1,0 +1,182 @@
+class_name Game
+extends Node
+## Flow of the slice: title, play, pause, capture and end. Owns the current level.
+
+signal state_changed(current: State)
+
+enum State { TITLE, PLAYING, PAUSED, CAUGHT, ESCAPED }
+
+const REASONS: Dictionary[ManagerBrain.Reason, String] = {
+	ManagerBrain.Reason.NONE: "Ele encontrou você.",
+	ManagerBrain.Reason.SIGHT: "Ele viu você no campo de visão dele.",
+	ManagerBrain.Reason.FLASHLIGHT: "A luz da lanterna entregou você de longe.",
+	ManagerBrain.Reason.NOISE: "Ele ouviu um barulho e veio conferir.",
+	ManagerBrain.Reason.PROXIMITY: "Você passou perto demais dele.",
+	ManagerBrain.Reason.HIDING: "Ele viu você entrar no esconderijo.",
+}
+
+@export var level_scene: PackedScene
+@export var tuning: SliceTuning
+## 0 draws a different seed for each attempt; any other value makes patrols reproducible.
+@export var random_seed: int = 0
+@export var manager_enabled: bool = true
+
+var state: State = State.TITLE
+var level: Office
+var settings: UserSettings = UserSettings.new()
+
+var _attempts: int = 0
+var _restart_locked: float = 0.0
+
+@onready var _world: Node = $World
+@onready var _hud: Hud = $Hud
+@onready var _post: ShaderMaterial = ($Post/Filter as ColorRect).material as ShaderMaterial
+@onready var _title_camera: Camera3D = $TitleCamera
+@onready var _title: Control = $Menus/Title
+@onready var _pause: Control = $Menus/Pause
+@onready var _caught: Control = $Menus/Caught
+@onready var _escaped: Control = $Menus/Escaped
+@onready var _reason: Label = $Menus/Caught/Reason
+@onready var _escaped_time: Label = $Menus/Escaped/Time
+@onready var _sensitivity: HSlider = $Menus/Pause/Box/Sensitivity
+@onready var _sensitivity_label: Label = $Menus/Pause/Box/SensitivityLabel
+@onready var _caught_sound: AudioStreamPlayer = $CaughtSound
+
+
+func _ready() -> void:
+	settings.load_from_disk()
+	_sensitivity.min_value = UserSettings.MIN_SENSITIVITY
+	_sensitivity.max_value = UserSettings.MAX_SENSITIVITY
+	_sensitivity.value = settings.mouse_sensitivity
+	_sensitivity.value_changed.connect(_on_sensitivity_changed)
+	($Menus/Title/Box/Start as Button).pressed.connect(start_attempt)
+	($Menus/Title/Box/Quit as Button).pressed.connect(_quit)
+	($Menus/Pause/Box/Resume as Button).pressed.connect(resume)
+	($Menus/Pause/Box/Quit as Button).pressed.connect(_quit)
+	($Menus/Caught/Box/Retry as Button).pressed.connect(_on_retry_pressed)
+	($Menus/Escaped/Box/Again as Button).pressed.connect(show_title)
+	($Menus/Escaped/Box/Quit as Button).pressed.connect(_quit)
+	_on_sensitivity_changed(settings.mouse_sensitivity)
+	show_title()
+
+
+func _process(delta: float) -> void:
+	_restart_locked = maxf(0.0, _restart_locked - delta)
+	var danger: float = 0.0
+	if state == State.PLAYING:
+		_hud.update_player(level.player)
+		danger = level.tension * 0.8
+	elif state == State.CAUGHT:
+		danger = 1.0
+	_post.set_shader_parameter(&"danger", danger)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"pause"):
+		match state:
+			State.PLAYING:
+				pause()
+			State.PAUSED:
+				resume()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"interact") and state == State.CAUGHT:
+		get_viewport().set_input_as_handled()
+		_on_retry_pressed()
+
+
+func show_title() -> void:
+	_attempts = 0
+	_load_level()
+	_title_camera.global_transform = level.title_view()
+	_title_camera.make_current()
+	_change_state(State.TITLE)
+	($Menus/Title/Box/Start as Button).grab_focus()
+
+
+func start_attempt() -> void:
+	# The title already shows a fresh level.
+	if state != State.TITLE:
+		_load_level()
+	var attempt_seed: int = random_seed if random_seed != 0 else int(randi()) + 1
+	level.player.mouse_sensitivity = settings.mouse_sensitivity
+	level.begin(_attempts == 0, attempt_seed, manager_enabled)
+	_attempts += 1
+	_hud.reset()
+	_change_state(State.PLAYING)
+
+
+func pause() -> void:
+	_change_state(State.PAUSED)
+	($Menus/Pause/Box/Resume as Button).grab_focus()
+
+
+func resume() -> void:
+	settings.save_to_disk()
+	_change_state(State.PLAYING)
+
+
+func _load_level() -> void:
+	if level != null:
+		_world.remove_child(level)
+		level.queue_free()
+	level = level_scene.instantiate() as Office
+	level.tuning = tuning
+	_world.add_child(level)
+	level.message_received.connect(_on_message_received)
+	level.notice_requested.connect(_hud.show_notice)
+	level.subtitle_requested.connect(_hud.show_subtitle)
+	level.player_caught.connect(_on_player_caught)
+	level.player_escaped.connect(_on_player_escaped)
+
+
+func _change_state(next: State) -> void:
+	state = next
+	_world.process_mode = Node.PROCESS_MODE_DISABLED if next == State.PAUSED \
+			else Node.PROCESS_MODE_INHERIT
+	_title.visible = next == State.TITLE
+	_pause.visible = next == State.PAUSED
+	_caught.visible = next == State.CAUGHT
+	_escaped.visible = next == State.ESCAPED
+	_hud.visible = next == State.PLAYING or next == State.PAUSED
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if next == State.PLAYING \
+			else Input.MOUSE_MODE_VISIBLE
+	state_changed.emit(next)
+
+
+func _quit() -> void:
+	settings.save_to_disk()
+	get_tree().quit()
+
+
+func _on_message_received(sender: String, text: String) -> void:
+	_hud.show_message(sender, text, tuning.message_seconds)
+
+
+func _on_player_caught(reason: ManagerBrain.Reason) -> void:
+	_caught_sound.play()
+	level.player.battery.turn_off()
+	level.player.look_at_point(level.manager.eye_position())
+	_reason.text = REASONS[reason]
+	_restart_locked = tuning.capture_look_seconds
+	_change_state(State.CAUGHT)
+	($Menus/Caught/Box/Retry as Button).grab_focus()
+
+
+func _on_retry_pressed() -> void:
+	if state == State.CAUGHT and _restart_locked <= 0.0:
+		start_attempt()
+
+
+func _on_player_escaped() -> void:
+	var seconds: int = int(level.elapsed)
+	@warning_ignore("integer_division")
+	_escaped_time.text = "Tempo: %d:%02d" % [seconds / 60, seconds % 60]
+	_change_state(State.ESCAPED)
+	($Menus/Escaped/Box/Again as Button).grab_focus()
+
+
+func _on_sensitivity_changed(value: float) -> void:
+	settings.mouse_sensitivity = value
+	_sensitivity_label.text = "Sensibilidade do mouse: %.1f" % value
+	if level != null:
+		level.player.mouse_sensitivity = value
