@@ -565,8 +565,15 @@ fn Office.director_changed(mut o: Office) {
     if o.daniel.active { o.daniel.replan() }
 }
 
-/// The racks drown his steps and his voice.
-pub fn Office.is_in_server_room(o: Office) -> bool { SERVERS.holds(o.player.at) }
+/// The racks drown his steps and his voice, except for whoever hides in the locker: from there one
+/// has to hear him leave.
+pub fn Office.is_in_server_room(o: Office) -> bool { o.player.spot.is_none() && SERVERS.holds(o.player.at) }
+
+/// Of his steps and his voice, by what is between him and the player.
+pub fn Office.daniel_volume_db(o: Office) -> f32 {
+    let wall = if o.daniel.is_occluded { o.daniel.tuning.occluded_volume_db } else { 0.0 }
+    if o.is_in_server_room() { wall + o.tuning.server_mask_db } else { wall }
+}
 
 /// Only once the systems are back: before that, its lamp is failing like all the others.
 fn Office.tick_bright_room(mut o: Office) {

@@ -179,9 +179,8 @@ fn Audio.adjust(a: Audio, id: u64, o: Office, ear: Ear) needs { deploy.rl.Rl } {
     let walled = false
     if is_daniels(id) {
         walled = o.daniel.is_occluded
-        if walled { volume *= gain_of(o.daniel.tuning.occluded_volume_db) }
-        // The racks cover him: inside the server room one hears him late.
-        if o.is_in_server_room() { volume *= gain_of(o.tuning.server_mask_db) }
+        // Behind a wall, or from inside the server room, one hears him late.
+        volume *= gain_of(o.daniel_volume_db())
     }
     if source.from.place(o) is .Some(place) {
         let to = place.sub(ear.at)
