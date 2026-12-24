@@ -273,7 +273,9 @@ func _test_capture_and_restart() -> void:
 			func() -> bool: return game.state == Game.State.CAUGHT, 10.0)
 	check(caught, "capture: reaching the player leads to the capture state")
 	var label: Label = game.get_node("Menus/Caught/Reason") as Label
-	check(not label.text.is_empty() and label.is_visible_in_tree(), "capture: shows why")
+	var reason: ManagerBrain.Reason = game.level.manager.brain.reason
+	check(reason != ManagerBrain.Reason.NONE and label.text == Game.REASONS[reason]
+			and label.is_visible_in_tree(), "capture: shows why")
 	var retry: Button = game.get_node("Menus/Caught/Box/Retry") as Button
 	await frames(int(game.tuning.capture_look_seconds * Engine.physics_ticks_per_second) + 5)
 	retry.pressed.emit()
