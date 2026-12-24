@@ -23,19 +23,37 @@ pub const PHONE_BLINK: f32 = 0.6;
 pub struct View {
     pub eye: Vec3,
     pub ahead: Vec3,
+    /// Nothing farther than this counts.
+    pub reach: f32,
+    /// Sine and cosine of half of the cone that holds the picture.
+    pub cone: (f32, f32),
 }
 
 impl View {
+    /// What the player sees: half of the diagonal of the picture is 50.4 degrees.
+    pub fn of_player(eye: Vec3, ahead: Vec3) -> View {
+        View { eye, ahead, reach: 60.0, cone: (0.7705, 0.6374) }
+    }
+
+    /// What a light sees, given half of its cone in radians.
+    pub fn of_light(eye: Vec3, ahead: Vec3, reach: f32, half: f32) -> View {
+        // Its picture is square, and holds a little more than the cone.
+        let corner = ((half + 0.02).tan() * std::f32::consts::SQRT_2).atan();
+        View { eye, ahead, reach, cone: corner.sin_cos() }
+    }
+
     /// Whether a ball may show in the picture: a cone around the view that holds its corners.
     pub fn holds(&self, center: Vec3, radius: f32) -> bool {
         let to = center.sub(self.eye);
         let along = to.dot(self.ahead);
+        if along > self.reach + radius {
+            return false;
+        }
         if along < -radius {
             return false;
         }
         let aside = (to.length_sq() - along * along).max(0.0).sqrt();
-        // Half of the diagonal of the view: 50.4 degrees.
-        aside * 0.6374 - along * 0.7705 <= radius
+        aside * self.cone.1 - along * self.cone.0 <= radius
     }
 }
 

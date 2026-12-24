@@ -118,7 +118,7 @@ fn scenery_the_picture_leaves_out_only_what_is_far_or_beside() {
     let mut dropped = 0;
     for turn in 0..8 {
         let ahead = forward_of(turn as f32 * PI / 4.0);
-        let view = View { eye, ahead };
+        let view = View::of_player(eye, ahead);
         let mut some = Scene::default();
         some.view = Some(view);
         o.set_scene(&mut some);

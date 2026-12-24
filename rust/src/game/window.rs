@@ -339,8 +339,10 @@ impl Game {
         let (left, top, scale) = picture_frame();
         self.shown_at = Instant::now();
         rl::begin_drawing();
-        rl::clear(ink(0.0, 0.0, 0.0, 1.0));
-        draw_picture(self.renderer.screen.texture, left, top, 320.0 * scale, 240.0 * scale);
+        if left > 0.0 || top > 0.0 {
+            rl::clear(ink(0.0, 0.0, 0.0, 1.0));
+        }
+        rl::copy_to_window(self.renderer.screen, (left as i32, top as i32), (320.0 * scale) as i32, (240.0 * scale) as i32);
         rl::show();
     }
 }

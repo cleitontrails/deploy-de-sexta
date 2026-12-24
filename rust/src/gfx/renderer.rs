@@ -1,6 +1,6 @@
 //! Draws the floor and what moves on it into a 320x240 picture.
 
-use super::rl::{self, Color, GpuMesh, Image, Rect, RenderTexture, Texture};
+use super::rl::{self, Color, GpuMesh, Image, RenderTexture, Texture};
 use super::shaders::*;
 use crate::prelude::*;
 
@@ -140,6 +140,8 @@ pub struct Renderer {
     /// The lists of each picture, used again in the next.
     lights: Vec<Light>,
     scenery: Scene,
+    /// The chunks of this picture and how far each one is.
+    visible: Vec<(f32, usize)>,
     /// How many meshes the last picture took.
     pub drawn: usize,
 }
@@ -173,7 +175,8 @@ fn build_atlas() -> Option<(Texture, [[f32; 4]; 33])> {
 }
 
 fn upload(m: &Mesh) -> GpuMesh {
-    rl::upload(&m.vertices, &m.indices, &[3, 3, 2, 3, 3, 1])
+    let packed: Vec<PackedVertex> = m.vertices.as_chunks().0.iter().map(PackedVertex::new).collect();
+    rl::upload(&packed, &m.indices, &PackedVertex::PARTS)
 }
 
 /// Builds a mesh and sends it to the video memory.
@@ -245,6 +248,8 @@ impl Renderer {
             .iter()
             .map(|c| GpuChunk { mesh: upload(&c.mesh), lo: c.mesh.lo, hi: c.mesh.hi, layers: c.layers, reach: c.reach })
             .collect();
+        // All of that went to the video memory: gives back what it took to build.
+        rl::return_memory();
         Some(Renderer {
             surface,
             post,
@@ -265,6 +270,7 @@ impl Renderer {
             board_state: None,
             lights: Vec::new(),
             scenery: Scene::default(),
+            visible: Vec::new(),
             drawn: 0,
         })
     }
@@ -276,7 +282,7 @@ impl Renderer {
         let right = v3(-flat.z, 0.0, flat.x);
         let torch = camera.eye.add(right.scale(0.18)).sub(right.cross(ahead).scale(0.16));
         let view = Mat4::perspective(radians(72.0), 4.0 / 3.0, 0.04, 60.0).mul(Mat4::look_to(camera.eye, ahead, Vec3::Y));
-        let from = View { eye: camera.eye, ahead };
+        let from = View::of_player(camera.eye, ahead);
         self.set_lights(o);
         self.scenery.view = Some(from);
         o.set_scene(&mut self.scenery);
@@ -285,7 +291,7 @@ impl Renderer {
         let torch_view = Mat4::perspective(radians(camera.torch_angle * 2.0 + 2.0), 1.0, 0.05, camera.torch_reach)
             .mul(Mat4::look_to(torch, ahead, Vec3::Y));
         if camera.torch > 0.0 {
-            self.cast_shadow(o, &torch_view, View { eye: torch, ahead });
+            self.cast_shadow(o, &torch_view, View::of_light(torch, ahead, camera.torch_reach, radians(camera.torch_angle)));
         }
         rl::begin_texture(self.scene);
         rl::clear(Color { r: 9, g: 11, b: 15, a: 255 });
@@ -474,11 +480,12 @@ impl Renderer {
         self.drawn += 1;
     }
 
+    /// The nearest first, so that what they hide is not even painted. Glass goes the other way.
     fn draw_chunks(&mut self, from: View, glass: bool) {
-        for i in 0..self.chunks.len() {
-            let c = &self.chunks[i];
-            let (lo, hi) = (c.lo, c.hi);
-            let eye = from.eye;
+        let mut visible = std::mem::take(&mut self.visible);
+        visible.clear();
+        for (i, c) in self.chunks.iter().enumerate() {
+            let (lo, hi, eye) = (c.lo, c.hi, from.eye);
             let gap = eye.distance(v3(eye.x.clamp(lo.x, hi.x), eye.y.clamp(lo.y, hi.y), eye.z.clamp(lo.z, hi.z)));
             let shown = match c.reach {
                 Reach::Near => !glass && gap < 5.0 && !self.casting,
@@ -487,12 +494,17 @@ impl Renderer {
                 Reach::Always => !glass && gap < 21.0,
                 Reach::Glass => glass && gap < 21.0,
             };
-            if !shown || !from.holds(lo.add(hi).scale(0.5), hi.sub(lo).length() * 0.5) {
-                continue;
+            if shown && gap < from.reach && from.holds(lo.add(hi).scale(0.5), hi.sub(lo).length() * 0.5) {
+                visible.push((if glass { -gap } else { gap }, i));
             }
-            self.light_up(lo, hi, c.layers);
+        }
+        visible.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        for &(_, i) in &visible {
+            let c = &self.chunks[i];
+            self.light_up(c.lo, c.hi, c.layers);
             self.submit(c.mesh);
         }
+        self.visible = visible;
     }
 
     /// One object that moves, lit by everything around it.
@@ -633,10 +645,4 @@ impl Renderer {
         self.mover(m.left_arm, torso.mul(bent(-0.33, 0.68, 0.0, arms.0)), 1.0);
         self.mover(m.right_arm, torso.mul(bent(0.33, 0.68, 0.0, arms.1)), 1.0);
     }
-}
-
-/// A render texture comes upside down from OpenGL.
-pub fn draw_picture(texture: Texture, x: f32, y: f32, width: f32, height: f32) {
-    let whole = Rect { x: 0.0, y: 0.0, width: texture.width as f32, height: -texture.height as f32 };
-    rl::draw_texture(texture, whole, Rect { x, y, width, height }, Color { r: 255, g: 255, b: 255, a: 255 });
 }

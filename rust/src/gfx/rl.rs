@@ -81,7 +81,6 @@ type AudioCallback = extern "C" fn(*mut c_void, c_uint);
 
 const LOG_WARNING: c_int = 4;
 const PIXELS_RGBA8: c_int = 7;
-const FLOAT: c_int = 0x1406;
 
 #[allow(non_snake_case)]
 unsafe extern "C" {
@@ -160,6 +159,9 @@ unsafe extern "C" {
     fn rlDisableFramebuffer();
     fn rlViewport(x: c_int, y: c_int, width: c_int, height: c_int);
     fn rlClearScreenBuffers();
+    fn rlBindFramebuffer(target: c_uint, id: c_uint);
+    #[rustfmt::skip]
+    fn rlBlitFramebuffer(x: c_int, y: c_int, w: c_int, h: c_int, to_x: c_int, to_y: c_int, to_w: c_int, to_h: c_int, mask: c_int);
 }
 
 /// The plain calls, under Rust names.
@@ -229,6 +231,24 @@ pub fn show() {
     unsafe {
         rlDrawRenderBatchActive();
         SwapScreenBuffer();
+    }
+}
+
+/// Puts a finished picture in the window, enlarged pixel by pixel. Without a video card this takes a
+/// third of the time of drawing it as a texture.
+pub fn copy_to_window(from: RenderTexture, (left, top): (i32, i32), width: i32, height: i32) {
+    const READ: c_uint = 0x8CA8;
+    const DRAW: c_uint = 0x8CA9;
+    const COLOR: c_int = 0x4000;
+    // OpenGL counts from the bottom of the window.
+    let bottom = screen_height() - top - height;
+    // SAFETY: only numbers go in; 0 is the window.
+    unsafe {
+        rlDrawRenderBatchActive();
+        rlBindFramebuffer(READ, from.id);
+        rlBindFramebuffer(DRAW, 0);
+        rlBlitFramebuffer(0, 0, from.texture.width, from.texture.height, left, bottom, width, height, COLOR);
+        rlDisableFramebuffer();
     }
 }
 
@@ -358,20 +378,37 @@ pub struct GpuMesh {
     count: i32,
 }
 
-/// `sizes` are the floats of each attribute, one after the other in each vertex.
-pub fn upload(vertices: &[f32], indices: &[u16], sizes: &[i32]) -> GpuMesh {
-    let stride = sizes.iter().sum::<i32>() * 4;
+/// One attribute of a vertex and how many numbers it has.
+#[derive(Clone, Copy)]
+pub enum Part {
+    Floats(i32),
+    Halves(i32),
+    /// From -127 to 127, meaning -1 to 1.
+    Bytes(i32),
+}
+
+/// `parts` tells what is in each `V`, in order.
+pub fn upload<V: Copy>(vertices: &[V], indices: &[u16], parts: &[Part]) -> GpuMesh {
+    const FLOAT: c_int = 0x1406;
+    const HALF: c_int = 0x140B;
+    const BYTE: c_int = 0x1400;
     // SAFETY: the sizes in bytes are those of the slices, and OpenGL copies them.
     unsafe {
         let array = rlLoadVertexArray();
         rlEnableVertexArray(array);
         rlLoadVertexBuffer(vertices.as_ptr().cast(), size_of_val(vertices) as c_int, false);
         let mut offset = 0;
-        for (i, size) in sizes.iter().enumerate() {
-            rlSetVertexAttribute(i as c_uint, *size, FLOAT, false, stride, offset);
+        for (i, part) in parts.iter().enumerate() {
+            let (count, kind, size) = match *part {
+                Part::Floats(count) => (count, FLOAT, 4),
+                Part::Halves(count) => (count, HALF, 2),
+                Part::Bytes(count) => (count, BYTE, 1),
+            };
+            rlSetVertexAttribute(i as c_uint, count, kind, kind == BYTE, size_of::<V>() as c_int, offset);
             rlEnableVertexAttribute(i as c_uint);
-            offset += size * 4;
+            offset += count * size;
         }
+        assert_eq!(offset as usize, size_of::<V>());
         rlLoadVertexBufferElement(indices.as_ptr().cast(), size_of_val(indices) as c_int, false);
         rlDisableVertexArray();
         GpuMesh { array, count: indices.len() as c_int }
@@ -430,4 +467,16 @@ pub fn open_sound(rate: u32, feed: AudioCallback) -> bool {
 pub fn close_sound() {
     // SAFETY: closes what `open_sound` opened.
     unsafe { CloseAudioDevice() }
+}
+
+/// Gives the memory that is no longer used back to the system, which glibc would keep for later.
+pub fn return_memory() {
+    #[cfg(target_env = "gnu")]
+    {
+        unsafe extern "C" {
+            fn malloc_trim(pad: usize) -> c_int;
+        }
+        // SAFETY: only touches memory that is free.
+        unsafe { malloc_trim(0) };
+    }
 }

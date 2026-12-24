@@ -9,9 +9,8 @@ pub const SURFACE_VERTEX: &CStr = c"#version 330 core
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec3 a_normal;
 layout(location = 2) in vec2 a_uv;
-layout(location = 3) in vec3 a_albedo;
+layout(location = 3) in vec4 a_albedo;
 layout(location = 4) in vec3 a_glow;
-layout(location = 5) in float a_kind;
 uniform vec4 u_view[4];
 uniform vec4 u_model[4];
 uniform vec3 u_eye;
@@ -32,7 +31,7 @@ void main() {
         clip.xy = floor(clip.xy / clip.w * GRID + 0.5) / GRID * clip.w;
         w = mix(1.0, clip.w, 0.35);
         // Snapping moves a wall and the letters on it apart in depth: letters count as 8 cm nearer.
-        if (a_kind > 299.5) {
+        if (a_albedo.w > 299.5) {
             vec4 nearer = mat4(u_view[0], u_view[1], u_view[2], u_view[3]) * vec4(world.xyz + normalize(u_eye - world.xyz) * 0.08, 1.0);
             if (nearer.w > 0.05) clip.z = nearer.z / nearer.w * clip.w;
         }
@@ -40,9 +39,9 @@ void main() {
     v_uvw = vec3(a_uv * w, w);
     v_pos = world.xyz;
     v_normal = mat3(model) * a_normal;
-    v_albedo = a_albedo;
+    v_albedo = a_albedo.rgb;
     v_glow = a_glow;
-    v_kind = int(a_kind + 0.5);
+    v_kind = int(a_albedo.w + 0.5);
     gl_Position = clip;
 }
 ";
