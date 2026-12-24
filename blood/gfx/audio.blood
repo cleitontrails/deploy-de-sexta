@@ -1,0 +1,110 @@
+/// Plays the cues. Distance, side and reach follow Godot's 3D players; without a sound card
+/// everything stays silent and the game goes on.
+namespace deploy
+
+/// What a sound is doing: its own volume and where it comes from.
+@derive(Copy)
+struct Source { gain: f32 = 0.0, at: Option<math.Vec3> = .None, from_daniel: bool = false }
+
+pub struct Audio {
+    ready: bool
+    specs: Vec<SoundSpec>
+    sounds: Vec<deploy.rl.Sound> = []
+    sources: Vec<Source> = []
+    chase_db: f32 = -60.0
+}
+
+@derive(Copy)
+pub struct Ear { at: math.Vec3, yaw: f32 }
+
+fn gain_of(db: f32) -> f32 { (10.0f32).pow(db / 20.0) }
+
+/// How loud a source at a distance is, from 0 to 1.41.
+pub fn SoundSpec.loudness(s: SoundSpec, distance: f32) -> f32 {
+    if s.reach <= 0.0 { return 1.0 }
+    (s.unit / distance.max(0.01)).min(1.41) * (1.0 - distance / s.reach).max(0.0)
+}
+
+pub fn Audio.new() -> Audio needs { deploy.rl.Rl } fails { std.Malformed } {
+    deploy.rl.Rl.init_audio_device()
+    let a = Audio { ready: deploy.rl.Rl.is_audio_device_ready(), specs: sound_specs() }
+    for spec in a.specs {
+        a.sources.push(Source {})
+        if !a.ready { continue }
+        let file = spec.file.clone()
+        a.sounds.push(provide { std.mem.Arena } { deploy.rl.Rl.load_sound(std.ffi.CStr.from_str("assets/sounds/$file.wav")?) })
+    }
+    a
+}
+
+pub fn Audio.close(a: Audio) needs { deploy.rl.Rl } { if a.ready { deploy.rl.Rl.close_audio_device() } }
+
+fn Audio.start(mut a: Audio, id: u64, source: Source, pitch: f32, ear: Ear, daniel: math.Vec3) needs { deploy.rl.Rl } {
+    if !a.ready { return }
+    a.sources[id] = source
+    a.adjust(id, ear, daniel)
+    deploy.rl.Rl.set_sound_pitch(a.sounds[id], pitch)
+    deploy.rl.Rl.play_sound(a.sounds[id])
+}
+
+/// A sound inside the player's head.
+pub fn Audio.sting(mut a: Audio, id: u64, db: f32) needs { deploy.rl.Rl } {
+    a.start(id, Source { gain: gain_of(db) }, 1.0, Ear { at: math.Vec3.ZERO, yaw: 0.0 }, math.Vec3.ZERO)
+}
+
+pub fn Audio.play(mut a: Audio, cue: Cue, ear: Ear, daniel: math.Vec3) needs { deploy.rl.Rl } {
+    match cue {
+        .Sound { id, at, db, pitch } => a.start(id, Source { gain: gain_of(db), at }, pitch, ear, daniel)
+        .Voice { line, .. } => {
+            // One mouth: a new line cuts the previous one.
+            for other in S_VOICE..a.sounds.len() { deploy.rl.Rl.stop_sound(a.sounds[other]) }
+            a.start(S_VOICE + line, Source { gain: 1.0, from_daniel: true }, 1.0, ear, daniel)
+        }
+        .StopAlarm => { if a.ready { deploy.rl.Rl.stop_sound(a.sounds[S_ALARM]) } }
+        _ => {}
+    }
+}
+
+fn Audio.adjust(a: Audio, id: u64, ear: Ear, daniel: math.Vec3) needs { deploy.rl.Rl } {
+    let source = a.sources[id]
+    let at: Option<math.Vec3> = if source.from_daniel { .Some(daniel.add(v3(0.0, 1.8, 0.0))) } else { source.at }
+    let volume = source.gain
+    let pan: f32 = 0.0
+    if at is .Some(place) {
+        let to = place.sub(ear.at)
+        volume *= a.specs[id].loudness(to.length())
+        let ahead = forward_of(ear.yaw)
+        pan = v3(-ahead.z, 0.0, ahead.x).dot(v3(to.x, 0.0, to.z).normalize_or_zero()) * 0.7
+    }
+    deploy.rl.Rl.set_sound_volume(a.sounds[id], volume)
+    deploy.rl.Rl.set_sound_pan(a.sounds[id], pan)
+}
+
+/// Keeps a loop alive, or silences it.
+fn Audio.sustain(mut a: Audio, id: u64, wanted: bool, source: Source) needs { deploy.rl.Rl } {
+    a.sources[id] = source
+    let playing = deploy.rl.Rl.is_sound_playing(a.sounds[id])
+    if wanted && !playing { deploy.rl.Rl.play_sound(a.sounds[id]) }
+    if !wanted && playing { deploy.rl.Rl.stop_sound(a.sounds[id]) }
+}
+
+/// Loops, and the volume of what is already playing.
+pub fn Audio.update(mut a: Audio, o: Office, ear: Ear, delta: f32) needs { deploy.rl.Rl } {
+    if !a.ready { return }
+    a.sustain(S_AMBIENT, true, Source { gain: gain_of(-13.0) })
+    let chasing = o.running && o.daniel.active && o.daniel.brain.mood == .Chase
+    a.chase_db = move_toward(a.chase_db, if chasing { -9.0 } else { -60.0 }, delta * (if chasing { 120.0 } else { 22.0 }))
+    a.sustain(S_CHASE, a.chase_db > -60.0 && o.running, Source { gain: gain_of(a.chase_db) })
+    a.sustain(S_ALARM, o.running && o.exit.lock == .Unlocking && !o.exit.approved, Source { gain: 1.0, at: .Some(v3(EXIT_AT.x + 0.9, 1.2, EXIT_AT.z + 0.2)) })
+    a.sustain(S_SERVER_HUM, true, Source { gain: gain_of(2.0), at: .Some(v3(12.0, 1.4, -7.0)) })
+    let nearest: Option<math.Vec3> = .None
+    for lamp in o.lamps {
+        if lamp.spot.condition == .Dead { continue }
+        if nearest is .Some(other) && other.distance(ear.at) <= lamp.spot.at.distance(ear.at) { continue }
+        nearest = .Some(lamp.spot.at)
+    }
+    a.sustain(S_LAMP_HUM, true, Source { gain: gain_of(-20.0), at: nearest })
+    for id in 0..a.sounds.len() {
+        if deploy.rl.Rl.is_sound_playing(a.sounds[id]) { a.adjust(id, ear, o.daniel.at) }
+    }
+}

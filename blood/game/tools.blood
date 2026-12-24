@@ -1,0 +1,94 @@
+/// Pictures and measurements without anybody at the keyboard.
+namespace deploy
+
+fn Game.save(mut g: Game, folder: str, name: str) -> bool needs { deploy.rl.Rl, std.sys.Stdio } fails { std.Malformed } {
+    g.draw()
+    let image = deploy.rl.Rl.load_image_from_texture(g.renderer.screen.texture)
+    deploy.rl.Rl.image_flip_vertical(mut image)
+    let ok = provide { std.mem.Arena } { deploy.rl.Rl.export_image(image, std.ffi.CStr.from_str("$folder/$name.png")?) }
+    deploy.rl.Rl.unload_image(image)
+    std.sys.Stdio.eprintln("$name: ${g.renderer.drawn} malhas, salvo = $ok")
+    ok
+}
+
+/// Puts the player somewhere looking at a point, in a fresh attempt.
+fn Game.pose_at(mut g: Game, at: math.Vec3, look: math.Vec3, torch: bool) {
+    g.start_attempt()
+    g.office.player.at = at
+    g.office.tick(TICK, Bot.look_at(g.office, look))
+    if torch { g.office.player.battery.toggle() }
+    g.office.player.flicker = 1.0
+}
+
+pub fn Game.shots(mut g: Game, folder: str) -> u8 needs { deploy.rl.Rl, std.sys.Stdio } fails { std.Malformed } {
+    let ok = g.save(folder, "01-titulo")?
+    g.pose_at(player_start(), v3(-9.0, 1.1, -41.5), false)
+    ok = g.save(folder, "02-inicio")? && ok
+    g.pose_at(v3(7.4, 0.0, -30.0), v3(7.4, 1.4, -48.0), true)
+    ok = g.save(folder, "03-corredor-saida")? && ok
+    g.pose_at(v3(-4.6, 0.0, -18.3), v3(2.0, 1.0, -22.0), true)
+    ok = g.save(folder, "04-mesas-lanterna")? && ok
+    g.pose_at(v3(0.6, 0.0, -7.2), v3(0.6, 1.4, 0.0), false)
+    ok = g.save(folder, "05-telao")? && ok
+    g.pose_at(v3(-7.6, 0.0, -4.4), v3(-9.4, 0.7, -4.2), false)
+    ok = g.save(folder, "06-cracha")? && ok
+    g.pose_at(v3(7.6, 0.0, -20.0), v3(12.6, 1.1, -20.4), false)
+    ok = g.save(folder, "07-arvore-pelo-vidro")? && ok
+    g.pose_at(v3(11.0, 0.0, -38.5), v3(12.4, 1.0, -40.6), false)
+    ok = g.save(folder, "08-copa")? && ok
+    // Daniel at three metres, with the flashlight on him.
+    g.pose_at(v3(7.4, 0.0, -24.0), v3(7.4, 1.5, -20.0), true)
+    g.office.summon(v3(7.4, 0.0, -20.8), 0.0)
+    for _ in 0..20 { g.office.tick(TICK, Controls {}) }
+    g.office.player.flicker = 1.0
+    ok = g.save(folder, "09-daniel")? && ok
+    // Inside a locker, through the slats.
+    g.pose_at(v3(7.6, 0.0, -43.6), v3(8.6, 1.4, -43.6), false)
+    g.office.enter_hiding(3)
+    g.office.summon(v3(6.8, 0.0, -43.0), 0.0)
+    for _ in 0..20 { g.office.tick(TICK, Controls {}) }
+    ok = g.save(folder, "10-armario")? && ok
+    // Played until he catches.
+    g.pose_at(v3(7.4, 0.0, -20.0), v3(7.4, 1.6, -14.0), true)
+    g.office.summon(v3(7.4, 0.0, -14.0), 0.0)
+    for _ in 0..900 { if g.screen == .Playing { g.play(TICK, Controls {}) } }
+    g.locked_left = 0.0
+    ok = g.save(folder, "11-captura")? && ok && g.screen == .Caught
+    // The sign from the side, where the letters used to sink into the wall.
+    g.pose_at(v3(-9.0, 0.0, -41.0), v3(-3.6, 1.6, -47.9), false)
+    ok = g.save(folder, "13-letreiro")? && ok
+    g.screen = .Escaped
+    ok = g.save(folder, "12-fim")? && ok
+    if ok { 0 } else { 1 }
+}
+
+/// Walks through the floor with the simulation running, as fast as the machine can.
+pub fn Game.bench(mut g: Game) needs { deploy.rl.Rl, std.sys.Stdio } {
+    g.start_attempt()
+    g.office.player.battery.toggle()
+    g.office.summon(v3(-9.0, 0.0, -14.1), 0.0)
+    let bot = Bot {}
+    let slowest: f64 = 0.0
+    let frames: u64 = 0
+    let meshes: u64 = 0
+    let began = deploy.rl.Rl.get_time()
+    for goal in [v3(1.5, 0.0, -45.6), v3(7.4, 0.0, -40.0), v3(7.4, 0.0, -13.0), v3(-6.4, 0.0, -9.6)] {
+        for _ in 0..1500 {
+            if Bot.is_at(g.office, goal) || !g.office.running { break }
+            let start = deploy.rl.Rl.get_time()
+            let controls = bot.walk_to(g.office, goal, false, TICK)
+            g.office.tick(TICK, controls)
+            g.office.cues.clear()
+            g.draw()
+            g.present()
+            slowest = slowest.max(deploy.rl.Rl.get_time() - start)
+            meshes += g.renderer.drawn
+            frames += 1
+        }
+    }
+    let seconds = deploy.rl.Rl.get_time() - began
+    let average = frames.to_f64() / seconds
+    let worst = slowest * 1000.0
+    let each = meshes / std.num.max(frames, 1)
+    std.sys.Stdio.eprintln("$frames quadros em $seconds s: média $average FPS, pior quadro $worst ms, $each malhas por quadro")
+}

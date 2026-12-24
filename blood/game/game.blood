@@ -1,0 +1,265 @@
+/// Flow of the slice: title, play, pause, capture and end.
+namespace deploy
+
+@derive(Copy, Eq)
+pub enum Screen { Title, Playing, Paused, Caught, Escaped }
+
+const KEY_SPACE: i32 = 32
+const KEY_A: i32 = 65
+const KEY_C: i32 = 67
+const KEY_D: i32 = 68
+const KEY_E: i32 = 69
+const KEY_F: i32 = 70
+const KEY_Q: i32 = 81
+const KEY_S: i32 = 83
+const KEY_W: i32 = 87
+const KEY_ESCAPE: i32 = 256
+const KEY_ENTER: i32 = 257
+const KEY_LEFT_SHIFT: i32 = 340
+const KEY_LEFT_CONTROL: i32 = 341
+
+/// Steps per second of the simulation, whatever the picture does.
+pub const TICK: f32 = 0.016666668
+
+pub struct Game {
+    plan: Plan
+    office: Office
+    renderer: Renderer
+    audio: Audio
+    ui: Interface
+    hud: Hud = Hud {}
+    screen: Screen = .Title
+    attempts: u64 = 0
+    seed: u64
+    left_over: f32 = 0.0
+    play_time: f32 = 0.0
+    reason: Reason = .Unknown
+    /// After a capture the player has to look at him for a moment.
+    locked_left: f32 = 0.0
+    /// Presses seen by a frame that had no step of the simulation.
+    pending: Controls = Controls {}
+}
+
+fn reason_text(reason: Reason) -> str {
+    match reason {
+        .Unknown => "$MANAGER encontrou você."
+        .Sight => "$MANAGER viu você no campo de visão dele."
+        .Flashlight => "A luz da lanterna entregou você de longe."
+        .Noise => "$MANAGER ouviu um barulho e veio conferir."
+        .Proximity => "Você passou perto demais dele."
+        .Hiding => "$MANAGER viu você entrar no esconderijo."
+        .Companion => "$MANAGER viu $COWORKER em pé e veio conferir."
+        .Inspection => "$MANAGER perdeu você ali perto e revistou o esconderijo."
+    }
+}
+
+pub fn Game.new(font_table: str, seed: u64) -> Game needs { deploy.rl.Rl } fails { std.Malformed } {
+    let plan = Plan.build(Font.parse(font_table))
+    let office = Office.new(plan, true, seed)
+    let renderer = Renderer.new(plan)?
+    Game { office, renderer, audio: Audio.new()?, ui: Interface.new(Font.parse(font_table))?, seed, plan }
+}
+
+pub fn Game.start_attempt(mut g: Game) {
+    g.seed += 1
+    g.office = Office.new(g.plan, g.attempts == 0, g.seed)
+    g.office.begin()
+    g.attempts += 1
+    g.hud = Hud {}
+    g.left_over = 0.0
+    g.pending = Controls {}
+    g.screen = .Playing
+}
+
+/// One frame of the game. Returns false when the player leaves.
+pub fn Game.frame(mut g: Game, delta: f32) -> bool needs { deploy.rl.Rl } {
+    let confirm = deploy.rl.Rl.is_key_pressed(KEY_E) || deploy.rl.Rl.is_key_pressed(KEY_ENTER) || deploy.rl.Rl.is_key_pressed(KEY_SPACE)
+    let escape = deploy.rl.Rl.is_key_pressed(KEY_ESCAPE)
+    let quit = deploy.rl.Rl.is_key_pressed(KEY_Q)
+    match g.screen {
+        .Title => {
+            if escape || quit { return false }
+            if confirm { g.enter_play() }
+        }
+        .Playing => {
+            if escape || !deploy.rl.Rl.is_window_focused() {
+                g.screen = .Paused
+                deploy.rl.Rl.set_master_volume(0.0)
+                deploy.rl.Rl.enable_cursor()
+            } else {
+                g.play(delta, read_controls())
+            }
+        }
+        .Paused => {
+            if quit { return false }
+            if confirm || escape {
+                g.screen = .Playing
+                deploy.rl.Rl.set_master_volume(1.0)
+                deploy.rl.Rl.disable_cursor()
+            }
+        }
+        .Caught => {
+            g.locked_left -= delta
+            if confirm && g.locked_left <= 0.0 { g.enter_play() }
+        }
+        .Escaped => {
+            if quit || escape { return false }
+            if confirm {
+                g.attempts = 0
+                g.play_time = 0.0
+                g.office = Office.new(g.plan, true, g.seed)
+                g.screen = .Title
+            }
+        }
+    }
+    g.draw()
+    if g.screen != .Paused { g.audio.update(g.office, Ear { at: g.office.eye(), yaw: g.office.player.yaw }, delta) }
+    true
+}
+
+fn Game.enter_play(mut g: Game) needs { deploy.rl.Rl } {
+    deploy.rl.Rl.disable_cursor()
+    g.start_attempt()
+}
+
+fn read_controls() -> Controls needs { deploy.rl.Rl } {
+    let mouse = deploy.rl.Rl.get_mouse_delta()
+    let slope = PlayerTuning {}.radians_per_pixel
+    Controls {
+        right: axis_of(deploy.rl.Rl.is_key_down(KEY_D), deploy.rl.Rl.is_key_down(KEY_A))
+        ahead: axis_of(deploy.rl.Rl.is_key_down(KEY_W), deploy.rl.Rl.is_key_down(KEY_S))
+        run: deploy.rl.Rl.is_key_down(KEY_LEFT_SHIFT)
+        crouch: deploy.rl.Rl.is_key_down(KEY_LEFT_CONTROL) || deploy.rl.Rl.is_key_down(KEY_C)
+        use_pressed: deploy.rl.Rl.is_key_pressed(KEY_E)
+        light_pressed: deploy.rl.Rl.is_key_pressed(KEY_F)
+        turn: -mouse.x * slope
+        tilt: -mouse.y * slope
+    }
+}
+
+fn axis_of(positive: bool, negative: bool) -> f32 {
+    if positive == negative { 0.0 } else if positive { 1.0 } else { -1.0 }
+}
+
+/// Runs the steps that fit in the frame and passes on what came out of them.
+pub fn Game.play(mut g: Game, delta: f32, controls: Controls) needs { deploy.rl.Rl } {
+    let c = Controls {
+        use_pressed: controls.use_pressed || g.pending.use_pressed
+        light_pressed: controls.light_pressed || g.pending.light_pressed
+        turn: controls.turn + g.pending.turn
+        tilt: controls.tilt + g.pending.tilt
+        ..controls
+    }
+    g.play_time += delta
+    // After a hitch the game slows down instead of jumping.
+    g.left_over += delta.min(0.1)
+    while g.left_over >= TICK {
+        g.left_over -= TICK
+        g.office.tick(TICK, c)
+        // The presses and the turn count only once.
+        c = Controls { use_pressed: false, light_pressed: false, turn: 0.0, tilt: 0.0, ..c }
+    }
+    g.pending = c
+    g.hud.update(delta)
+    g.pass_cues()
+}
+
+fn Game.pass_cues(mut g: Game) needs { deploy.rl.Rl } {
+    let cues = std.mem.replace(mut g.office.cues, [])
+    let ear = Ear { at: g.office.eye(), yaw: g.office.player.yaw }
+    for cue in cues {
+        g.audio.play(cue, ear, g.office.daniel.at)
+        g.hud.take(cue, g.office.tuning.message_seconds)
+        match cue {
+            .Caught(reason) => {
+                g.reason = reason
+                g.locked_left = g.office.tuning.capture_look_seconds
+                g.screen = .Caught
+                g.audio.sting(S_CAUGHT, 0.0)
+                deploy.rl.Rl.enable_cursor()
+            }
+            .Escaped => {
+                g.screen = .Escaped
+                deploy.rl.Rl.enable_cursor()
+            }
+            _ => {}
+        }
+    }
+}
+
+fn Game.camera(g: Game) -> Camera {
+    if g.screen == .Title { return Camera { eye: v3(5.0, 1.5, -9.2), yaw: radians(60.0), pitch: 0.0 } }
+    let eye = g.office.eye()
+    let bob = if g.office.player.spot.is_none() { g.office.player.bob.sin().abs() * g.office.player.tuning.head_bob } else { 0.0 }
+    Camera {
+        eye: eye.sub(v3(0.0, bob, 0.0))
+        yaw: g.office.player.yaw
+        pitch: g.office.player.pitch
+        torch: g.office.player.light_level() * g.office.player.tuning.flashlight_energy
+    }
+}
+
+/// Draws the scene and the interface, without showing them yet.
+pub fn Game.draw(mut g: Game) needs { deploy.rl.Rl } {
+    let danger: f32 = match g.screen {
+        .Playing => g.office.tension * 0.8
+        .Paused => g.office.tension * 0.8
+        .Caught => 1.0
+        _ => 0.0
+    }
+    let camera = g.camera()
+    g.renderer.draw(g.office, camera, danger)
+    deploy.rl.Rl.begin_texture_mode(g.renderer.screen)
+    g.draw_interface()
+    deploy.rl.Rl.end_texture_mode()
+}
+
+fn Game.draw_interface(g: Game) needs { deploy.rl.Rl } {
+    let red = ink(0.86, 0.22, 0.17, 1.0)
+    let pale = ink(0.86, 0.86, 0.8, 1.0)
+    let grey = ink(0.6, 0.6, 0.56, 1.0)
+    match g.screen {
+        .Title => {
+            let _ = g.ui.text("DEPLOY DE SEXTA", 160.0, 38.0, 0.0, .Middle, 2.0, red)
+            let _ = g.ui.text("Grupo Koch. Sexta, 22h47. O $DEPLOY_SYSTEM caiu.", 160.0, 68.0, 300.0, .Middle, 1.0, pale)
+            let _ = g.ui.text("[E] Entrar     [Esc] Sair", 160.0, 128.0, 0.0, .Middle, 1.0, pale)
+            let _ = g.ui.text("WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Esc pausa\nUse fones de ouvido.", 160.0, 178.0, 0.0, .Middle, 1.0, grey)
+        }
+        .Playing => g.hud.draw(g.ui, g.office)
+        .Paused => {
+            g.ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.0, 0.0, 0.0, 0.72))
+            let _ = g.ui.text("PAUSA", 160.0, 50.0, 0.0, .Middle, 2.0, pale)
+            let _ = g.ui.text("[E] Continuar\n[Q] Sair do jogo", 160.0, 100.0, 0.0, .Middle, 1.0, pale)
+            let objective = if !g.office.player.has_badge { "Pegue o crachá na sala do $MANAGER." } else { "Use o leitor da saída e não seja pego." }
+            let _ = g.ui.text(objective, 160.0, 200.0, 296.0, .Middle, 1.0, grey)
+        }
+        .Caught => {
+            let _ = g.ui.text("Tem um minutinho?", 160.0, 18.0, 0.0, .Middle, 2.0, red)
+            let _ = g.ui.text(reason_text(g.reason), 160.0, 172.0, 296.0, .Middle, 1.0, pale)
+            if g.locked_left <= 0.0 { let _ = g.ui.text("[E] Tentar de novo", 160.0, 208.0, 0.0, .Middle, 1.0, pale) }
+        }
+        .Escaped => {
+            g.ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.01, 0.02, 0.02, 0.94))
+            let _ = g.ui.text("VOCÊ SAIU", 160.0, 40.0, 0.0, .Middle, 2.0, ink(0.5, 0.9, 0.6, 1.0))
+            let _ = g.ui.text("O deploy fica para segunda.", 160.0, 80.0, 296.0, .Middle, 1.0, pale)
+            let seconds = g.play_time.to_u64()
+            let minutes = seconds / 60
+            let tens = seconds % 60 / 10
+            let ones = seconds % 10
+            let _ = g.ui.text("Tempo: $minutes:$tens$ones   Tentativas: ${g.attempts}", 160.0, 110.0, 296.0, .Middle, 1.0, grey)
+            let _ = g.ui.text("[E] Jogar de novo     [Esc] Sair", 160.0, 170.0, 0.0, .Middle, 1.0, pale)
+        }
+    }
+}
+
+/// Puts the finished picture in the window, in whole multiples of its pixels when they fit.
+pub fn Game.present(g: Game) needs { deploy.rl.Rl } {
+    let width = deploy.rl.Rl.get_screen_width().to_f32()
+    let height = deploy.rl.Rl.get_screen_height().to_f32()
+    let scale = (width / 320.0).min(height / 240.0)
+    if scale >= 1.0 { scale = scale.floor() }
+    deploy.rl.Rl.begin_drawing()
+    deploy.rl.Rl.clear_background(ink(0.0, 0.0, 0.0, 1.0))
+    draw_picture(g.renderer.screen.texture, ((width - 320.0 * scale) * 0.5).floor(), ((height - 240.0 * scale) * 0.5).floor(), 320.0 * scale, 240.0 * scale)
+    deploy.rl.Rl.end_drawing()
+}

@@ -63,13 +63,19 @@ pub extern service Rl {
     fn end_texture_mode() = "EndTextureMode";
     fn begin_shader_mode(move shader: Shader) = "BeginShaderMode";
     fn end_shader_mode() = "EndShaderMode";
+    fn set_master_volume(volume: f32) = "SetMasterVolume";
+    fn get_application_directory() -> std.ffi.CStr = "GetApplicationDirectory";
+    fn change_directory(path: std.ffi.CStr) -> i32 = "ChangeDirectory";
+    fn directory_exists(path: std.ffi.CStr) -> bool = "DirectoryExists";
     fn load_shader(vertex: Option<std.ffi.CStr>, fragment: std.ffi.CStr) -> Shader = "LoadShaderFromMemory";
     fn is_shader_valid(move shader: Shader) -> bool = "IsShaderValid";
+    fn shader_location(move shader: Shader, name: std.ffi.CStr) -> i32 = "GetShaderLocation";
+    fn set_shader_value(move shader: Shader, location: i32, @ptr value: [f32], kind: i32) = "SetShaderValue";
     fn load_render_texture(width: i32, height: i32) -> RenderTexture = "LoadRenderTexture";
     fn set_texture_filter(move texture: Texture, filter: i32) = "SetTextureFilter";
     fn load_image(path: std.ffi.CStr) -> Image = "LoadImage";
     fn gen_image_color(width: i32, height: i32, move color: Color) -> Image = "GenImageColor";
-    fn image_draw(mut dst: Image, move src: Image, move from: Rect, move to: Rect, move tint: Color) = "ImageDraw";
+    fn image_draw(mut target: Image, move source: Image, move from: Rect, move to: Rect, move origin: Vec2f, rotation: f32, move tint: Color) = "ImageDrawImagePro";
     fn image_flip_vertical(mut image: Image) = "ImageFlipVertical";
     fn export_image(move image: Image, path: std.ffi.CStr) -> bool = "ExportImage";
     fn unload_image(move image: Image) = "UnloadImage";
@@ -103,6 +109,11 @@ pub extern service Rl {
     fn set_vertex_attribute(index: u32, size: i32, kind: i32, normalized: bool, stride: i32, offset: i32) = "rlSetVertexAttribute";
     fn enable_vertex_attribute(index: u32) = "rlEnableVertexAttribute";
     fn draw_vertex_array(offset: i32, count: i32) = "rlDrawVertexArray";
+    fn load_index_buffer(@ptr data: [u16], bytes: i32, dynamic: bool) -> u32 = "rlLoadVertexBufferElement";
+    /// `start` is a C pointer that stays null: the indices are in the buffer of the array.
+    fn draw_elements(offset: i32, count: i32, start: u64) = "rlDrawVertexArrayElements";
+    fn enable_depth_mask() = "rlEnableDepthMask";
+    fn disable_depth_mask() = "rlDisableDepthMask";
     fn enable_shader(id: u32) = "rlEnableShader";
     fn disable_shader() = "rlDisableShader";
     fn uniform_location(id: u32, name: std.ffi.CStr) -> i32 = "rlGetLocationUniform";

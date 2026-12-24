@@ -12,12 +12,13 @@ Package {
             "GetScreenWidth", "GetScreenHeight", "BeginDrawing", "EndDrawing", "ClearBackground"
             "BeginTextureMode", "EndTextureMode", "BeginShaderMode", "EndShaderMode"
             "LoadShaderFromMemory", "IsShaderValid", "LoadRenderTexture", "SetTextureFilter"
-            "LoadImage", "GenImageColor", "ImageDraw", "ImageFlipVertical", "ExportImage"
+            "LoadImage", "GenImageColor", "ImageDrawImagePro", "ImageFlipVertical", "ExportImage"
             "UnloadImage", "LoadImageFromTexture", "LoadTextureFromImage", "DrawTexturePro"
             "DrawRectangle", "IsKeyDown", "IsKeyPressed", "GetMouseDelta", "DisableCursor"
             "EnableCursor", "InitAudioDevice", "CloseAudioDevice", "IsAudioDeviceReady", "LoadSound"
             "LoadSoundAlias", "PlaySound", "StopSound", "IsSoundPlaying", "SetSoundVolume"
-            "SetSoundPitch", "SetSoundPan", "rl*"
+            "SetSoundPitch", "SetSoundPan", "SetMasterVolume", "GetApplicationDirectory", "ChangeDirectory"
+            "DirectoryExists", "GetShaderLocation", "SetShaderValue", "rl*"
         ]
         linux: Link { libs: ["raylib", "X11", "m", "dl", "pthread"] }
     }
