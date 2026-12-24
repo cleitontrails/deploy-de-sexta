@@ -2,6 +2,10 @@
 
 [ext_resource type="Script" path="res://scenes/ui/hud.gd" id="1_hud"]
 [ext_resource type="Texture2D" path="res://assets/textures/badge.png" id="2_badge"]
+[ext_resource type="Texture2D" path="res://assets/textures/icon_receipt.png" id="icon_receipt"]
+[ext_resource type="Texture2D" path="res://assets/textures/icon_light.png" id="icon_light"]
+[ext_resource type="Texture2D" path="res://assets/textures/icon_phone.png" id="icon_phone"]
+[ext_resource type="Texture2D" path="res://assets/textures/icon_door.png" id="icon_door"]
 
 [sub_resource type="StyleBoxFlat" id="phone_body"]
 bg_color = Color(0.07, 0.07, 0.08, 1)
@@ -95,6 +99,50 @@ offset_right = 56.0
 offset_bottom = 234.0
 mouse_filter = 2
 texture = ExtResource("2_badge")
+
+[node name="Receipt" type="TextureRect" parent="."]
+visible = false
+offset_left = 60.0
+offset_top = 218.0
+offset_right = 76.0
+offset_bottom = 234.0
+mouse_filter = 2
+texture = ExtResource("icon_receipt")
+
+[node name="Light" type="TextureRect" parent="."]
+visible = false
+offset_left = 79.0
+offset_top = 218.0
+offset_right = 95.0
+offset_bottom = 234.0
+mouse_filter = 2
+texture = ExtResource("icon_light")
+
+[node name="Call" type="TextureRect" parent="."]
+visible = false
+offset_left = 98.0
+offset_top = 218.0
+offset_right = 114.0
+offset_bottom = 234.0
+mouse_filter = 2
+texture = ExtResource("icon_phone")
+
+[node name="Hold" type="TextureRect" parent="."]
+visible = false
+offset_left = 117.0
+offset_top = 218.0
+offset_right = 133.0
+offset_bottom = 234.0
+mouse_filter = 2
+texture = ExtResource("icon_door")
+
+[node name="LightLeft" type="ColorRect" parent="Light"]
+layout_mode = 0
+offset_top = 17.0
+offset_right = 16.0
+offset_bottom = 19.0
+mouse_filter = 2
+color = Color(1, 0.88, 0.5, 1)
 
 [node name="Prompt" type="Label" parent="."]
 offset_left = 20.0

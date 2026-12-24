@@ -1,6 +1,7 @@
 class_name Hud
 extends CanvasLayer
-## Minimal HUD: battery, breath, prompt, subtitles and the phone that rises with messages.
+## Minimal HUD: battery, breath, what the player carries, prompt, subtitles and the phone that rises
+## with messages.
 
 @export var subtitle_seconds: float = 2.6
 @export var notice_seconds: float = 3.5
@@ -25,6 +26,11 @@ var _shake_tween: Tween
 @onready var _notice: Label = $Notice
 @onready var _objective: Label = $Objective
 @onready var _badge: TextureRect = $Badge
+@onready var _receipt: TextureRect = $Receipt
+@onready var _light: TextureRect = $Light
+@onready var _light_left: ColorRect = $Light/LightLeft
+@onready var _call: TextureRect = $Call
+@onready var _hold: TextureRect = $Hold
 @onready var _phone: Control = $Phone
 @onready var _phone_sender: Label = $Phone/Screen/Margin/Lines/Sender
 @onready var _phone_text: Label = $Phone/Screen/Margin/Lines/Text
@@ -88,6 +94,17 @@ func update_player(player: Player) -> void:
 		action = "[E] " + action
 	_prompt.text = action
 	_crosshair.visible = not player.is_hidden()
+
+
+## The receipt while it is in hand, and each help until it is used.
+func update_items(colleagues: Colleagues, player: Player) -> void:
+	var roster: Roster = colleagues.roster
+	_receipt.visible = colleagues.report.has_receipt and not colleagues.report.attached
+	_light.visible = player.spare_light > 0.0
+	_light_left.size.x = 16.0 * player.spare_light / colleagues.tuning.spare_light_seconds
+	_light.modulate.a = 1.0 if player.is_spare_light_on() else 0.6
+	_call.visible = roster.help(Roster.Who.MEETING) == Roster.Help.READY
+	_hold.visible = roster.help(Roster.Who.CONTRACT) == Roster.Help.READY
 
 
 func show_subtitle(text: String) -> void:
