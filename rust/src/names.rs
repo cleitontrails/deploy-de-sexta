@@ -1,0 +1,68 @@
+//! Every proper name the game shows. They come from `names.cfg`; nothing else spells them out.
+
+use std::sync::OnceLock;
+
+/// What the game uses when there is no file beside the program, or for what the file lacks.
+const DEFAULTS: &str = include_str!("names.cfg");
+
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Names {
+    pub company: String,
+    pub company_long: String,
+    pub manager: String,
+    /// By `Who::index`.
+    pub coworkers: [String; 4],
+    pub deploy_system: String,
+    pub expenses: String,
+    pub projects: String,
+    pub meetings: String,
+    pub access: String,
+}
+
+static NAMES: OnceLock<Names> = OnceLock::new();
+
+pub fn names() -> &'static Names {
+    NAMES.get_or_init(|| Names::parse(""))
+}
+
+/// Before anything else reads them; later it changes nothing.
+pub fn use_names(text: &str) {
+    let _ = NAMES.set(Names::parse(text));
+}
+
+impl Names {
+    /// The defaults, with whatever this file changes.
+    pub fn parse(text: &str) -> Names {
+        let mut n = Names::default();
+        for line in DEFAULTS.lines().chain(text.lines()) {
+            let line = line.trim();
+            let Some((key, value)) = line.split_once('=') else { continue };
+            let value = value.trim();
+            if line.starts_with('#') || value.is_empty() {
+                continue;
+            }
+            if let Some(slot) = n.slot(key.trim()) {
+                *slot = value.to_string();
+            }
+        }
+        n
+    }
+
+    fn slot(&mut self, key: &str) -> Option<&mut String> {
+        Some(match key {
+            "empresa" => &mut self.company,
+            "empresa_completa" => &mut self.company_long,
+            "gerente" => &mut self.manager,
+            "colega_despesa" => &mut self.coworkers[0],
+            "colega_reuniao" => &mut self.coworkers[1],
+            "colega_contrato" => &mut self.coworkers[2],
+            "colega_deploy" => &mut self.coworkers[3],
+            "sistema_deploy" => &mut self.deploy_system,
+            "sistema_despesas" => &mut self.expenses,
+            "sistema_projetos" => &mut self.projects,
+            "sistema_reunioes" => &mut self.meetings,
+            "sistema_acesso" => &mut self.access,
+            _ => return None,
+        })
+    }
+}
