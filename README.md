@@ -18,7 +18,15 @@ O Daniel não sabe onde você está: um diretor de tensão só escolhe a região
 | E | usar: portas, itens, esconderijos, leitor de crachá (segure no terminal de rollback) |
 | Ctrl ou C + E | sair do esconderijo sem barulho |
 | F | lanterna (gasta bateria e entrega você de longe) |
-| Esc | pausa, com o objetivo atual e a sensibilidade do mouse |
+| Esc | pausa, com o objetivo atual e as opções |
+
+O objetivo também aparece por alguns segundos na tela sempre que muda. Em **Opções**, no título e na pausa, ficam o volume geral, tela cheia ou janela e a sensibilidade do mouse. Tudo é salvo em `user://settings.cfg`.
+
+## Comportamentos que podem surpreender
+
+- Depois do rollback, o colega espera em pé ao lado da mesa dele, e o gerente pode vê-lo e ir conferir em vez de ir ao barulho dos servidores. A volta até a mesa fica mais perigosa.
+- Sem crachá, o terminal de rollback recusa, mas não se gasta. A porta da sala de servidores só exige crachá por fora.
+- O tempo da tela final soma todas as tentativas desde o título.
 
 ## Requisitos
 
@@ -49,6 +57,10 @@ godot --headless --path . --fixed-fps 60 res://tools/mission_stats.tscn -- cauti
 ```
 
 Os tipos são `cautious` (cuidadoso), `careless` (corre com a lanterna ligada) e `newcomer` (não conhece o andar).
+
+## Contorno de um defeito do Godot
+
+`scripts/audio_guard.gd` é um autoload que pega e solta a trava de áudio uma vez por quadro. Sem ele, a thread de áudio do Godot 4.8 pode ler memória já liberada e derrubar o jogo com sinal 11 ([godot#124217](https://github.com/godotengine/godot/issues/124217)). Remova-o quando o motor for atualizado para uma versão com a correção.
 
 ## Ajustes e assets
 
