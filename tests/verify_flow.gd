@@ -76,13 +76,13 @@ func _test_caught_on_the_threshold() -> void:
 	_game.start_attempt()
 	await frames(2)
 	var level: Office = _game.level
-	level.summon_manager(Vector3(0, 0.02, -27), 0.0)
+	level.summon_manager(Vector3(7.4, 0.02, -45), 0.0)
 	level.exit_door.state = ExitDoor.State.OPEN
-	level.player.global_position = Vector3(0, 0.02, -29.5)
+	level.player.global_position = Vector3(7.4, 0.02, -47.5)
 	level.manager.caught_player.emit()
 	check(_game.state == Game.State.CAUGHT, "threshold: caught beside the open exit")
 	# The body still slides into the escape zone.
-	level.player.global_position = Vector3(0, 0.02, -31.2)
+	level.player.global_position = Vector3(7.4, 0.02, -49.2)
 	await frames(20)
 	check(_game.state == Game.State.CAUGHT, "threshold: after the capture nobody escapes")
 	await _close_game()

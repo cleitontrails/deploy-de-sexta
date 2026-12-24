@@ -44,7 +44,7 @@ func _play(game: Game, bot: PlayerBot) -> void:
 	await bot.use(exit + Vector3(0.6, 1.2, 0.1))
 	var settled: Callable = func() -> bool:
 		return level.exit_door.state == ExitDoor.State.OPEN or game.state != Game.State.PLAYING
-	await wait_until(settled, 20.0)
+	await wait_until(settled, 30.0)
 	await frames(45)
 	await bot.go_to(exit + Vector3(0, 0, -1.6), 0.3, 10.0)
 
@@ -118,7 +118,8 @@ func _test_bot_with_manager() -> void:
 	await _finish(game)
 
 
-## The whole slice with the Manager arriving on his own: badge, wait for the reader, run out.
+## The whole slice with the Manager arriving on his own: badge, reader, the locker beside the exit
+## while the noise draws him, and out when he leaves.
 func _test_bot_wins_with_manager() -> void:
 	var game: Game = await _start(true, 5)
 	var level: Office = game.level
@@ -133,8 +134,15 @@ func _test_bot_wins_with_manager() -> void:
 	await bot.use(exit + Vector3(0.6, 1.2, 0.1))
 	check(level.manager.active and level.exit_door.state == ExitDoor.State.UNLOCKING,
 			"bot wins: the reader accepts the badge with the Manager on the floor")
-	await wait_until(func() -> bool: return level.exit_door.state == ExitDoor.State.OPEN, 20.0)
-	await frames(10)
+	var locker: HidingSpot = level.find_child("CorridorLocker") as HidingSpot
+	await bot.go_to(locker.entrance_position(), 0.5, 10.0)
+	await bot.use((locker.get_node("Interactable") as Node3D).global_position)
+	check(level.player.is_hidden(), "bot wins: hides beside the exit")
+	var clear: Callable = func() -> bool:
+		return level.exit_door.state == ExitDoor.State.OPEN \
+				and level.manager.global_position.distance_to(level.player.global_position) > 6.0
+	await wait_until(clear, 60.0)
+	await bot.use(level.player.global_position + Vector3.FORWARD)
 	await bot.go_to(exit + Vector3(0, 0, -1.6), 0.3, 10.0)
 	check(game.state == Game.State.ESCAPED, "bot wins: escapes with the Manager active (%s, %.0f s)"
 			% [Game.State.keys()[game.state], level.elapsed])
@@ -144,8 +152,14 @@ func _test_bot_wins_with_manager() -> void:
 
 
 func _room_of(at: Vector3) -> String:
-	if absf(at.x) <= 1.6:
+	if at.x > 9.1:
+		if at.z < -33.5:
+			return "copa"
+		if at.z < -24.3:
+			return "reunião"
+		return "sala da árvore" if at.z < -16.1 else "sala pequena"
+	if at.x > 5.8:
 		return "corredor"
-	if at.x < 0.0:
-		return "baias" if at.z > -16.0 else "sala do Gerente"
-	return "copa" if at.z > -10.1 else "reunião"
+	if at.z > -8.0 and at.x < -4.6:
+		return "sala do Gerente"
+	return "mesas ao norte" if at.z < -26.7 else "mesas ao sul"

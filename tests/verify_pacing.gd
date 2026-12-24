@@ -5,6 +5,7 @@ const GAME: PackedScene = preload("res://scenes/game/game.tscn")
 
 var _game: Game
 var _senders: Array[String] = []
+var _announcer: String = GameNames.current().meetings
 
 
 func _run() -> void:
@@ -32,13 +33,13 @@ func _test_first_attempt() -> void:
 	await _start()
 	var level: Office = _game.level
 	await wait_until(func() -> bool: return level.elapsed >= 60.0, 65.0)
-	check(not level.manager.active and not _senders.has("Gerente"),
+	check(not level.manager.active and not _senders.has(_announcer),
 			"pacing: the first 60 s have no Manager")
 	check(_senders.size() == 2, "pacing: two messages explain the goal")
 	check(not level.exit_door.reader_online, "pacing: the reader is down until he arrives")
-	await wait_until(func() -> bool: return _senders.has("Gerente"), 30.0)
+	await wait_until(func() -> bool: return _senders.has(_announcer), 30.0)
 	var announced: float = level.elapsed
-	check(_senders.has("Gerente") and not level.manager.active,
+	check(_senders.has(_announcer) and not level.manager.active,
 			"pacing: the phone announces him before he shows up (%.0f s)" % announced)
 	await wait_until(func() -> bool: return level.manager.active, 15.0)
 	check(level.manager.active and level.elapsed <= 90.0,
