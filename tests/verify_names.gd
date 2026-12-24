@@ -3,9 +3,8 @@ extends TestCase
 
 const GAME: PackedScene = preload("res://scenes/game/game.tscn")
 const LOOKS: Array[String] = ["CoworkerHooded", "CoworkerRaglan", "CoworkerVest", "CoworkerCurly"]
-const EXPECTED: Array[String] = ["Gabriel", "Michel", "Ben Hur", "Brian"]
 const SOURCES: Array[String] = ["res://scenes", "res://scripts", "res://resources"]
-## Metres between a coworker and the path everybody has to walk: half a body (0.25) plus the
+## Metres between a coworker and the path everybody has to walk, traced as if they were not there: half a body (0.25) plus the
 ## radius the navmesh keeps for the Manager (0.4).
 const CLEARANCE: float = 0.65
 
@@ -34,12 +33,13 @@ func _close_game() -> void:
 
 func _test_resource() -> void:
 	var names: GameNames = GameNames.current()
-	check(names.company == "Koch" and names.company_long == "Grupo Koch", "names: company")
-	check(names.manager == "Daniel", "names: the Manager")
-	check(Array(names.coworkers) == EXPECTED, "names: the four coworkers")
-	check([names.deploy_system, names.expenses, names.projects, names.meetings, names.access]
-			== ["SGL", "Gestão de Despesas", "Gestão de Projetos", "Convocações", "Kontrata"],
-			"names: the five systems")
+	# Filled in, not which ones: changing a name is supposed to be safe.
+	check(not names.company.is_empty() and not names.company_long.is_empty(), "names: company")
+	check(not names.manager.is_empty(), "names: the Manager")
+	check(names.coworkers.size() == LOOKS.size() and not names.coworkers.has(""),
+			"names: the four coworkers")
+	check(not [names.deploy_system, names.expenses, names.projects, names.meetings,
+			names.access].has(""), "names: the five systems")
 
 
 ## No scene, script or resource may contain a name: only the names resource.
@@ -48,8 +48,10 @@ func _test_nothing_spelled_out() -> void:
 	var words: Array[String] = [names.company, names.manager, names.deploy_system, names.expenses,
 			names.projects, names.meetings, names.access]
 	words.append_array(Array(names.coworkers))
-	var pattern: RegEx = RegEx.create_from_string("\\b(%s)\\b" % "|".join(words))
-	var files: Array[String] = []
+	var pattern: RegEx = RegEx.create_from_string("(?i)\\b(%s)\\b" % "|".join(words))
+	check(pattern.search("%s, FIM" % names.company_long.to_upper()) != null,
+			"names: the search also finds capital letters")
+	var files: Array[String] = ["res://project.godot"]
 	for folder: String in SOURCES:
 		_collect_files(folder, files)
 	var guilty: Array[String] = []
@@ -77,16 +79,15 @@ func _test_coworkers() -> void:
 	var start: Vector3 = level.player.global_position
 	var badge: Vector3 = level.badge.global_position
 	var exit: Vector3 = level.exit_door.global_position + Vector3(0, 0, 1.0)
-	var route: PackedVector3Array = _path(start, badge)
-	route.append_array(_path(badge, exit))
+	var route: PackedVector3Array = await _route_without_coworkers([start, badge, exit])
 	var prompt: Label = _game.get_node("Hud/Prompt") as Label
 	for i: int in LOOKS.size():
 		var person: Coworker = level.find_child(LOOKS[i]) as Coworker
-		check(person != null and person.display_name() == EXPECTED[i],
-				"coworker: %s is on the floor" % EXPECTED[i])
+		check(person != null and person.display_name() == GameNames.current().coworkers[i],
+				"coworker: %s is on the floor" % GameNames.current().coworkers[i])
 		var gap: float = _distance_to_route(person.global_position, route)
 		check(gap >= CLEARANCE, "coworker: %s is out of the required path (%.1f m)"
-				% [EXPECTED[i], gap])
+				% [GameNames.current().coworkers[i], gap])
 		# From behind, where there is room for the player.
 		var spot: Vector3 = person.to_global(Vector3(0, 0, 1.1))
 		level.player.global_position = Vector3(spot.x, 0.02, spot.z)
@@ -94,14 +95,37 @@ func _test_coworkers() -> void:
 		level.player.look_at_point(person.global_position + Vector3.UP * 1.1)
 		var before: Transform3D = person.global_transform
 		await frames(20)
-		check(prompt.text.begins_with(EXPECTED[i]), "coworker: up close, the prompt says \"%s\""
+		check(prompt.text.begins_with(GameNames.current().coworkers[i]), "coworker: up close, the prompt says \"%s\""
 				% prompt.text)
-		check(person.global_transform == before, "coworker: %s does not move" % EXPECTED[i])
+		check(person.global_transform == before, "coworker: %s does not move" % GameNames.current().coworkers[i])
 	await _close_game()
 
 
-func _path(from: Vector3, to: Vector3) -> PackedVector3Array:
-	return NavigationServer3D.map_get_path(_game.level.get_world_3d().navigation_map, from, to, true)
+## The route as if the coworkers were not there. The level's own navmesh already goes around them,
+## so it could never show that one of them is in the way.
+func _route_without_coworkers(stops: Array[Vector3]) -> PackedVector3Array:
+	var region: NavigationRegion3D = _game.level.get_node("Navigation") as NavigationRegion3D
+	var bodies: Array[StaticBody3D] = []
+	for look: String in LOOKS:
+		bodies.append(_game.level.find_child(look).get_node("Body") as StaticBody3D)
+	for body: StaticBody3D in bodies:
+		body.collision_layer = 0
+	var open_mesh: NavigationMesh = region.navigation_mesh.duplicate() as NavigationMesh
+	var source: NavigationMeshSourceGeometryData3D = NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(open_mesh, source, region)
+	NavigationServer3D.bake_from_source_geometry_data(open_mesh, source)
+	for body: StaticBody3D in bodies:
+		body.collision_layer = 1
+	var original: NavigationMesh = region.navigation_mesh
+	region.navigation_mesh = open_mesh
+	await frames(5)
+	var map: RID = _game.level.get_world_3d().navigation_map
+	var route: PackedVector3Array = PackedVector3Array()
+	for i: int in stops.size() - 1:
+		route.append_array(NavigationServer3D.map_get_path(map, stops[i], stops[i + 1], true))
+	region.navigation_mesh = original
+	await frames(5)
+	return route
 
 
 func _distance_to_route(at: Vector3, route: PackedVector3Array) -> float:
