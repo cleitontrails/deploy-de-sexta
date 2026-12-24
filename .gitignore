@@ -1,0 +1,13 @@
+# Cache do Godot 4
+.godot/
+
+# Builds e exportações
+builds/
+build/
+export/
+exports/
+*.pck
+export_credentials.cfg
+
+# Saídas geradas (screenshots etc.)
+artifacts/
