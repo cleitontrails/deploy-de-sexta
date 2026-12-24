@@ -10,7 +10,9 @@ const EARLY: float = 11.0 ## Coming closer than this, it is time to hide.
 
 var order: Array[Roster.Who] = []
 var use_helps: bool = true
-var helps_used: int = 0
+## Opens the exit with only the first one saved, and only then goes for the others.
+var opens_early: bool = false
+var last_saved_at: float = 0.0
 
 
 ## One of the six orders, chosen by the seed.
@@ -42,11 +44,16 @@ func _waste_help(who: Roster.Who) -> void:
 
 func _pursue(step: Mission.Step) -> void:
 	if step == Mission.Step.EXIT:
+		if opens_early and colleagues().roster.count() == 1 \
+				and game.level.exit_door.state != ExitDoor.State.OPEN:
+			await super(step)
+			return
 		for who: Roster.Who in order:
 			if not colleagues().roster.is_saved(who):
 				await _rescue_colleague(who)
 				if colleagues().roster.is_saved(who):
 					_log("saved %s" % Roster.Who.keys()[who])
+					last_saved_at = game.level.elapsed
 					_visited.clear()
 					if newcomer:
 						await _wait(READ_SECONDS)
@@ -56,6 +63,22 @@ func _pursue(step: Mission.Step) -> void:
 			await _call_for_distraction()
 			return
 	await super(step)
+
+
+## Which helps did something: "light", "call", "door".
+func helps_used() -> PackedStringArray:
+	var used: PackedStringArray = PackedStringArray()
+	if use_helps:
+		var names: PackedStringArray = ["light", "call", "door"]
+		for who: Roster.Who in Roster.OTHERS:
+			if colleagues().roster.help(who) in [Roster.Help.ACTIVE, Roster.Help.USED]:
+				used.append(names[who])
+	return used
+
+
+## The strong light is worth being seen from afar only while nobody is heard.
+func _wants_light() -> bool:
+	return use_helps and player.spare_light > 0.0
 
 
 func _next_colleague() -> int:
@@ -141,7 +164,6 @@ func _call_for_distraction() -> void:
 			best = phone
 	if await travel(best.to_global(Vector3(0, 0, 0.9)), 0.35):
 		await use(best.to_global(Vector3(0, 1.4, 0.1)))
-		helps_used += 1
 		_log("called for a distraction: %s" % Roster.Help.keys()[
 				colleagues().roster.help(Roster.Who.MEETING)])
 
@@ -194,7 +216,7 @@ func _in_danger() -> bool:
 ## To the hiding place that can be reached well before him; without one, behind the furniture.
 func _avoid() -> void:
 	release()
-	_light(false)
+	await _light(false)
 	var spot: HidingSpot = _reachable_spot()
 	var goal: Vector3 = spot.entrance_position() if spot != null else _point_away(7.0)
 	path = _route(player.global_position, goal)

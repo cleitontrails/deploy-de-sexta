@@ -1,8 +1,8 @@
 extends Node
 ## Measures the rescue with the robots of tests/support, over many seeds.
-## User args: <cautious|careless|newcomer> <first_seed> <count> [verbose] [all|alone|once]
+## User args: <cautious|careless|newcomer> <first_seed> <count> [verbose] [all|alone] [early] [once]
 ## "all" saves everybody, in an order that changes with the seed; "alone" does it wasting the helps.
-## "once" stops at the first capture.
+## "early" opens the exit before saving the others. "once" stops at the first capture.
 
 const GAME: PackedScene = preload("res://scenes/game/game.tscn")
 const MAX_CAPTURES: int = 12
@@ -16,6 +16,11 @@ var _was_hunting: bool = false
 var _everybody: bool = false
 var _alone: bool = false
 var _once: bool = false
+var _early: bool = false
+var _clean: int = 0 ## Escapes without a single capture.
+var _escapes: int = 0
+var _last_legs: Array[float] = [] ## From the last rescue until the escape.
+var _helps: Dictionary[String, int] = {}
 
 
 func _ready() -> void:
@@ -25,6 +30,7 @@ func _ready() -> void:
 	_alone = args.has("alone")
 	_everybody = _alone or args.has("all")
 	_once = args.has("once")
+	_early = args.has("early")
 	for i: int in args[2].to_int():
 		await _measure(StringName(args[0]), args[1].to_int() + i, verbose)
 	_quiet.sort()
@@ -33,6 +39,10 @@ func _ready() -> void:
 			% [_quiet.size(), _at(_quiet, 0.5), _at(_quiet, 0.9), _at(_quiet, 1.0),
 			_quiet.filter(func(value: float) -> bool: return value > 40.0).size(), _rests.size(),
 			_at(_rests, 0.0), _at(_rests, 0.5)])
+	_last_legs.sort()
+	print("escaped: %d of %d, without captures: %d | helps used: %s | last rescue to escape: min %.0f s, median %.0f s, max %.0f s"
+			% [_escapes, args[2].to_int(), _clean, _helps, _at(_last_legs, 0.0), _at(_last_legs, 0.5),
+			_at(_last_legs, 1.0)])
 	get_tree().quit(0)
 
 
@@ -81,6 +91,7 @@ func _measure(kind: StringName, seed_value: int, verbose: bool) -> void:
 		if _everybody:
 			(bot as RescueBot).order = RescueBot.order_for(seed_value)
 			(bot as RescueBot).use_helps = not _alone
+			(bot as RescueBot).opens_early = _early
 		add_child(bot)
 		bot.start(game, kind)
 		await bot.play_mission(1500.0)
@@ -89,7 +100,15 @@ func _measure(kind: StringName, seed_value: int, verbose: bool) -> void:
 		played += game.level.elapsed - from
 		if verbose:
 			print("\n".join(bot.log_lines))
+		if _everybody:
+			for help: String in (bot as RescueBot).helps_used():
+				_helps[help] = _helps.get(help, 0) + 1
 		if game.state != Game.State.CAUGHT:
+			if game.state == Game.State.ESCAPED:
+				_escapes += 1
+				_clean += 1 if captures.is_empty() else 0
+				if _everybody:
+					_last_legs.append(game.level.elapsed - (bot as RescueBot).last_saved_at)
 			bot.queue_free()
 			break
 		captures.append("%s@%s" % [ManagerBrain.Reason.keys()[game.level.manager.brain.reason],

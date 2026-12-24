@@ -178,7 +178,7 @@ func travel(target: Vector3, tolerance: float, arrived: Callable = Callable()) -
 			release()
 			return true
 		if careless:
-			_light(true)
+			await _light(true)
 			Input.action_press(&"run")
 		elif _is_chased():
 			await _escape_chase()
@@ -187,10 +187,12 @@ func travel(target: Vector3, tolerance: float, arrived: Callable = Callable()) -
 			await _avoid()
 			return false
 		elif _should_crouch():
-			_light(false)
+			await _light(false)
 			Input.action_press(&"crouch")
 		else:
 			Input.action_release(&"crouch")
+			if _wants_light():
+				await _light(true)
 		_steer(target)
 		await _step()
 		stalled = stalled + 1 if _flat(last, player.global_position) < 0.005 else 0
@@ -254,7 +256,7 @@ func _is_chased() -> bool:
 ## Gets into the nearest hiding place that is not on his side; without one, backs off crouching.
 func _avoid() -> void:
 	release()
-	_light(false)
+	await _light(false)
 	var spot: HidingSpot = _best_spot(_hiding_reach())
 	if spot != null and not _manager()._senses.can_see_player:
 		Input.action_press(&"crouch")
@@ -278,7 +280,7 @@ func _avoid() -> void:
 
 func _escape_chase() -> void:
 	release()
-	_light(false)
+	await _light(false)
 	_unseen = 0.0
 	while playing() and _is_chased():
 		var spot: HidingSpot = _best_spot(60.0)
@@ -397,9 +399,21 @@ func _step() -> void:
 	await get_tree().physics_frame
 
 
+## With the key, like a player: that is also what lights the stronger one.
 func _light(on: bool) -> void:
-	if player.battery.is_on != on and player.battery.ratio > 0.0:
-		player.battery.toggle()
+	for i: int in 2: # From his own to the stronger one, and only then off.
+		if not playing() or player.is_hidden() or player.battery.is_on == on \
+				or (on and player.battery.ratio <= 0.0 and player.spare_light <= 0.0):
+			return
+		Input.action_press(&"flashlight")
+		await _step()
+		await _step()
+		Input.action_release(&"flashlight")
+		await _step()
+
+
+func _wants_light() -> bool:
+	return false
 
 
 func _log(text: String) -> void:

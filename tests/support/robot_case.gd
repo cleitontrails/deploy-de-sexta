@@ -32,8 +32,9 @@ func play_seeds(label: String, kind: StringName, seeds: Array[int], use_helps: b
 		elif kind != &"careless":
 			print("\n".join(bot.log_lines.slice(-12)))
 		caught += 1 if game.state == Game.State.CAUGHT else 0
-		print("  %s, seed %d: %s with %d saved in %.0f s" % [label, value,
-				Game.State.keys()[game.state], saved, game.level.elapsed])
+		print("  %s, seed %d: %s with %d saved in %.0f s, helps %s" % [label, value,
+				Game.State.keys()[game.state], saved, game.level.elapsed,
+				bot.helps_used()])
 		bot.queue_free()
 		game.queue_free()
 		await frames(3)

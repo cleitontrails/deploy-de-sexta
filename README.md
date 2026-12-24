@@ -71,7 +71,7 @@ Para medir o equilíbrio com robôs em várias sementes (tipo, primeira semente,
 godot --headless --path . --fixed-fps 60 res://tools/mission_stats.tscn -- cautious 1 10
 ```
 
-Os tipos são `cautious` (cuidadoso), `careless` (corre com a lanterna ligada) e `newcomer` (não conhece o andar). Depois da quantidade cabem `all` (salva os quatro, em ordem que muda com a semente), `alone` (idem, sem usar as ajudas), `once` (para na primeira captura) e `verbose`.
+Os tipos são `cautious` (cuidadoso), `careless` (corre com a lanterna ligada) e `newcomer` (não conhece o andar). Depois da quantidade cabem `all` (salva os quatro, em ordem que muda com a semente), `alone` (idem, sem usar as ajudas), `early` (com um dos dois: abre a saída logo após o Brian), `once` (para na primeira captura) e `verbose`.
 
 ## Contorno de um defeito do Godot
 
@@ -98,7 +98,7 @@ Gera `build/linux/deploy-de-sexta.x86_64` e `build/windows/deploy-de-sexta.exe`,
 ```sh
 tools/capture_slice.sh artifacts/fase4            # todas as cenas
 tools/capture_slice.sh artifacts/fase4 captura    # só uma
-tools/capture_slice.sh --bench 15                 # FPS com o Gerente e o companheiro ativos, em seis vistas
+tools/capture_slice.sh --bench 15                 # FPS com o Gerente e o companheiro ativos, em sete vistas
 ```
 
 ## Screenshot de uma cena qualquer
