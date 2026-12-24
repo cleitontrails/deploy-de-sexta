@@ -4,7 +4,7 @@ config_version=5
 
 config/name="Deploy de Sexta"
 config/description="Terror em primeira pessoa: sexta à noite, um deploy deu errado e o chefe quer um minutinho."
-config/version="0.2.1"
+config/version="0.3.0"
 run/main_scene="res://scenes/game/game.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
