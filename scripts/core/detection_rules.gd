@@ -23,12 +23,14 @@ static func in_cone(eye: Vector3, forward: Vector3, target: Vector3, angle_degre
 	return absf(flat_forward.angle_to(flat_target)) <= deg_to_rad(angle_degrees * 0.5)
 
 
+## [param reachable] is false with glass in between: then being near does not count, only the cone.
 static func can_see(tuning: ManagerTuning, eye: Vector3, forward: Vector3, target: Vector3,
-		line_clear: bool, chasing: bool, flashlight_on: bool, crouching: bool) -> bool:
+		line_clear: bool, chasing: bool, flashlight_on: bool, crouching: bool,
+		reachable: bool = true) -> bool:
 	if not line_clear:
 		return false
 	var distance: float = eye.distance_to(target)
-	if is_too_close(tuning, eye, target):
+	if reachable and is_too_close(tuning, eye, target):
 		return true
 	if distance > sight_range(tuning, chasing, flashlight_on, crouching):
 		return false

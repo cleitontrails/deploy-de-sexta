@@ -126,14 +126,17 @@ func _update_senses() -> void:
 	_senses.player_distance = eye.distance_to(_player.eye_position())
 	_senses.sight_range = DetectionRules.sight_range(tuning, chasing, _player.battery.is_on,
 			_player.is_crouching)
-	_senses.too_close = DetectionRules.is_too_close(tuning, eye, _player.global_position)
+	# Noticing somebody by proximity is a matter of touch and breath: glass stops it.
+	var reachable: bool = _line_clear(eye, _player.eye_position(), BLOCKS_BODY)
+	_senses.too_close = reachable \
+			and DetectionRules.is_too_close(tuning, eye, _player.global_position)
 	_senses.can_see_player = false
 	_senses.flashlight_gave_away = false
 	if not _player.is_hidden():
 		for point: Vector3 in _player.sight_points():
 			if DetectionRules.can_see(tuning, eye, -global_basis.z, point,
 					_line_clear(eye, point, BLOCKS_SIGHT),
-					chasing, _player.battery.is_on, _player.is_crouching):
+					chasing, _player.battery.is_on, _player.is_crouching, reachable):
 				_senses.can_see_player = true
 				_senses.flashlight_gave_away = _senses.player_distance > DetectionRules.sight_range(
 						tuning, chasing, false, _player.is_crouching)

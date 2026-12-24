@@ -86,6 +86,11 @@ func _test_detection() -> void:
 	check(_sees(_tuning.proximity_range * 0.9, true, false, false, true, Vector3.BACK),
 			"vision: notices someone right behind him")
 	check(not _sees(_tuning.proximity_range * 0.9, false), "vision: proximity respects walls")
+	var near: Vector3 = Vector3.FORWARD * _tuning.proximity_range * 0.9
+	check(not DetectionRules.can_see(_tuning, Vector3.ZERO, Vector3.BACK, near, true, false, false,
+			false, false), "vision: proximity does not go through glass")
+	check(DetectionRules.can_see(_tuning, Vector3.ZERO, Vector3.FORWARD, near, true, false, false,
+			false, false), "vision: through glass he still sees what is in front of him")
 	check(DetectionRules.notice_time(_tuning, 0.0, 10.0) < DetectionRules.notice_time(
 			_tuning, 10.0, 10.0), "vision: takes longer to notice at a distance")
 	var ear: Vector3 = Vector3.ZERO

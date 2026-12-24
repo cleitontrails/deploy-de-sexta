@@ -14,6 +14,7 @@ func _run() -> void:
 	await _test_sees_and_chases()
 	await _test_walls_block_sight()
 	await _test_glass()
+	await _test_glass_from_behind()
 	await _test_desks_are_cover()
 	await _test_hears_running()
 	await _test_hidden_unseen()
@@ -150,6 +151,23 @@ func _test_glass() -> void:
 	var got: bool = await wait_until(func() -> bool: return not caught.is_empty(), 12.0)
 	check(got and _level.manager.global_position.x > 9.2, "glass: he walks around through the door")
 	await _close_level()
+
+
+## Back turned to the glass, he does not notice who is right behind it. Without the glass he does.
+func _test_glass_from_behind() -> void:
+	for behind_glass: bool in [true, false]:
+		await _open_level()
+		_place_player(Vector3(9.6 if behind_glass else 7.65, 0, -21.4))
+		_level.summon_manager(Vector3(8.6, 0.02, -21.4), PI * 0.5 if behind_glass else -PI * 0.5)
+		_level.manager.set_physics_process(false)
+		_level.manager.rotation.y = PI * 0.5 if behind_glass else -PI * 0.5
+		await frames(2)
+		_level.manager._update_senses()
+		check(_level.manager._senses.can_see_player != behind_glass
+				and _level.manager._senses.too_close != behind_glass,
+				"glass: with his back turned, %s" % ["the glass protects" if behind_glass
+				else "without glass he notices"])
+		await _close_level()
 
 
 ## Same place and time: only crouching changes.
