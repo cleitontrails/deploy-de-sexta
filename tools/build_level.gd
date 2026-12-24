@@ -989,12 +989,12 @@ func _place_texts(p: Node3D) -> void:
 	var green: Color = Color(0.55, 1.0, 0.65)
 	var red: Color = Color(1.0, 0.42, 0.36)
 	var pale: Color = Color(0.75, 0.92, 1.0)
-	# The big screen: a red title and the log rolling below it.
-	_text(p, "BigScreenTitle", "{deploy_system}: DEPLOY FALHOU", Vector3(3.25, 2.4, -0.09), 180, 0.038,
+	# The big screen: a red title that reads from across the room and the log rolling below it.
+	_text(p, "BigScreenTitle", "{deploy_system} CAIU", Vector3(3.25, 2.5, -0.09), 180, 0.085,
 			red).visibility_range_end = 20.0
 	_log(_text(p, "BigScreenLog", "> build ok\n> tabela travada\n> rollback: segunda\n"
 			+ "> tentando de novo\n> avisando {manager}",
-			Vector3(3.25, 1.9, -0.09), 180, 0.038, green), 3, 1.7)
+			Vector3(3.25, 1.5, -0.09), 180, 0.042, green), 2, 1.7)
 	_text(p, "MeetingTvTitle", "{deploy_system} 500", Vector3(16.09, 2.24, -30.25), -90, 0.024, red)
 	_log(_text(p, "MeetingTvLog", "{access}\n  sem rede\n{expenses}\n  212 na fila\n{projects}\n  0%\n"
 			+ "{meetings}\n  47 novas", Vector3(16.09, 1.93, -30.25), -90, 0.024, pale), 4, 1.4)
