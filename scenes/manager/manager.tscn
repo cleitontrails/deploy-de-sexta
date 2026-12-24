@@ -69,6 +69,7 @@ height = 2.0
 [node name="Manager" type="CharacterBody3D"]
 collision_layer = 4
 collision_mask = 33
+floor_block_on_wall = false
 script = ExtResource("1_manager")
 tuning = ExtResource("2_tuning")
 footsteps = Array[AudioStream]([ExtResource("step_1"), ExtResource("step_2"), ExtResource("step_3")])
