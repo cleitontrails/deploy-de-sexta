@@ -16,7 +16,8 @@ opt-level = 1
 opt-level = 2
 
 [profile.release]
-opt-level = 3
+# Measured: 3 is no faster, and "s" makes the simulation 15% slower to save 2% of the size.
+opt-level = 2
 lto = "fat"
 codegen-units = 1
 panic = "abort"

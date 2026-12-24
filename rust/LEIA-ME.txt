@@ -1,0 +1,21 @@
+DEPLOY DE SEXTA (versão em Rust, Linux x86_64)
+
+Para jogar: extraia o arquivo e abra "deploy-de-sexta". Ele não depende de mais nada da pasta.
+
+Precisa de:
+- um processador x86_64, qualquer um;
+- glibc 2.34 ou mais nova: Ubuntu 22.04, Debian 12, Fedora 35 ou posteriores;
+- X11 (ou XWayland) com libX11, libxcb, libXau e libXdmcp;
+- libXrandr, libXinerama, libXcursor, libXi e libGL com OpenGL 3.3, carregadas ao abrir;
+- som por PulseAudio, PipeWire ou ALSA. Sem som o jogo também abre.
+
+No Ubuntu 24.04:
+  sudo apt install libx11-6 libxrandr2 libxinerama1 libxcursor1 libxi6 libgl1 libasound2t64
+
+Controles: WASD e mouse, Shift corre, Ctrl ou C agacha, E usa, F lanterna, Esc pausa.
+
+O jogo mostra 30 quadros por segundo; nas opções dá para escolher 60. As opções ficam em
+~/.config/deploy-de-sexta-rust/settings.cfg.
+
+Para trocar os nomes da empresa, dos sistemas e das pessoas, copie nomes-exemplo.cfg como
+nomes.cfg, na mesma pasta do programa, e edite. As falas gravadas não mudam.
