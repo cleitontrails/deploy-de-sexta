@@ -8,6 +8,8 @@ signal completed
 @export var label: String = "Usar"
 
 var seconds: float = 1.0
+## Holding the key does nothing while locked; the press still emits "interacted".
+var locked: bool = false
 var progress: float = 0.0
 
 var _label_text: String = ""
@@ -19,7 +21,7 @@ func _ready() -> void:
 
 
 func hold(delta: float) -> void:
-	if not enabled:
+	if not enabled or locked:
 		return
 	progress = minf(1.0, progress + delta / seconds)
 	_update_prompt()

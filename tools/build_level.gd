@@ -236,6 +236,7 @@ func _build_terminal() -> Node3D:
 	_omni(root, "Light", Vector3(0, 1.4, 0.5), Color(0.5, 1.0, 0.7), 1.1, 3.2, 1 | L_SERVERS)
 	_sound(root, "Typing", "typing", -6.0, 3.0, 9.0, Vector3(0, 1, 0))
 	_sound(root, "Done", "rollback_done", 6.0, 12.0, 50.0, Vector3(0, 1, 0))
+	_sound(root, "Denied", "reader_denied", -4.0, 4.0, 14.0, Vector3(0, 1, 0))
 	return root
 
 

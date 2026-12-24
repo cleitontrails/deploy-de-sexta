@@ -31,6 +31,7 @@ func _ready() -> void:
 	companion.joined.connect(_on_companion_joined)
 	coworker.examined.connect(_on_coworker_examined)
 	terminal.completed.connect(_on_rollback_completed)
+	terminal.message_requested.connect(notice_requested.emit)
 
 
 func setup(player: Player, random_seed: int) -> void:
@@ -39,6 +40,7 @@ func setup(player: Player, random_seed: int) -> void:
 
 
 func take_badge() -> void:
+	terminal.unlock()
 	if mission.take_badge():
 		notice_requested.emit("Crachá recuperado. Ele abre a sala de servidores e a saída.")
 

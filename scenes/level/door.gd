@@ -10,7 +10,7 @@ signal message_requested(text: String)
 @export var starts_open: bool = false
 @export var open_degrees: float = 96.0 ## The sign chooses the side it opens to.
 @export var swing_seconds: float = 0.45
-@export var needs_badge: bool = false
+@export var needs_badge: bool = false ## Only from outside (local -Z): nobody gets locked in.
 @export var manager_close_delay: float = 3.0
 @export var noise_radius: float = 4.5
 
@@ -69,7 +69,7 @@ func is_blocking() -> bool:
 
 
 func _on_handle_interacted(player: Player) -> void:
-	if needs_badge and not is_open and not player.has_badge:
+	if needs_badge and not is_open and not player.has_badge and _is_outside(player):
 		_locked_sound.play()
 		message_requested.emit(GameNames.current().fill("{access}: só com crachá."))
 		return
@@ -80,6 +80,10 @@ func _on_handle_interacted(player: Player) -> void:
 	else:
 		_swing(true)
 	noise_made.emit(global_position, noise_radius)
+
+
+func _is_outside(player: Player) -> bool:
+	return to_local(player.global_position).z < 0.0
 
 
 func _is_clear() -> bool:
