@@ -119,6 +119,8 @@ func _test_switches() -> void:
 ## With any of the eight combinations saved, and even with a mission halfway, the exit works.
 func _test_leaving_at_any_time() -> void:
 	var left: int = 0
+	var combinations: Dictionary[int, bool] = {}
+	var locked: int = 0
 	for mask: int in 8:
 		await _open()
 		await _attempt(Try.ROLLBACK)
@@ -132,9 +134,17 @@ func _test_leaving_at_any_time() -> void:
 		if mask & 4:
 			await _attempt(Try.RENEW)
 		else:
-			_crew.totem.use_point.hold(99.0)
+			_crew.totem.use_point.hold(2.0) # A third of the first step: a single long hold signs it.
+		var saved: int = 0
+		for i: int in Roster.OTHERS.size():
+			saved |= int(_crew.roster.is_saved(Roster.OTHERS[i])) << i
+		combinations[saved] = true
+		check(saved == mask, "orders: saved exactly the combination %d (%d)" % [mask, saved])
+		locked += 1 if (_level.get_node("Doors/Meeting") as Door).is_locked else 0
 		await _leave()
 		left += 1 if _escaped else 0
 		_level.queue_free()
 		await frames(2)
+	check(combinations.size() == 8 and locked == 4,
+			"orders: %d different combinations, %d with the glass room locked" % [combinations.size(), locked])
 	check(left == 8, "orders: the player may leave with any of them saved (%d of 8)" % left)
