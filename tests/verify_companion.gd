@@ -110,11 +110,14 @@ func _test_paces() -> void:
 
 func _test_left_behind() -> void:
 	await _open(OPEN_FLOOR)
+	var said: Array[String] = []
+	_companion().spoke.connect(func(text: String) -> void: said.append(text))
 	_level.player.global_position = Vector3(7.4, 0.02, -6)
 	await frames(60)
 	var stopped: Vector3 = _companion().global_position
 	check(_brain().state == CompanionBrain.State.WAIT and _companion().is_low(),
 			"left behind: stops and waits bent over")
+	check(said.size() == 1, "left behind: the player reads that he stopped, however far %s" % [said])
 	await frames(120)
 	check(_companion().global_position.distance_to(stopped) < 0.3, "left behind: stays there")
 	_level.player.global_position = stopped + Vector3(5, 0, 0)

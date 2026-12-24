@@ -99,14 +99,15 @@ func manager_stepped(at: Vector3) -> void:
 		say(warn_lines)
 
 
-func say(lines: Array[VoiceLine]) -> void:
+## The subtitle normally needs the player nearby; [param from_afar] shows it anyway.
+func say(lines: Array[VoiceLine], from_afar: bool = false) -> void:
 	if lines.is_empty():
 		return
 	var line: VoiceLine = lines[_rng.randi_range(0, lines.size() - 1)]
 	_voice.stream = line.stream
 	_voice.play()
 	_chat_left = maxf(_chat_left, tuning.chat_interval * 0.5)
-	if _flat_distance(_player.global_position) <= tuning.subtitle_distance:
+	if from_afar or _flat_distance(_player.global_position) <= tuning.subtitle_distance:
 		spoke.emit(GameNames.current().fill("{coworker_4}: " + line.text))
 
 
@@ -261,6 +262,7 @@ func _on_brain_state_changed(previous: CompanionBrain.State, current: CompanionB
 				joined.emit()
 				say(join_lines)
 		CompanionBrain.State.WAIT:
-			say(wait_lines)
+			# He only stops when farther than the subtitles reach.
+			say(wait_lines, true)
 		CompanionBrain.State.HIDE:
 			say(hide_lines)
