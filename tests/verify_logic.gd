@@ -4,7 +4,9 @@ extends TestCase
 const STEP: float = 1.0 / 60.0
 const FAR: Vector3 = Vector3(50.0, 0.0, 50.0)
 
-var _tuning: ManagerTuning = ManagerTuning.new()
+# The values the game uses, not the defaults of the scripts.
+var _tuning: ManagerTuning = preload("res://resources/tuning/manager.tres")
+var _player_tuning: PlayerTuning = preload("res://resources/tuning/player.tres")
 
 
 func _run() -> void:
@@ -20,7 +22,7 @@ func _run() -> void:
 
 
 func _test_stamina() -> void:
-	var tuning: PlayerTuning = PlayerTuning.new()
+	var tuning: PlayerTuning = _player_tuning
 	var stamina: Stamina = Stamina.new(tuning)
 	check(stamina.ratio == 1.0 and stamina.can_run(), "stamina: starts full")
 	check(not stamina.tick(1.0, false) and stamina.ratio == 1.0, "stamina: does not drain at rest")
@@ -42,7 +44,7 @@ func _test_stamina() -> void:
 
 
 func _test_battery() -> void:
-	var tuning: PlayerTuning = PlayerTuning.new()
+	var tuning: PlayerTuning = _player_tuning
 	var battery: Battery = Battery.new(tuning)
 	battery.tick(10.0)
 	check(battery.ratio == 1.0 and battery.brightness() == 0.0, "battery: off does not drain")
@@ -93,7 +95,7 @@ func _test_detection() -> void:
 	check(not DetectionRules.can_hear(_tuning, ear, Vector3(5, 0, 0), 6.0, true),
 			"hearing: a wall muffles")
 	check(not DetectionRules.can_hear(_tuning, ear, ear, 0.0, false), "hearing: silence is silence")
-	var player: PlayerTuning = PlayerTuning.new()
+	var player: PlayerTuning = _player_tuning
 	check(player.run_noise > player.walk_noise and player.walk_noise > player.crouch_noise,
 			"hearing: running > walking > crouching")
 	check(player.run_speed > _tuning.chase_speed and _tuning.chase_speed > player.walk_speed,
