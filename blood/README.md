@@ -48,13 +48,13 @@ Dentro de `blood/`:
 
 O programa procura a pasta `assets` ao lado dele e, se não achar, duas pastas acima (é o caso de `blood/build/`).
 
-As opções ficam em `~/.config/deploy-de-sexta-blood/settings.cfg` (ou em `$XDG_CONFIG_HOME`).
+As opções ficam em `~/.config/deploy-de-sexta-blood/settings.cfg` (ou em `$XDG_CONFIG_HOME`, se for um caminho completo).
 
 ## Pacote para Linux
 
 ```sh
 ./package.sh        # gera build/deploy-de-sexta-blood-linux.tar.gz
-./test_package.sh   # extrai em outra pasta e abre no xvfb
+./test_package.sh   # extrai em outra pasta e joga no xvfb, com teclas e som falsos
 ```
 
 O pacote leva o programa e os assets, e abre de qualquer pasta. O sistema precisa ter:
@@ -102,7 +102,8 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x1024x24" ./build/deploy b
 
 ## Diferenças em relação ao Godot
 
-- **Som:** o eco, os agudos perdidos com a distância e o abafamento das paredes são calculados ao abrir o jogo, não ao vivo. O eco é mono, e só zumbem as três lâmpadas mais próximas.
+- **Som:** o eco, os agudos perdidos com a distância e o abafamento das paredes são calculados ao abrir o jogo, não ao vivo. O eco é mono, e só zumbem as três lâmpadas mais próximas. No máximo três estalam ao mesmo tempo.
+- **Perseguição:** o Daniel passa um pouco mais perto dos móveis e alcança todo lugar onde o jogador cabe. No Godot, o fundo do nicho entre os racks dos servidores às vezes escapa.
 - **Luz:** as contas são as do shader deste port, não as do Godot. Só a lanterna faz sombra.
 - **Menus:** desenhados à mão, sem os controles do Godot.
 - **Nomes:** são constantes em `core/names.blood`. Trocar um nome pede recompilar.
