@@ -189,6 +189,9 @@ func _on_manager_caught_player() -> void:
 
 
 func _on_player_escaped() -> void:
+	# The body of a caught player may still slide into the escape zone.
+	if not _running:
+		return
 	stop()
 	_chase_loop.stop()
 	player_escaped.emit()
