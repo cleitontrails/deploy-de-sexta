@@ -32,6 +32,7 @@ func _init(tuning: ManagerTuning, planner: PatrolPlanner, start: Vector3) -> voi
 	_tuning = tuning
 	_planner = planner
 	target = start
+	_wait = tuning.arrival_wait
 
 
 func tick(delta: float, senses: ManagerSenses) -> void:
@@ -49,6 +50,11 @@ func tick(delta: float, senses: ManagerSenses) -> void:
 			_tick_chase(delta, senses)
 		State.SEARCH:
 			_tick_search(delta, senses)
+
+
+## He glimpsed something: stands still and stares until he is sure or lets it go.
+func is_suspicious() -> bool:
+	return state != State.CHASE and awareness >= _tuning.suspicion_level
 
 
 ## The player got into a hiding place whose entrance is at [param entrance].

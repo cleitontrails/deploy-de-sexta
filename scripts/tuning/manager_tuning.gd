@@ -21,11 +21,14 @@ extends Resource
 @export var notice_time_near: float = 0.25
 @export var notice_time_far: float = 1.3
 @export var awareness_decay: float = 0.4
+## From this doubt on he stops and stares, a warning before the chase.
+@export_range(0.0, 1.0) var suspicion_level: float = 0.3
 
 @export_group("Hearing")
 @export_range(0.0, 1.0) var wall_noise_factor: float = 0.75
 
 @export_group("Timing")
+@export var arrival_wait: float = 1.6 ## Stands in the lit elevator before the first patrol.
 @export var patrol_wait_min: float = 0.6
 @export var patrol_wait_max: float = 2.6
 @export var investigate_wait: float = 2.2

@@ -11,7 +11,7 @@ extends Resource
 @export var message_seconds: float = 7.0
 
 @export_group("Exit")
-@export var exit_unlock_seconds: float = 7.0
+@export var exit_unlock_seconds: float = 10.0
 @export var exit_noise_radius: float = 40.0
 @export var exit_noise_interval: float = 2.0
 
