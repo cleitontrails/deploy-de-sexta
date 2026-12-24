@@ -132,8 +132,14 @@ pub fn Mesh.christmas_tree(mut m: Mesh, at: math.Transform) {
     for tilt in [0.0f32, 45.0] {
         m.block(at, v3(0.17, 0.17, 0.05), v3(0.0, 2.06, 0.0), v3(1.0, 0.85, 0.3), WARM_BULB, v3(0.0, 0.0, tilt))
     }
+}
+
+/// One of the two strings of bulbs that take turns.
+pub fn Mesh.tree_string(mut m: Mesh, which: u64) {
+    let tiers: [(f32, f32, f32); 3] = [(0.85, 0.3, 0.9), (0.66, 0.85, 0.75), (0.44, 1.35, 0.65)]
     let colors: [math.Vec3; 4] = [v3(1.0, 0.75, 0.3), v3(1.0, 0.25, 0.15), v3(1.0, 0.8, 0.4), v3(0.35, 0.9, 0.4)]
     for i in 0..54 {
+        if i % 2 != which { continue }
         let t = i.to_f32() / 54.0
         let y = 0.42 + 1.5 * t
         let radius: f32 = 0.0
@@ -141,20 +147,24 @@ pub fn Mesh.christmas_tree(mut m: Mesh, at: math.Transform) {
             if y >= tier.1 && y <= tier.1 + tier.2 { radius = radius.max(tier.0 * (1.0 - 0.88 * (y - tier.1) / tier.2)) }
         }
         let turn = t * TAU * 6.5
-        m.block(at, v3(0.075, 0.075, 0.075), v3(turn.cos() * radius, y, turn.sin() * radius), colors[i / 2 % 4], BULB, math.Vec3.ZERO)
+        m.block(math.Transform.IDENTITY, v3(0.075, 0.075, 0.075), v3(turn.cos() * radius, y, turn.sin() * radius), colors[i / 2 % 4], BULB, math.Vec3.ZERO)
     }
 }
 
-/// Cabinet full of small lights.
-pub fn Mesh.rack(mut m: Mesh, at: math.Transform, seed: u64) {
+pub fn Mesh.wreath(mut m: Mesh, at: math.Transform) {
+    for i in 0..14 {
+        let turn = TAU * i.to_f32() / 14.0
+        let shade: f32 = if i % 2 == 0 { 0.85 } else { 1.15 }
+        m.block(at, v3(0.17, 0.13, 0.1), v3(turn.cos() * 0.32, turn.sin() * 0.32, 0.0), v3(0.3, 0.7, 0.36).scale(shade), PAINT, v3(0.0, 0.0, turn * 180.0 / PI + 90.0))
+        if i % 3 == 0 { m.block(at, v3(0.05, 0.05, 0.05), v3(turn.cos() * 0.3, turn.sin() * 0.3, 0.07), v3(1.0, 0.7, 0.3), WARM_BULB, math.Vec3.ZERO) }
+    }
+    for side in [-1.0f32, 1.0] { m.block(at, v3(0.16, 0.1, 0.05), v3(0.09 * side, -0.32, 0.08), RED_LEAF, PAINT, v3(0.0, 0.0, 25.0 * side)) }
+}
+
+/// Cabinet of a server, without its lights.
+pub fn Mesh.rack(mut m: Mesh, at: math.Transform) {
     m.paint(at, v3(0.7, 2.0, 0.7), v3(0.0, 1.0, 0.0), v3(0.1, 0.1, 0.12))
     for i in 0..11 { m.paint(at, v3(0.6, 0.12, 0.02), v3(0.0, 0.22 + 0.16 * i.to_f32(), 0.355), v3(0.24, 0.25, 0.28)) }
-    let rng = std.rand.seeded(seed)
-    let colors: [math.Vec3; 4] = [v3(0.3, 1.0, 0.4), v3(0.3, 1.0, 0.4), v3(0.3, 0.6, 1.0), v3(1.0, 0.5, 0.1)]
-    for _ in 0..40 {
-        let p = v3(-0.26 + 0.06 * rng.below(10).to_f32(), 0.22 + 0.16 * rng.below(11).to_f32(), 0.37)
-        m.block(at, v3(0.03, 0.03, 0.02), p, colors[rng.below(4)], BULB, math.Vec3.ZERO)
-    }
 }
 
 /// Where the rollback is done; used from the +Z side.

@@ -7,10 +7,10 @@ pub const VIEW_HEIGHT: i32 = 240
 const ATLAS: i32 = 512
 const TILE: i32 = 64
 /// The atlas in the order of the `T_` constants.
-const TILE_FILES: [str; 26] = [
+const TILE_FILES: [str; 32] = [
     "plain", "carpet", "planks", "ceiling", "wall", "panelling", "tile", "wood", "metal", "fabric", "suit", "skin"
     "night_window", "door", "vending", "glass", "face", "shirt", "leaf", "balloon", "monitor", "poster", "whiteboard"
-    "badge", "exit_sign", "badge"
+    "badge", "exit_sign", "badge", "plaid", "vest", "face_hooded", "face_stubble", "face_longbeard", "face_young"
 ]
 
 @derive(Copy)
@@ -63,6 +63,12 @@ pub struct Renderer {
     chunks: Vec<GpuChunk>
     fixed_lights: Vec<Light>
     movers: Movers
+    /// The meshes of the clusters.
+    catalogue: Vec<GpuMesh>
+    /// The letters of the boards.
+    font: Font
+    /// What each board has shown so far: the texts repeat, so none is built twice.
+    written: Vec<Vec<(str, GpuMesh)>> = []
     /// How many meshes the last picture took.
     pub drawn: u64 = 0
 }
@@ -108,7 +114,7 @@ pub fn Renderer.new(plan: Plan) -> Renderer needs { deploy.rl.Rl } fails { std.M
         glow: deploy.rl.Rl.uniform_location(surface.id, c"u_glow")
     }
     deploy.rl.Rl.enable_shader(surface.id)
-    deploy.rl.Rl.set_uniform(deploy.rl.Rl.uniform_location(surface.id, c"u_tiles"), tiles, deploy.rl.UNIFORM_VEC4, 27)
+    deploy.rl.Rl.set_uniform(deploy.rl.Rl.uniform_location(surface.id, c"u_tiles"), tiles, deploy.rl.UNIFORM_VEC4, 33)
     deploy.rl.Rl.disable_shader()
     let chunks: Vec<GpuChunk> = []
     for c in plan.chunks {
@@ -125,6 +131,8 @@ pub fn Renderer.new(plan: Plan) -> Renderer needs { deploy.rl.Rl } fails { std.M
         chunks
         fixed_lights: plan.lights.clone()
         movers: build_movers()
+        catalogue: [upload(m) for m in build_catalogue(plan)]
+        font: plan.font.clone()
     }
 }
 
@@ -217,6 +225,8 @@ pub fn Renderer.draw(mut r: Renderer, o: Office, camera: Camera, danger: f32) ne
     r.place(math.Transform.IDENTITY, 1.0)
     r.draw_chunks(camera.eye, ahead, lights, false)
     r.draw_movers(o, camera.eye, ahead, lights)
+    r.draw_clusters(o.clusters(), camera.eye, ahead, lights)
+    r.draw_boards(o.boards(), camera.eye, ahead)
     r.place(math.Transform.IDENTITY, 1.0)
     deploy.rl.Rl.disable_depth_mask()
     r.draw_chunks(camera.eye, ahead, lights, true)
@@ -249,6 +259,7 @@ pub fn draw_picture(texture: deploy.rl.Texture, x: f32, y: f32, width: f32, heig
 /// The lights that are on at this moment.
 fn Renderer.lights_now(r: Renderer, o: Office) -> Vec<Light> {
     let lights = r.fixed_lights.clone()
+    for l in o.scenery_lights() { lights.push(l) }
     for lamp in o.lamps {
         if lamp.level < 0.01 { continue }
         let color = to_linear(v3(0.78, 0.92, 0.9)).scale(lamp.spot.energy * lamp.level)
@@ -377,7 +388,12 @@ fn Renderer.draw_movers(mut r: Renderer, o: Office, eye: math.Vec3, ahead: math.
     }
     for p in o.pickups {
         if p.taken || !r.reaches(eye, ahead, lights, p.spot.at, 0.5, 15.0) { continue }
-        r.mover(if p.spot.item == .Badge { m.badge } else { m.batteries }, placed_yaw(p.spot.at, p.spot.yaw), 1.0)
+        let mesh = match p.spot.item {
+            .Badge => m.badge
+            .Receipt => r.catalogue[P_RECEIPT]
+            .Batteries => m.batteries
+        }
+        r.mover(mesh, placed_yaw(p.spot.at, p.spot.yaw), 1.0)
     }
     if o.arrived && r.reaches(eye, ahead, lights, o.daniel.pose.at.add(v3(0.0, 1.1, 0.0)), 1.5, 30.0) { r.draw_daniel(o.daniel.pose) }
 }
@@ -390,9 +406,31 @@ fn Renderer.reaches(r: Renderer, eye: math.Vec3, ahead: math.Vec3, lights: Vec<L
     true
 }
 
-/// A leaf that turns around a hinge at (x, z) of its frame.
-fn hinged(at: math.Vec3, yaw: f32, x: f32, z: f32, angle: f32) -> math.Transform {
-    placed_yaw(at, yaw).mul(placed_yaw(v3(x, 0.0, z), angle))
+fn Renderer.draw_clusters(mut r: Renderer, clusters: Vec<Cluster>, eye: math.Vec3, ahead: math.Vec3, lights: Vec<Light>) needs { deploy.rl.Rl } {
+    for c in clusters {
+        if !r.reaches(eye, ahead, lights, c.center, c.radius, c.reach) { continue }
+        for p in c.props { r.mover(r.catalogue[p.mesh], p.at, p.glow) }
+    }
+}
+
+fn Renderer.draw_boards(mut r: Renderer, boards: Vec<Board>, eye: math.Vec3, ahead: math.Vec3) needs { deploy.rl.Rl } {
+    r.place(math.Transform.IDENTITY, 1.0)
+    for i in 0..boards.len() {
+        if r.written.len() <= i { r.written.push([]) }
+        let text = boards[i].text
+        if text == "" || eye.distance(boards[i].how.at) > 21.0 || !is_in_view(eye, ahead, boards[i].how.at, 6.0) { continue }
+        let known: Option<GpuMesh> = .None
+        for w in r.written[i] { if w.0 == text { known = .Some(w.1) } }
+        if known is .Some(mesh) {
+            r.submit(mesh)
+            continue
+        }
+        let letters = Mesh {}
+        letters.write(r.font, text, boards[i].how)
+        let mesh = upload(letters)
+        r.written[i].push((text.clone(), mesh))
+        r.submit(mesh)
+    }
 }
 
 /// Few poses per second: a stiff walk, arms forward in a chase, one hand on a locker, or bent down

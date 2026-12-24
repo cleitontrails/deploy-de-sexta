@@ -56,7 +56,7 @@ in vec3 v_glow;
 flat in int v_kind;
 out vec4 o_color;
 uniform sampler2D u_atlas;
-uniform vec4 u_tiles[27];
+uniform vec4 u_tiles[33];
 uniform vec4 u_light_at[8];
 uniform vec4 u_light_color[8];
 uniform float u_light_count;

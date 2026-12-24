@@ -57,9 +57,47 @@ pub fn Game.shots(mut g: Game, folder: str) -> u8 needs { deploy.rl.Rl, std.sys.
     // The sign from the side, where the letters used to sink into the wall.
     g.pose_at(v3(-9.0, 0.0, -41.0), v3(-3.6, 1.6, -47.9), false)
     ok = g.save(folder, "13-letreiro")? && ok
+    ok = g.colleague_shots(folder)? && ok
     g.screen = .Escaped
     ok = g.save(folder, "12-fim")? && ok
     if ok { 0 } else { 1 }
+}
+
+/// The four of them stuck, then free, and what the rescue changes on the floor.
+fn Game.colleague_shots(mut g: Game, folder: str) -> bool needs { deploy.rl.Rl, std.sys.Stdio } fails { std.Malformed } {
+    let ok = true
+    for who in [Who.Expenses, .Meeting, .Contract, .Deploy] {
+        let stand = coworker_stand(who)
+        let from = g.office.grid.nearest_point(stand.point(v3(if who == .Deploy { -1.0 } else { 0.9 }, 0.0, if who.is_seated() { 1.2 } else { -1.7 })))
+        g.pose_at(from, stand.at.add(v3(0.0, if who.is_seated() { 1.0 } else { 1.3 }, 0.0)), true)
+        ok = g.save(folder, "20-${who.name()}")? && ok
+    }
+    g.pose_at(Errand.Rollback.stand(g.office), TERMINAL.point(v3(0.0, 1.3, 0.0)), false)
+    g.office.colleagues.rollback = 0.43
+    ok = g.save(folder, "21-rollback")? && ok
+    g.pose_at(Errand.Renew.stand(g.office), TOTEM.point(v3(0.0, 1.2, 0.0)), true)
+    ok = g.save(folder, "22-totem")? && ok
+    g.pose_at(PANEL.point(v3(0.1, 0.0, 1.5)), PANEL.point(v3(0.0, 1.4, 0.0)), true)
+    ok = g.save(folder, "23-painel")? && ok
+    // Everybody free, waiting beside the exit, with the first one following.
+    g.pose_at(v3(7.4, 0.0, -41.0), v3(7.4, 1.2, -47.5), true)
+    g.office.without_daniel()
+    g.office.examine(.Deploy)
+    g.office.take(2)
+    g.office.hold_terminal(999.0)
+    g.office.tick(TICK, Controls {})
+    for who in OTHERS {
+        g.office.save_colleague(who, "", "")
+        g.office.put_evacuee(who)
+    }
+    g.office.companion.body.at = v3(6.7, 0.0, -43.2)
+    for _ in 0..60 { g.office.tick(TICK, Controls {}) }
+    g.office.tick(TICK, Bot.look_at(g.office, v3(7.4, 1.0, -47.5)))
+    ok = g.save(folder, "24-saida-com-todos")? && ok
+    g.office.player.at = v3(6.4, 0.0, -40.0)
+    g.office.tick(TICK, Bot.look_at(g.office, g.office.companion.body.at.add(v3(0.0, 1.1, 0.0))))
+    ok = g.save(folder, "25-ao-lado")? && ok
+    ok
 }
 
 /// Walks through the floor with the simulation running, as fast as the machine can.

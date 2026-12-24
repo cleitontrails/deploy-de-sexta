@@ -29,8 +29,14 @@ pub const T_WHITEBOARD: u32 = 22
 pub const T_BADGE: u32 = 23
 pub const T_EXIT_SIGN: u32 = 24
 pub const T_ICON_BADGE: u32 = 25
+pub const T_PLAID: u32 = 26
+pub const T_VEST: u32 = 27
+pub const T_FACE_HOODED: u32 = 28
+pub const T_FACE_STUBBLE: u32 = 29
+pub const T_FACE_LONGBEARD: u32 = 30
+pub const T_FACE_YOUNG: u32 = 31
 /// Not in `TILE_FILES`: the font has a region of its own.
-pub const T_FONT: u32 = 26
+pub const T_FONT: u32 = 32
 
 /// How the fragment shader treats the surface.
 @derive(Copy, Eq)
@@ -83,6 +89,8 @@ pub const PAPER: Look = Look { tint: math.Vec3 { x: 1.0, y: 1.0, z: 0.94 } }
 pub const WATER: Look = Look { tint: math.Vec3 { x: 0.35, y: 0.55, z: 0.75 } }
 pub const READER: Look = Look { tint: math.Vec3 { x: 0.2, y: 0.2, z: 0.22 } }
 pub const SUIT: Look = Look { tile: T_SUIT, scale: TWICE }
+pub const PLAID: Look = Look { tile: T_PLAID, scale: math.Vec2 { x: 3.0, y: 3.0 } }
+pub const RECEIPT_PAPER: Look = Look { tint: math.Vec3 { x: 1.0, y: 1.0, z: 0.94 }, glow: math.Vec3 { x: 1.0, y: 0.98, z: 0.88 }, energy: 0.5 }
 pub const SKIN: Look = Look { tile: T_SKIN, scale: TWICE, glow: math.Vec3 { x: 1.0, y: 0.9, z: 0.8 }, energy: 0.05 }
 pub const TUBE: Look = Look { tint: math.Vec3 { x: 0.9, y: 0.95, z: 0.9 }, glow: math.Vec3 { x: 0.85, y: 1.0, z: 0.92 }, energy: 2.2 }
 pub const BATTERY: Look = Look { tint: math.Vec3 { x: 0.9, y: 0.6, z: 0.12 }, glow: math.Vec3 { x: 1.0, y: 0.6, z: 0.1 }, energy: 0.35 }
@@ -96,6 +104,8 @@ pub const GLASS: Look = Look { tile: T_GLASS, tint: math.Vec3 { x: 0.62, y: 0.74
 
 // These use the coordinates of the panel.
 pub const FACE: Look = Look { tile: T_FACE, tint: math.Vec3 { x: 0.78, y: 0.76, z: 0.74 }, glow: WHITE, energy: 0.12 }
+pub const COLLEAGUE_FACE: Look = Look { tint: math.Vec3 { x: 0.82, y: 0.8, z: 0.78 }, glow: WHITE, energy: 0.03 }
+pub const VEST: Look = Look { tile: T_VEST }
 pub const SHIRT: Look = Look { tile: T_SHIRT, glow: WHITE, energy: 0.05 }
 pub const LEAF: Look = Look { tile: T_LEAF, glow: WHITE, energy: 0.02 }
 pub const BALLOON: Look = Look { tile: T_BALLOON }
