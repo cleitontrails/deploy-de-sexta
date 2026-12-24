@@ -10,6 +10,8 @@ var _notices: Array[String] = []
 
 func _run() -> void:
 	await _test_light()
+	await _test_light_already_on()
+	await _test_light_without_battery()
 	await _test_phone()
 	await _test_phone_last_stretch()
 	await _test_phone_in_a_chase()
@@ -30,7 +32,7 @@ func _open(saved: Array[Roster.Who]) -> void:
 	checkpoint.last_saved = checkpoint.roster.order[-1]
 	checkpoint.spare_light = _crew.tuning.spare_light_seconds if saved.has(Roster.Who.EXPENSES) else 0.0
 	checkpoint.renewal = 1.0 if saved.has(Roster.Who.CONTRACT) else 0.0
-	_level.begin_at_checkpoint(checkpoint, true, 3)
+	_level.begin_at_checkpoint(checkpoint, 3)
 	await frames(5)
 
 
@@ -77,6 +79,38 @@ func _test_light() -> void:
 	await _press_light()
 	await _press_light()
 	check(not player.is_spare_light_on(), "light: only once")
+	await _close()
+
+
+## With his own flashlight on at the rescue, F changes to the strong one instead of turning it off.
+func _test_light_already_on() -> void:
+	await _open([])
+	_level.manager.freeze()
+	var player: Player = _level.player
+	await _press_light()
+	check(player.battery.is_on, "light on: the player's own is on")
+	player.give_spare_light(60.0, _crew.tuning)
+	await frames(30)
+	check(not player.is_spare_light_on() and player.spare_light == 60.0, "light on: nothing is spent before F")
+	await _press_light()
+	check(player.is_spare_light_on(), "light on: the next F changes to the strong one")
+	await _press_light()
+	check(not player.battery.is_on, "light on: and the one after turns it off")
+	await _close()
+
+
+func _test_light_without_battery() -> void:
+	await _open([Roster.Who.EXPENSES])
+	_level.manager.freeze()
+	var player: Player = _level.player
+	player.battery.restore(0.0)
+	await _press_light()
+	check(player.is_spare_light_on(), "no battery: the strong one still turns on")
+	player.spare_light = 0.05
+	await frames(10)
+	check(not player.battery.is_on, "no battery: when it ends, there is nothing left")
+	await _press_light()
+	check(not player.battery.is_on, "no battery: nor with F")
 	await _close()
 
 

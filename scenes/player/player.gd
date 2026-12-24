@@ -89,9 +89,7 @@ func _physics_process(delta: float) -> void:
 		_update_breath()
 		return
 	if controls_enabled and Input.is_action_just_pressed(&"flashlight"):
-		battery.toggle()
-		_choose_light()
-		_click.play()
+		_press_flashlight()
 	_move(delta)
 	_update_breath()
 
@@ -170,7 +168,7 @@ func collect(kind: Pickup.Kind) -> void:
 			battery.recharge(tuning.battery_pickup_ratio)
 
 
-## The next time the flashlight is turned on, it is this one, until the time runs out.
+## The next F turns this one on, even with his own already lit or out of battery.
 func give_spare_light(seconds: float, colleague_tuning: ColleagueTuning,
 		already_announced: bool = false) -> void:
 	spare_light = seconds
@@ -284,6 +282,14 @@ func _update_breath() -> void:
 	var tired: bool = stamina.exhausted or stamina.ratio < 0.3
 	if tired and not _breath.playing:
 		_breath.play()
+
+
+## With the stronger one in hand and his own turned on, F changes from one to the other.
+func _press_flashlight() -> void:
+	if not battery.is_on or _spare_on or spare_light <= 0.0:
+		battery.toggle(spare_light > 0.0)
+	_choose_light()
+	_click.play()
 
 
 func _choose_light() -> void:
