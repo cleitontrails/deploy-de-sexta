@@ -12,6 +12,10 @@ config/features=PackedStringArray("4.8", "GL Compatibility")
 
 buses/default_bus_layout="res://assets/default_bus_layout.tres"
 
+[autoload]
+
+AudioGuard="*res://scripts/audio_guard.gd"
+
 [debug]
 
 gdscript/warnings/untyped_declaration=2
