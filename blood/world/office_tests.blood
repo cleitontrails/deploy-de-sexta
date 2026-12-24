@@ -56,42 +56,7 @@ test "slice: before he arrives the reader is down, and without a badge it refuse
     o.player.has_badge = true
     use_at(mut o, v3(8.0, 1.2, -48.0))
     assert o.exit.lock == .Locked
-    o.exit.reader_online = true
-    use_at(mut o, v3(8.0, 1.2, -48.0))
-    assert o.exit.lock == .Unlocking
-}
-
-test "slice: badge, reader, locker while Daniel approves, and out" {
-    let won: u64 = 0
-    for seed in [1u64, 2, 3] {
-        let o = new_office(seed)
-        assert walk(mut o, BADGE_FROM, false)
-        use_at(mut o, v3(-9.35, 0.85, -4.3))
-        assert walk(mut o, v3(7.6, 0.0, -47.2), true)
-        // Waits for him to leave the elevator.
-        while !o.arrived { o.tick(STEP, Controls {}) }
-        stay(mut o, 1.0)
-        use_at(mut o, v3(8.0, 1.2, -48.0))
-        assert o.exit.lock == .Unlocking
-        if !walk(mut o, v3(7.7, 0.0, -43.6), false) { continue }
-        use_at(mut o, v3(8.6, 1.4, -43.6))
-        assert o.player.spot.is_some()
-        // Out when the door is open and he has gone away.
-        for _ in 0..7200 {
-            if !o.running || (o.exit.lock == .Open && !o.daniel.brain.is_hunting() && o.daniel.at.distance(o.player.at) > 9.0) { break }
-            o.tick(STEP, Controls {})
-        }
-        if !o.running { continue }
-        assert o.exit.approved
-        o.tick(STEP, Controls { use_pressed: true, crouch: true })
-        let _ = walk(mut o, v3(7.4, 0.0, -47.3), true)
-        for _ in 0..240 {
-            let look = Bot.look_at(o, v3(7.4, 1.5, -52.0))
-            o.tick(STEP, Controls { ahead: 1.0, run: true, ..look })
-        }
-        if has_escaped(o) { won += 1 }
-    }
-    assert won >= 2
+    assert notices(o).contains("Reiniciando após o deploy")
 }
 
 test "slice: standing in front of him, he sees, chases and catches" {

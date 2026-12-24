@@ -157,6 +157,43 @@ pub fn Mesh.rack(mut m: Mesh, at: math.Transform, seed: u64) {
     }
 }
 
+/// Where the rollback is done; used from the +Z side.
+pub fn Mesh.terminal(mut m: Mesh, at: math.Transform) {
+    m.paint(at, v3(1.0, 0.05, 0.5), v3(0.0, 0.92, 0.0), DARK_METAL)
+    for side in [-0.45f32, 0.45] { m.paint(at, v3(0.06, 0.9, 0.4), v3(side, 0.45, 0.0), DARK_METAL) }
+    m.paint(at, v3(0.94, 0.62, 0.06), v3(0.0, 1.32, -0.18), CHAIR_BLACK)
+    m.paint(at, v3(0.46, 0.025, 0.16), v3(0.0, 0.957, 0.12), v3(0.5, 0.5, 0.48))
+    m.panel(at.mul(placed_yaw(v3(0.0, 1.32, -0.146), 0.0)), 0.86, 0.54, SCREEN_BLANK)
+}
+
+/// The kiosk of the access system: a post with a screen.
+pub fn Mesh.totem(mut m: Mesh, at: math.Transform) {
+    m.paint(at, v3(0.5, 0.05, 0.36), v3(0.0, 0.025, 0.0), DARK_METAL)
+    m.paint(at, v3(0.2, 0.95, 0.12), v3(0.0, 0.5, -0.04), v3(0.72, 0.72, 0.7))
+    m.paint(at, v3(0.66, 0.6, 0.08), v3(0.0, 1.26, -0.04), CHAIR_BLACK)
+    m.paint(at, v3(0.14, 0.03, 0.12), v3(0.16, 0.93, 0.05), v3(0.2, 0.45, 0.95))
+    m.panel(at.mul(placed_yaw(v3(0.0, 1.26, 0.004), 0.0)), 0.58, 0.52, SCREEN_BLANK)
+}
+
+/// Three switches in a row on a wall box; their lamps are drawn apart, because they go off.
+pub fn Mesh.switch_box(mut m: Mesh, at: math.Transform) {
+    m.paint(at, v3(0.86, 0.5, 0.07), v3(0.0, 1.45, 0.035), v3(0.62, 0.62, 0.6))
+    for x in [-0.27f32, 0.0, 0.27] {
+        m.paint(at, v3(0.2, 0.3, 0.02), v3(x, 1.4, 0.08), DARK_METAL)
+        m.paint(at, v3(0.09, 0.14, 0.04), v3(x, 1.42, 0.1), v3(0.85, 0.85, 0.8))
+    }
+}
+
+/// Red wall phone, without its lamp.
+pub fn Mesh.phone(mut m: Mesh, at: math.Transform) {
+    let red = v3(0.75, 0.13, 0.1)
+    let dark = red.scale(0.65)
+    m.paint(at, v3(0.24, 0.34, 0.07), v3(0.0, 1.4, 0.035), red)
+    m.paint(at, v3(0.07, 0.3, 0.06), v3(-0.07, 1.4, 0.1), dark)
+    for y in [1.52f32, 1.28] { m.paint(at, v3(0.09, 0.07, 0.08), v3(-0.07, y, 0.1), dark) }
+    m.paint(at, v3(0.09, 0.14, 0.02), v3(0.06, 1.35, 0.075), v3(0.88, 0.86, 0.8))
+}
+
 /// The body of the locker, without the leaf in front.
 pub fn Mesh.locker(mut m: Mesh, at: math.Transform) {
     let w = LOCKER_WIDTH

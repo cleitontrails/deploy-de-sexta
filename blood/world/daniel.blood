@@ -28,6 +28,12 @@ pub struct Daniel {
     /// Heard since the last step.
     noise: Option<math.Vec3> = .None
     sees_player: bool = false
+    /// How many colleagues he has already lost after the first one.
+    anger: u64 = 0
+    /// While the complaint about a rescue is still being heard.
+    venting_left: f32 = 0.0
+    companion_seen: f32 = 0.0
+    companion_rest: f32 = 0.0
     arrived: bool = false
 
     /// The next corner is the last one.
@@ -74,6 +80,7 @@ fn Daniel.replan(mut d: Daniel) {
 fn Office.tick_daniel(mut o: Office, delta: f32) {
     if !o.daniel.active { return }
     let senses = o.sense()
+    o.sense_companion(delta, mut senses)
     o.daniel.brain.tick(delta, senses)
     o.follow_brain()
     o.walk_daniel(delta)
@@ -83,6 +90,7 @@ fn Office.tick_daniel(mut o: Office, delta: f32) {
         o.daniel.is_occluded = !line_clear(o.solids, o.daniel.eye(), o.eye(), BLOCKS_BODY)
     }
     o.daniel.voice_left -= delta
+    o.daniel.venting_left -= delta
     // While inspecting he spoke when he stopped; now he listens.
     if o.daniel.voice_left <= 0.0 && o.daniel.brain.mood != .Inspect { o.say(o.daniel.brain.mood) }
     o.daniel.animate(delta, o.stance())
@@ -103,6 +111,7 @@ fn Office.sense(mut o: Office) -> Senses {
         chasing: o.daniel.brain.mood == .Chase
         flashlight_on: o.player.battery.is_on
         crouching: o.player.crouching
+        lit: o.player.lit
     }
     // Noticing somebody by proximity is a matter of touch and breath: glass stops it.
     let reachable = line_clear(o.solids, eye, player_eye, BLOCKS_BODY)
@@ -144,13 +153,39 @@ fn Office.sense(mut o: Office) -> Senses {
     }
 }
 
+/// The rescued coworker in plain sight for long enough makes him go and look.
+fn Office.sense_companion(mut o: Office, delta: f32, mut senses: Senses) {
+    o.daniel.companion_rest -= delta
+    if !o.companion.active || o.is_companion_low() {
+        o.daniel.companion_seen = 0.0
+        return
+    }
+    if o.daniel.companion_rest > 0.0 { return }
+    let tuning = o.daniel.tuning
+    let eye = o.daniel.eye()
+    let point = o.companion_eye()
+    let how = Exposure { chasing: o.daniel.brain.mood == .Chase }
+    let clear = line_clear(o.solids, eye, point, BLOCKS_SIGHT)
+    if !can_see(tuning, eye, forward_of(o.daniel.yaw), point, clear, clear, how) {
+        o.daniel.companion_seen = 0.0
+        return
+    }
+    o.daniel.companion_seen += delta
+    if o.daniel.companion_seen < tuning.companion_notice_time { return }
+    o.daniel.companion_seen = 0.0
+    o.daniel.companion_rest = tuning.companion_interval
+    senses.saw_companion = true
+    senses.companion_position = o.companion.body.at
+}
+
 /// Turns what changed in the brain into voice, sounds and doors of lockers.
 fn Office.follow_brain(mut o: Office) {
     let events = std.mem.replace(mut o.daniel.brain.events, [])
     for e in events {
         match e {
             .Mood { from, to } => {
-                if to != .Patrol { o.say(to) }
+                // The chase and the warnings do cut his complaint: they matter more.
+                if to != .Patrol && !(to == .Investigate && o.daniel.venting_left > 0.0) { o.say(to) }
                 if to == .Chase { o.sting(S_SPOTTED, -5.0) }
                 if to == .Search && from == .Chase {
                     o.sting(S_VIBRATE, -4.0)
@@ -171,8 +206,19 @@ fn Office.follow_brain(mut o: Office) {
 fn Office.say(mut o: Office, mood: Mood) {
     o.daniel.voice_left = o.rng.range_f32(o.daniel.tuning.voice_interval_min, o.daniel.tuning.voice_interval_max)
     let lines = voice_lines(mood)
+    if mood == .Patrol { for i in 0..o.daniel.anger { lines.push(V_ANGRY + i) } }
     let subtitle = o.daniel.at.distance(o.player.at) <= o.daniel.tuning.subtitle_distance
     o.cues.push(.Voice { line: lines[o.rng.below(lines.len())], subtitle })
+    o.give_sign(o.director.tuning.voice_sign_distance)
+}
+
+/// Complains about the last rescue, for the whole floor to hear.
+fn Office.vent(mut o: Office) {
+    if !o.daniel.active || o.daniel.anger == 0 || o.daniel.brain.mood == .Chase { return }
+    o.daniel.voice_left = o.rng.range_f32(o.daniel.tuning.voice_interval_min, o.daniel.tuning.voice_interval_max)
+    // As long as the longest of the three recordings.
+    o.daniel.venting_left = 3.0
+    o.cues.push(.Voice { line: V_ANGRY + o.daniel.anger - 1, subtitle: true })
     o.give_sign(o.director.tuning.voice_sign_distance)
 }
 
@@ -269,7 +315,7 @@ fn Office.is_door_in_the_way(mut o: Office, direction: math.Vec3) -> bool {
         let clear = o.doors[i].is_open && o.doors[i].angle == o.doors[i].spot.open_degrees
         if !clear {
             // Somebody may have closed it meanwhile.
-            if !o.doors[i].is_open { o.open_for_daniel(i) }
+            if !o.doors[i].is_open { o.open_by_itself(i) }
             return true
         }
         o.daniel.door = .None
@@ -279,7 +325,7 @@ fn Office.is_door_in_the_way(mut o: Office, direction: math.Vec3) -> bool {
     for i in 0..o.doors.len() {
         let leaf = o.solids[o.doors[i].solid]
         if leaf.layer != 0 && leaf.hit(from, to).is_some() {
-            o.open_for_daniel(i)
+            o.open_by_itself(i)
             o.daniel.door = .Some(i)
             return true
         }

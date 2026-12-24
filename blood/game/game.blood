@@ -131,6 +131,7 @@ fn read_controls() -> Controls needs { deploy.rl.Rl } {
         run: deploy.rl.Rl.is_key_down(KEY_LEFT_SHIFT)
         crouch: deploy.rl.Rl.is_key_down(KEY_LEFT_CONTROL) || deploy.rl.Rl.is_key_down(KEY_C)
         use_pressed: deploy.rl.Rl.is_key_pressed(KEY_E)
+        use_held: deploy.rl.Rl.is_key_down(KEY_E)
         light_pressed: deploy.rl.Rl.is_key_pressed(KEY_F)
         turn: -mouse.x * slope
         tilt: -mouse.y * slope
@@ -168,7 +169,7 @@ fn Game.pass_cues(mut g: Game) needs { deploy.rl.Rl } {
     let cues = std.mem.replace(mut g.office.cues, [])
     let ear = Ear { at: g.office.eye(), yaw: g.office.player.yaw }
     for cue in cues {
-        g.audio.play(cue, ear, g.office.daniel.at)
+        g.audio.play(cue, g.office, ear)
         g.hud.take(cue, g.office.tuning.message_seconds)
         match cue {
             .Caught(reason) => {

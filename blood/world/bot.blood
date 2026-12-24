@@ -1,7 +1,14 @@
 /// A player that walks by itself: used by the tests, the screenshots and the benchmark.
 namespace deploy
 
-pub struct Bot { path: Vec<math.Vec3> = [], goal: Option<math.Vec3> = .None, door_rest: f32 = 0.0 }
+pub struct Bot {
+    path: Vec<math.Vec3> = []
+    goal: Option<math.Vec3> = .None
+    door_rest: f32 = 0.0
+    /// Standing where the errand is done, and until the key is pressed again.
+    working: bool = false
+    press_left: f32 = 0.0
+}
 
 /// The controls that take the player towards the point, opening the doors on the way.
 pub fn Bot.walk_to(mut b: Bot, o: Office, goal: math.Vec3, run: bool, delta: f32) -> Controls {

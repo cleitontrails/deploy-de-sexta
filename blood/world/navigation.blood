@@ -75,6 +75,13 @@ fn NavGrid.nearest_open(g: NavGrid, p: math.Vec3) -> Option<u64> {
     best
 }
 
+/// Where a body can stand, nearest to the point; the point itself when nothing is open around it.
+pub fn NavGrid.nearest_point(g: NavGrid, p: math.Vec3) -> math.Vec3 {
+    if g.open[g.cell_of(p)] { return v3(p.x, 0.0, p.z) }
+    let .Some(cell) = g.nearest_open(p) else { return p }
+    g.center(cell)
+}
+
 /// Corners to walk through, the last one first (pop them from the end). Empty when there is no way.
 pub fn NavGrid.path(g: NavGrid, from: math.Vec3, to: math.Vec3) -> Vec<math.Vec3> {
     let .Some(start) = g.nearest_open(from) else { return [] }
