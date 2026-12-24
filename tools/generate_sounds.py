@@ -282,6 +282,10 @@ def main():
         "voice_achei": ("X i _ a S E i", 118, 88, 1.0),
         "voice_rapidinho": ("E _ R a p i d i N U", 122, 94, 1.15),
         "voice_cade": ("k a d e _ v o s e", 78, 108, 0.85),
+        # Falam de um sistema sem dizer o nome: os nomes ficam só em resources/names.tres.
+        "voice_sistema": ("E _ s o p R i _ U _ s i s t e m a", 98, 76, 1.05),
+        "voice_despesas": ("v i _ k i _ v o s e _ n a U _ l a n s o", 82, 104, 1.05),
+        "voice_convocacao": ("X i _ m a n d e i _ u m a _ k o n v o k a s a U", 90, 72, 1.1),
     }
     for name, (phonemes, f0, f1, speed) in lines.items():
         save(name, voice(phonemes, f0, f1, rng, speed), 0.9)

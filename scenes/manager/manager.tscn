@@ -13,6 +13,9 @@
 [ext_resource type="AudioStream" path="res://assets/sounds/voice_achei.wav" id="v_achei"]
 [ext_resource type="AudioStream" path="res://assets/sounds/voice_rapidinho.wav" id="v_rapidinho"]
 [ext_resource type="AudioStream" path="res://assets/sounds/voice_cade.wav" id="v_cade"]
+[ext_resource type="AudioStream" path="res://assets/sounds/voice_sistema.wav" id="v_sistema"]
+[ext_resource type="AudioStream" path="res://assets/sounds/voice_despesas.wav" id="v_despesas"]
+[ext_resource type="AudioStream" path="res://assets/sounds/voice_convocacao.wav" id="v_convocacao"]
 
 [sub_resource type="Resource" id="line_minutinho"]
 script = ExtResource("4_line")
@@ -44,19 +47,35 @@ script = ExtResource("4_line")
 text = "Cadê você?"
 stream = ExtResource("v_cade")
 
+[sub_resource type="Resource" id="line_sistema"]
+script = ExtResource("4_line")
+text = "É sobre o {deploy_system}."
+stream = ExtResource("v_sistema")
+
+[sub_resource type="Resource" id="line_despesas"]
+script = ExtResource("4_line")
+text = "Vi que você não lançou no {expenses}."
+stream = ExtResource("v_despesas")
+
+[sub_resource type="Resource" id="line_convocacao"]
+script = ExtResource("4_line")
+text = "Te mandei uma convocação."
+stream = ExtResource("v_convocacao")
+
 [sub_resource type="CapsuleShape3D" id="capsule"]
 radius = 0.28
 height = 2.0
 
 [node name="Manager" type="CharacterBody3D"]
 collision_layer = 4
+collision_mask = 33
 script = ExtResource("1_manager")
 tuning = ExtResource("2_tuning")
 footsteps = Array[AudioStream]([ExtResource("step_1"), ExtResource("step_2"), ExtResource("step_3")])
-patrol_lines = Array[ExtResource("4_line")]([SubResource("line_minutinho"), SubResource("line_alinhamento"), SubResource("line_online")])
+patrol_lines = Array[ExtResource("4_line")]([SubResource("line_minutinho"), SubResource("line_alinhamento"), SubResource("line_online"), SubResource("line_sistema"), SubResource("line_despesas")])
 noise_lines = Array[ExtResource("4_line")]([SubResource("line_online"), SubResource("line_minutinho"), SubResource("line_cade")])
-search_lines = Array[ExtResource("4_line")]([SubResource("line_cade"), SubResource("line_online")])
-chase_lines = Array[ExtResource("4_line")]([SubResource("line_achei"), SubResource("line_rapidinho")])
+search_lines = Array[ExtResource("4_line")]([SubResource("line_cade"), SubResource("line_convocacao"), SubResource("line_online")])
+chase_lines = Array[ExtResource("4_line")]([SubResource("line_achei"), SubResource("line_rapidinho"), SubResource("line_sistema")])
 
 [node name="Collision" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
