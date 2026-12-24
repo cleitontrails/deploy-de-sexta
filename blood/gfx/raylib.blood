@@ -41,6 +41,9 @@ pub const UNIFORM_FLOAT: i32 = 0
 pub const UNIFORM_VEC2: i32 = 1
 pub const UNIFORM_VEC3: i32 = 2
 pub const UNIFORM_VEC4: i32 = 3
+pub const UNIFORM_INT: i32 = 4
+pub const ATTACHMENT_DEPTH: i32 = 100
+pub const ATTACHMENT_TEXTURE: i32 = 100
 pub const TYPE_FLOAT: i32 = 0x1406
 
 pub extern service Rl {
@@ -118,6 +121,16 @@ pub extern service Rl {
     fn disable_shader() = "rlDisableShader";
     fn uniform_location(id: u32, name: std.ffi.CStr) -> i32 = "rlGetLocationUniform";
     fn set_uniform(location: i32, @ptr value: [f32], kind: i32, count: i32) = "rlSetUniform";
+    /// The same, for whole numbers.
+    fn set_uniform_int(location: i32, @ptr value: [i32], kind: i32, count: i32) = "rlSetUniform";
+    fn load_framebuffer() -> u32 = "rlLoadFramebuffer";
+    fn load_texture_depth(width: i32, height: i32, render_buffer: bool) -> u32 = "rlLoadTextureDepth";
+    fn framebuffer_attach(id: u32, texture: u32, kind: i32, texture_kind: i32, level: i32) = "rlFramebufferAttach";
+    fn is_framebuffer_complete(id: u32) -> bool = "rlFramebufferComplete";
+    fn enable_framebuffer(id: u32) = "rlEnableFramebuffer";
+    fn disable_framebuffer() = "rlDisableFramebuffer";
+    fn viewport(x: i32, y: i32, width: i32, height: i32) = "rlViewport";
+    fn clear_screen_buffers() = "rlClearScreenBuffers";
     fn active_texture_slot(slot: i32) = "rlActiveTextureSlot";
     fn enable_texture(id: u32) = "rlEnableTexture";
     fn disable_texture() = "rlDisableTexture";

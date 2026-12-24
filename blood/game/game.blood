@@ -197,6 +197,8 @@ fn Game.camera(g: Game) -> Camera {
         yaw: g.office.player.yaw
         pitch: g.office.player.pitch
         torch: g.office.player.light_level() * g.office.player.tuning.flashlight_energy
+        torch_reach: if g.office.player.is_spare_light_on() { ColleagueTuning {}.spare_light_range } else { 13.0 }
+        torch_angle: if g.office.player.is_spare_light_on() { ColleagueTuning {}.spare_light_angle } else { 27.0 }
     }
 }
 

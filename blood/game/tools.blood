@@ -57,6 +57,11 @@ pub fn Game.shots(mut g: Game, folder: str) -> u8 needs { deploy.rl.Rl, std.sys.
     // The sign from the side, where the letters used to sink into the wall.
     g.pose_at(v3(-9.0, 0.0, -41.0), v3(-3.6, 1.6, -47.9), false)
     ok = g.save(folder, "13-letreiro")? && ok
+    g.pose_at(v3(-4.6, 0.0, -18.3), v3(2.0, 1.0, -22.0), true)
+    g.office.player.spare_light = 60.0
+    g.office.player.battery.toggle(false)
+    g.office.tick(TICK, Controls { light_pressed: true })
+    ok = g.save(folder, "14-luz-forte")? && ok
     ok = g.colleague_shots(folder)? && ok
     g.screen = .Escaped
     ok = g.save(folder, "12-fim")? && ok
