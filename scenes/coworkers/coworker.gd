@@ -1,7 +1,7 @@
 class_name Coworker
 extends Node3D
 ## A colleague as a hung process: frozen mid-gesture, barely trembling. Never moves or reacts.
-## The one who can be rescued is replaced by a Companion when the system comes back.
+## Once freed, a Companion or an Evacuee takes his place.
 
 signal examined
 
@@ -29,6 +29,16 @@ func _ready() -> void:
 
 func display_name() -> String:
 	return GameNames.current().coworkers[index]
+
+
+## What is read up close from now on. The template uses the placeholders of GameNames.
+func set_line(template: String) -> void:
+	_label.prompt = GameNames.current().fill(template)
+
+
+## Something else on his desk answers for him.
+func silence() -> void:
+	_label.enabled = false
 
 
 ## Leaves the chair empty.

@@ -9,6 +9,8 @@ const BLACK: Color = Color(0.09, 0.09, 0.1)
 const WHITE_CLOTH: Color = Color(0.9, 0.9, 0.88)
 const ROYAL: Color = Color(0.14, 0.3, 0.95)
 const CURLY_TROUSER: Color = Color(0.26, 0.26, 0.3)
+const VEST_TROUSER: Color = Color(0.17, 0.17, 0.2)
+const VEST_SHIRT: Color = Color(0.11, 0.11, 0.12)
 const LANYARD: Color = Color(0.1, 0.32, 0.85)
 const HIP: float = 0.88
 const SEAT: float = 0.54
@@ -101,7 +103,14 @@ func _save_coworkers() -> void:
 	_save(_build_raglan(), "res://scenes/coworkers/raglan.tscn")
 	_save(_build_vest(), "res://scenes/coworkers/vest.tscn")
 	_save(_build_curly(), "res://scenes/coworkers/curly.tscn")
-	_save(_build_companion_body(), "res://scenes/coworkers/companion_body.tscn")
+	_save(_build_standing_body(_curly_look, CURLY_TROUSER, WHITE_CLOTH, ROYAL, SKIN),
+			"res://scenes/coworkers/companion_body.tscn")
+	_save(_build_standing_body(_hooded_look, JEANS, BLACK, Color.WHITE, Color.WHITE, "plaid"),
+			"res://scenes/coworkers/hooded_body.tscn")
+	_save(_build_standing_body(_raglan_look, JEANS, BLACK, NAVY, NAVY),
+			"res://scenes/coworkers/raglan_body.tscn")
+	_save(_build_standing_body(_vest_look, VEST_TROUSER, BLACK, VEST_SHIRT, SKIN),
+			"res://scenes/coworkers/vest_body.tscn")
 
 
 ## Legs, torso and head pivots, collision and the prompt. Facing -Z, origin on the floor.
@@ -165,14 +174,22 @@ func _arm(torso: Node3D, side: int, shoulder: Vector3, elbow: Vector3, upper: Co
 func _build_hooded() -> Node3D:
 	var root: Node3D = _coworker(0, "{name} não responde.\nMas o cursor dele voltou a piscar.", true, JEANS)
 	var torso: Node3D = root.get_node("Torso") as Node3D
+	var head: Node3D = torso.get_node("Head") as Node3D
+	_hooded_look(torso, head)
+	head.rotation_degrees = Vector3(-4, -52, 4) # Over the shoulder, towards who arrives.
+	for side: int in [-1, 1]:
+		_arm(torso, side, Vector3(38, 0, -4 * side), Vector3(48 + 8 * side, 0, 0), Color.WHITE,
+				Color.WHITE, [], "plaid")
+	return root
+
+
+func _hooded_look(torso: Node3D, head: Node3D) -> void:
 	var grey: Color = Color(0.6, 0.6, 0.62)
 	var body: Array[Dictionary] = _torso_parts(Color.WHITE, "plaid")
 	body.append(_block(Vector3(0.3, 0.14, 0.03), Vector3(0, 0.12, -0.13), Color.WHITE, "plaid"))
 	body.append(_block(Vector3(0.36, 0.12, 0.32), Vector3(0, 0.6, 0.02), Color.WHITE, "plaid"))
 	_lanyard(body, 0.55, 0.3, -0.14, LANYARD, Color.WHITE)
 	_shape_mesh(torso, "Mesh", body)
-	var head: Node3D = torso.get_node("Head") as Node3D
-	head.rotation_degrees = Vector3(-4, -52, 4) # Over the shoulder, towards who arrives.
 	var parts: Array[Dictionary] = _head_parts("face_hooded")
 	var beard: Color = Color(0.24, 0.16, 0.12)
 	parts.append(_block(Vector3(0.22, 0.12, 0.05), Vector3(0, 0.02, -0.13), beard))
@@ -186,10 +203,6 @@ func _build_hooded() -> Node3D:
 				"plaid"))
 		parts.append(_block(Vector3(0.03, 0.34, 0.04), Vector3(0.137 * side, 0.13, -0.165), grey))
 	_shape_mesh(head, "Mesh", parts)
-	for side: int in [-1, 1]:
-		_arm(torso, side, Vector3(38, 0, -4 * side), Vector3(48 + 8 * side, 0, 0), Color.WHITE,
-				Color.WHITE, [], "plaid")
-	return root
 
 
 ## White T-shirt with navy raglan sleeves, sunglasses on the collar, hair combed up; a sip of
@@ -197,6 +210,17 @@ func _build_hooded() -> Node3D:
 func _build_raglan() -> Node3D:
 	var root: Node3D = _coworker(1, "{name} não responde. O café esfriou.\nOs olhos dele seguem você. Ele ouve.", false, JEANS)
 	var torso: Node3D = root.get_node("Torso") as Node3D
+	var head: Node3D = torso.get_node("Head") as Node3D
+	_raglan_look(torso, head)
+	head.rotation_degrees = Vector3(6, -8, 0)
+	var mug: Array[Dictionary] = [
+		_block(Vector3(0.09, 0.09, 0.1), Vector3(0, -0.35, -0.09), Color(0.85, 0.2, 0.16))]
+	_arm(torso, 1, Vector3(42, 0, -10), Vector3(82, 0, -14), NAVY, NAVY, mug)
+	_arm(torso, -1, Vector3(-4, 0, -5), Vector3(14, 0, 0), NAVY, NAVY)
+	return root
+
+
+func _raglan_look(torso: Node3D, head: Node3D) -> void:
 	var body: Array[Dictionary] = _torso_parts(WHITE_CLOTH)
 	for side: int in [-1, 1]:
 		# The raglan seam: the sleeve's colour climbs diagonally to the collar.
@@ -208,8 +232,6 @@ func _build_raglan() -> Node3D:
 	body.append(_block(Vector3(0.18, 0.014, 0.03), Vector3(0, 0.478, -0.15), BLACK))
 	_lanyard(body, 0.55, 0.26, -0.138, LANYARD, Color.WHITE)
 	_shape_mesh(torso, "Mesh", body)
-	var head: Node3D = torso.get_node("Head") as Node3D
-	head.rotation_degrees = Vector3(6, -8, 0)
 	var dark: Color = Color(0.15, 0.12, 0.11)
 	var parts: Array[Dictionary] = _head_parts("face_stubble")
 	parts.append(_block(Vector3(0.255, 0.06, 0.25), Vector3(0, 0.3, 0.005), dark))
@@ -220,19 +242,27 @@ func _build_raglan() -> Node3D:
 			Vector3(14, 0, 0)))
 	parts.append(_block(Vector3(0.21, 0.07, 0.1), Vector3(0, 0.345, 0.0), dark))
 	_shape_mesh(head, "Mesh", parts)
-	var mug: Array[Dictionary] = [
-		_block(Vector3(0.09, 0.09, 0.1), Vector3(0, -0.35, -0.09), Color(0.85, 0.2, 0.16))]
-	_arm(torso, 1, Vector3(42, 0, -10), Vector3(82, 0, -14), NAVY, NAVY, mug)
-	_arm(torso, -1, Vector3(-4, 0, -5), Vector3(14, 0, 0), NAVY, NAVY)
-	return root
 
 
 ## Black leather vest with white patches over a black T-shirt, a very long beard, long hair tied
 ## back, arms crossed.
 func _build_vest() -> Node3D:
-	var root: Node3D = _coworker(2, "{name} travou de braços cruzados.\nUm dedo bate no braço: S.O.S.", false, Color(0.17, 0.17, 0.2))
+	var root: Node3D = _coworker(2, "{name} travou de braços cruzados.\nUm dedo bate no braço: S.O.S.", false, VEST_TROUSER)
 	var torso: Node3D = root.get_node("Torso") as Node3D
-	var shirt: Color = Color(0.11, 0.11, 0.12)
+	var head: Node3D = torso.get_node("Head") as Node3D
+	_vest_look(torso, head, true)
+	head.rotation_degrees = Vector3(-4, 0, -3)
+	for side: int in [-1, 1]:
+		var arm: Node3D = _pivot(torso, "LeftArm" if side < 0 else "RightArm",
+				Vector3(0.3 * side, 0.51, 0))
+		arm.rotation_degrees = Vector3(28, 0, 0)
+		_shape_mesh(arm, "Mesh", [
+			_block(Vector3(0.15, 0.17, 0.16), Vector3(0, -0.05, 0), VEST_SHIRT),
+			_block(Vector3(0.11, 0.2, 0.12), Vector3(0, -0.21, 0), SKIN)])
+	return root
+
+
+func _vest_look(torso: Node3D, head: Node3D, arms_crossed: bool = false) -> void:
 	var leather: Color = Color(0.21, 0.19, 0.19)
 	var brown: Color = Color(0.66, 0.46, 0.29)
 	var body: Array[Dictionary] = [
@@ -243,16 +273,16 @@ func _build_vest() -> Node3D:
 		# Patches on the back too: he is often seen from behind.
 		_block(Vector3(0.3, 0.07, 0.01), Vector3(0, 0.46, 0.138), WHITE_CLOTH),
 		_block(Vector3(0.2, 0.16, 0.01), Vector3(0, 0.3, 0.138), WHITE_CLOTH),
-		_block(Vector3(0.3, 0.06, 0.01), Vector3(0, 0.13, 0.138), WHITE_CLOTH),
-		# Crossed forearms, one over the other.
-		_block(Vector3(0.4, 0.095, 0.1), Vector3(-0.02, 0.21, -0.22), SKIN, "paint", Vector3(0, 0, 9)),
-		_block(Vector3(0.36, 0.095, 0.1), Vector3(0.03, 0.25, -0.27), SKIN, "paint",
-				Vector3(0, 0, -10)),
-		_block(Vector3(0.09, 0.09, 0.08), Vector3(-0.19, 0.29, -0.27), SKIN)]
+		_block(Vector3(0.3, 0.06, 0.01), Vector3(0, 0.13, 0.138), WHITE_CLOTH)]
+	if arms_crossed:
+		# Forearms one over the other.
+		body.append(_block(Vector3(0.4, 0.095, 0.1), Vector3(-0.02, 0.21, -0.22), SKIN, "paint",
+				Vector3(0, 0, 9)))
+		body.append(_block(Vector3(0.36, 0.095, 0.1), Vector3(0.03, 0.25, -0.27), SKIN, "paint",
+				Vector3(0, 0, -10)))
+		body.append(_block(Vector3(0.09, 0.09, 0.08), Vector3(-0.19, 0.29, -0.27), SKIN))
 	_lanyard(body, 0.55, 0.12, -0.152, LANYARD, Color.WHITE)
 	_shape_mesh(torso, "Mesh", body)
-	var head: Node3D = torso.get_node("Head") as Node3D
-	head.rotation_degrees = Vector3(-4, 0, -3)
 	var parts: Array[Dictionary] = _head_parts("face_longbeard")
 	parts.append(_block(Vector3(0.26, 0.06, 0.26), Vector3(0, 0.3, 0.006), brown))
 	parts.append(_block(Vector3(0.26, 0.24, 0.05), Vector3(0, 0.19, 0.12), brown))
@@ -264,14 +294,6 @@ func _build_vest() -> Node3D:
 	parts.append(_block(Vector3(0.23, 0.14, 0.1), Vector3(0, -0.1, -0.14), brown.darkened(0.08)))
 	parts.append(_block(Vector3(0.16, 0.13, 0.08), Vector3(0, -0.22, -0.15), brown.darkened(0.16)))
 	_shape_mesh(head, "Mesh", parts)
-	for side: int in [-1, 1]:
-		var arm: Node3D = _pivot(torso, "LeftArm" if side < 0 else "RightArm",
-				Vector3(0.3 * side, 0.51, 0))
-		arm.rotation_degrees = Vector3(28, 0, 0)
-		_shape_mesh(arm, "Mesh", [
-			_block(Vector3(0.15, 0.17, 0.16), Vector3(0, -0.05, 0), shirt),
-			_block(Vector3(0.11, 0.2, 0.12), Vector3(0, -0.21, 0), SKIN)])
-	return root
 
 
 ## The youngest: short curly hair, no beard, royal blue T-shirt, dark lanyard with a light green
@@ -290,22 +312,24 @@ func _build_curly() -> Node3D:
 	return root
 
 
-## The same person on his feet: legs with knees, so that he can bend over and curl up.
-func _build_companion_body() -> Node3D:
+## Somebody on his feet: legs with knees, so that he can bend over and curl up. [param look] dresses
+## torso and head like the one who was stuck.
+func _build_standing_body(look: Callable, trouser: Color, shoes: Color, sleeve: Color, forearm: Color,
+		cloth: String = "paint") -> Node3D:
 	var root: Node3D = _scripted("CompanionBody", "res://scenes/coworkers/companion_body.gd")
 	for side: int in [-1, 1]:
 		var leg: Node3D = _pivot(root, "LeftLeg" if side < 0 else "RightLeg",
 				Vector3(0.11 * side, HIP, 0))
 		_shape_mesh(leg, "Mesh", [
-			_block(Vector3(0.16, 0.44, 0.18), Vector3(0, -0.2, 0), CURLY_TROUSER)])
+			_block(Vector3(0.16, 0.44, 0.18), Vector3(0, -0.2, 0), trouser)])
 		var shin: Node3D = _pivot(leg, "Shin", Vector3(0, -0.42, 0))
 		_shape_mesh(shin, "Mesh", [
-			_block(Vector3(0.14, 0.42, 0.15), Vector3(0, -0.19, 0), CURLY_TROUSER),
-			_block(Vector3(0.14, 0.08, 0.28), Vector3(0, -0.42, -0.05), WHITE_CLOTH)])
+			_block(Vector3(0.14, 0.42, 0.15), Vector3(0, -0.19, 0), trouser),
+			_block(Vector3(0.14, 0.08, 0.28), Vector3(0, -0.42, -0.05), shoes)])
 	var torso: Node3D = _pivot(root, "Torso", Vector3(0, HIP, 0))
-	_curly_look(torso, _pivot(torso, "Head", Vector3(0, 0.63, 0)))
-	_arm(torso, -1, Vector3.ZERO, Vector3(12, 0, 0), ROYAL, SKIN)
-	_arm(torso, 1, Vector3.ZERO, Vector3(12, 0, 0), ROYAL, SKIN)
+	look.call(torso, _pivot(torso, "Head", Vector3(0, 0.63, 0)))
+	for side: int in [-1, 1]:
+		_arm(torso, side, Vector3.ZERO, Vector3(12, 0, 0), sleeve, forearm, [], cloth)
 	return root
 
 
