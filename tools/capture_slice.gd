@@ -11,7 +11,8 @@ const SHOTS: Array[StringName] = [&"titulo", &"andar_aberto", &"fileira_baloes",
 		&"brian_laco", &"servidores_porta", &"sala_servidores", &"terminal_rollback", &"brian_seguindo",
 		&"brian_agachado", &"brian_mesa", &"revista_aviso", &"revista_armario", &"revista_armario_dentro",
 		&"revista_mesa", &"revista_mesa_dentro", &"paineis_piscando", &"celular_vibrando",
-		&"paineis_apagados", &"saida_brian", &"captura_revista", &"daniel_ve_brian"]
+		&"paineis_apagados", &"saida_brian", &"captura_revista", &"daniel_ve_brian",
+		&"opcoes", &"objetivo"]
 
 ## Where the FPS is measured: from, looking at.
 const BENCH_VIEWS: Dictionary[String, Array] = {
@@ -458,6 +459,22 @@ func _stage_daniel_ve_brian() -> void:
 	_game.level.rescue.companion.set_physics_process(false)
 	_summon(Vector3(7.5, 0, -19.6), 0.0)
 	await _frames(6)
+
+
+func _stage_opcoes() -> void:
+	await _play(Vector3(7.2, 0, -41.0), Vector3(7.4, 1.4, -20), true)
+	_game.pause()
+	(_game.get_node("Menus/Pause/Box/Options") as Button).pressed.emit()
+	await _frames(5)
+
+
+## With the notice that comes together with it.
+func _stage_objetivo() -> void:
+	await _play(Vector3(-8.6, 0, -3.6), Vector3(-7.6, 1.4, -8), false)
+	_game.level.rescue.mission.find_coworker()
+	_game.level.player.has_badge = true
+	_game.level.rescue.take_badge()
+	await _frames(10)
 
 
 ## Real play conditions: the level drawn at full rate while the Manager patrols near the player.

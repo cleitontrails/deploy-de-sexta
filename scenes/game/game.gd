@@ -30,6 +30,7 @@ var settings: UserSettings = UserSettings.new()
 var play_time: float = 0.0
 
 var _attempts: int = 0
+var _shown_step: Mission.Step = Mission.Step.FIND
 var _checkpoint: Checkpoint
 var _restart_locked: float = 0.0
 
@@ -45,8 +46,7 @@ var _restart_locked: float = 0.0
 @onready var _reason: Label = $Menus/Caught/Reason
 @onready var _objective: Label = $Menus/Pause/Objective
 @onready var _escaped_time: Label = $Menus/Escaped/Time
-@onready var _sensitivity: HSlider = $Menus/Pause/Box/Sensitivity
-@onready var _sensitivity_label: Label = $Menus/Pause/Box/SensitivityLabel
+@onready var _options: OptionsMenu = $Menus/Options
 @onready var _caught_sound: AudioStreamPlayer = $CaughtSound
 
 
@@ -54,10 +54,10 @@ func _ready() -> void:
 	settings.load_from_disk()
 	for node: Node in $Menus.find_children("*", "Label"):
 		(node as Label).text = GameNames.current().fill((node as Label).text)
-	_sensitivity.min_value = UserSettings.MIN_SENSITIVITY
-	_sensitivity.max_value = UserSettings.MAX_SENSITIVITY
-	_sensitivity.value = settings.mouse_sensitivity
-	_sensitivity.value_changed.connect(_on_sensitivity_changed)
+	_options.setup(settings)
+	_options.closed.connect(_on_options_closed)
+	($Menus/Title/Box/Options as Button).pressed.connect(_open_options)
+	($Menus/Pause/Box/Options as Button).pressed.connect(_open_options)
 	($Menus/Title/Box/Start as Button).pressed.connect(start_attempt)
 	($Menus/Title/Box/Quit as Button).pressed.connect(_quit)
 	($Menus/Pause/Box/Resume as Button).pressed.connect(resume)
@@ -65,7 +65,6 @@ func _ready() -> void:
 	($Menus/Caught/Box/Retry as Button).pressed.connect(_on_retry_pressed)
 	($Menus/Escaped/Box/Again as Button).pressed.connect(show_title)
 	($Menus/Escaped/Box/Quit as Button).pressed.connect(_quit)
-	_on_sensitivity_changed(settings.mouse_sensitivity)
 	show_title()
 
 
@@ -88,10 +87,16 @@ func _physics_process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.PLAYING:
 		pause()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		settings.save_to_disk()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"pause"):
+		if _options.visible:
+			_options.close()
+			get_viewport().set_input_as_handled()
+			return
 		match state:
 			State.PLAYING:
 				pause()
@@ -126,17 +131,19 @@ func start_attempt() -> void:
 		level.begin(_attempts == 0, attempt_seed, manager_enabled)
 	_attempts += 1
 	_hud.reset()
+	_shown_step = level.rescue.mission.step()
+	_show_objective()
 	_change_state(State.PLAYING)
 
 
 func pause() -> void:
-	_objective.text = GameNames.current().fill(level.rescue.mission.objective())
+	_objective.text = _objective_text()
 	_change_state(State.PAUSED)
 	($Menus/Pause/Box/Resume as Button).grab_focus()
 
 
 func resume() -> void:
-	settings.save_to_disk()
+	level.player.mouse_sensitivity = settings.mouse_sensitivity
 	_change_state(State.PLAYING)
 
 
@@ -151,6 +158,7 @@ func _load_level() -> void:
 	level.notice_requested.connect(_hud.show_notice)
 	level.subtitle_requested.connect(_hud.show_subtitle)
 	level.phone_vibrated.connect(_hud.shake)
+	level.rescue.mission.advanced.connect(_on_mission_advanced)
 	level.checkpoint_reached.connect(
 			func() -> void: _checkpoint = level.make_checkpoint())
 	level.player_caught.connect(_on_player_caught)
@@ -167,6 +175,8 @@ func _change_state(next: State) -> void:
 	_escaped.visible = next == State.ESCAPED
 	_hud.process_mode = _world.process_mode
 	_hud.visible = next == State.PLAYING or next == State.PAUSED
+	if next == State.PAUSED:
+		_hud.hide_objective()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if next == State.PLAYING \
 			else Input.MOUSE_MODE_VISIBLE
 	state_changed.emit(next)
@@ -179,6 +189,22 @@ func _quit() -> void:
 
 func _on_message_received(sender: String, text: String) -> void:
 	_hud.show_message(sender, text, tuning.message_seconds)
+
+
+func _objective_text() -> String:
+	return GameNames.current().fill(level.rescue.mission.objective())
+
+
+func _show_objective() -> void:
+	_hud.show_objective(_objective_text())
+
+
+## Not every fact changes what to do next: the badge taken early does not.
+func _on_mission_advanced(step: Mission.Step) -> void:
+	if state != State.PLAYING or step == _shown_step or step == Mission.Step.DONE:
+		return
+	_shown_step = step
+	_show_objective()
 
 
 func _on_player_caught(reason: ManagerBrain.Reason) -> void:
@@ -206,8 +232,14 @@ func _on_player_escaped() -> void:
 	($Menus/Escaped/Box/Again as Button).grab_focus()
 
 
-func _on_sensitivity_changed(value: float) -> void:
-	settings.mouse_sensitivity = value
-	_sensitivity_label.text = "Sensibilidade do mouse: %.1f" % value
-	if level != null:
-		level.player.mouse_sensitivity = value
+## The menu behind is hidden, or the keyboard could still walk into it.
+func _open_options() -> void:
+	_title.visible = false
+	_pause.visible = false
+	_options.open()
+
+
+func _on_options_closed() -> void:
+	var menu: Control = _pause if state == State.PAUSED else _title
+	menu.visible = true
+	(menu.get_node("Box/Options") as Button).grab_focus()

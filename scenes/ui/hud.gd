@@ -4,12 +4,14 @@ extends CanvasLayer
 
 @export var subtitle_seconds: float = 2.6
 @export var notice_seconds: float = 3.5
+@export var objective_seconds: float = 6.0
 @export var phone_slide_seconds: float = 0.35
 @export var shake_pixels: float = 2.0
 @export var shake_seconds: float = 1.3
 
 var _subtitle_left: float = 0.0
 var _notice_left: float = 0.0
+var _objective_left: float = 0.0
 var _phone_tween: Tween
 var _shake_tween: Tween
 
@@ -21,6 +23,7 @@ var _shake_tween: Tween
 @onready var _crosshair: ColorRect = $Crosshair
 @onready var _subtitle: Label = $Subtitle
 @onready var _notice: Label = $Notice
+@onready var _objective: Label = $Objective
 @onready var _badge: TextureRect = $Badge
 @onready var _phone: Control = $Phone
 @onready var _phone_sender: Label = $Phone/Screen/Margin/Lines/Sender
@@ -36,11 +39,14 @@ func _process(delta: float) -> void:
 	_subtitle.visible = _subtitle_left > 0.0
 	_notice_left -= delta
 	_notice.visible = _notice_left > 0.0
+	_objective_left -= delta
+	_objective.visible = _objective_left > 0.0
 
 
 func reset() -> void:
 	_subtitle_left = 0.0
 	_notice_left = 0.0
+	_objective_left = 0.0
 	_prompt.text = ""
 	if _phone_tween != null:
 		_phone_tween.kill()
@@ -92,6 +98,17 @@ func show_subtitle(text: String) -> void:
 func show_notice(text: String) -> void:
 	_notice.text = text
 	_notice_left = notice_seconds
+
+
+## What to do now, when it changes. Below the notices, which come at the same time.
+func show_objective(text: String) -> void:
+	_objective.text = "Objetivo: %s" % text
+	_objective_left = objective_seconds
+
+
+## The pause shows it by itself. Comes back, with the time it had left, when the HUD runs again.
+func hide_objective() -> void:
+	_objective.visible = false
 
 
 func show_message(sender: String, text: String, seconds: float) -> void:
