@@ -43,3 +43,24 @@ test "masking: his steps leave him at the same volume, with or without a wall" {
         assert steps == 1
     }
 }
+
+test "lamps: each crackle has its own pitch, and three can be heard at once without cutting any" {
+    let here = v3(1.0, 0.0, 0.0)
+    let there = v3(2.0, 0.0, 0.0)
+    assert free_crackle([.None, .None, .None], here) == .Some(S_CRACKLE)
+    assert free_crackle([.Some(there), .None, .None], here) == .Some(CRACKLES[1])
+    assert free_crackle([.None, .Some(here), .None], here).is_none()
+    assert free_crackle([.Some(there), .Some(there), .Some(there)], here).is_none()
+    for id in CRACKLES { assert sound_specs()[id].file == "lamp_flicker" }
+    let o = quiet_office(6)
+    stay(mut o, 20.0)
+    let lowest: f32 = 9.0
+    let highest: f32 = 0.0
+    for cue in o.cues {
+        if cue is .Sound { id, pitch, .. } && id == S_CRACKLE {
+            lowest = lowest.min(pitch)
+            highest = highest.max(pitch)
+        }
+    }
+    assert lowest >= 0.85 && highest <= 1.2 && highest - lowest > 0.1
+}

@@ -41,7 +41,15 @@ pub fn Game.new(font_table: str, seed: u64, settings: Settings, settings_path: s
 /// One frame of the game. Returns false when the player leaves.
 pub fn Game.frame(mut g: Game, delta: f32) -> bool needs { deploy.rl.Rl, std.sys.Fs, std.sys.Stdio } {
     let before = g.session.screen
+    let attempts = g.session.attempts
     g.session.advance(delta, g.read_input())
+    // Before the cues: those are already of the new attempt.
+    match g.session.hush(before, attempts) {
+        .Keep => {}
+        .Freeze => g.audio.freeze()
+        .Thaw => g.audio.thaw()
+        .Clear => g.audio.clear()
+    }
     g.pass_cues()
     if g.session.screen == .Caught && before == .Playing { g.audio.sting(S_CAUGHT, 0.0) }
     g.apply_settings()
@@ -54,9 +62,9 @@ pub fn Game.frame(mut g: Game, delta: f32) -> bool needs { deploy.rl.Rl, std.sys
     !g.session.wants_to_quit
 }
 
-/// Volume, window and cursor, only when they change. The pause is silent.
+/// Volume, window and cursor, only when they change.
 fn Game.apply_settings(mut g: Game) needs { deploy.rl.Rl } {
-    let volume = if g.session.screen == .Paused { 0.0 } else { g.session.settings.volume }
+    let volume = g.session.settings.volume
     if volume != g.volume_now {
         g.volume_now = volume
         deploy.rl.Rl.set_master_volume(volume)

@@ -604,6 +604,11 @@ fn Office.on_daniel_step(mut o: Office) {
     }
 }
 
+fn Office.crackle(mut o: Office, at: math.Vec3) {
+    let pitch = o.rng.range_f32(0.85, 1.2)
+    o.cues.push(.Sound { id: S_CRACKLE, at: .Some(at), db: -8.0, pitch })
+}
+
 /// Flickers when faulty and, whatever its condition, when Daniel is near.
 fn Office.tick_lamps(mut o: Office, delta: f32) {
     o.lamp_clock += delta
@@ -616,14 +621,14 @@ fn Office.tick_lamps(mut o: Office, delta: f32) {
             // Even dead tubes spark when he walks under them.
             let spark = near > 0.55 && o.rng.unit_f32() < near * 0.22
             o.lamps[i].level = if spark { o.rng.range_f32(0.15, 0.5) } else { 0.0 }
-            if spark { o.sound(S_CRACKLE, at, -8.0) }
+            if spark { o.crackle(at) }
             continue
         }
         let chance = near * 0.45
         if o.lamps[i].spot.condition == .Faulty { chance = chance.max(0.05) }
         if o.lamps[i].burst == 0 && o.rng.unit_f32() < chance {
             o.lamps[i].burst = o.rng.range_u64(2, 8)
-            o.sound(S_CRACKLE, at, -8.0)
+            o.crackle(at)
         }
         if o.lamps[i].burst > 0 {
             o.lamps[i].burst -= 1

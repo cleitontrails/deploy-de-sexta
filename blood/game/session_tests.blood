@@ -228,3 +228,37 @@ test "hud: the colleagues' lines say who speaks" {
     h.take(.Shout { line: V_SHOUT, at: math.Vec3.ZERO }, 3.0)
     assert h.subtitle == "- $MICHEL: $MANAGER, tem um minutinho?"
 }
+
+test "sounds: the pause holds them, and another attempt starts without those of the last one" {
+    let s = fresh_session()
+    s.with_daniel = false
+    assert s.hush(.Title, 0) == .Keep
+    s.start_attempt()
+    assert s.hush(.Title, 0) == .Clear
+    let attempts = s.attempts
+    s.advance(TICK, Input {})
+    assert s.hush(.Playing, attempts) == .Keep
+    s.advance(TICK, Input { escape: true })
+    assert s.hush(.Playing, attempts) == .Freeze
+    s.advance(TICK, Input { down: true })
+    assert s.hush(.Paused, attempts) == .Keep
+    s.advance(TICK, Input { escape: true })
+    assert s.hush(.Paused, attempts) == .Thaw
+    // The capture does not cut what he is saying; trying again does.
+    s.office.cues.push(.Caught(.Sight))
+    s.advance(TICK, Input {})
+    assert s.screen == .Caught && s.hush(.Playing, attempts) == .Keep
+    s.locked_left = 0.0
+    s.advance(TICK, Input { use_key: true })
+    assert s.screen == .Playing && s.hush(.Caught, attempts) == .Clear
+    s.show_title()
+    assert s.hush(.Escaped, attempts + 1) == .Clear
+}
+
+test "options: only a whole path is a place for the file" {
+    let end = "deploy-de-sexta-blood/settings.cfg"
+    assert settings_file("/x", "/home/a") == "/x/$end"
+    assert settings_file("", "/home/a") == "/home/a/.config/$end"
+    assert settings_file("rel", "/home/a") == "/home/a/.config/$end"
+    assert settings_file("rel", "") == "" && settings_file("", "rel") == ""
+}

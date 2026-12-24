@@ -108,6 +108,8 @@ pub extern service Rl {
     fn load_sound_alias(move source: Sound) -> Sound = "LoadSoundAlias";
     fn play_sound(move sound: Sound) = "PlaySound";
     fn stop_sound(move sound: Sound) = "StopSound";
+    fn pause_sound(move sound: Sound) = "PauseSound";
+    fn resume_sound(move sound: Sound) = "ResumeSound";
     fn is_sound_playing(move sound: Sound) -> bool = "IsSoundPlaying";
     fn set_sound_volume(move sound: Sound, volume: f32) = "SetSoundVolume";
     fn set_sound_pitch(move sound: Sound, pitch: f32) = "SetSoundPitch";

@@ -5,6 +5,10 @@ namespace deploy
 @derive(Copy, Eq, Show)
 pub enum Screen { Title, Playing, Paused, Caught, Escaped }
 
+/// What happens to the sounds that are playing when the screen changes.
+@derive(Copy, Eq, Show)
+pub enum Hush { Keep, Freeze, Thaw, Clear }
+
 /// Steps per second of the simulation, whatever the picture does.
 pub const TICK: f32 = 0.016666668
 
@@ -99,6 +103,13 @@ pub fn Session.start_attempt(mut s: Session) {
     s.shown_saved = s.office.colleagues.roster.count()
     s.hud.show_objective(s.office.objective())
     s.go(.Playing)
+}
+
+/// Between two frames, given the screen and the number of attempts of the first one.
+pub fn Session.hush(s: Session, screen: Screen, attempts: u64) -> Hush {
+    if s.attempts != attempts { return .Clear }
+    if (s.screen == .Paused) == (screen == .Paused) { return .Keep }
+    if s.screen == .Paused { .Freeze } else { .Thaw }
 }
 
 fn Session.go(mut s: Session, next: Screen) {

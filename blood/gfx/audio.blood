@@ -143,7 +143,14 @@ pub fn Audio.play(mut a: Audio, cue: Cue, o: Office, ear: Ear) needs { deploy.rl
     match cue {
         .Sound { id, at, db, pitch } => {
             let from: Origin = if at is .Some(place) { .Point(place) } else { .Head }
-            a.start(id, Source { gain: gain_of(db), from }, pitch, o, ear)
+            let voice = id
+            if id == S_CRACKLE && at is .Some(lamp) {
+                // Nobody hears it from here, and it would keep a nearer lamp waiting.
+                if lamp.distance(ear.at) >= a.specs[id].reach { return }
+                let .Some(free) = free_crackle(a.busy_crackles(), lamp) else { return }
+                voice = free
+            }
+            a.start(voice, Source { gain: gain_of(db), from }, pitch, o, ear)
         }
         .Voice { line, .. } => {
             // One mouth: a new line cuts the previous one.
@@ -159,6 +166,26 @@ pub fn Audio.play(mut a: Audio, cue: Cue, o: Office, ear: Ear) needs { deploy.rl
         .Stop(id) => a.stop_all(id)
         _ => {}
     }
+}
+
+/// The lamp of each crackle that has not finished; the echo does not count.
+fn Audio.busy_crackles(a: Audio) -> [Option<math.Vec3>; 3] {
+    let busy: [Option<math.Vec3>; 3] = [.None, .None, .None]
+    for i in 0..3 { if a.left[CRACKLES[i]] > 0.0 && a.sources[CRACKLES[i]].from is .Point(at) { busy[i] = .Some(at) } }
+    busy
+}
+
+/// The pause holds every sound where it is.
+pub fn Audio.freeze(a: Audio) needs { deploy.rl.Rl } { for s in a.sounds { deploy.rl.Rl.pause_sound(s) } }
+
+pub fn Audio.thaw(a: Audio) needs { deploy.rl.Rl } { for s in a.sounds { deploy.rl.Rl.resume_sound(s) } }
+
+/// Another attempt: whatever the last one was still saying or playing is gone. Only the sting of the
+/// capture belongs to the game, not to the floor.
+pub fn Audio.clear(mut a: Audio) needs { deploy.rl.Rl } {
+    a.chase_db = -60.0
+    if !a.ready { return }
+    for id in 0..a.specs.len() { if id != S_CAUGHT { a.stop_all(id) } }
 }
 
 fn Origin.place(from: Origin, o: Office) -> Option<math.Vec3> {
