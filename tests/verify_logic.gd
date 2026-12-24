@@ -278,3 +278,9 @@ func _test_brain_hiding() -> void:
 	brain.tick(STEP, elsewhere)
 	check(brain.state == ManagerBrain.State.CHASE and brain.target == last_known,
 			"hiding: leaving unseen does not reveal where the player is")
+	brain = _chasing()
+	brain.player_hid(entrance)
+	brain.player_left_hiding()
+	brain.tick(STEP, _senses(true))
+	check(brain.reason == ManagerBrain.Reason.SIGHT,
+			"hiding: caught after leaving, the reason is no longer the hiding place")

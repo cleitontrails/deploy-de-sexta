@@ -75,6 +75,7 @@ func player_left_hiding() -> void:
 	if not hiding_place_known:
 		return
 	hiding_place_known = false
+	reason = Reason.SIGHT
 	_unseen_time = 0.0
 
 
