@@ -1,7 +1,7 @@
 /// Text and rectangles over the picture, in its own 320x240 pixels.
 namespace deploy
 
-pub struct Interface { font: Font, letters: deploy.rl.Texture, badge: deploy.rl.Texture }
+pub struct Interface { font: Font, letters: deploy.rl.Texture, icons: Vec<deploy.rl.Texture> }
 
 @derive(Copy, Eq)
 pub enum Anchor { Left, Middle }
@@ -13,10 +13,14 @@ pub fn ink(r: f32, g: f32, b: f32, a: f32) -> deploy.rl.Color {
 
 pub fn Interface.new(move font: Font) -> Interface needs { deploy.rl.Rl } fails { std.Malformed } {
     let sheet = load_png("fonts", "deploy_pixel")?
-    let badge = load_png("textures", "badge")?
-    let ui = Interface { font, letters: deploy.rl.Rl.load_texture_from_image(sheet), badge: deploy.rl.Rl.load_texture_from_image(badge) }
+    let icons: Vec<deploy.rl.Texture> = []
+    for name in ["badge", "icon_receipt", "icon_light", "icon_phone", "icon_door"] {
+        let image = load_png("textures", name)?
+        icons.push(deploy.rl.Rl.load_texture_from_image(image))
+        deploy.rl.Rl.unload_image(image)
+    }
+    let ui = Interface { font, letters: deploy.rl.Rl.load_texture_from_image(sheet), icons }
     deploy.rl.Rl.unload_image(sheet)
-    deploy.rl.Rl.unload_image(badge)
     ui
 }
 
@@ -46,6 +50,17 @@ pub fn Interface.text(ui: Interface, text: str, x: f32, y: f32, limit: f32, anch
     layout.height * scale
 }
 
+/// One of the things carried, in the row at the bottom.
+fn Interface.icon(ui: Interface, which: u64, x: f32, alpha: f32) needs { deploy.rl.Rl } {
+    let t = ui.icons[which]
+    deploy.rl.Rl.draw_texture_pro(t, .{ x: 0.0, y: 0.0, width: t.width.to_f32(), height: t.height.to_f32() }, .{ x, y: 218.0, width: 16.0, height: 16.0 }, .{ x: 0.0, y: 0.0 }, 0.0, ink(1.0, 1.0, 1.0, alpha))
+}
+
+/// Centred, with its last line ending at `bottom`.
+fn Interface.text_above(ui: Interface, text: str, x: f32, bottom: f32, limit: f32, color: deploy.rl.Color) -> f32 needs { deploy.rl.Rl } {
+    ui.text(text, x, bottom - ui.font.layout(text, limit, true).height, limit, .Middle, 1.0, color)
+}
+
 /// What is on the screen besides the floor while playing.
 pub struct Hud {
     subtitle: str = ""
@@ -58,16 +73,26 @@ pub struct Hud {
     /// 0 with the phone in the pocket, 1 in front of the eyes.
     phone: f32 = 0.0
     shake_left: f32 = 0.0
+    /// What to do now, shown for a while when it changes.
+    objective: str = ""
+    objective_left: f32 = 0.0
+}
+
+pub fn Hud.show_objective(mut h: Hud, text: str) {
+    h.objective = "Objetivo: $text"
+    h.objective_left = 6.0
+}
+
+fn Hud.say(mut h: Hud, text: str) {
+    h.subtitle = "- $text"
+    h.subtitle_left = 2.6
 }
 
 pub fn Hud.take(mut h: Hud, cue: Cue, message_seconds: f32) {
     match cue {
-        .Voice { line, subtitle } => {
-            if subtitle {
-                h.subtitle = voice_text(line)
-                h.subtitle_left = 2.6
-            }
-        }
+        .Voice { line, subtitle } => { if subtitle { h.say(voice_text(line)) } }
+        .Speech { who, line, subtitle } => { if subtitle { h.say("${who.name()}: ${voice_text(line)}") } }
+        .Shout { line, .. } => h.say("$MICHEL: ${voice_text(line)}")
         .Notice(text) => {
             h.notice = text.clone()
             h.notice_left = 3.5
@@ -87,10 +112,12 @@ pub fn Hud.update(mut h: Hud, delta: f32) {
     h.notice_left -= delta
     h.message_left -= delta
     h.shake_left -= delta
+    h.objective_left -= delta
     h.phone = move_toward(h.phone, if h.message_left > 0.0 { 1.0 } else { 0.0 }, delta / 0.35)
 }
 
-pub fn Hud.draw(h: Hud, ui: Interface, o: Office) needs { deploy.rl.Rl } {
+/// The pause shows the objective by itself, where the subtitles would be.
+pub fn Hud.draw(h: Hud, ui: Interface, o: Office, paused: bool) needs { deploy.rl.Rl } {
     let sway: f32 = if h.shake_left > 0.0 { (h.shake_left * 62.8).sin().round() * (h.shake_left * 1.6).ceil() } else { 0.0 }
     let pale = ink(0.86, 0.86, 0.8, 1.0)
     if o.player.spot.is_none() { ui.fill(159.0 + sway, 119.0, 2.0, 2.0, ink(0.8, 0.8, 0.75, 0.45)) }
@@ -109,11 +136,19 @@ pub fn Hud.draw(h: Hud, ui: Interface, o: Office) needs { deploy.rl.Rl } {
         ui.fill(130.0 + sway, 230.0, 60.0, 2.0, ink(0.1, 0.1, 0.1, 0.7))
         ui.fill(130.0 + sway, 230.0, 60.0 * s.ratio(), 2.0, if s.exhausted { ink(0.7, 0.2, 0.15, 1.0) } else { ink(0.7, 0.72, 0.68, 1.0) })
     }
-    if o.player.has_badge {
-        deploy.rl.Rl.draw_texture_pro(ui.badge, .{ x: 0.0, y: 0.0, width: 16.0, height: 16.0 }, .{ x: 40.0 + sway, y: 218.0, width: 16.0, height: 16.0 }, .{ x: 0.0, y: 0.0 }, 0.0, ink(1.0, 1.0, 1.0, 1.0))
+    let c = o.colleagues
+    if o.player.has_badge { ui.icon(0, 40.0 + sway, 1.0) }
+    if c.report.has_receipt && !c.report.attached { ui.icon(1, 60.0 + sway, 1.0) }
+    if o.player.spare_light > 0.0 {
+        let strength: f32 = if o.player.is_spare_light_on() { 1.0 } else { 0.6 }
+        ui.icon(2, 79.0 + sway, strength)
+        ui.fill(79.0 + sway, 235.0, (16.0 * o.player.spare_light / c.tuning.spare_light_seconds).ceil(), 2.0, ink(1.0, 0.88, 0.5, strength))
     }
+    if c.roster.help(.Meeting) == .Ready { ui.icon(3, 98.0 + sway, 1.0) }
+    if c.roster.help(.Contract) == .Ready { ui.icon(4, 117.0 + sway, 1.0) }
     let _ = ui.text(o.prompt(), 160.0 + sway, 136.0, 280.0, .Middle, 1.0, pale)
-    if h.subtitle_left > 0.0 { let _ = ui.text("- ${h.subtitle}", 160.0 + sway, 200.0, 300.0, .Middle, 1.0, ink(0.95, 0.72, 0.6, 1.0)) }
+    if h.subtitle_left > 0.0 && !paused { let _ = ui.text_above(h.subtitle, 160.0 + sway, 214.0, 300.0, ink(0.95, 0.72, 0.6, 1.0)) }
+    if h.objective_left > 0.0 && !paused { let _ = ui.text(h.objective, 160.0 + sway, 46.0, 280.0, .Middle, 1.0, ink(0.6, 0.85, 0.65, 1.0)) }
     if h.notice_left > 0.0 { let _ = ui.text(h.notice, 160.0 + sway, 16.0, 280.0, .Middle, 1.0, pale) }
     if h.phone > 0.0 {
         let y = 244.0 - 94.0 * h.phone

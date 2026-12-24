@@ -15,6 +15,7 @@ Package {
             "LoadImage", "GenImageColor", "ImageDrawImagePro", "ImageFlipVertical", "ExportImage"
             "UnloadImage", "LoadImageFromTexture", "LoadTextureFromImage", "DrawTexturePro"
             "DrawRectangle", "IsKeyDown", "IsKeyPressed", "GetMouseDelta", "DisableCursor"
+            "GetMousePosition", "IsMouseButtonPressed", "IsMouseButtonDown", "ToggleBorderlessWindowed"
             "EnableCursor", "InitAudioDevice", "CloseAudioDevice", "IsAudioDeviceReady", "LoadSound"
             "LoadSoundAlias", "PlaySound", "StopSound", "IsSoundPlaying", "SetSoundVolume"
             "SetSoundPitch", "SetSoundPan", "SetMasterVolume", "GetApplicationDirectory", "ChangeDirectory"

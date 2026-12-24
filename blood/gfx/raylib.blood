@@ -89,6 +89,10 @@ pub extern service Rl {
     fn is_key_down(key: i32) -> bool = "IsKeyDown";
     fn is_key_pressed(key: i32) -> bool = "IsKeyPressed";
     fn get_mouse_delta() -> Vec2f = "GetMouseDelta";
+    fn get_mouse_position() -> Vec2f = "GetMousePosition";
+    fn is_mouse_button_pressed(button: i32) -> bool = "IsMouseButtonPressed";
+    fn is_mouse_button_down(button: i32) -> bool = "IsMouseButtonDown";
+    fn toggle_borderless() = "ToggleBorderlessWindowed";
     fn disable_cursor() = "DisableCursor";
     fn enable_cursor() = "EnableCursor";
     fn init_audio_device() = "InitAudioDevice";

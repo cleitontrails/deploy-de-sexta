@@ -1,8 +1,5 @@
-/// Flow of the slice: title, play, pause, capture and end.
+/// The window around `Session`: keys, mouse, picture, sound and the file of preferences.
 namespace deploy
-
-@derive(Copy, Eq)
-pub enum Screen { Title, Playing, Paused, Caught, Escaped }
 
 const KEY_SPACE: i32 = 32
 const KEY_A: i32 = 65
@@ -10,120 +7,100 @@ const KEY_C: i32 = 67
 const KEY_D: i32 = 68
 const KEY_E: i32 = 69
 const KEY_F: i32 = 70
-const KEY_Q: i32 = 81
 const KEY_S: i32 = 83
 const KEY_W: i32 = 87
 const KEY_ESCAPE: i32 = 256
 const KEY_ENTER: i32 = 257
+const KEY_RIGHT: i32 = 262
+const KEY_LEFT: i32 = 263
+const KEY_DOWN: i32 = 264
+const KEY_UP: i32 = 265
 const KEY_LEFT_SHIFT: i32 = 340
 const KEY_LEFT_CONTROL: i32 = 341
 
-/// Steps per second of the simulation, whatever the picture does.
-pub const TICK: f32 = 0.016666668
-
 pub struct Game {
-    plan: Plan
-    office: Office
+    session: Session
     renderer: Renderer
     audio: Audio
     ui: Interface
-    hud: Hud = Hud {}
-    screen: Screen = .Title
-    attempts: u64 = 0
-    seed: u64
-    left_over: f32 = 0.0
-    play_time: f32 = 0.0
-    reason: Reason = .Unknown
-    /// After a capture the player has to look at him for a moment.
-    locked_left: f32 = 0.0
-    /// Presses seen by a frame that had no step of the simulation.
-    pending: Controls = Controls {}
+    /// Where the preferences are kept; empty when there is no home folder.
+    settings_path: str
+    volume_now: f32 = -1.0
+    fullscreen_now: bool = false
+    captured: bool = false
 }
 
-fn reason_text(reason: Reason) -> str {
-    match reason {
-        .Unknown => "$MANAGER encontrou você."
-        .Sight => "$MANAGER viu você no campo de visão dele."
-        .Flashlight => "A luz da lanterna entregou você de longe."
-        .Noise => "$MANAGER ouviu um barulho e veio conferir."
-        .Proximity => "Você passou perto demais dele."
-        .Hiding => "$MANAGER viu você entrar no esconderijo."
-        .Companion => "$MANAGER viu $COWORKER em pé e veio conferir."
-        .Inspection => "$MANAGER perdeu você ali perto e revistou o esconderijo."
-    }
-}
-
-pub fn Game.new(font_table: str, seed: u64) -> Game needs { deploy.rl.Rl } fails { std.Malformed } {
+pub fn Game.new(font_table: str, seed: u64, settings: Settings, settings_path: str) -> Game needs { deploy.rl.Rl } fails { std.Malformed } {
     let plan = Plan.build(Font.parse(font_table))
-    let office = Office.new(plan, true, seed)
     let renderer = Renderer.new(plan)?
-    Game { office, renderer, audio: Audio.new()?, ui: Interface.new(Font.parse(font_table))?, seed, plan }
-}
-
-pub fn Game.start_attempt(mut g: Game) {
-    g.seed += 1
-    g.office = Office.new(g.plan, g.attempts == 0, g.seed)
-    g.office.begin()
-    g.attempts += 1
-    g.hud = Hud {}
-    g.left_over = 0.0
-    g.pending = Controls {}
-    g.screen = .Playing
+    let session = Session.new(plan, seed)
+    session.settings = settings
+    Game { session, renderer, audio: Audio.new()?, ui: Interface.new(Font.parse(font_table))?, settings_path: settings_path.clone() }
 }
 
 /// One frame of the game. Returns false when the player leaves.
-pub fn Game.frame(mut g: Game, delta: f32) -> bool needs { deploy.rl.Rl } {
-    let confirm = deploy.rl.Rl.is_key_pressed(KEY_E) || deploy.rl.Rl.is_key_pressed(KEY_ENTER) || deploy.rl.Rl.is_key_pressed(KEY_SPACE)
-    let escape = deploy.rl.Rl.is_key_pressed(KEY_ESCAPE)
-    let quit = deploy.rl.Rl.is_key_pressed(KEY_Q)
-    match g.screen {
-        .Title => {
-            if escape || quit { return false }
-            if confirm { g.enter_play() }
-        }
-        .Playing => {
-            if escape || !deploy.rl.Rl.is_window_focused() {
-                g.screen = .Paused
-                deploy.rl.Rl.set_master_volume(0.0)
-                deploy.rl.Rl.enable_cursor()
-            } else {
-                g.play(delta, read_controls())
-            }
-        }
-        .Paused => {
-            if quit { return false }
-            if confirm || escape {
-                g.screen = .Playing
-                deploy.rl.Rl.set_master_volume(1.0)
-                deploy.rl.Rl.disable_cursor()
-            }
-        }
-        .Caught => {
-            g.locked_left -= delta
-            if confirm && g.locked_left <= 0.0 { g.enter_play() }
-        }
-        .Escaped => {
-            if quit || escape { return false }
-            if confirm {
-                g.attempts = 0
-                g.play_time = 0.0
-                g.office = Office.new(g.plan, true, g.seed)
-                g.screen = .Title
-            }
-        }
+pub fn Game.frame(mut g: Game, delta: f32) -> bool needs { deploy.rl.Rl, std.sys.Fs, std.sys.Stdio } {
+    let before = g.session.screen
+    g.session.advance(delta, g.read_input())
+    g.pass_cues()
+    if g.session.screen == .Caught && before == .Playing { g.audio.sting(S_CAUGHT, 0.0) }
+    g.apply_settings()
+    if g.session.must_save {
+        g.session.must_save = false
+        g.save_settings()
     }
     g.draw()
-    if g.screen != .Paused { g.audio.update(g.office, Ear { at: g.office.eye(), yaw: g.office.player.yaw }, delta) }
-    true
+    if g.session.screen != .Paused { g.audio.update(g.session.office, g.ear(), delta) }
+    !g.session.wants_to_quit
 }
 
-fn Game.enter_play(mut g: Game) needs { deploy.rl.Rl } {
-    deploy.rl.Rl.disable_cursor()
-    g.start_attempt()
+/// Volume, window and cursor, only when they change. The pause is silent.
+fn Game.apply_settings(mut g: Game) needs { deploy.rl.Rl } {
+    let volume = if g.session.screen == .Paused { 0.0 } else { g.session.settings.volume }
+    if volume != g.volume_now {
+        g.volume_now = volume
+        deploy.rl.Rl.set_master_volume(volume)
+    }
+    if g.session.settings.fullscreen != g.fullscreen_now {
+        g.fullscreen_now = g.session.settings.fullscreen
+        deploy.rl.Rl.toggle_borderless()
+    }
+    let captured = g.session.screen == .Playing
+    if captured != g.captured {
+        g.captured = captured
+        if captured { deploy.rl.Rl.disable_cursor() } else { deploy.rl.Rl.enable_cursor() }
+    }
 }
 
-fn read_controls() -> Controls needs { deploy.rl.Rl } {
-    let mouse = deploy.rl.Rl.get_mouse_delta()
+pub fn Game.save_settings(g: Game) needs { std.sys.Fs, std.sys.Stdio } {
+    if g.settings_path == "" { return }
+    if (try write_settings(g.settings_path, g.session.settings)).is_err() { std.sys.Stdio.eprintln("deploy: não consegui gravar ${g.settings_path}") }
+}
+
+fn Game.read_input(g: Game) -> Input needs { deploy.rl.Rl } {
+    let use_key = deploy.rl.Rl.is_key_pressed(KEY_E)
+    let mouse = deploy.rl.Rl.get_mouse_position()
+    let moved = deploy.rl.Rl.get_mouse_delta()
+    let frame = picture_frame()
+    Input {
+        controls: read_controls(moved)
+        up: deploy.rl.Rl.is_key_pressed(KEY_UP) || deploy.rl.Rl.is_key_pressed(KEY_W)
+        down: deploy.rl.Rl.is_key_pressed(KEY_DOWN) || deploy.rl.Rl.is_key_pressed(KEY_S)
+        left: deploy.rl.Rl.is_key_pressed(KEY_LEFT) || deploy.rl.Rl.is_key_pressed(KEY_A)
+        right: deploy.rl.Rl.is_key_pressed(KEY_RIGHT) || deploy.rl.Rl.is_key_pressed(KEY_D)
+        confirm: use_key || deploy.rl.Rl.is_key_pressed(KEY_ENTER) || deploy.rl.Rl.is_key_pressed(KEY_SPACE)
+        use_key
+        escape: deploy.rl.Rl.is_key_pressed(KEY_ESCAPE)
+        pointer_x: (mouse.x - frame.0) / frame.2
+        pointer_y: (mouse.y - frame.1) / frame.2
+        pointer_moved: !g.captured && (moved.x != 0.0 || moved.y != 0.0)
+        click: !g.captured && deploy.rl.Rl.is_mouse_button_pressed(0)
+        drag: !g.captured && deploy.rl.Rl.is_mouse_button_down(0)
+        focused: deploy.rl.Rl.is_window_focused()
+    }
+}
+
+fn read_controls(mouse: deploy.rl.Vec2f) -> Controls needs { deploy.rl.Rl } {
     let slope = PlayerTuning {}.radians_per_pixel
     Controls {
         right: axis_of(deploy.rl.Rl.is_key_down(KEY_D), deploy.rl.Rl.is_key_down(KEY_A))
@@ -142,127 +119,117 @@ fn axis_of(positive: bool, negative: bool) -> f32 {
     if positive == negative { 0.0 } else if positive { 1.0 } else { -1.0 }
 }
 
-/// Runs the steps that fit in the frame and passes on what came out of them.
-pub fn Game.play(mut g: Game, delta: f32, controls: Controls) needs { deploy.rl.Rl } {
-    let c = Controls {
-        use_pressed: controls.use_pressed || g.pending.use_pressed
-        light_pressed: controls.light_pressed || g.pending.light_pressed
-        turn: controls.turn + g.pending.turn
-        tilt: controls.tilt + g.pending.tilt
-        ..controls
-    }
-    g.play_time += delta
-    // After a hitch the game slows down instead of jumping.
-    g.left_over += delta.min(0.1)
-    while g.left_over >= TICK {
-        g.left_over -= TICK
-        g.office.tick(TICK, c)
-        // The presses and the turn count only once.
-        c = Controls { use_pressed: false, light_pressed: false, turn: 0.0, tilt: 0.0, ..c }
-    }
-    g.pending = c
-    g.hud.update(delta)
-    g.pass_cues()
-}
+fn Game.ear(g: Game) -> Ear { Ear { at: g.session.office.eye(), yaw: g.session.office.player.yaw } }
 
+/// What the simulation asked to be heard.
 fn Game.pass_cues(mut g: Game) needs { deploy.rl.Rl } {
-    let cues = std.mem.replace(mut g.office.cues, [])
-    let ear = Ear { at: g.office.eye(), yaw: g.office.player.yaw }
-    for cue in cues {
-        g.audio.play(cue, g.office, ear)
-        g.hud.take(cue, g.office.tuning.message_seconds)
-        match cue {
-            .Caught(reason) => {
-                g.reason = reason
-                g.locked_left = g.office.tuning.capture_look_seconds
-                g.screen = .Caught
-                g.audio.sting(S_CAUGHT, 0.0)
-                deploy.rl.Rl.enable_cursor()
-            }
-            .Escaped => {
-                g.screen = .Escaped
-                deploy.rl.Rl.enable_cursor()
-            }
-            _ => {}
-        }
-    }
+    let cues = std.mem.replace(mut g.session.office.cues, [])
+    let ear = g.ear()
+    for cue in cues { g.audio.play(cue, g.session.office, ear) }
 }
 
 fn Game.camera(g: Game) -> Camera {
-    if g.screen == .Title { return Camera { eye: v3(5.0, 1.5, -9.2), yaw: radians(60.0), pitch: 0.0 } }
-    let eye = g.office.eye()
-    let bob = if g.office.player.spot.is_none() { g.office.player.bob.sin().abs() * g.office.player.tuning.head_bob } else { 0.0 }
+    if g.session.screen == .Title { return Camera { eye: v3(5.0, 1.5, -9.2), yaw: radians(60.0), pitch: 0.0 } }
+    let eye = g.session.office.eye()
+    let bob = if g.session.office.player.spot.is_none() { g.session.office.player.bob.sin().abs() * g.session.office.player.tuning.head_bob } else { 0.0 }
     Camera {
         eye: eye.sub(v3(0.0, bob, 0.0))
-        yaw: g.office.player.yaw
-        pitch: g.office.player.pitch
-        torch: g.office.player.light_level() * g.office.player.tuning.flashlight_energy
-        torch_reach: if g.office.player.is_spare_light_on() { ColleagueTuning {}.spare_light_range } else { 13.0 }
-        torch_angle: if g.office.player.is_spare_light_on() { ColleagueTuning {}.spare_light_angle } else { 27.0 }
+        yaw: g.session.office.player.yaw
+        pitch: g.session.office.player.pitch
+        torch: g.session.office.player.light_level() * g.session.office.player.tuning.flashlight_energy
+        torch_reach: if g.session.office.player.is_spare_light_on() { ColleagueTuning {}.spare_light_range } else { 13.0 }
+        torch_angle: if g.session.office.player.is_spare_light_on() { ColleagueTuning {}.spare_light_angle } else { 27.0 }
     }
 }
 
 /// Draws the scene and the interface, without showing them yet.
 pub fn Game.draw(mut g: Game) needs { deploy.rl.Rl } {
-    let danger: f32 = match g.screen {
-        .Playing => g.office.tension * 0.8
-        .Paused => g.office.tension * 0.8
+    let danger: f32 = match g.session.screen {
+        .Playing => g.session.office.tension * 0.8
+        .Paused => g.session.office.tension * 0.8
         .Caught => 1.0
         _ => 0.0
     }
     let camera = g.camera()
-    g.renderer.draw(g.office, camera, danger)
+    g.renderer.draw(g.session.office, camera, danger)
     deploy.rl.Rl.begin_texture_mode(g.renderer.screen)
     g.draw_interface()
     deploy.rl.Rl.end_texture_mode()
 }
 
 fn Game.draw_interface(g: Game) needs { deploy.rl.Rl } {
+    let s = g.session
     let red = ink(0.86, 0.22, 0.17, 1.0)
     let pale = ink(0.86, 0.86, 0.8, 1.0)
     let grey = ink(0.6, 0.6, 0.56, 1.0)
-    match g.screen {
+    if s.screen == .Playing || s.screen == .Paused { s.hud.draw(g.ui, s.office, s.screen == .Paused) }
+    if s.screen == .Paused { g.ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.0, 0.0, 0.0, 0.72)) }
+    if s.in_options {
+        let _ = g.ui.text("OPÇÕES", 160.0, 38.0, 0.0, .Middle, 2.0, pale)
+        g.draw_rows()
+        return
+    }
+    match s.screen {
         .Title => {
             let _ = g.ui.text("DEPLOY DE SEXTA", 160.0, 38.0, 0.0, .Middle, 2.0, red)
             let _ = g.ui.text("Grupo Koch. Sexta, 22h47. O $DEPLOY_SYSTEM caiu.", 160.0, 68.0, 300.0, .Middle, 1.0, pale)
-            let _ = g.ui.text("[E] Entrar     [Esc] Sair", 160.0, 128.0, 0.0, .Middle, 1.0, pale)
             let _ = g.ui.text("WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Esc pausa\nUse fones de ouvido.", 160.0, 178.0, 0.0, .Middle, 1.0, grey)
         }
-        .Playing => g.hud.draw(g.ui, g.office)
+        .Playing => {}
         .Paused => {
-            g.ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.0, 0.0, 0.0, 0.72))
             let _ = g.ui.text("PAUSA", 160.0, 50.0, 0.0, .Middle, 2.0, pale)
-            let _ = g.ui.text("[E] Continuar\n[Q] Sair do jogo", 160.0, 100.0, 0.0, .Middle, 1.0, pale)
-            let objective = if !g.office.player.has_badge { "Pegue o crachá na sala do $MANAGER." } else { "Use o leitor da saída e não seja pego." }
-            let _ = g.ui.text(objective, 160.0, 200.0, 296.0, .Middle, 1.0, grey)
+            let _ = g.ui.text(s.colleagues_text(), 160.0, 150.0, 304.0, .Middle, 1.0, grey)
+            let _ = g.ui.text(s.office.objective(), 160.0, 204.0, 296.0, .Middle, 1.0, ink(0.6, 0.85, 0.65, 1.0))
         }
         .Caught => {
             let _ = g.ui.text("Tem um minutinho?", 160.0, 18.0, 0.0, .Middle, 2.0, red)
-            let _ = g.ui.text(reason_text(g.reason), 160.0, 172.0, 296.0, .Middle, 1.0, pale)
-            if g.locked_left <= 0.0 { let _ = g.ui.text("[E] Tentar de novo", 160.0, 208.0, 0.0, .Middle, 1.0, pale) }
+            let _ = g.ui.text(reason_text(s.reason), 160.0, 172.0, 296.0, .Middle, 1.0, pale)
         }
         .Escaped => {
             g.ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.01, 0.02, 0.02, 0.94))
-            let _ = g.ui.text("VOCÊ SAIU", 160.0, 40.0, 0.0, .Middle, 2.0, ink(0.5, 0.9, 0.6, 1.0))
-            let _ = g.ui.text("O deploy fica para segunda.", 160.0, 80.0, 296.0, .Middle, 1.0, pale)
-            let seconds = g.play_time.to_u64()
-            let minutes = seconds / 60
-            let tens = seconds % 60 / 10
-            let ones = seconds % 10
-            let _ = g.ui.text("Tempo: $minutes:$tens$ones   Tentativas: ${g.attempts}", 160.0, 110.0, 296.0, .Middle, 1.0, grey)
-            let _ = g.ui.text("[E] Jogar de novo     [Esc] Sair", 160.0, 170.0, 0.0, .Middle, 1.0, pale)
+            let r = s.office.colleagues.roster
+            let _ = g.ui.text(r.heading(), 160.0, 22.0, 0.0, .Middle, 2.0, ink(0.5, 0.9, 0.6, 1.0))
+            let _ = g.ui.text(r.summary(), 160.0, 52.0, 304.0, .Middle, 1.0, pale)
+            let y: f32 = 76.0
+            for who in EVERYBODY { y += g.ui.text(r.ending_line(who), 160.0, y, 304.0, .Middle, 1.0, if r.is_saved(who) { pale } else { grey }) }
+            let _ = g.ui.text("Tempo: ${clock_text(s.play_time)}", 160.0, y.max(138.0) + 6.0, 0.0, .Middle, 1.0, grey)
         }
+    }
+    g.draw_rows()
+}
+
+fn Game.draw_rows(g: Game) needs { deploy.rl.Rl } {
+    let rows = g.session.rows()
+    for i in 0..rows.len() {
+        let chosen = i == g.session.cursor
+        let color = if chosen { ink(1.0, 0.92, 0.6, 1.0) } else { ink(0.7, 0.7, 0.66, 1.0) }
+        let _ = g.ui.text(if chosen && rows.len() > 1 { "> ${rows[i].label} <" } else { rows[i].label.clone() }, 160.0, rows[i].y, 0.0, .Middle, 1.0, color)
+        let ratio = match rows[i].action {
+            .Volume => g.session.settings.volume
+            .Sensitivity => (g.session.settings.mouse_sensitivity - MIN_SENSITIVITY) / (MAX_SENSITIVITY - MIN_SENSITIVITY)
+            _ => -1.0
+        }
+        if ratio < 0.0 { continue }
+        g.ui.fill(SLIDER_LEFT, rows[i].y + 17.0, SLIDER_WIDTH, 2.0, ink(0.3, 0.3, 0.3, 1.0))
+        g.ui.fill(SLIDER_LEFT, rows[i].y + 17.0, SLIDER_WIDTH * ratio, 2.0, color)
+        g.ui.fill(SLIDER_LEFT + SLIDER_WIDTH * ratio - 2.0, rows[i].y + 14.0, 4.0, 8.0, color)
     }
 }
 
-/// Puts the finished picture in the window, in whole multiples of its pixels when they fit.
-pub fn Game.present(g: Game) needs { deploy.rl.Rl } {
+/// Where the picture goes in the window: left, top and size of each pixel.
+fn picture_frame() -> (f32, f32, f32) needs { deploy.rl.Rl } {
     let width = deploy.rl.Rl.get_screen_width().to_f32()
     let height = deploy.rl.Rl.get_screen_height().to_f32()
     let scale = (width / 320.0).min(height / 240.0)
     if scale >= 1.0 { scale = scale.floor() }
+    (((width - 320.0 * scale) * 0.5).floor(), ((height - 240.0 * scale) * 0.5).floor(), scale)
+}
+
+/// Puts the finished picture in the window, in whole multiples of its pixels when they fit.
+pub fn Game.present(g: Game) needs { deploy.rl.Rl } {
+    let frame = picture_frame()
     deploy.rl.Rl.begin_drawing()
     deploy.rl.Rl.clear_background(ink(0.0, 0.0, 0.0, 1.0))
-    draw_picture(g.renderer.screen.texture, ((width - 320.0 * scale) * 0.5).floor(), ((height - 240.0 * scale) * 0.5).floor(), 320.0 * scale, 240.0 * scale)
+    draw_picture(g.renderer.screen.texture, frame.0, frame.1, 320.0 * frame.2, 240.0 * frame.2)
     deploy.rl.Rl.end_drawing()
 }
