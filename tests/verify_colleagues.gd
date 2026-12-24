@@ -185,7 +185,7 @@ func _test_bright_pantry() -> void:
 	check(_level.manager.player_is_lit and _notices[-1].contains("Claro demais"),
 			"pantry: lit inside, with a warning")
 	_level.player.enter_hiding(_level.find_child("PantryLocker") as HidingSpot)
-	_level._update_bright_room()
+	await frames(3)
 	check(not _level.manager.player_is_lit, "pantry: not inside the locker")
 	_level.player.leave_hiding()
 	await _stand(Vector3(7.4, 0, -38.5))
@@ -272,7 +272,7 @@ func _test_checkpoints() -> void:
 	await _close()
 
 
-## They walk out by themselves, from the three places at once, while the player stands in the way.
+## They walk out by themselves, from the three places at once, with the player hidden in the pantry.
 func _test_evacuees() -> void:
 	await _open(true)
 	_level.summon_manager()
