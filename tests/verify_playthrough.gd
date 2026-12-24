@@ -12,6 +12,7 @@ func _run() -> void:
 	for value: int in SEEDS:
 		await _test_manager_keeps_moving(value)
 	await _test_bot_with_manager()
+	await _test_bot_wins_with_manager()
 
 
 func _start(manager_enabled: bool, seed_value: int) -> Game:
@@ -112,6 +113,31 @@ func _test_bot_with_manager() -> void:
 	check(game.state == Game.State.CAUGHT or game.state == Game.State.ESCAPED,
 			"bot with the Manager: ends in %s after %.0f s"
 			% [Game.State.keys()[game.state], game.level.elapsed])
+	bot.release()
+	bot.queue_free()
+	await _finish(game)
+
+
+## The whole slice with the Manager arriving on his own: badge, wait for the reader, run out.
+func _test_bot_wins_with_manager() -> void:
+	var game: Game = await _start(true, 5)
+	var level: Office = game.level
+	var bot: PlayerBot = PlayerBot.new()
+	add_child(bot)
+	bot.setup(level.player)
+	await bot.go_to(level.badge.global_position, 1.35, 60.0)
+	await bot.use(level.badge.global_position)
+	var exit: Vector3 = level.exit_door.global_position
+	await bot.go_to(exit + Vector3(0, 0, 1.0), 0.4, 60.0)
+	await wait_until(func() -> bool: return level.manager.active, 90.0)
+	await bot.use(exit + Vector3(0.6, 1.2, 0.1))
+	check(level.manager.active and level.exit_door.state == ExitDoor.State.UNLOCKING,
+			"bot wins: the reader accepts the badge with the Manager on the floor")
+	await wait_until(func() -> bool: return level.exit_door.state == ExitDoor.State.OPEN, 20.0)
+	await frames(10)
+	await bot.go_to(exit + Vector3(0, 0, -1.6), 0.3, 10.0)
+	check(game.state == Game.State.ESCAPED, "bot wins: escapes with the Manager active (%s, %.0f s)"
+			% [Game.State.keys()[game.state], level.elapsed])
 	bot.release()
 	bot.queue_free()
 	await _finish(game)
