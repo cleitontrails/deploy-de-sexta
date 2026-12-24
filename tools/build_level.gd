@@ -65,11 +65,12 @@ const SEATED_TURN: Dictionary[String, float] = {"hooded": 0.0, "curly": 62.0}
 const OWN_SLOT: String = "7 0 1 1"
 ## Lit monitors; the value is the text, or empty for a screen of code.
 const LIT_SLOTS: Dictionary[String, String] = {
-	"7 0 1 1": "{deploy_system}\nERRO 500", "6 0 3 -1": "",
+	"7 0 1 1": "{deploy_system}\nERRO 500", "6 0 3 -1": "{expenses}\nREJEITADO\nsem nota",
 	"2 1 2 -1": "{meetings}\n aceitar?\n > SIM\n conflito\n remarcando\n",
 	"4 1 4 1": "{expenses}\n1 pendência", "1 0 1 1": "", "5 1 1 -1": "{projects}\natrasado",
 	"3 1 1 1": "", "0 0 0 -1": "{meetings}\n9 não lidas"}
 const LOOP_SLOT: String = "2 1 2 -1" ## Its text rolls without end.
+const EXPENSE_SLOT: String = "6 0 3 -1" ## Where the rejected report waits for its receipt.
 const LIGHT_SLOTS: Array[String] = ["7 0 1 1", "6 0 3 -1", "2 1 2 -1", "1 0 1 1"]
 
 const PATROL_POINTS: Array[Vector3] = [
@@ -82,6 +83,22 @@ const PATROL_POINTS: Array[Vector3] = [
 	Vector3(-6.4, 0, -5.4), Vector3(10.4, 0, -40), Vector3(13.6, 0, -34.9),
 	Vector3(10.6, 0, -25.6), Vector3(14.9, 0, -32), Vector3(11.0, 0, -22.4), Vector3(11.0, 0, -14.6),
 	Vector3(11.2, 0, -4.6)]
+
+## Wall phones: position and yaw. Spread out, so that there is one within reach of every route.
+const PHONES: Array[Array] = [
+	[Vector3(0.1, 0, -48.0), 0.0], [Vector3(8.99, 0, -36.15), -90.0], [Vector3(5.79, 0, -20.4), 90.0],
+	[Vector3(-5.61, 0, -20.4), 90.0], [Vector3(8.99, 0, -8.6), -90.0]]
+## Loudspeakers from where a colleague may call the Manager.
+const SPEAKERS: Array[Vector3] = [
+	Vector3(0.6, 0, -4.6), Vector3(-9.0, 0, -14.1), Vector3(-9.0, 0, -30.9), Vector3(11.0, 0, -14.6),
+	Vector3(-6.5, 0, -45.6)]
+## Where each saved colleague waits, beside the exit and out of the way: position and yaw.
+const WAITING: Array[Array] = [
+	[Vector3(5.75, 0, -46.9), -80.0], [Vector3(8.55, 0, -44.9), 70.0], [Vector3(8.55, 0, -46.3), 95.0]]
+## Where the player starts over after each of the three: position and yaw.
+const RESTARTS: Array[Array] = [
+	[Vector3(-5.7, 0.02, -39.3), 180.0], [Vector3(-0.6, 0.02, -5.2), 180.0],
+	[Vector3(7.7, 0.02, -29.6), -90.0]]
 
 ## Under each ordinary desk there is room for the rescued coworker. Filled by _furnish_rows.
 var _covers: PackedVector3Array = PackedVector3Array()
@@ -103,6 +120,9 @@ func _ready() -> void:
 	_save(_build_christmas_tree(), "res://scenes/level/christmas_tree.tscn")
 	_save(_build_terminal(), "res://scenes/level/rollback_terminal.tscn")
 	_save(_build_rack(), "res://scenes/level/server_rack.tscn")
+	_save(_build_totem(), "res://scenes/level/renewal_totem.tscn")
+	_save(_build_panel(), "res://scenes/level/meeting_panel.tscn")
+	_save(_build_phone(), "res://scenes/level/extension_phone.tscn")
 	# Only the static geometry enters the tree to be baked: the scripts of player, Manager and
 	# texts must not run here, or their runtime state would be saved with the scene.
 	var region: NavigationRegion3D = _build_region()
@@ -116,6 +136,7 @@ func _ready() -> void:
 	level.add_child(region)
 	_place_actors(level)
 	_place_texts(_pivot(level, "Texts", Vector3.ZERO))
+	_place_colleagues(level)
 	_save(level, "res://scenes/level/office.tscn")
 	get_tree().quit(0)
 
@@ -130,11 +151,15 @@ func _build_door() -> Node3D:
 	_box(hinge, "Leaf", size, center, "door")
 	_collider(hinge, "Body", size, center, LAYER_DOORS)
 	_interactable(hinge, "Handle", Vector3(DOOR_WIDTH, DOOR_HEIGHT, 0.22), center, "Abrir porta")
+	# Lit on both faces while a colleague can hold this door.
+	_shape_mesh(hinge, "Mark", [
+		_block(Vector3(0.34, 0.16, 0.075), center + Vector3(0, 0.62, 0), Color(0.3, 1.0, 0.45), "bulb")])
 	_area(root, "Doorway", Vector3(DOOR_WIDTH, 2.0, 0.5), Vector3(0, 1.0, 0), 0,
 			LAYER_PLAYER | LAYER_MANAGER)
 	_sound(root, "OpenSound", "door_open", 0.0, 5.0, 26.0, Vector3(0, 1.1, 0))
 	_sound(root, "CloseSound", "door_close", 0.0, 6.0, 28.0, Vector3(0, 1.1, 0))
 	_sound(root, "LockedSound", "door_locked", 0.0, 4.0, 14.0, Vector3(0, 1.1, 0))
+	_sound(root, "HeldSound", "door_held", 3.0, 7.0, 32.0, Vector3(0, 1.1, 0))
 	return root
 
 
@@ -172,6 +197,13 @@ func _build_pickup() -> Node3D:
 	for i: int in 2:
 		_box(batteries, "Cell", Vector3(0.06, 0.17, 0.06), Vector3(-0.05 + 0.1 * i, 0.085, 0),
 				"battery")
+	var ink: Color = Color(0.3, 0.3, 0.34)
+	var slip: Array[Dictionary] = [
+		_block(Vector3(0.2, 0.012, 0.42), Vector3(0, 0.02, 0), Color.WHITE, "receipt", Vector3(3, 0, 0))]
+	for i: int in 5:
+		slip.append(_block(Vector3(0.14 if i % 2 == 0 else 0.1, 0.004, 0.02),
+				Vector3(0, 0.03 - 0.0037 * (i - 2), -0.14 + 0.07 * i), ink))
+	_shape_mesh(root, "Receipt", slip)
 	_interactable(root, "Interactable", Vector3(0.55, 0.4, 0.55), Vector3(0, 0.12, 0), "Pegar")
 	return root
 
@@ -263,6 +295,68 @@ func _build_rack() -> Node3D:
 		_shape_mesh(root, id, leds)
 	_collider(root, "Body", Vector3(0.7, 2.0, 0.7), Vector3(0, 1.0, 0))
 	_omni(root, "Light", Vector3(0, 1.2, 0.8), Color(0.35, 0.75, 1.0), 0.8, 3.5, 1 | L_SERVERS)
+	return root
+
+
+## The kiosk of the access system: a post with a tilted screen, used from the open side (+Z).
+func _build_totem() -> Node3D:
+	var root: Node3D = _scripted("RenewalTotem", "res://scenes/level/renewal_totem.gd")
+	root.set(&"tuning", load("res://resources/tuning/colleagues.tres"))
+	_shape_mesh(root, "Case", [
+		_block(Vector3(0.5, 0.05, 0.36), Vector3(0, 0.025, 0), DARK_METAL),
+		_block(Vector3(0.2, 0.95, 0.12), Vector3(0, 0.5, -0.04), Color(0.72, 0.72, 0.7)),
+		_block(Vector3(0.66, 0.6, 0.08), Vector3(0, 1.26, -0.04), CHAIR_BLACK),
+		_block(Vector3(0.14, 0.03, 0.12), Vector3(0.16, 0.93, 0.05), Color(0.2, 0.45, 0.95))])
+	_quad(root, "Glass", Vector2(0.58, 0.52), Vector3(0, 1.26, 0.004), "screen_blank")
+	_text(root, "Screen", "", Vector3(-0.26, 1.49, 0.012), 0.0, 0.0085, Color(1.0, 0.85, 0.6))
+	_collider(root, "Body", Vector3(0.6, 1.5, 0.3), Vector3(0, 0.75, -0.02))
+	var use: Area3D = _area(root, "Use", Vector3(0.8, 1.1, 0.5), Vector3(0, 1.2, 0.05), LAYER_INTERACT, 0)
+	use.monitoring = false
+	use.set_script(load("res://scenes/level/renewal_hold.gd"))
+	use.set(&"label", "renovar {coworker_3}")
+	_omni(root, "Light", Vector3(0, 1.4, 0.5), Color(1.0, 0.72, 0.4), 0.9, 2.6, 1 | L_OPEN)
+	_sound(root, "Busy", "totem_busy", -8.0, 3.0, 12.0, Vector3(0, 1.2, 0))
+	_sound(root, "Signed", "totem_step", 2.0, 6.0, 28.0, Vector3(0, 1.2, 0))
+	_sound(root, "Denied", "reader_denied", -4.0, 4.0, 14.0, Vector3(0, 1.2, 0))
+	return root
+
+
+## Three switches in a row on a wall box, each with its lamp. Facing +Z.
+func _build_panel() -> Node3D:
+	var root: Node3D = _scripted("MeetingPanel", "res://scenes/level/meeting_panel.gd")
+	var parts: Array[Dictionary] = [
+		_block(Vector3(0.86, 0.5, 0.07), Vector3(0, 1.45, 0.035), Color(0.62, 0.62, 0.6))]
+	for i: int in 3:
+		var x: float = -0.27 + 0.27 * i
+		parts.append(_block(Vector3(0.2, 0.3, 0.02), Vector3(x, 1.4, 0.08), DARK_METAL))
+		parts.append(_block(Vector3(0.09, 0.14, 0.04), Vector3(x, 1.42, 0.1), Color(0.85, 0.85, 0.8)))
+	_shape_mesh(root, "Box", parts)
+	for i: int in 3:
+		var x: float = -0.27 + 0.27 * i
+		_shape_mesh(root, "Lamp%d" % (i + 1), [
+			_block(Vector3(0.09, 0.05, 0.03), Vector3(x, 1.62, 0.085), Color(1.0, 0.25, 0.15), "bulb")])
+		_interactable(root, "Switch%d" % (i + 1), Vector3(0.26, 0.6, 0.2), Vector3(x, 1.45, 0.1), "Desligar")
+	_text(root, "Label", "{meetings}", Vector3(0, 1.78, 0.03), 0.0, 0.012, Color(0.95, 0.9, 0.7), true)
+	_sound(root, "Click", "switch_off", 0.0, 5.0, 24.0, Vector3(0, 1.4, 0))
+	_sound(root, "PowerDown", "meeting_off", 6.0, 12.0, 55.0, Vector3(0, 1.4, 0))
+	_sound(root, "Denied", "reader_denied", -4.0, 4.0, 14.0, Vector3(0, 1.4, 0))
+	return root
+
+
+## Red wall phone. Facing +Z.
+func _build_phone() -> Node3D:
+	var root: Node3D = _scripted("ExtensionPhone", "res://scenes/level/extension_phone.gd")
+	var red: Color = Color(0.75, 0.13, 0.1)
+	_shape_mesh(root, "Case", [
+		_block(Vector3(0.24, 0.34, 0.07), Vector3(0, 1.4, 0.035), red),
+		_block(Vector3(0.07, 0.3, 0.06), Vector3(-0.07, 1.4, 0.1), red.darkened(0.35)),
+		_block(Vector3(0.09, 0.07, 0.08), Vector3(-0.07, 1.52, 0.1), red.darkened(0.35)),
+		_block(Vector3(0.09, 0.07, 0.08), Vector3(-0.07, 1.28, 0.1), red.darkened(0.35)),
+		_block(Vector3(0.09, 0.14, 0.02), Vector3(0.06, 1.35, 0.075), Color(0.88, 0.86, 0.8))])
+	_shape_mesh(root, "Lamp", [
+		_block(Vector3(0.09, 0.06, 0.05), Vector3(0.05, 1.52, 0.085), Color(0.35, 1.0, 0.45), "bulb")])
+	_interactable(root, "Use", Vector3(0.45, 0.6, 0.3), Vector3(0, 1.4, 0.1), "Ramal mudo")
+	_sound(root, "Call", "phone_call", -2.0, 3.0, 12.0, Vector3(0, 1.4, 0))
 	return root
 
 
@@ -711,6 +805,13 @@ func _furnish_rows(p: Node3D) -> void:
 		screen.basis = at.basis
 		if LIGHT_SLOTS.has(key):
 			_omni(p, "ScreenLight", at * Vector3(0, 1.1, 0.3), Color(0.45, 0.8, 0.75), 0.9, 2.8, 1 | L_OPEN)
+	var desk: Transform3D = _slot_transform(EXPENSE_SLOT)
+	var use: Area3D = _area(p, "ExpenseMonitor", Vector3(1.2, 1.4, 1.7), desk * Vector3(0, 0.9, 0.45),
+			LAYER_INTERACT, 0)
+	use.monitoring = false
+	use.set_script(load("res://scenes/level/hold_interactable.gd"))
+	use.rotation.y = desk.basis.get_euler().y
+	use.set(&"label", "anexar nota fiscal")
 
 
 func _slot_transform(key: String) -> Transform3D:
@@ -853,7 +954,10 @@ func _furnish_open_floor(p: Node3D) -> void:
 	for x: float in [-0.9, 2.1]:
 		_shape_mesh(p, "Projector", [
 			_block(Vector3(0.05, 0.3, 0.05), Vector3(0, -0.15, 0), DARK_METAL),
-			_block(Vector3(0.42, 0.15, 0.32), Vector3(0, -0.36, 0), Color(0.9, 0.9, 0.88)),
+			_block(Vector3(0.42, 0.15, 0.32), Vector3(0, -0.36, 0), Color(0.9, 0.9, 0.88))],
+			Vector3(x, HEIGHT, -4.2), L_OPEN)
+		# Apart, so that the panel can turn it off.
+		_shape_mesh(p, "Lens1" if x < 0.0 else "Lens2", [
 			_block(Vector3(0.12, 0.09, 0.03), Vector3(0.08, -0.36, 0.17), Color(0.5, 0.7, 1.0), "tube")],
 			Vector3(x, HEIGHT, -4.2), L_OPEN)
 	for x: float in [-3.0, -2.3, 0.9, 1.6, 2.3, 3.0]:
@@ -889,6 +993,8 @@ func _furnish_corridor(p: Node3D) -> void:
 	_box(printer, "Lid", Vector3(0.66, 0.1, 0.46), Vector3(0, 0.92, 0), "plastic_dark", L_OPEN)
 	_box(printer, "Paper", Vector3(0.22, 0.02, 0.3), Vector3(0.1, 0.6, 0.32), "paper", L_OPEN)
 	_collider(printer, "Body", Vector3(0.7, 1.0, 0.5), Vector3(0, 0.5, 0))
+	# Back to the glass, with the one it is about on the other side.
+	_instance(p, "res://scenes/level/renewal_totem.tscn", "RenewalTotem", Vector3(8.72, 0, -29.6), -90)
 	for z: float in [-35.0, -7.6]:
 		_quad(p, "Poster", Vector2(1.1, 1.1), Vector3(8.98, 1.55, z), "poster", -90, L_OPEN)
 
@@ -913,6 +1019,10 @@ func _furnish_pantry(p: Node3D) -> void:
 	var batteries: Node3D = _instance(p, "res://scenes/level/pickup.tscn", "PantryBatteries",
 			Vector3(15.72, 0.96, -38.6))
 	batteries.set(&"kind", Pickup.Kind.BATTERY)
+	# Dropped in front of the machine, in its light.
+	var receipt: Node3D = _instance(p, "res://scenes/level/pickup.tscn", "ExpenseReceipt",
+			Vector3(12.45, 0.0, -39.75), 25)
+	receipt.set(&"kind", Pickup.Kind.RECEIPT)
 
 
 func _furnish_meeting(p: Node3D) -> void:
@@ -1016,27 +1126,36 @@ func _furnish_office(p: Node3D) -> void:
 	_instance(p, "res://scenes/level/pickup.tscn", "Badge", desk + Vector3(0.12, 0.77, 0.05), 90)
 
 
+## [param held]: it leads somewhere else, so it is worth holding against whoever comes behind.
 func _place_door(parent: Node3D, id: String, position_: Vector3, yaw: float, degrees: float,
-		open: bool) -> void:
+		open: bool, held: bool = false) -> void:
 	var door: Node3D = _instance(parent, "res://scenes/level/door.tscn", id, position_, yaw)
 	door.set(&"open_degrees", degrees)
 	door.set(&"starts_open", open)
+	door.set(&"can_be_held", held)
 
 
 func _place_actors(root: Node3D) -> void:
 	var doors: Node3D = _pivot(root, "Doors", Vector3.ZERO)
-	_place_door(doors, "Pantry", Vector3(9.1, 0, -37.3), 90, -96, false)
-	_place_door(doors, "PantryMeeting", Vector3(13.5, 0, -33.5), 0, 96, true)
-	_place_door(doors, "Meeting", Vector3(9.15, 0, -26.2), 90, -96, false)
-	_place_door(doors, "MeetingTree", Vector3(14.6, 0, -24.3), 0, 96, true)
-	_place_door(doors, "TreeRoom", Vector3(9.15, 0, -17.8), 90, -96, false)
+	_place_door(doors, "Pantry", Vector3(9.1, 0, -37.3), 90, -96, false, true)
+	_place_door(doors, "PantryMeeting", Vector3(13.5, 0, -33.5), 0, 96, true, true)
+	_place_door(doors, "Meeting", Vector3(9.15, 0, -26.2), 90, -96, false, true)
+	_place_door(doors, "MeetingTree", Vector3(14.6, 0, -24.3), 0, 96, true, true)
+	_place_door(doors, "TreeRoom", Vector3(9.15, 0, -17.8), 90, -96, false, true)
 	_place_door(doors, "SmallRoom", Vector3(9.15, 0, -14.4), 90, -96, false)
 	_place_door(doors, "ManagerOffice", Vector3(-6.0, 0, -8.05), 0, -96, false)
 	_place_door(doors, "Servers", Vector3(9.15, 0, -3.6), 90, -96, false)
 	doors.get_node("Servers").set(&"needs_badge", true)
 	_area(root, "ServerRoom", Vector3(SERVERS.size.x, 2.4, SERVERS.size.y),
 			Vector3(SERVERS.get_center().x, 1.2, SERVERS.get_center().y), 0, LAYER_PLAYER)
+	_area(root, "BrightRoom", Vector3(PANTRY.size.x, 2.4, PANTRY.size.y),
+			Vector3(PANTRY.get_center().x, 1.2, PANTRY.get_center().y), 0, LAYER_PLAYER)
 	_place_rescue(root)
+	# On the wall between the big screen and the elevator.
+	_instance(root, "res://scenes/level/meeting_panel.tscn", "MeetingPanel", Vector3(5.75, 0, 0.0), 180.0)
+	var phones: Node3D = _pivot(root, "Phones", Vector3.ZERO)
+	for spec: Array in PHONES:
+		_instance(phones, "res://scenes/level/extension_phone.tscn", "Phone", spec[0], spec[1])
 	_instance(root, "res://scenes/level/exit_door.tscn", "ExitDoor", Vector3(CORRIDOR_X, 0, -48.1))
 	_instance(root, "res://scenes/level/elevator.tscn", "Elevator", Vector3(CORRIDOR_X, 0, 0.1))
 	_omni(root, "StairsLight", Vector3(CORRIDOR_X, 2.2, -49.8), Color(0.6, 1.0, 0.75), 1.4, 5.0,
@@ -1091,6 +1210,53 @@ func _place_rescue(root: Node3D) -> void:
 	# In the aisle behind his chair.
 	var chair: Vector3 = _slot_transform(LOOP_SLOT) * Vector3(0, 0.02, 1.75)
 	_marker(rescue, "Checkpoint", chair, 180.0)
+
+
+## After doors, phones and texts: it holds the paths to all of them.
+func _place_colleagues(root: Node3D) -> void:
+	var node: Node = Node.new()
+	node.name = "Colleagues"
+	node.set_script(load("res://scenes/level/colleagues.gd"))
+	root.add_child(node)
+	node.set(&"tuning", load("res://resources/tuning/colleagues.tres"))
+	var path: Callable = func(id: String) -> NodePath:
+		return node.get_path_to(root.find_child(id, true, false))
+	node.set(&"coworker_paths", [path.call("CoworkerHooded"), path.call("CoworkerRaglan"),
+			path.call("CoworkerVest")] as Array[NodePath])
+	node.set(&"receipt_path", path.call("ExpenseReceipt"))
+	node.set(&"monitor_path", path.call("ExpenseMonitor"))
+	node.set(&"panel_path", path.call("MeetingPanel"))
+	node.set(&"totem_path", path.call("RenewalTotem"))
+	node.set(&"pantry_lamp_path", node.get_path_to(root.get_node("Navigation/PantryProps/Lamp")))
+	node.set(&"glass_door_paths", [node.get_path_to(root.get_node("Doors/Meeting")),
+			node.get_path_to(root.get_node("Doors/PantryMeeting")),
+			node.get_path_to(root.get_node("Doors/MeetingTree"))] as Array[NodePath])
+	var panel: Node3D = root.find_child("MeetingPanel", true, false) as Node3D
+	var from_panel: Callable = func(id: String) -> NodePath:
+		return panel.get_path_to(root.find_child(id, true, false))
+	panel.set(&"lens_paths", [from_panel.call("Lens1"), from_panel.call("Lens2")] as Array[NodePath])
+	panel.set(&"screen_path", from_panel.call("BigScreen"))
+	panel.set(&"light_path", from_panel.call("BigScreenLight"))
+	panel.set(&"text_paths", [from_panel.call("BigScreenTitle"), from_panel.call("BigScreenLog")]
+			as Array[NodePath])
+	var speakers: Node3D = _pivot(node, "Speakers", Vector3.ZERO)
+	for at: Vector3 in SPEAKERS:
+		_marker(speakers, "Speaker", at)
+	_marker(node, "Stairs", Vector3(CORRIDOR_X, 0, -50.2))
+	var voices: Array[String] = ["expenses", "meeting", "contract"]
+	var looks: Array[String] = ["hooded", "raglan", "vest"]
+	for i: int in 3:
+		_marker(node, "Place%d" % (i + 1), RESTARTS[i][0], RESTARTS[i][1])
+		_marker(node, "Waiting%d" % (i + 1), WAITING[i][0], WAITING[i][1])
+		var evacuee: Node3D = _instance(node, "res://scenes/coworkers/evacuee.tscn", "Evacuee%d" % (i + 1),
+				Vector3.ZERO)
+		evacuee.set(&"index", i)
+		evacuee.set(&"body_scene", load("res://scenes/coworkers/%s_body.tscn" % looks[i]))
+		evacuee.set(&"thanks", load("res://resources/voices/%s_thanks.tres" % voices[i]))
+		evacuee.set(&"greeting", load("res://resources/voices/%s_greeting.tres" % voices[i]))
+		evacuee.set(&"place_path", NodePath("../Waiting%d" % (i + 1)))
+		evacuee.set(&"stairs_path", NodePath("../Stairs"))
+	_sound(node, "Shout", "voice_m_grito", 6.0, 14.0, 70.0)
 
 
 ## Few and short: they have to be read at 320x240.

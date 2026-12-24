@@ -15,12 +15,15 @@ const SILENT_DB: float = -60.0
 
 @export var tuning: SliceTuning = preload("res://resources/tuning/slice.tres")
 @export var director_tuning: DirectorTuning = preload("res://resources/tuning/director.tres")
+@export var escalation: EscalationTuning = preload("res://resources/tuning/escalation.tres")
 
 var elapsed: float = 0.0
 ## 0..1: how close and how dangerous the Manager is. Drives the HUD's danger effect.
 var tension: float = 0.0
 var manager_arrived: bool = false
 var director: TensionDirector
+## Everybody is saved: the Manager waits by the exit until something draws him away.
+var last_stretch: bool = false
 
 var _running: bool = false
 var _manager_enabled: bool = true
@@ -29,6 +32,13 @@ var _announced: bool = false
 var _intro_sent: int = 0
 var _heartbeat_left: float = 0.0
 var _in_server_room: bool = false
+var _opening_left: float = 0.0 ## Seconds the Manager still stays away from the exit he guards.
+var _guard: PackedInt32Array = PackedInt32Array()
+var _later: Array[Array] = [] ## [time, Callable], for what comes a moment after a rescue.
+var _taken: Array[StringName] = []
+var _calm_director: DirectorTuning
+var _was_guarding: bool = false
+var _bright_noticed: bool = false
 var _pending_noise: Vector3 = Vector3.INF
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _lamps: Array[FluorescentLamp] = []
@@ -40,10 +50,12 @@ var _balloons: Array[Sway] = []
 @onready var exit_door: ExitDoor = $ExitDoor
 @onready var badge: Pickup = $Navigation/ManagerRoomProps/Badge
 @onready var rescue: Rescue = $Rescue
+@onready var colleagues: Colleagues = $Colleagues
 @onready var _elevator: Elevator = $Elevator
 @onready var _entry: Marker3D = $ManagerEntry
 @onready var _title_view: Marker3D = $TitleView
 @onready var _server_room: Area3D = $ServerRoom
+@onready var _bright_room: Area3D = $BrightRoom
 @onready var _heartbeat: AudioStreamPlayer = $Heartbeat
 @onready var _chase_loop: AudioStreamPlayer = $ChaseLoop
 @onready var _phone: AudioStreamPlayer = $Phone
@@ -52,6 +64,7 @@ var _balloons: Array[Sway] = []
 
 
 func _ready() -> void:
+	_calm_director = director_tuning
 	director = TensionDirector.new(director_tuning)
 	director.phase_changed.connect(_on_director_phase_changed)
 	for node: Node in find_children("*", "FluorescentLamp"):
@@ -61,6 +74,8 @@ func _ready() -> void:
 	for node: Node in $Doors.get_children():
 		(node as Door).noise_made.connect(manager.hear)
 		(node as Door).message_requested.connect(notice_requested.emit)
+	for item: Pickup in _pickups():
+		item.collected.connect(func(_kind: Pickup.Kind) -> void: _taken.append(item.name))
 	player.noise_made.connect(manager.hear)
 	player.hid.connect(_on_player_hid)
 	player.left_hiding.connect(manager.notice_leaving)
@@ -82,9 +97,17 @@ func _ready() -> void:
 	rescue.notice_requested.connect(
 			func(text: String) -> void: notice_requested.emit(_names.fill(text)))
 	rescue.noise_made.connect(_on_rollback_noise)
-	rescue.checkpoint_reached.connect(checkpoint_reached.emit)
+	rescue.checkpoint_reached.connect(_on_first_rescue)
+	colleagues.noise_made.connect(manager.hear)
+	colleagues.message_requested.connect(_send)
+	colleagues.notice_requested.connect(
+			func(text: String) -> void: notice_requested.emit(_names.fill(text)))
+	colleagues.subtitle_requested.connect(subtitle_requested.emit)
+	colleagues.saved.connect(_on_colleague_saved)
 	_server_room.body_entered.connect(func(_body: Node3D) -> void: _set_in_server_room(true))
 	_server_room.body_exited.connect(func(_body: Node3D) -> void: _set_in_server_room(false))
+	_bright_room.body_entered.connect(func(_body: Node3D) -> void: _update_bright_room())
+	_bright_room.body_exited.connect(func(_body: Node3D) -> void: _update_bright_room.call_deferred())
 
 
 ## Starts an attempt. After the first one the wait for the Manager is shorter.
@@ -96,25 +119,37 @@ func begin(first_attempt: bool, random_seed: int, manager_enabled: bool = true) 
 	exit_door.reader_online = not manager_enabled
 	exit_door.needs_approval = manager_enabled
 	rescue.setup(player, random_seed)
+	colleagues.setup(player, manager, exit_door)
 	_running = true
 	player.controls_enabled = true
 	player.make_camera_current()
 
 
-## Starts over with the coworker already free, beside the player, and the Manager far away.
+## Starts over where the last colleague was saved, with the first coworker beside the player, the
+## floor as it was then and the Manager far away.
 func begin_at_checkpoint(checkpoint: Checkpoint, random_seed: int,
 		manager_enabled: bool = true) -> void:
 	begin(false, random_seed, manager_enabled)
 	_intro_sent = 2
 	elapsed = checkpoint.elapsed
-	player.global_position = rescue.checkpoint.global_position
-	player.rotation.y = rescue.checkpoint.global_rotation.y
+	var place: Marker3D = _checkpoint_place(checkpoint)
+	player.global_position = place.global_position
+	player.rotation.y = place.global_rotation.y
 	player.reset_physics_interpolation()
 	player.has_badge = true
 	player.battery.restore(maxf(checkpoint.battery, player.tuning.battery_pickup_ratio))
-	badge.queue_free()
-	rescue.restore()
+	for item: Pickup in _pickups():
+		if item == badge or checkpoint.taken.has(item.name):
+			item.queue_free()
+	_taken = checkpoint.taken.duplicate()
+	rescue.restore(place)
+	for node: Node in $Doors.get_children():
+		(node as Door).set_open(checkpoint.open_doors.has(node.name))
+	colleagues.restore(checkpoint)
 	exit_door.reader_online = true
+	_escalate()
+	if colleagues.roster.is_complete():
+		_begin_last_stretch(tuning.intro_message_delay)
 	if manager_enabled:
 		summon_manager(_far_from(player.global_position), _rng.randf() * TAU)
 		director.begin_relief()
@@ -124,6 +159,11 @@ func make_checkpoint() -> Checkpoint:
 	var checkpoint: Checkpoint = Checkpoint.new()
 	checkpoint.elapsed = elapsed
 	checkpoint.battery = player.battery.ratio
+	checkpoint.taken = _taken.duplicate()
+	for node: Node in $Doors.get_children():
+		if (node as Door).is_open:
+			checkpoint.open_doors.append(node.name)
+	colleagues.fill_checkpoint(checkpoint)
 	return checkpoint
 
 
@@ -132,6 +172,7 @@ func stop() -> void:
 	player.controls_enabled = false
 	manager.freeze()
 	rescue.companion.freeze()
+	colleagues.freeze()
 
 
 ## Skips the wait; used by the tests and by the screenshot tool.
@@ -172,7 +213,10 @@ func _physics_process(delta: float) -> void:
 	elapsed += delta
 	_update_messages()
 	_update_arrival()
+	_run_later()
 	_update_tension(delta)
+	if last_stretch and manager.active:
+		_update_last_stretch(delta)
 
 
 func _update_messages() -> void:
@@ -257,6 +301,105 @@ func _far_from(point: Vector3) -> Vector3:
 			farthest = position_
 	return (options[_rng.randi_range(0, options.size() - 1)] if not options.is_empty()
 			else farthest) + Vector3.UP * 0.02
+
+
+func _checkpoint_place(checkpoint: Checkpoint) -> Marker3D:
+	return rescue.checkpoint if checkpoint.last_saved == Roster.Who.DEPLOY \
+			else colleagues.places[checkpoint.last_saved]
+
+
+func _pickups() -> Array[Pickup]:
+	var items: Array[Pickup] = []
+	for node: Node in find_children("*", "Pickup"):
+		items.append(node as Pickup)
+	return items
+
+
+func _after(seconds: float, what: Callable) -> void:
+	_later.append([elapsed + seconds, what])
+
+
+func _run_later() -> void:
+	for entry: Array in _later.duplicate():
+		if elapsed >= entry[0]:
+			_later.erase(entry)
+			(entry[1] as Callable).call()
+
+
+## The rollback brought the systems back, and with them the other three missions.
+func _on_first_rescue() -> void:
+	colleagues.start()
+	checkpoint_reached.emit()
+
+
+func _on_colleague_saved(_who: Roster.Who) -> void:
+	_escalate()
+	_after(escalation.vent_delay, manager.vent)
+	if colleagues.roster.is_complete():
+		_begin_last_stretch(tuning.message_seconds + 1.0)
+		_after(escalation.vent_delay, _send_to_exit)
+	checkpoint_reached.emit()
+
+
+## The noise of the last rescue is no opening: he understands and goes straight to the door.
+func _send_to_exit() -> void:
+	if manager.distract(exit_door.global_position, colleagues.tuning.exit_check_seconds):
+		_opening_left = 0.0
+		if director.phase == TensionDirector.Phase.RELIEF:
+			director.end_relief()
+
+
+func _begin_last_stretch(warn_after: float) -> void:
+	last_stretch = true
+	_after(warn_after, func() -> void: _send("{meetings}",
+			"{manager} marcou \"Saída\". Local: a porta. Presença obrigatória."))
+
+
+## Each colleague after the first makes him worse. The numbers are in the escalation tuning.
+func _escalate() -> void:
+	var level: int = colleagues.roster.escalation()
+	director_tuning = escalation.director(_calm_director, level)
+	director.retune(director_tuning)
+	manager.escalate(level, escalation, director_tuning)
+
+
+## He knows where everybody is going and keeps to the exit. Whatever calls him away from it (a noise
+## far off, a colleague, a chase that ends) opens a gap that lasts a while.
+func _update_last_stretch(delta: float) -> void:
+	if _guard.is_empty():
+		_guard = guard_points()
+	if manager.brain.state == ManagerBrain.State.INVESTIGATE \
+			and manager.brain.target.distance_to(exit_door.global_position) > colleagues.tuning.lure_distance:
+		_opening_left = colleagues.tuning.opening_seconds
+	elif manager.brain.state == ManagerBrain.State.PATROL:
+		_opening_left = maxf(0.0, _opening_left - delta)
+	var guarding: bool = is_exit_guarded()
+	if guarding != _was_guarding:
+		_was_guarding = guarding
+		manager.guard(_guard if guarding else PackedInt32Array())
+		manager.replan()
+
+
+func is_exit_guarded() -> bool:
+	return last_stretch and _opening_left <= 0.0 and director.phase != TensionDirector.Phase.RELIEF
+
+
+func guard_points() -> PackedInt32Array:
+	var near: PackedInt32Array = PackedInt32Array()
+	var points: PackedVector3Array = patrol_positions()
+	for i: int in points.size():
+		if points[i].distance_to(exit_door.global_position) <= colleagues.tuning.guard_radius:
+			near.append(i)
+	return near
+
+
+## Only once the systems are back: before that, its lamp is failing like all the others.
+func _update_bright_room() -> void:
+	manager.player_is_lit = colleagues.roster.is_online() and not player.is_hidden() \
+			and _bright_room.overlaps_body(player)
+	if manager.player_is_lit and not _bright_noticed:
+		_bright_noticed = true
+		notice_requested.emit("Claro demais aqui. Dá para ver você de longe.")
 
 
 func _set_in_server_room(inside: bool) -> void:

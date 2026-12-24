@@ -45,11 +45,11 @@ func take_badge() -> void:
 		notice_requested.emit("Crachá recuperado. Ele abre a sala de servidores e a saída.")
 
 
-## Starting over from where the coworker was freed: both side by side.
-func restore() -> void:
+## Starting over from where the last colleague was freed: both side by side.
+func restore(at: Marker3D = checkpoint) -> void:
 	mission.restore_checkpoint()
 	terminal.finish_silently()
-	free_companion(checkpoint.to_global(Vector3(1.0, 0, 0.6)))
+	free_companion(at.to_global(Vector3(1.0, 0, 0.6)))
 
 
 func free_companion(at: Vector3) -> void:
