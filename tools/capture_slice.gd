@@ -1,6 +1,6 @@
 extends Node
 ## Stages the slice's key moments and saves one PNG of each, or measures the FPS.
-## User args: <output_dir> [shot_name ...]   or   --bench <seconds>
+## User args: <output_dir> [shot_name ...]   or   --bench <seconds> [part of the view's name]
 
 const GAME: PackedScene = preload("res://scenes/game/game.tscn")
 const SHOTS: Array[StringName] = [&"titulo", &"andar_aberto", &"fileira_baloes", &"letreiro_koch",
@@ -17,11 +17,14 @@ const SHOTS: Array[StringName] = [&"titulo", &"andar_aberto", &"fileira_baloes",
 		&"porta_trancada", &"copa_clara", &"gabriel_salvo", &"michel_salvo", &"ben_hur_salvo",
 		&"esperando_saida", &"lanterna_forte", &"lanterna_comum", &"ramal", &"ramal_usado",
 		&"porta_marcada", &"porta_segura", &"telao_apagado", &"trecho_final", &"trecho_final_leitor",
-		&"fim_1", &"fim_2", &"fim_3", &"fim_4", &"pausa_colegas", &"objetivo_colegas"]
+		&"fim_1", &"fim_2", &"fim_3", &"fim_4", &"pausa_colegas", &"objetivo_colegas",
+		&"saida_trancada"]
 
-## Where the FPS is measured: from, looking at.
+## Where the FPS is measured: from, looking at and, for the worst case, true.
 const BENCH_VIEWS: Dictionary[String, Array] = {
 	"Andar inteiro, em diagonal:": [Vector3(5.0, 0.02, -39.3), Vector3(-6.0, 0.02, -20.0)],
+	"Andar em diagonal, lanterna forte e três salvos à vista:": [
+			Vector3(5.0, 0.02, -39.3), Vector3(-6.0, 0.02, -20.0), true],
 	"Corredor, com as salas de vidro:": [Vector3(7.2, 0.02, -34.0), Vector3(8.6, 0.02, -15.0)],
 	"Sala de servidores:": [Vector3(9.9, 0.02, -3.2), Vector3(12.6, 0.02, -6.6)],
 	"Telão e painel:": [Vector3(-3.4, 0.02, -7.2), Vector3(4.6, 0.02, -1.0)],
@@ -42,8 +45,11 @@ func _ready() -> void:
 	if args[0] == "--bench":
 		var seconds: float = args[1].to_float() if args.size() > 1 else 10.0
 		for view: String in BENCH_VIEWS:
+			if args.size() > 2 and not view.contains(args[2]):
+				continue
 			print(view)
-			await _benchmark(seconds, BENCH_VIEWS[view][0], BENCH_VIEWS[view][1])
+			await _benchmark(seconds, BENCH_VIEWS[view][0], BENCH_VIEWS[view][1],
+					BENCH_VIEWS[view].size() > 2)
 			_game.queue_free()
 			await _frames(2)
 		get_tree().quit(0)
@@ -717,13 +723,35 @@ func _stage_objetivo_colegas() -> void:
 	await _frames(5)
 
 
+## Opened early, and locked again by the next rescue.
+func _stage_saida_trancada() -> void:
+	await _online(Vector3(7.4, 0, -45.2), Vector3(7.8, 1.3, -48.1), true)
+	var level: Office = _game.level
+	level.exit_door._open()
+	await _frames(60)
+	level.exit_door.relock()
+	level._send("{access}", "Mais um voltou ao sistema. A saída trancou de novo: use o leitor.")
+	await _frames(60)
+
+
 ## Real play conditions: the level drawn at full rate while the Manager patrols near the player.
-func _benchmark(seconds: float, from: Vector3, to: Vector3) -> void:
+## [param worst_case]: the strong light on and the three saved ones ahead.
+func _benchmark(seconds: float, from: Vector3, to: Vector3, worst_case: bool = false) -> void:
 	await _open()
 	await _rescued(from, to, from + (to - from).normalized() * 2.0, true)
-	if from.z < -40.5: # Where the saved ones wait.
+	if worst_case or from.z < -40.5: # Where the saved ones wait.
 		_bring_online(EVERYBODY)
 	_game.level.player.battery.recharge(1.0)
+	if worst_case:
+		var ahead: Vector3 = (to - from).normalized()
+		for i: int in Roster.OTHERS.size():
+			var evacuee: Evacuee = _game.level.colleagues.evacuees[i]
+			evacuee.freeze()
+			evacuee.global_position = from + ahead * 3.5 + ahead.cross(Vector3.UP) * (i - 1) * 0.8
+			evacuee._body.snap_to(evacuee.global_transform)
+		_game.level.player.spare_light = 600.0
+		_game.level.player.battery.is_on = true
+		_game.level.player._choose_light()
 	# Blind, so that he patrols during the whole measurement instead of ending the game.
 	var blind: ManagerTuning = _game.level.manager.tuning.duplicate() as ManagerTuning
 	blind.vision_range = 0.0
