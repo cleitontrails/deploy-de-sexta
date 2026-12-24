@@ -65,6 +65,7 @@ func begin(first_attempt: bool, random_seed: int, manager_enabled: bool = true) 
 	_arrival_time = tuning.arrival_delay if first_attempt else tuning.retry_arrival_delay
 	_intro_sent = 0 if first_attempt else 1
 	exit_door.reader_online = not manager_enabled
+	exit_door.needs_approval = manager_enabled
 	_running = true
 	player.controls_enabled = true
 	player.make_camera_current()

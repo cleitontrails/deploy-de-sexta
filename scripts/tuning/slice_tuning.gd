@@ -11,8 +11,9 @@ extends Resource
 @export var message_seconds: float = 7.0
 
 @export_group("Exit")
-@export var exit_unlock_seconds: float = 10.0
-@export var exit_noise_radius: float = 40.0
+@export var exit_unlock_seconds: float = 8.0 ## Minimum, even if the Manager is already there.
+@export var exit_open_delay: float = 5.0 ## From the Manager's visit until the door opens.
+@export var exit_noise_radius: float = 90.0 ## The whole floor, even through walls.
 @export var exit_noise_interval: float = 2.0
 
 @export_group("Tension")

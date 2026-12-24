@@ -1,6 +1,7 @@
 class_name ExitDoor
 extends Node3D
-## The way out. With the badge, the reader takes a few loud seconds to open the door.
+## The way out. After hours the badge is not enough: the reader calls the Manager, loudly, and
+## only opens after he has been there. Whoever waits beside it is found, however far he was.
 
 signal message_requested(text: String)
 signal noise_made(position: Vector3, radius: float)
@@ -13,6 +14,9 @@ enum State { LOCKED, UNLOCKING, OPEN }
 var state: State = State.LOCKED
 ## The failed deploy took the reader down; it comes back when the Manager arrives.
 var reader_online: bool = true
+## False only when nobody is coming (levels without the Manager): then the time is enough.
+var needs_approval: bool = true
+var approved: bool = false
 
 var _unlock_left: float = 0.0
 var _noise_left: float = 0.0
@@ -23,6 +27,7 @@ var _noise_left: float = 0.0
 @onready var _reader: Interactable = $Reader
 @onready var _reader_light: OmniLight3D = $Reader/Light
 @onready var _escape_zone: Area3D = $EscapeZone
+@onready var _approval_zone: Area3D = $ApprovalZone
 @onready var _denied: AudioStreamPlayer3D = $Denied
 @onready var _alarm: AudioStreamPlayer3D = $Alarm
 @onready var _opened: AudioStreamPlayer3D = $Opened
@@ -36,14 +41,26 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if state != State.UNLOCKING:
 		return
+	if needs_approval and not approved:
+		_call_manager(delta)
+	_unlock_left -= delta
+	_reader_light.visible = fmod(_unlock_left, 0.4) > 0.2
+	if _unlock_left <= 0.0 and (approved or not needs_approval):
+		_open()
+
+
+## The alarm sounds from the front of the door, so that the door itself does not muffle it.
+func _call_manager(delta: float) -> void:
+	if _approval_zone.has_overlapping_bodies():
+		approved = true
+		_unlock_left = maxf(_unlock_left, tuning.exit_open_delay)
+		_alarm.stop()
+		message_requested.emit(_names.fill("{access}: {manager} aprovou. Abrindo..."))
+		return
 	_noise_left -= delta
 	if _noise_left <= 0.0:
 		_noise_left = tuning.exit_noise_interval
-		noise_made.emit(global_position, tuning.exit_noise_radius)
-	_unlock_left -= delta
-	_reader_light.visible = fmod(_unlock_left, 0.4) > 0.2
-	if _unlock_left <= 0.0:
-		_open()
+		noise_made.emit(_approval_zone.global_position, tuning.exit_noise_radius)
 
 
 func _on_reader_interacted(player: Player) -> void:
@@ -59,7 +76,7 @@ func _on_reader_interacted(player: Player) -> void:
 		_reader.enabled = false
 		_reader_light.light_color = Color(1.0, 0.7, 0.2)
 		_alarm.play()
-		message_requested.emit(_names.fill("{access}: validando o crachá. Demora, e apita."))
+		message_requested.emit(_names.fill("{access}: fora do horário. {manager} foi chamado para aprovar."))
 
 
 func _open() -> void:

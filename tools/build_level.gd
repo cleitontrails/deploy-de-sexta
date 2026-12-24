@@ -235,6 +235,8 @@ func _build_exit() -> Node3D:
 	_text(root, "ReaderName", "{access}", Vector3(0.95, 1.42, 0.13), 0.0, 0.011,
 			Color(0.9, 0.9, 0.85), true)
 	_area(root, "EscapeZone", Vector3(1.6, 2.0, 1.0), Vector3(0, 1.0, -1.1), 0, LAYER_PLAYER)
+	# Where the Manager has to come to let anybody out.
+	_area(root, "ApprovalZone", Vector3(2.6, 2.0, 1.8), Vector3(0, 1.0, 1.0), 0, LAYER_MANAGER)
 	_sound(root, "Denied", "reader_denied", -2.0, 5.0, 24.0, Vector3(0.9, 1.2, 0.2))
 	_sound(root, "Alarm", "reader_alarm", 0.0, 8.0, 45.0, Vector3(0.9, 1.2, 0.2))
 	_sound(root, "Opened", "exit_open", 2.0, 8.0, 45.0, Vector3(0, 1.2, 0.2))
