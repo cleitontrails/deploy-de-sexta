@@ -5,10 +5,13 @@ extends CanvasLayer
 @export var subtitle_seconds: float = 2.6
 @export var notice_seconds: float = 3.5
 @export var phone_slide_seconds: float = 0.35
+@export var shake_pixels: float = 2.0
+@export var shake_seconds: float = 1.3
 
 var _subtitle_left: float = 0.0
 var _notice_left: float = 0.0
 var _phone_tween: Tween
+var _shake_tween: Tween
 
 @onready var _battery_cells: HBoxContainer = $Battery/Cells
 @onready var _battery: Control = $Battery
@@ -42,6 +45,23 @@ func reset() -> void:
 	if _phone_tween != null:
 		_phone_tween.kill()
 	_phone.position.y = _hidden_phone_y()
+	if _shake_tween != null:
+		_shake_tween.kill()
+	offset = Vector2.ZERO
+
+
+## The phone vibrates in the pocket: the whole HUD trembles for a moment.
+func shake() -> void:
+	if _shake_tween != null:
+		_shake_tween.kill()
+	_shake_tween = create_tween()
+	var jolts: int = ceili(shake_seconds / 0.05)
+	for i: int in jolts:
+		var reach: float = shake_pixels * (1.0 - float(i) / jolts)
+		var side: float = 1.0 if i % 2 == 0 else -1.0
+		_shake_tween.tween_property(self, ^"offset", Vector2(side, side * 0.5) * reach, 0.0)
+		_shake_tween.tween_interval(0.05)
+	_shake_tween.tween_property(self, ^"offset", Vector2.ZERO, 0.0)
 
 
 func update_player(player: Player) -> void:

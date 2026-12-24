@@ -13,6 +13,8 @@ const REASONS: Dictionary[ManagerBrain.Reason, String] = {
 	ManagerBrain.Reason.NOISE: "{manager} ouviu um barulho e veio conferir.",
 	ManagerBrain.Reason.PROXIMITY: "Você passou perto demais dele.",
 	ManagerBrain.Reason.HIDING: "{manager} viu você entrar no esconderijo.",
+	ManagerBrain.Reason.COMPANION: "{manager} viu {coworker_4} em pé e veio conferir.",
+	ManagerBrain.Reason.INSPECTION: "{manager} revistou o esconderijo mais perto de onde perdeu você.",
 }
 
 @export var level_scene: PackedScene
@@ -26,6 +28,7 @@ var level: Office
 var settings: UserSettings = UserSettings.new()
 
 var _attempts: int = 0
+var _checkpoint: Checkpoint
 var _restart_locked: float = 0.0
 
 @onready var _world: Node = $World
@@ -36,7 +39,9 @@ var _restart_locked: float = 0.0
 @onready var _pause: Control = $Menus/Pause
 @onready var _caught: Control = $Menus/Caught
 @onready var _escaped: Control = $Menus/Escaped
+@onready var _retry: Button = $Menus/Caught/Box/Retry
 @onready var _reason: Label = $Menus/Caught/Reason
+@onready var _objective: Label = $Menus/Pause/Objective
 @onready var _escaped_time: Label = $Menus/Escaped/Time
 @onready var _sensitivity: HSlider = $Menus/Pause/Box/Sensitivity
 @onready var _sensitivity_label: Label = $Menus/Pause/Box/SensitivityLabel
@@ -93,6 +98,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func show_title() -> void:
 	_attempts = 0
+	_checkpoint = null
 	_load_level()
 	_title_camera.global_transform = level.title_view()
 	_title_camera.make_current()
@@ -106,13 +112,17 @@ func start_attempt() -> void:
 		_load_level()
 	var attempt_seed: int = random_seed if random_seed != 0 else int(randi()) + 1
 	level.player.mouse_sensitivity = settings.mouse_sensitivity
-	level.begin(_attempts == 0, attempt_seed, manager_enabled)
+	if _checkpoint != null:
+		level.begin_at_checkpoint(_checkpoint, attempt_seed, manager_enabled)
+	else:
+		level.begin(_attempts == 0, attempt_seed, manager_enabled)
 	_attempts += 1
 	_hud.reset()
 	_change_state(State.PLAYING)
 
 
 func pause() -> void:
+	_objective.text = GameNames.current().fill(level.rescue.mission.objective())
 	_change_state(State.PAUSED)
 	($Menus/Pause/Box/Resume as Button).grab_focus()
 
@@ -132,6 +142,9 @@ func _load_level() -> void:
 	level.message_received.connect(_on_message_received)
 	level.notice_requested.connect(_hud.show_notice)
 	level.subtitle_requested.connect(_hud.show_subtitle)
+	level.phone_vibrated.connect(_hud.shake)
+	level.checkpoint_reached.connect(
+			func() -> void: _checkpoint = level.make_checkpoint())
 	level.player_caught.connect(_on_player_caught)
 	level.player_escaped.connect(_on_player_escaped)
 
@@ -165,9 +178,11 @@ func _on_player_caught(reason: ManagerBrain.Reason) -> void:
 	level.player.battery.turn_off()
 	level.player.look_at_point(level.manager.eye_position())
 	_reason.text = GameNames.current().fill(REASONS[reason])
+	_retry.text = GameNames.current().fill("[E] Voltar até {coworker_4}") if _checkpoint != null \
+			else "[E] Tentar de novo"
 	_restart_locked = tuning.capture_look_seconds
 	_change_state(State.CAUGHT)
-	($Menus/Caught/Box/Retry as Button).grab_focus()
+	_retry.grab_focus()
 
 
 func _on_retry_pressed() -> void:
