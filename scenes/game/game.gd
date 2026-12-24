@@ -71,6 +71,11 @@ func _process(delta: float) -> void:
 	_post.set_shader_parameter(&"danger", danger)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.PLAYING:
+		pause()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"pause"):
 		match state:

@@ -8,6 +8,7 @@ var _game: Game
 
 func _run() -> void:
 	await _test_pause_holds_the_phone()
+	await _test_focus_loss_pauses()
 	await _test_caught_on_the_threshold()
 
 
@@ -50,6 +51,23 @@ func _test_pause_holds_the_phone() -> void:
 	var gone: bool = await wait_until(
 			func() -> bool: return is_equal_approx(phone.position.y, hidden_y), 4.0)
 	check(gone and not notice.visible, "pause: afterwards the messages go away")
+	await _close_game()
+
+
+func _lose_focus() -> void:
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+
+
+func _test_focus_loss_pauses() -> void:
+	await _open_game()
+	_lose_focus()
+	check(_game.state == Game.State.TITLE, "focus: losing it on the title changes nothing")
+	_game.start_attempt()
+	await frames(2)
+	_lose_focus()
+	check(_game.state == Game.State.PAUSED, "focus: losing it while playing pauses")
+	_lose_focus()
+	check(_game.state == Game.State.PAUSED, "focus: losing it while paused keeps the pause")
 	await _close_game()
 
 
