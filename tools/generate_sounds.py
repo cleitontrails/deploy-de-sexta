@@ -289,6 +289,32 @@ def main():
     }
     for name, (phonemes, f0, f1, speed) in lines.items():
         save(name, voice(phonemes, f0, f1, rng, speed), 0.9)
+
+    # Fase 3. Fica depois de tudo para não mudar os sons anteriores, que gastam o mesmo rng.
+    save("voice_sei", voice("e u _ s e i _ k i _ v o s e _ t a _ o n l a i n i", 80, 100, rng, 0.95), 0.9)
+    young = {
+        "voice_b_que": ("k a R a _ U _ k i _ a k o n t e s e U", 150, 178, 1.2),
+        "voice_b_vindo": ("e l i _ t a _ v i n d U", 168, 140, 1.3),
+        "voice_b_espera": ("e i _ m i _ s p E R a", 176, 150, 1.25),
+        "voice_b_abaixei": ("a b a S e i", 140, 128, 1.3),
+        "voice_b_mil": ("e U _ a s e i t e i _ u m a s _ m i U _ v e s i s", 146, 124, 1.2),
+        "voice_b_sexta": ("n u N k a _ m a i s _ n a _ s e s t a", 150, 122, 1.2),
+    }
+    for name, (phonemes, f0, f1, speed) in young.items():
+        phonemes = phonemes.replace("b", "d")  # não há "b" na síntese
+        save(name, voice(phonemes, f0, f1, rng, speed), 0.6)
+    fans = lowpass(highpass(noise(4.4, rng), 180), 1400)
+    whine = [0.16 * math.sin(TAU * 100 * i / RATE) + 0.1 * math.sin(TAU * 200 * i / RATE)
+             + 0.05 * math.sin(TAU * 1730 * i / RATE) for i in range(len(fans))]
+    save("server_hum", seamless([f * 1.3 + w for f, w in zip(fans, whine)], 0.4), 0.7, True)
+    motor = lambda d: fade(lowpass(tone(d, 172, shape=square), 520), 0.01)
+    save("phone_vibrate", mix((motor(0.28), 0), (motor(0.28), 0.4), (motor(0.5), 0.8)), 0.7)
+    keys = mix(*[(gain(decay(highpass(noise(0.03, rng), 1200), 190), rng.uniform(0.5, 1)), 0.09 * k
+                  + rng.uniform(0, 0.04)) for k in range(12)])
+    save("typing", fade(keys, 0.001), 0.35)
+    spin = [math.tanh(2 * v) for v in lowpass(tone(1.8, 70, 260, shape=square), 900)]
+    save("rollback_done", fade(mix((gain(spin, 0.6), 0), (beep(988, 0.18), 1.2), (beep(988, 0.18), 1.5),
+                                   (beep(1319, 0.7), 1.8), (gain(slam, 1.2), 0))), 0.95)
     files = list(OUT.glob("*.wav"))
     print(f"{len(files)} sons, {sum(f.stat().st_size for f in files) / 1024:.0f} KiB em {OUT}")
 
