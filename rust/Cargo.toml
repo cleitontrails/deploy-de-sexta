@@ -1,0 +1,27 @@
+[package]
+name = "deploy-de-sexta"
+version = "0.4.1"
+edition = "2024"
+rust-version = "1.101"
+publish = false
+
+# No crates: the only library is raylib, linked by build.rs.
+[dependencies]
+
+[profile.dev]
+opt-level = 1
+
+# The simulation plays whole attempts in the tests.
+[profile.test]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[lints.clippy]
+# The loops over the floor change what they walk through, so they go by index.
+needless_range_loop = "allow"
