@@ -1,0 +1,158 @@
+//! Chooses where the Manager goes next. The order is random but reproducible, never repeats recent
+//! points and leans towards the player's region of the office, as much as the director asks.
+
+use crate::prelude::*;
+
+pub struct PatrolPlanner {
+    pub tuning: ManagerTuning,
+    pub director: DirectorTuning,
+    pub points: Vec<Vec3>,
+    /// Indices of the points he keeps to while guarding a place; empty for the whole floor.
+    pub guarded: Vec<usize>,
+    pub rng: Rng,
+    pub recent: Vec<usize>,
+}
+
+impl PatrolPlanner {
+    pub fn new(tuning: ManagerTuning, director: DirectorTuning, points: Vec<Vec3>, seed: usize) -> PatrolPlanner {
+        PatrolPlanner {
+            tuning,
+            director,
+            points,
+            rng: Rng::seeded(seed.try_into().unwrap()),
+            guarded: Vec::new(),
+            recent: Vec::new(),
+        }
+    }
+
+    /// `area` is the middle of the player's area, never their position; `from` is where the
+    /// Manager is, when it matters.
+    pub fn next_point(&mut self, area: Vec3, pull: Pull, from: Option<Vec3>) -> Vec3 {
+        let mut options: Vec<usize> = Vec::new();
+        for i in 0..self.points.len() {
+            if !self.recent.contains(&i) && (self.guarded.is_empty() || self.guarded.contains(&i)) {
+                options.push(i)
+            }
+        }
+        if options.is_empty() {
+            options.push(if self.guarded.is_empty() {
+                self.rng.below(self.points.len())
+            } else {
+                self.guarded[self.rng.below(self.guarded.len())]
+            })
+        }
+        // On guard, where the player is does not matter.
+        if self.guarded.is_empty() {
+            options = self.pulled(&options, area, pull);
+        }
+        if pull == Pull::Away
+            && let Some(start) = from
+        {
+            options = self.without_crossing(&options, area, start);
+        }
+        let mut chosen = options[self.rng.below(options.len())];
+        if pull == Pull::Free && self.rng.unit_f32() < self.tuning.player_bias {
+            let rival = options[self.rng.below(options.len())];
+            if self.points[rival].distance(area) < self.points[chosen].distance(area) {
+                chosen = rival;
+            }
+        }
+        self.recent.push(chosen);
+        let memory = self.tuning.patrol_memory.min(self.points.len() - 1);
+        if self.recent.len() > memory {
+            let extra = self.recent.len() - memory;
+            self.recent = self.recent[extra..self.recent.len()].to_vec();
+        }
+        self.points[chosen]
+    }
+
+    pub fn pulled(&self, options: &[usize], area: Vec3, pull: Pull) -> Vec<usize> {
+        if pull == Pull::Free {
+            return options.to_vec();
+        }
+        let closer = pull == Pull::Closer;
+        let mut kept: Vec<usize> = Vec::new();
+        let mut best = options[0];
+        for &i in options {
+            let distance = self.points[i].distance(area);
+            if (closer && distance <= self.director.closer_radius) || (!closer && distance >= self.director.away_radius) {
+                kept.push(i)
+            }
+            let gain = distance - self.points[best].distance(area);
+            if (closer && gain < 0.0) || (!closer && gain > 0.0) {
+                best = i;
+            }
+        }
+        // Nothing that near or that far: the best there is.
+        if kept.is_empty() {
+            kept.push(best)
+        }
+        kept
+    }
+
+    /// Going away does not mean walking past the player: keeps the points whose straight way stays off
+    /// the area, or the one that stays farthest from it.
+    pub fn without_crossing(&self, options: &[usize], area: Vec3, from: Vec3) -> Vec<usize> {
+        let mut kept: Vec<usize> = Vec::new();
+        let mut best = options[0];
+        let mut best_gap: f32 = -1.0;
+        let limit = from.distance(area).min(self.director.closer_radius) - 0.5;
+        for &i in options {
+            let gap = closest_on_segment(area, from, self.points[i]).distance(area);
+            if gap >= limit {
+                kept.push(i)
+            }
+            if gap > best_gap {
+                best_gap = gap;
+                best = i;
+            }
+        }
+        if kept.is_empty() {
+            kept.push(best)
+        }
+        kept
+    }
+
+    /// The hiding place he looks into after losing the player at `last_known`. The nearest ones are
+    /// likelier; those out of the radius are never chosen.
+    pub fn pick_inspection(&mut self, entrances: &[Vec3], last_known: Vec3) -> Option<usize> {
+        if self.rng.unit_f32() >= self.tuning.inspect_chance {
+            return None;
+        }
+        let mut weights: Vec<f32> = Vec::new();
+        let mut total: f32 = 0.0;
+        for entrance in entrances {
+            let distance = entrance.distance(last_known);
+            let weight: f32 = if distance <= self.tuning.inspect_radius { 1.0 / (1.0 + distance * distance) } else { 0.0 };
+            weights.push(weight);
+            total += weight;
+        }
+        if total == 0.0 {
+            return None;
+        }
+        let mut draw = self.rng.unit_f32() * total;
+        for i in 0..weights.len() {
+            draw -= weights[i];
+            if weights[i] > 0.0 && draw <= 0.0 {
+                return Some(i);
+            }
+        }
+        None
+    }
+
+    /// Points around the place where the player vanished, in random order.
+    pub fn search_points(&mut self, center: Vec3) -> Vec<Vec3> {
+        let mut near: Vec<Vec3> = Vec::new();
+        for &point in &self.points {
+            if point.distance(center) <= self.tuning.search_radius {
+                near.push(point)
+            }
+        }
+        self.rng.shuffle(&mut near);
+        near
+    }
+
+    pub fn patrol_wait(&mut self) -> f32 {
+        self.rng.range_f32(self.tuning.patrol_wait_min, self.tuning.patrol_wait_max)
+    }
+}
