@@ -17,6 +17,7 @@ func _run() -> void:
 	await _test_hidden_seen()
 	await _test_door_closed_on_manager()
 	await _test_door_closes_while_he_waits()
+	await _test_elevator_never_traps()
 	await _test_capture_and_restart()
 
 
@@ -193,6 +194,49 @@ func _test_door_closes_while_he_waits() -> void:
 	_level.manager.hear(Vector3(4.5, 0, -18.8), 60.0)
 	check(await _manager_gets_in(), "door: he opens it again after it closed by itself")
 	await _close_level()
+
+
+func _test_elevator_never_traps() -> void:
+	await _open_level()
+	var elevator: Elevator = _level.get_node("Elevator") as Elevator
+	var panel: Node3D = elevator.get_node("Left") as Node3D
+	var closed_x: float = panel.position.x
+	var player: Player = _level.player
+	var closed: Callable = func() -> bool: return is_equal_approx(panel.position.x, closed_x)
+	elevator.open()
+	await frames(90)
+	check(not closed.call(), "elevator: opens")
+	check(await wait_until(closed, elevator.hold_seconds + 3.0), "elevator: empty, it closes")
+
+	elevator.open()
+	await frames(90)
+	_place_player(Vector3(0, 0, 1.2))
+	await frames(ceili((elevator.hold_seconds + 4.0) * Engine.physics_ticks_per_second))
+	check(await _walk_out_of_cabin(), "elevator: the player can always leave the cabin")
+	_place_player(Vector3(0, 0, -8))
+	check(await wait_until(closed, 4.0), "elevator: closes after the player leaves")
+
+	elevator.open()
+	await frames(ceili((elevator.hold_seconds + elevator.slide_seconds * 1.4)
+			* Engine.physics_ticks_per_second))
+	check(not closed.call(), "elevator: caught halfway through closing")
+	_place_player(Vector3(0, 0, 1.2))
+	await frames(180)
+	check(await _walk_out_of_cabin(), "elevator: getting in while it closes opens it again")
+	player.controls_enabled = false
+	await _close_level()
+
+
+func _walk_out_of_cabin() -> bool:
+	var player: Player = _level.player
+	player.rotation.y = 0.0
+	player.controls_enabled = true
+	Input.action_press(&"move_forward")
+	var out: bool = await wait_until(
+			func() -> bool: return player.global_position.z < -0.8, 4.0)
+	Input.action_release(&"move_forward")
+	player.controls_enabled = false
+	return out
 
 
 func _test_capture_and_restart() -> void:

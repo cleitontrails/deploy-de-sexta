@@ -444,6 +444,8 @@ func _build_elevator() -> Node3D:
 		_box(panel, "Leaf", Vector3(0.7, DOOR_HEIGHT, 0.05), Vector3(0, DOOR_HEIGHT * 0.5, 0), "metal")
 		_collider(panel, "Body", Vector3(0.7, DOOR_HEIGHT, 0.05), Vector3(0, DOOR_HEIGHT * 0.5, 0),
 				LAYER_DOORS)
+	# Cabin and doorway: the doors do not close with the player here.
+	_area(root, "Cabin", Vector3(2.0, 2.0, 2.3), Vector3(0, 1.0, 0.95), 0, LAYER_PLAYER)
 	_omni(root, "CabinLight", Vector3(0, 2.1, 0.8), Color(1.0, 0.86, 0.62), 2.2, 6.0,
 			1 | L_CABIN | L_CORRIDOR)
 	_sound(root, "Sound", "elevator", 4.0, 12.0, 60.0, Vector3(0, 1.5, 0))
