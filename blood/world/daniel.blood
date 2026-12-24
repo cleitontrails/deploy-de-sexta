@@ -366,10 +366,10 @@ fn Office.daniel_steps(mut o: Office, distance: f32) {
     o.daniel.step_left -= distance
     if o.daniel.step_left > 0.0 { return }
     o.daniel.step_left = length
-    let db = if o.daniel.is_occluded { o.daniel.tuning.occluded_volume_db } else { 0.0 }
     let at = o.daniel.at
     let pitch = o.rng.range_f32(0.94, 1.04)
-    o.cues.push(.Sound { id: S_STEP_MANAGER + o.rng.below(3), at: .Some(at), db, pitch })
+    // The walls are in `daniel_volume_db`, which follows him while it plays.
+    o.cues.push(.Sound { id: S_STEP_MANAGER + o.rng.below(3), at: .Some(at), db: 0.0, pitch })
     o.on_daniel_step()
 }
 

@@ -29,3 +29,17 @@ test "masking: in the locker of the server room one hears him as in any other lo
     hidden.leave_hiding(true)
     assert hidden.is_in_server_room() && hidden.daniel_volume_db() < walls - 8.0
 }
+
+/// The wall counts once, in the volume of the voice, and not again in each step.
+test "masking: his steps leave him at the same volume, with or without a wall" {
+    for walled in [false, true] {
+        let o = quiet_office(6)
+        o.summon(MANAGER_ENTRY, 0.0)
+        o.cues.clear()
+        o.daniel.is_occluded = walled
+        o.daniel_steps(2.0)
+        let steps: u64 = 0
+        for cue in o.cues { if cue is .Sound { id, db, .. } && id >= S_STEP_MANAGER && id < S_STEP_MANAGER + 3 { if db == 0.0 { steps += 1 } } }
+        assert steps == 1
+    }
+}
