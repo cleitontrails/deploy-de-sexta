@@ -140,16 +140,20 @@ func _update_tension(delta: float) -> void:
 		chasing = manager.brain.state == ManagerBrain.State.CHASE
 	var nearness: float = clampf(1.0 - distance / tuning.tension_distance, 0.0, 1.0)
 	if manager.active and manager.is_occluded:
-		nearness *= 0.6
-	var wanted: float = maxf(nearness, 0.75) if chasing else nearness
-	tension = move_toward(tension, wanted, delta * (1.5 if wanted > tension else 0.35))
+		nearness *= tuning.occluded_tension_factor
+	var wanted: float = maxf(nearness, tuning.chase_tension) if chasing else nearness
+	var rate: float = tuning.tension_rise_per_second if wanted > tension \
+			else tuning.tension_fall_per_second
+	tension = move_toward(tension, wanted, delta * rate)
 
-	player.interference = clampf(1.2 - distance / tuning.flicker_distance, 0.0, 1.0)
+	player.interference = clampf(
+			tuning.flashlight_interference - distance / tuning.flicker_distance, 0.0, 1.0)
 	for lamp: FluorescentLamp in _lamps:
 		var gap: float = INF
 		if manager.active:
 			gap = lamp.global_position.distance_to(manager.global_position)
-		lamp.interference = clampf(1.25 - gap / tuning.flicker_distance, 0.0, 1.0)
+		lamp.interference = clampf(
+				tuning.lamp_interference - gap / tuning.flicker_distance, 0.0, 1.0)
 
 	_heartbeat_left -= delta
 	if tension > 0.08 and _heartbeat_left <= 0.0:

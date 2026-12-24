@@ -23,6 +23,8 @@ extends Resource
 @export var awareness_decay: float = 0.4
 ## From this doubt on he stops and stares, a warning before the chase.
 @export_range(0.0, 1.0) var suspicion_level: float = 0.3
+## From this doubt on, he understands that the player is getting into a hiding place.
+@export_range(0.0, 1.0) var hiding_notice_level: float = 0.5
 
 @export_group("Hearing")
 @export_range(0.0, 1.0) var wall_noise_factor: float = 0.75

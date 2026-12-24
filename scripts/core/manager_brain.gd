@@ -60,7 +60,7 @@ func is_suspicious() -> bool:
 ## The player got into a hiding place whose entrance is at [param entrance].
 func player_hid(entrance: Vector3) -> void:
 	var tracking: bool = state == State.CHASE and _unseen_time < _tuning.chase_grace
-	var watching: bool = _sees_player and awareness >= 0.5
+	var watching: bool = _sees_player and awareness >= _tuning.hiding_notice_level
 	if not tracking and not watching:
 		return
 	hiding_place_known = true

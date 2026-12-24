@@ -18,6 +18,13 @@ extends Resource
 @export_group("Tension")
 @export var flicker_distance: float = 8.0
 @export var tension_distance: float = 13.0
+@export_range(0.0, 1.0) var occluded_tension_factor: float = 0.6 ## With a wall between them.
+@export_range(0.0, 1.0) var chase_tension: float = 0.75 ## Minimum during a chase.
+@export var tension_rise_per_second: float = 1.5
+@export var tension_fall_per_second: float = 0.35
+## Interference at distance zero; above 1, it is already total before he gets there.
+@export var flashlight_interference: float = 1.2
+@export var lamp_interference: float = 1.25
 @export var heartbeat_slow: float = 1.25
 @export var heartbeat_fast: float = 0.42
 
