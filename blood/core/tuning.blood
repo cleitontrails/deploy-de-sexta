@@ -1,0 +1,172 @@
+/// Every number that affects balance. The defaults are the values of the Godot version
+/// (`scripts/tuning/*.gd`, with nothing overridden in `resources/tuning/*.tres`).
+namespace deploy
+
+@derive(Copy)
+pub struct ManagerTuning {
+    patrol_speed: f32 = 1.45
+    investigate_speed: f32 = 2.1
+    search_speed: f32 = 1.7
+    chase_speed: f32 = 3.7
+    acceleration: f32 = 9.0
+    turn_speed: f32 = 7.0
+
+    vision_range: f32 = 7.5
+    chase_vision_range: f32 = 15.0
+    vision_angle: f32 = 100.0
+    chase_vision_angle: f32 = 200.0
+    flashlight_range_factor: f32 = 1.6
+    crouch_range_factor: f32 = 0.5
+    lit_range_factor: f32 = 1.35
+    /// Notices the player even from behind.
+    proximity_range: f32 = 1.4
+    notice_time_near: f32 = 0.25
+    notice_time_far: f32 = 1.3
+    awareness_decay: f32 = 0.4
+    /// From this doubt on he stops and stares, a warning before the chase.
+    suspicion_level: f32 = 0.3
+    /// From this doubt on, he understands that the player is getting into a hiding place.
+    hiding_notice_level: f32 = 0.5
+
+    wall_noise_factor: f32 = 0.75
+
+    /// Stands in the lit elevator before the first patrol.
+    arrival_wait: f32 = 1.6
+    patrol_wait_min: f32 = 0.6
+    patrol_wait_max: f32 = 2.6
+    investigate_wait: f32 = 2.2
+    /// Still knows where the player is after losing sight.
+    chase_grace: f32 = 0.9
+    chase_timeout: f32 = 7.0
+    search_duration: f32 = 13.0
+    search_wait: f32 = 1.3
+    search_radius: f32 = 9.0
+
+    /// Chance of looking inside a hiding place after losing the player near it.
+    inspect_chance: f32 = 0.65
+    inspect_radius: f32 = 6.0
+    /// Stops and speaks before walking to it.
+    inspect_warning: f32 = 2.4
+    inspect_speed: f32 = 1.3
+    inspect_open_time: f32 = 1.2
+    inspect_look_time: f32 = 1.0
+    inspect_timeout: f32 = 14.0
+
+    /// Chance of preferring the point nearer the region the player is in.
+    player_bias: f32 = 0.45
+    /// How many recent points are not repeated.
+    patrol_memory: u64 = 2
+
+    catch_distance: f32 = 1.0
+    arrive_distance: f32 = 0.6
+    stuck_seconds: f32 = 1.2
+    stuck_distance: f32 = 0.15
+    door_reach: f32 = 1.3
+    step_distance: f32 = 1.05
+    chase_step_distance: f32 = 1.45
+    /// Low on purpose: stiff, stop-motion movement.
+    pose_fps: f32 = 9.0
+
+    voice_interval_min: f32 = 7.0
+    voice_interval_max: f32 = 15.0
+    subtitle_distance: f32 = 14.0
+    occluded_volume_db: f32 = -9.0
+}
+
+@derive(Copy)
+pub struct PlayerTuning {
+    walk_speed: f32 = 2.3
+    run_speed: f32 = 4.5
+    crouch_speed: f32 = 1.15
+    acceleration: f32 = 14.0
+
+    radius: f32 = 0.28
+    stand_height: f32 = 1.7
+    crouch_height: f32 = 0.95
+    /// Distance from the top of the body to the eyes.
+    eye_offset: f32 = 0.12
+    crouch_blend_speed: f32 = 9.0
+
+    stamina_seconds: f32 = 4.5
+    stamina_regen_per_second: f32 = 0.55
+    stamina_regen_delay: f32 = 1.0
+    stamina_recover_ratio: f32 = 0.35
+
+    battery_seconds: f32 = 170.0
+    battery_low_ratio: f32 = 0.2
+    battery_pickup_ratio: f32 = 0.5
+    flashlight_energy: f32 = 3.4
+
+    walk_noise: f32 = 2.2
+    run_noise: f32 = 9.5
+    crouch_noise: f32 = 0.0
+    hide_noise: f32 = 2.0
+    /// Getting out of a hiding place without crouching.
+    leave_noise: f32 = 7.0
+
+    step_distance: f32 = 1.35
+    run_step_distance: f32 = 1.9
+    head_bob: f32 = 0.035
+
+    pitch_limit_degrees: f32 = 80.0
+    radians_per_pixel: f32 = 0.0025
+    use_reach: f32 = 2.0
+    hidden_look_degrees: f32 = 38.0
+}
+
+/// Pacing of the slice as a whole.
+@derive(Copy)
+pub struct SliceTuning {
+    /// Seconds without the Manager on the first attempt.
+    arrival_delay: f32 = 75.0
+    /// With the badge in hand he can arrive this early.
+    arrival_after_badge: f32 = 60.0
+    retry_arrival_delay: f32 = 20.0
+    /// From the phone message until he steps out.
+    elevator_lead: f32 = 4.0
+    intro_message_delay: f32 = 2.0
+    message_seconds: f32 = 7.0
+
+    exit_unlock_seconds: f32 = 8.0
+    /// From the Manager's visit until the door opens.
+    exit_open_delay: f32 = 5.0
+    /// The whole floor, even through walls.
+    exit_noise_radius: f32 = 90.0
+    exit_noise_interval: f32 = 2.0
+
+    flicker_distance: f32 = 8.0
+    tension_distance: f32 = 13.0
+    /// With a wall between them.
+    occluded_tension_factor: f32 = 0.6
+    chase_tension: f32 = 0.75
+    tension_rise_per_second: f32 = 1.5
+    tension_fall_per_second: f32 = 0.35
+    flashlight_interference: f32 = 1.2
+    lamp_interference: f32 = 1.25
+    heartbeat_slow: f32 = 1.25
+    heartbeat_fast: f32 = 0.42
+
+    capture_look_seconds: f32 = 0.9
+}
+
+/// How the tension director alternates pressure and rest.
+@derive(Copy)
+pub struct DirectorTuning {
+    step_sign_distance: f32 = 14.0
+    voice_sign_distance: f32 = 22.0
+    /// Behind walls signs carry less.
+    muffled_factor: f32 = 0.7
+    sign_nearness: f32 = 0.3
+    /// Without a sign for this long, he is drawn closer.
+    quiet_seconds: f32 = 9.0
+    /// At arm's length, seconds until the peak.
+    stress_seconds: f32 = 16.0
+    stress_decay: f32 = 0.04
+    hunt_stress_per_second: f32 = 0.5
+    /// He keeps away for at least this long after a peak.
+    relief_seconds: f32 = 20.0
+    /// All the director knows about where the player is.
+    region_size: f32 = 12.0
+    closer_radius: f32 = 13.0
+    away_radius: f32 = 20.0
+}
