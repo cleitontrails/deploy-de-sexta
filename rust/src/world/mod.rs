@@ -13,6 +13,8 @@ mod companion_tests;
 mod crew;
 mod daniel;
 mod errands;
+#[cfg(test)]
+mod escape_tests;
 mod fixtures;
 #[cfg(test)]
 mod floor_tests;

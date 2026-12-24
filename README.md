@@ -4,7 +4,7 @@ Jogo de terror 3D em primeira pessoa inspirado na vida de dev, com visual de PS1
 
 Estado atual: **fase 4 (Colegas)**. Sexta à noite, o deploy do SGL quebrou e o escritório está vazio, menos os colegas que travaram e o Daniel, que quer um minutinho.
 
-A missão: achar o Brian travado na mesa dele, pegar o crachá na sala do Daniel, fazer o rollback do SGL na sala de servidores e sair com o Brian. O leitor da saída só valida com ele por perto. Com o Brian livre, você escolhe: ir embora (final curto) ou ficar e salvar os outros três, em qualquer ordem. Há um ponto de controle a cada resgate e um final para cada número de salvos.
+A missão: achar o Brian travado na mesa dele, pegar o crachá na sala do Daniel, fazer o rollback do SGL na sala de servidores e sair com o Brian. O leitor da saída só valida com ele por perto. Com o Brian livre, você escolhe: ir embora (final curto) ou ficar e salvar os outros três, em qualquer ordem. Há um ponto de controle a cada resgate (só na versão Godot: no [port em Rust](rust/README.md), ser pego recomeça do zero) e um final para cada número de salvos.
 
 | Colega | O que o prende | Como soltar | O risco | O que ele deixa (uma vez) |
 | --- | --- | --- | --- | --- |
@@ -39,9 +39,9 @@ O objetivo também aparece por alguns segundos na tela sempre que muda. Em **Op�
 - Quando os sistemas voltam, a sala de reunião se tranca por fora até o contrato ser renovado. Por dentro ela sempre abre, e o Daniel passa.
 - A renovação guarda as etapas assinadas; a etapa largada no meio se perde aos poucos.
 - Cada resgate tranca a saída de novo, mesmo já aberta ou com o Daniel a caminho: a aprovação vale só para quem estava salvo naquela hora. O leitor volta a funcionar na hora.
-- Pilhas já pegas não voltam depois de um ponto de controle.
+- Na versão Godot, pilhas já pegas não voltam depois de um ponto de controle.
 - Sem crachá, o terminal de rollback recusa, mas não se gasta. A porta da sala de servidores só exige crachá por fora.
-- O tempo da tela final soma todas as tentativas desde o título.
+- O tempo da tela final soma todas as tentativas desde o título. No port em Rust, conta só a última partida.
 
 ## Requisitos
 

@@ -20,7 +20,7 @@ pub fn play_seeds(first: usize, last: usize, careless: bool, everybody: bool, us
     let mut t = Tally::default();
     let plan = empty_plan();
     for seed in first..=last {
-        let mut o = Office::new(&plan, true, seed);
+        let mut o = Office::new(&plan, seed);
         o.begin();
         let mut r = Robot { careless, everybody, use_helps, order: order_for(seed), ..Default::default() };
         r.play(&mut o, seconds);
@@ -82,13 +82,12 @@ fn robot_at_a_door_he_comes_it_is_held_in_every_real_chase_and_he_does_not_get_t
     let mut chases: usize = 0;
     for id in [0_usize, 4] {
         for i in 0..3 {
-            let roster = roster_with(&[Who::Contract]);
-            let mut o = Office::resume(
-                &empty_plan(),
-                Checkpoint { roster, last_saved: Who::Contract, renewal: 1.0, ..Default::default() },
-                31 + i,
-                true,
-            );
+            let mut o = joined_office(31 + i, true);
+            finish(&mut o, Who::Contract);
+            // Nothing else calls him: neither the noise of the rollback nor a word about the rescue.
+            o.pending_noise = None;
+            o.later.clear();
+            o.summon(MANAGER_ENTRY, 0.0);
             stay(&mut o, 0.08);
             o.set_door(id, true);
             let spot = o.doors[id].spot;

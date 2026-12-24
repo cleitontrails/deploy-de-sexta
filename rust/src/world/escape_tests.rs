@@ -1,0 +1,357 @@
+//! How often somebody who is seen gets away. A robot is seen by Daniel at some six metres all over the
+//! floor, and does what a person would: takes a moment to react, runs out of sight, hides or goes far.
+
+use crate::prelude::*;
+
+/// Seconds until whoever is seen starts to move.
+const REACTION: f32 = 0.5;
+/// Radians per second of the mouse.
+const TURN: f32 = 7.0;
+/// How long each chase is followed.
+const FOLLOWED: f32 = 60.0;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Conduct {
+    /// Runs, breaks the line of sight, hides or goes away.
+    Flees,
+    /// Flees without ever getting into a hiding place.
+    OnlyRuns,
+    Stands,
+    /// Walks away from him in a straight line, until something is in the way.
+    WalksStraight,
+}
+
+#[derive(Clone, Copy)]
+struct Balance {
+    manager: ManagerTuning,
+    player: PlayerTuning,
+}
+
+/// One chase: where the player and Daniel are when it begins.
+#[derive(Clone, Copy)]
+struct Meeting {
+    player: Vec3,
+    daniel: Vec3,
+}
+
+/// All over the floor, from every side that has six metres in plain sight.
+fn meetings(o: &Office) -> Vec<Meeting> {
+    let mut all = Vec::new();
+    for p in patrol_points() {
+        let player = o.grid.nearest_point(p);
+        for i in 0..8 {
+            let daniel = o.grid.nearest_point(player.add(turn_y(v3(0.0, 0.0, -6.0), i as f32 * TAU / 8.0)));
+            let gap = flat_distance(player, daniel);
+            let seen = line_clear(&o.solids, daniel.add(v3(0.0, 1.9, 0.0)), player.add(v3(0.0, 1.58, 0.0)), BLOCKS_BODY);
+            if seen && (5.5..6.5).contains(&gap) {
+                all.push(Meeting { player, daniel });
+            }
+        }
+    }
+    all
+}
+
+fn is_dead_end(at: Vec3) -> bool {
+    OFFICE.holds(at) || SERVERS.holds(at) || SMALL.holds(at)
+}
+
+struct Runaway {
+    plan: Conduct,
+    way: Vec<Vec3>,
+    spot: Option<usize>,
+    rethink: f32,
+    unseen: f32,
+    door_rest: f32,
+}
+
+impl Runaway {
+    /// Where to run: near, soon out of his sight and not towards him.
+    fn choose(&mut self, o: &Office) {
+        let him = o.daniel.at;
+        let gap = flat_distance(him, o.player.at);
+        let mut best = f32::MAX;
+        let mut chosen = None;
+        let mut consider = |goal: Vec3, spot: Option<usize>| {
+            let way = forward_way(o, o.player.at, goal);
+            let length = length_of(&way);
+            let least = if spot.is_some() { 3.0 } else { 8.0 };
+            if way.len() < 2 || length < least || length > 40.0 {
+                return;
+            }
+            // How much of the way he would see from where he is, and who gets first to each point.
+            let mut walked = 0.0;
+            let mut in_sight = 0.0;
+            let mut risk: f32 = 0.0;
+            for i in 1..way.len() {
+                let leg = way[i - 1].distance(way[i]);
+                let parts = leg.ceil();
+                for k in 1..=(parts as usize) {
+                    let at = way[i - 1].lerp(way[i], k as f32 / parts);
+                    let run = walked + leg * k as f32 / parts;
+                    risk = risk.max(run + 1.5 - flat_distance(him, at));
+                    if line_clear(&o.solids, him.add(v3(0.0, 1.9, 0.0)), at.add(v3(0.0, 1.5, 0.0)), BLOCKS_SIGHT) {
+                        in_sight += leg / parts;
+                    }
+                }
+                walked += leg;
+            }
+            // Seconds between getting there and him getting there.
+            let running = length.min(o.player.stamina.amount * o.player.tuning.run_speed);
+            let mine = running / o.player.tuning.run_speed + (length - running) / o.player.tuning.walk_speed;
+            let spare = length_of(&forward_way(o, him, goal)) / o.daniel.tuning.chase_speed - mine;
+            // To get in unseen takes a moment, and there is no other way out of a room with one door.
+            if (spare < 3.0 && spot.is_some()) || (is_dead_end(goal) && (spare < 4.0 || o.daniel.sees_player)) {
+                return;
+            }
+            let cost = in_sight * 0.5 + risk.max(0.0) * 6.0 - spare.min(5.0) * 3.0 - if spot.is_some() { 8.0 } else { 0.0 };
+            if cost < best {
+                best = cost;
+                self.way = way;
+                chosen = spot;
+            }
+        };
+        if self.plan == Conduct::Flees {
+            for (i, h) in o.hideouts.iter().enumerate() {
+                if self.spot != Some(i) {
+                    consider(h.place.entrance, Some(i))
+                }
+            }
+        }
+        for p in patrol_points() {
+            if flat_distance(p, him) > gap {
+                consider(p, None)
+            }
+        }
+        self.spot = chosen;
+        self.way.reverse();
+    }
+
+    /// He would be at the next metres of the way before the player.
+    fn is_cut_off(&self, o: &Office) -> bool {
+        let next = self.way[self.way.len() - 1];
+        let to = next.sub(o.player.at);
+        let ahead = o.player.at.add(to.normalize_or_zero().scale(to.length().min(3.0)));
+        flat_distance(o.daniel.at, ahead) < flat_distance(o.player.at, ahead)
+    }
+
+    fn controls(&mut self, o: &Office, time: f32) -> Controls {
+        if self.plan == Conduct::Stands || time < REACTION {
+            return Controls::default();
+        }
+        if self.plan == Conduct::WalksStraight {
+            let away = o.player.at.sub(o.daniel.at).normalize_or_zero();
+            // Chosen once: he does not turn to go around anything.
+            if self.way.is_empty() {
+                self.way.push(o.player.at.add(away.scale(100.0)))
+            }
+            let look = Bot::look_at(o, self.way[0]);
+            return Controls { ahead: 1.0, tilt: 0.0, ..look };
+        }
+        if o.player.spot.is_some() {
+            return Controls::default();
+        }
+        let chased = o.daniel.brain.mood == Mood::Chase;
+        self.unseen = if o.daniel.sees_player { 0.0 } else { self.unseen + STEP };
+        self.rethink -= STEP;
+        while self.way.last().is_some_and(|p| flat_distance(o.player.at, *p) < 0.25) {
+            self.way.pop();
+        }
+        if self.way.is_empty() {
+            if let Some(i) = self.spot {
+                let place = o.hideouts[i].place;
+                // Nobody gets into a locker under his eyes.
+                if flat_distance(o.player.at, place.entrance) < 0.5 && self.unseen > 0.3 {
+                    let look = Bot::look_at(o, hideout_aim(place));
+                    return if look.turn.abs() < 0.05 { Controls { use_pressed: true, ..look } } else { turned(look) };
+                }
+            } else if self.unseen > 0.3 && gap_to_him(o) > 5.0 {
+                // Behind something, and with some distance: low and quiet.
+                return Controls { crouch: true, ..Controls::default() };
+            }
+            self.rethink = 0.0;
+        }
+        // Keeps to what was decided, unless he is getting in the way.
+        let cut_off = self.rethink <= 0.0 && !self.way.is_empty() && self.is_cut_off(o);
+        if self.way.is_empty() || cut_off {
+            self.rethink = 1.5;
+            self.choose(o)
+        }
+        let Some(next) = self.way.last() else {
+            return Controls::default();
+        };
+        let look = Bot::look_at(o, v3(next.x, o.eye().y, next.z));
+        self.door_rest -= STEP;
+        if let Some(Target::Door(i)) = o.target()
+            && !o.doors[i].is_open
+            && self.door_rest <= 0.0
+        {
+            self.door_rest = 0.5;
+            return Controls { use_pressed: true, ..turned(look) };
+        }
+        let ahead = if look.turn.abs() < 0.6 { 1.0 } else { 0.3 };
+        // Out of his sight and with some distance, quietly.
+        let quiet = !chased && gap_to_him(o) > 5.0;
+        let walk = self.unseen > 1.5 && gap_to_him(o) > 8.0;
+        Controls { ahead, run: !quiet && !walk, crouch: quiet, ..turned(look) }
+    }
+}
+
+fn turned(look: Controls) -> Controls {
+    Controls { turn: look.turn.clamp(-TURN * STEP, TURN * STEP), ..look }
+}
+
+#[derive(Default)]
+struct Score {
+    chases: usize,
+    caught: usize,
+    /// Of whoever was caught, how many only when he looked inside the hiding place.
+    inspected: usize,
+    lost_after: f32,
+    where_caught: std::collections::BTreeMap<&'static str, usize>,
+}
+
+impl Score {
+    fn escapes(&self) -> f32 {
+        1.0 - self.caught as f32 / self.chases as f32
+    }
+}
+
+fn chase(plan: &Plan, balance: Balance, m: Meeting, what: Conduct, seed: usize) -> (Option<Reason>, f32) {
+    let mut o = Office::new(plan, seed);
+    o.without_daniel();
+    o.begin();
+    o.player.at = m.player;
+    o.player.has_badge = true;
+    o.player.tuning = balance.player;
+    o.player.stamina = Stamina::new(balance.player);
+    // Walking, with his back to him or not: the way the player looks is not what matters.
+    o.player.yaw = yaw_of(m.player.sub(m.daniel));
+    o.summon(m.daniel, yaw_of(m.player.sub(m.daniel)));
+    o.daniel.tuning = balance.manager;
+    o.daniel.brain.retune(balance.manager, DirectorTuning::default());
+    o.daniel.brain.start_chase(Reason::Sight);
+    let mut r = Runaway { plan: what, way: Vec::new(), spot: None, rethink: 0.0, unseen: 0.0, door_rest: 0.0 };
+    let mut lost = FOLLOWED;
+    // Back to his patrol, he gave up: whatever comes next is another meeting.
+    while o.running && o.elapsed < FOLLOWED && o.daniel.brain.mood != Mood::Patrol {
+        let c = r.controls(&o, o.elapsed);
+        o.tick(STEP, c);
+        if lost == FOLLOWED && o.daniel.brain.mood != Mood::Chase {
+            lost = o.elapsed;
+        }
+    }
+    (caught_by(&o), lost)
+}
+
+/// Every meeting, shared by the two cores of the machine.
+fn measure(balance: Balance, what: Conduct) -> Score {
+    let plan = &empty_plan();
+    let all = &meetings(&Office::new(plan, 1));
+    let ends: Vec<(Meeting, Option<Reason>, f32)> = std::thread::scope(|threads| {
+        let halves: Vec<_> = (0..2)
+            .map(|half| {
+                threads.spawn(move || {
+                    let mine = all.iter().enumerate().skip(half).step_by(2);
+                    mine.map(|(i, m)| {
+                        let (end, after) = chase(plan, balance, *m, what, 500 + i);
+                        (*m, end, after)
+                    })
+                    .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        halves.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    let mut s = Score { chases: ends.len(), ..Default::default() };
+    for (m, end, after) in ends {
+        if let Some(reason) = end {
+            s.caught += 1;
+            s.inspected += usize::from(reason == Reason::Inspection);
+            *s.where_caught.entry(room_of(m.player)).or_default() += 1;
+        } else {
+            s.lost_after += after;
+        }
+    }
+    s.lost_after /= (s.chases - s.caught).max(1) as f32;
+    s
+}
+
+fn room_of(at: Vec3) -> &'static str {
+    if at.x > 9.1 {
+        "sala"
+    } else if at.x > CORRIDOR_WEST {
+        "corredor"
+    } else {
+        "mesas"
+    }
+}
+
+/// The numbers of the game before somebody played it and could never get away.
+fn old_balance() -> Balance {
+    Balance {
+        manager: ManagerTuning {
+            chase_speed: 3.7,
+            chase_warning: 0.0,
+            chase_grace: 0.9,
+            hiding_grace: 0.9,
+            inspect_chance: 0.65,
+            inspect_radius: 6.0,
+            chase_timeout: 7.0,
+            chase_vision_range: 15.0,
+            ..Default::default()
+        },
+        player: PlayerTuning {
+            walk_speed: 2.3,
+            run_speed: 4.5,
+            stamina_seconds: 4.5,
+            stamina_regen_per_second: 0.55,
+            stamina_regen_delay: 1.0,
+            stamina_recover_ratio: 0.35,
+            ..Default::default()
+        },
+    }
+}
+
+fn new_balance() -> Balance {
+    Balance { manager: ManagerTuning::default(), player: PlayerTuning::default() }
+}
+
+/// `cargo test escape_ -- --nocapture` tells the numbers.
+fn tell(name: &str, s: &Score) {
+    eprintln!(
+        "{name}: escapa em {:.0}% de {} ({} pegos, {} em revista; perde de vista em {:.1} s) {:?}",
+        s.escapes() * 100.0,
+        s.chases,
+        s.caught,
+        s.inspected,
+        s.lost_after,
+        s.where_caught
+    );
+}
+
+fn told(name: &str, balance: Balance, what: Conduct) -> Score {
+    let s = measure(balance, what);
+    tell(&format!("{name}, {what:?}"), &s);
+    assert!(s.chases > 100);
+    s
+}
+
+#[test]
+fn escape_most_of_those_who_react_and_run_get_away() {
+    assert!(told("agora", new_balance(), Conduct::Flees).escapes() > 0.6);
+    assert!(told("agora", new_balance(), Conduct::OnlyRuns).escapes() > 0.6);
+}
+
+/// The same robot, so that what changed is the balance.
+#[test]
+fn escape_with_the_old_numbers_nobody_did() {
+    assert!(told("antes", old_balance(), Conduct::Flees).escapes() < 0.05);
+}
+
+#[test]
+fn escape_standing_still_or_walking_straight_is_always_caught() {
+    for what in [Conduct::Stands, Conduct::WalksStraight] {
+        let s = told("agora", new_balance(), what);
+        assert!(s.caught == s.chases);
+    }
+}

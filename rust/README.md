@@ -40,6 +40,7 @@ Dentro de `rust/`:
 . ./env.sh
 cargo run --release   # joga
 ./test.sh             # todos os testes e o clippy; sai com 0 se passarem
+cargo test --locked escape_ -- --nocapture   # mede quantas fugas dão certo, antes e depois do novo equilíbrio
 ```
 
 As opções ficam em `~/.config/deploy-de-sexta-rust/settings.cfg` (ou em `$XDG_CONFIG_HOME`, se for um caminho completo).
@@ -136,6 +137,8 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 
 ## Diferenças em relação ao Godot
 
+- **Captura:** não há ponto de controle. Ser pego recomeça a partida do zero: missão, itens, colegas, portas, ajudas e o tempo da tela final.
+- **Fuga:** quem é visto, reage e corre consegue escapar na maioria das vezes. Na perseguição, o Daniel para 0,7 s antes de correr, corre a 3,1 m/s (eram 3,7), enxerga até 8,5 m (eram 15; a lanterna acesa e os lugares claros ainda aumentam isso) e desiste 2 s depois de perder você de vista (eram 7). O jogador corre a 4,6 m/s por 8 s (eram 4,5 e 4,5) e recupera o fôlego mais rápido. O barulho mostra a ele para onde ir, mas não prolonga a perseguição. Entrar num esconderijo 0,2 s depois de sumir da vista dele já basta, e a chance de ele revistar um caiu de 65% para 40%. Ficar parado ou andar em linha reta continua dando captura.
 - **Som:** zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.
 - **Perseguição:** o Daniel passa um pouco mais perto dos móveis e alcança todo lugar onde o jogador cabe. No Godot, o fundo do nicho entre os racks dos servidores às vezes escapa.
 - **Luz:** as contas são as de um shader próprio, parecidas com as do Godot. Só a lanterna faz sombra.

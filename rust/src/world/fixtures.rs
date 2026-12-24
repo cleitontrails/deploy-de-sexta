@@ -39,16 +39,12 @@ pub const WAITING: [Stand; 3] = [
     Stand { at: Vec3 { x: 8.55, y: 0.0, z: -46.3 }, yaw: 95.0 },
 ];
 
-/// Where an attempt starts over after each of the three; the rollback has its own.
-pub const RESTARTS: [Stand; 3] = [
-    Stand { at: Vec3 { x: -5.7, y: 0.0, z: -39.3 }, yaw: 180.0 },
-    Stand { at: Vec3 { x: -0.6, y: 0.0, z: -5.2 }, yaw: 180.0 },
-    Stand { at: Vec3 { x: 7.7, y: 0.0, z: -29.6 }, yaw: -90.0 },
-];
-
 pub const STAIRS_AT: Vec3 = Vec3 { x: 7.4, y: 0.0, z: -50.2 };
 pub const LOOP_SLOT: Slot = Slot { row: 2, bank: 1, desk: 2, side: -1 };
 pub const EXPENSE_SLOT: Slot = Slot { row: 6, bank: 0, desk: 3, side: -1 };
+/// In the aisle behind the chair of the refused expense.
+#[cfg(test)]
+pub const EXPENSE_AISLE: Vec3 = Vec3 { x: -5.7, y: 0.0, z: -39.3 };
 pub const RECEIPT_AT: Vec3 = Vec3 { x: 12.45, y: 0.0, z: -39.75 };
 
 /// Doors of the glass room that Ben Hur's expired contract keeps locked, by index in `Plan.doors`.
@@ -93,13 +89,9 @@ pub fn seat(slot: Slot, turn: f32) -> Stand {
     Stand { at: slot_place(slot).transform_point3(v3(-0.06, 0.0, 0.72)), yaw: yaw + turn }
 }
 
-/// Where the player starts over, by who was saved last.
-pub fn restart_stand(who: Who) -> Stand {
-    // In the aisle behind his chair.
-    if who == Who::Deploy {
-        return Stand { at: slot_place(LOOP_SLOT).transform_point3(v3(0.0, 0.0, 1.75)), yaw: 180.0 };
-    }
-    RESTARTS[who.index()]
+/// In the aisle behind the first one's chair, where he waits for the player.
+pub fn loop_aisle() -> Vec3 {
+    slot_place(LOOP_SLOT).transform_point3(v3(0.0, 0.0, 1.75))
 }
 
 pub fn seat_turn(slot: Slot) -> Option<f32> {

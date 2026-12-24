@@ -198,7 +198,9 @@ impl ManagerBrain {
 
     /// Standing on purpose: warning, or with a hand on the hiding place.
     pub fn is_standing(&self) -> bool {
-        self.is_suspicious() || (self.mood == Mood::Inspect && self.inspect_step != InspectStep::Walk)
+        self.is_suspicious()
+            || (self.mood == Mood::Chase && self.state_time < self.tuning.chase_warning)
+            || (self.mood == Mood::Inspect && self.inspect_step != InspectStep::Walk)
     }
 
     /// He glimpsed something: stands still and stares until he is sure or lets it go.
@@ -212,7 +214,7 @@ impl ManagerBrain {
 
     /// The player got into a hiding place whose entrance is at `entrance`.
     pub fn player_hid(&mut self, entrance: Vec3) {
-        let tracking = self.mood == Mood::Chase && self.unseen_time < self.tuning.chase_grace;
+        let tracking = self.mood == Mood::Chase && self.unseen_time < self.tuning.hiding_grace;
         let watching = self.sees_player && self.awareness >= self.tuning.hiding_notice_level;
         if !tracking && !watching {
             return;
@@ -296,9 +298,9 @@ impl ManagerBrain {
         self.unseen_time += delta;
         if self.unseen_time < self.tuning.chase_grace {
             self.target = senses.player_position;
-        } else if senses.heard_noise {
+        } else if senses.heard_noise && self.unseen_time < self.tuning.chase_timeout {
+            // Tells him where to go, but does not make him forget how long ago he last saw the player.
             self.target = senses.noise_position;
-            self.unseen_time = self.tuning.chase_grace;
         } else if senses.arrived || senses.blocked || self.unseen_time >= self.tuning.chase_timeout {
             self.search_queue = self.planner.search_points(self.target);
             self.search_queue.reverse();

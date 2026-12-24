@@ -159,8 +159,6 @@ pub struct Office {
     pub balloons: Vec<Balloons>,
     pub coworkers: Vec<Coworker>,
     pub covers: Vec<Stand>,
-    /// Set again at each rescue.
-    pub checkpoint: Option<Checkpoint>,
     pub later: Vec<(f32, Later)>,
     pub with_daniel: bool,
     /// The rollback, heard by Daniel as soon as he arrives.
@@ -188,7 +186,7 @@ pub const EXIT_ZONE: Vec3 = Vec3 { x: 7.4, y: 0.0, z: -47.1 };
 pub const LAMP_STEP: f32 = 0.071428575;
 
 impl Office {
-    pub fn new(plan: &Plan, first_attempt: bool, seed: usize) -> Office {
+    pub fn new(plan: &Plan, seed: usize) -> Office {
         let mut solids = plan.solids.clone();
         let mut doors: Vec<Door> = Vec::new();
         for spot in &plan.doors {
@@ -275,14 +273,13 @@ impl Office {
             covers: plan.covers.clone(),
             balloons: plan.balloons.clone(),
             rng: Rng::seeded((seed + 17).try_into().unwrap()),
-            arrival_time: if first_attempt { tuning.arrival_delay } else { tuning.retry_arrival_delay },
-            intro_sent: if first_attempt { 0 } else { 1 },
+            arrival_time: tuning.arrival_delay,
+            intro_sent: 0,
             tuning: SliceTuning::default(),
             director: TensionDirector::default(),
             mission: Mission::default(),
             colleagues: Colleagues::default(),
             companion: Companion::default(),
-            checkpoint: None,
             later: Vec::new(),
             with_daniel: true,
             pending_noise: None,
@@ -476,7 +473,8 @@ impl Office {
         self.sound(if open { S_DOOR_OPEN } else { S_DOOR_CLOSE }, at, 0.0)
     }
 
-    /// Without sound nor movement, when an attempt starts over.
+    /// Without sound nor movement.
+    #[cfg(test)]
     pub fn set_door(&mut self, i: usize, open: bool) {
         self.doors[i].is_open = open;
         self.doors[i].angle = if open { self.doors[i].spot.open_degrees } else { 0.0 };

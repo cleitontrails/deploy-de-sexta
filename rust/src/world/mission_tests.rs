@@ -260,40 +260,18 @@ fn exit_alone_it_refuses_with_him_far_too_and_nobody_leaves_without_him() {
     }
 }
 
-#[test]
-fn checkpoint_three_times_over_he_is_beside_daniel_is_far_and_there_is_time_to_breathe() {
-    let mut o = new_office(6);
-    assert!(o.checkpoint.is_none());
-    o.elapsed = 200.0;
-    o.player.battery.restore(0.05);
-    free_first(&mut o);
-    let Some(kept) = o.checkpoint else {
-        panic!("no checkpoint");
-    };
-    for seed in [1_usize, 2, 3] {
-        let next = Office::resume(&empty_plan(), kept, seed, true);
-        assert!(next.mission.step() == Goal::Exit && next.player.has_badge && next.running);
-        assert!(next.companion.active && next.companion.body.at.distance(next.player.at) < 3.0);
-        assert!(next.daniel.active && next.daniel.at.distance(next.player.at) >= 21.5);
-        assert!(next.director.phase == Phase::Relief && next.exit.reader_online && next.colleagues.rollback == 1.0);
-        assert!(next.elapsed >= 200.0 && next.player.battery.ratio() >= 0.45);
-    }
-}
-
 /// On his way to the noise of the rollback, with the player between.
 #[test]
-fn checkpoint_a_real_capture_stops_everything_and_the_attempt_goes_on_from_beside_him() {
+fn capture_a_real_one_stops_everything() {
     let mut o = new_office(6);
     free_first(&mut o);
     o.player.at = v3(7.4, 0.0, -29.5);
     o.summon(v3(7.4, 0.0, -31.8), PI);
     assert!(wait_for(&mut o, 20.0, |x| !x.running));
     assert!(caught_by(&o).is_some());
-    let Some(kept) = o.checkpoint else {
-        panic!("no checkpoint");
-    };
-    let next = Office::resume(&empty_plan(), kept, 9, true);
-    assert!(next.running && next.mission.step() == Goal::Exit && next.companion.active);
+    let (clock, at) = (o.elapsed, o.daniel.at);
+    stay(&mut o, 1.0);
+    assert!(o.elapsed == clock && o.daniel.at == at && !has_escaped(&o));
 }
 
 #[test]

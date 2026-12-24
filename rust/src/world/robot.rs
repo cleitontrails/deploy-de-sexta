@@ -140,7 +140,7 @@ impl Robot {
     pub fn pursue(&mut self, o: &mut Office) {
         match o.mission.step() {
             Goal::Find => {
-                if self.travel(o, restart_stand(Who::Deploy).at, 0.5) {
+                if self.travel(o, loop_aisle(), 0.5) {
                     self.use_it(o, Errand::Shake.aim())
                 }
             }
@@ -248,7 +248,7 @@ impl Robot {
             }
             return;
         }
-        if self.travel(o, restart_stand(Who::Expenses).at, 0.4) {
+        if self.travel(o, EXPENSE_AISLE, 0.4) {
             self.hold_until(o, Errand::Attach)
         }
     }

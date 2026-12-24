@@ -140,7 +140,8 @@ fn elevator_closes_when_empty_and_never_traps_the_player() {
 pub fn losing(last_known: Vec3, spot: usize, chance: f32, seed: usize) -> Office {
     let mut o = quiet_office(seed);
     if chance >= 0.0 {
-        o.daniel.brain.tuning.inspect_chance = chance;
+        let tuning = ManagerTuning { inspect_chance: chance, ..o.daniel.tuning };
+        o.daniel.brain.retune(tuning, o.director.tuning);
     }
     o.enter_hiding(spot);
     stay(&mut o, 0.05);
@@ -213,9 +214,6 @@ fn rhythm_a_minute_alone_the_announcement_and_daniel_by_a_minute_and_a_half() {
     assert!(!o.daniel.active);
     assert!(wait_for(&mut o, 15.0, |x| x.daniel.active));
     assert!(o.elapsed <= 90.0 && o.exit.reader_online);
-    let mut again = Office::new(&empty_plan(), false, 6);
-    again.begin();
-    assert!(wait_for(&mut again, 40.0, |x| x.daniel.active));
 }
 
 /// Calls him with a noise beside each obstacle, one after the other, on alternating sides, and

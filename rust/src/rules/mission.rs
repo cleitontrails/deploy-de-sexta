@@ -80,17 +80,4 @@ impl Mission {
         self.escaped = self.escaped || first;
         first
     }
-
-    /// From the moment the coworker is free, a capture starts over from there.
-    #[cfg(test)]
-    pub fn has_checkpoint(&self) -> bool {
-        self.rolled_back && !self.escaped
-    }
-
-    pub fn restore_checkpoint(&mut self) {
-        self.found = true;
-        self.has_badge = true;
-        self.rolled_back = true;
-        self.joined = true;
-    }
 }

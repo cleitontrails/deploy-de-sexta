@@ -1,41 +1,6 @@
-//! The rollback and the three missions of the colleagues: what each one asks, the help it leaves
-//! and what survives a capture.
+//! The rollback and the three missions of the colleagues: what each one asks and the help it leaves.
 
 use crate::prelude::*;
-
-/// What survives a capture, from the moment the first coworker is freed. Taken again at each rescue.
-#[derive(Clone, Copy)]
-pub struct Checkpoint {
-    pub elapsed: f32,
-    pub battery: f32,
-    pub roster: Roster,
-    /// Starts over from there.
-    pub last_saved: Who,
-    pub has_receipt: bool,
-    pub meeting: EndlessMeeting,
-    pub renewal: f32,
-    pub spare_light: f32,
-    /// Bits of the items no longer on the floor and of the doors that were open, by index.
-    pub taken: usize,
-    pub open_doors: usize,
-}
-
-impl Default for Checkpoint {
-    fn default() -> Checkpoint {
-        Checkpoint {
-            elapsed: 0.0,
-            battery: 1.0,
-            roster: Roster::default(),
-            last_saved: Who::Deploy,
-            has_receipt: false,
-            meeting: EndlessMeeting::default(),
-            renewal: 0.0,
-            spare_light: 0.0,
-            taken: 0,
-            open_doors: 0,
-        }
-    }
-}
 
 /// The state of the four rescues.
 #[derive(Clone, Copy)]
@@ -74,109 +39,6 @@ impl Default for Colleagues {
 }
 
 impl Office {
-    pub fn make_checkpoint(&self, who: Who) -> Checkpoint {
-        let mut c = Checkpoint {
-            elapsed: self.elapsed,
-            battery: self.player.battery.ratio(),
-            roster: self.colleagues.roster,
-            last_saved: who,
-            has_receipt: self.colleagues.report.has_receipt,
-            meeting: self.colleagues.meeting,
-            renewal: self.colleagues.renewal.progress,
-            spare_light: self.player.spare_light,
-            ..Default::default()
-        };
-        for i in 0..self.pickups.len() {
-            if self.pickups[i].taken {
-                c.taken += bit(i);
-            }
-        }
-        for i in 0..self.doors.len() {
-            if self.doors[i].is_open {
-                c.open_doors += bit(i);
-            }
-        }
-        c
-    }
-}
-
-pub fn bit(index: usize) -> usize {
-    let mut value: usize = 1;
-    for _ in 0..index {
-        value *= 2;
-    }
-    value
-}
-
-impl Office {
-    /// Starts over where the last colleague was saved, with the first coworker beside the player, the
-    /// floor as it was then and Daniel far away.
-    pub fn resume(plan: &Plan, from: Checkpoint, seed: usize, with_daniel: bool) -> Office {
-        let mut o = Office::new(plan, false, seed);
-        if !with_daniel {
-            o.without_daniel()
-        }
-        o.running = true;
-        o.intro_sent = 2;
-        o.elapsed = from.elapsed;
-        let place = restart_stand(from.last_saved);
-        o.player.at = place.at;
-        o.player.yaw = radians(place.yaw);
-        o.player.has_badge = true;
-        o.player.battery.restore(from.battery.max(o.player.tuning.battery_pickup_ratio));
-        for i in 0..o.pickups.len() {
-            o.pickups[i].taken = o.pickups[i].spot.item == Item::Badge || from.taken / bit(i) % 2 == 1;
-        }
-        for i in 0..o.doors.len() {
-            o.set_door(i, from.open_doors / bit(i) % 2 == 1)
-        }
-        o.mission.restore_checkpoint();
-        o.colleagues.rollback = 1.0;
-        o.release_companion(place.point(v3(1.0, 0.0, 0.6)));
-        o.colleagues.roster = from.roster;
-        o.colleagues.report = ExpenseReport { has_receipt: from.has_receipt, attached: from.roster.is_saved(Who::Expenses) };
-        o.colleagues.meeting = from.meeting;
-        o.colleagues.renewal.progress = from.renewal;
-        o.go_online();
-        for who in OTHERS {
-            if from.roster.is_saved(who) {
-                o.free_coworker(who);
-                o.put_evacuee(who)
-            }
-        }
-        o.player.spare_light = from.spare_light;
-        o.player.spare_announced = from.roster.help(Who::Expenses) == Help::Active;
-        o.exit.reader_online = true;
-        o.escalate();
-        if from.roster.is_complete() {
-            o.begin_last_stretch(o.tuning.intro_message_delay)
-        }
-        if with_daniel {
-            let at = o.far_from_player();
-            let yaw = o.rng.range_f32(0.0, TAU);
-            o.summon(at, yaw);
-            o.director.begin_relief();
-            o.director_changed()
-        }
-        o
-    }
-
-    /// A patrol point far from the player, or the farthest one.
-    pub fn far_from_player(&mut self) -> Vec3 {
-        let mut options: Vec<Vec3> = Vec::new();
-        let mut farthest = MANAGER_ENTRY;
-        for p in patrol_points() {
-            let gap = p.distance(self.player.at);
-            if gap >= self.tuning.checkpoint_min_distance {
-                options.push(p)
-            }
-            if gap > farthest.distance(self.player.at) {
-                farthest = p;
-            }
-        }
-        if options.is_empty() { farthest } else { options[self.rng.below(options.len())] }
-    }
-
     // --- The first one
     /// Nobody in that chair any more, nor in the way.
     pub fn free_coworker(&mut self, who: Who) {
@@ -211,14 +73,12 @@ impl Office {
             return;
         }
         self.rollback_noise(TERMINAL.at);
-        self.free_coworker(Who::Deploy);
-        self.release_companion(restart_stand(Who::Deploy).at);
+        self.release_companion(loop_aisle());
         self.send(&names().coworkers[3], "Voltei?! Tô na minha mesa. Vem me buscar. Não faz barulho.");
         // The rollback brought the systems back, and with them the other three missions.
         if self.colleagues.roster.save(Who::Deploy) {
             self.go_online()
         }
-        self.reach_checkpoint(Who::Deploy)
     }
 
     /// If he is not here yet, the noise brings him.
@@ -231,10 +91,6 @@ impl Office {
                 self.arrival_time = self.arrival_time.min(self.elapsed + 1.0);
             }
         }
-    }
-
-    pub fn reach_checkpoint(&mut self, who: Who) {
-        self.checkpoint = Some(self.make_checkpoint(who));
     }
 
     // --- The other systems
@@ -268,12 +124,10 @@ impl Office {
             return;
         }
         self.release_evacuee(who);
-        self.free_coworker(who);
         self.notice(help);
         // After what he says on getting up: the phone would cover the subtitle.
         self.after(self.colleagues.tuning.message_delay, Later::Send { sender: who.name().to_string(), text: told.to_string() });
-        self.on_colleague_saved();
-        self.reach_checkpoint(who)
+        self.on_colleague_saved()
     }
 
     pub fn on_colleague_saved(&mut self) {

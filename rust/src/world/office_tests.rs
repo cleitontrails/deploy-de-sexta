@@ -5,7 +5,7 @@ use crate::prelude::*;
 pub const BADGE_FROM: Vec3 = Vec3 { x: -8.4, y: 0.0, z: -4.2 };
 
 pub fn new_office(seed: usize) -> Office {
-    let mut o = Office::new(&empty_plan(), true, seed);
+    let mut o = Office::new(&empty_plan(), seed);
     o.begin();
     o
 }
@@ -111,7 +111,7 @@ fn slice_hiding_in_his_sight_does_not_work_hiding_unseen_does() {
 
 /// Standing, the head shows above the dividers; it takes crouching behind the desks to be lost.
 #[test]
-fn slice_lost_behind_the_desks_he_runs_to_the_last_place_and_searches() {
+fn slice_lost_behind_the_desks_he_soon_gives_up_running_and_searches_around_the_last_place() {
     let mut o = new_office(8);
     o.player.at = v3(7.4, 0.0, -24.0);
     o.summon(v3(7.4, 0.0, -13.0), 180.0);
@@ -126,6 +126,8 @@ fn slice_lost_behind_the_desks_he_runs_to_the_last_place_and_searches() {
     }
     assert!(o.daniel.brain.mood == Mood::Chase && o.daniel.brain.unseen_time > 1.0);
     let last_seen = o.daniel.brain.target;
+    let gap = flat_distance(o.daniel.at, last_seen);
+    let lost = o.elapsed;
     o.enter_hiding(6);
     for _ in 0..600 {
         if o.daniel.brain.mood == Mood::Search {
@@ -134,7 +136,9 @@ fn slice_lost_behind_the_desks_he_runs_to_the_last_place_and_searches() {
         o.tick(STEP, Controls::default())
     }
     assert!(o.daniel.brain.mood == Mood::Search);
-    assert!(flat_distance(o.daniel.at, last_seen) < 1.0);
+    assert!(o.elapsed - lost < o.daniel.tuning.chase_timeout && flat_distance(o.daniel.at, last_seen) < gap);
+    let near = o.daniel.tuning.search_radius;
+    assert!(flat_distance(o.daniel.brain.target, last_seen) <= near);
 }
 
 #[test]

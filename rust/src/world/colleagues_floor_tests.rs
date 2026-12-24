@@ -79,7 +79,7 @@ fn expenses_rejected_without_the_receipt_attached_with_it_and_he_leaves_cells_an
     use_at(&mut o, RECEIPT_AT);
     assert!(o.colleagues.report.has_receipt && o.pickups[3].taken);
     o.player.battery.restore(0.1);
-    put(&mut o, restart_stand(Who::Expenses).at);
+    put(&mut o, EXPENSE_AISLE);
     hold(&mut o, screen, 3.2);
     assert!(o.colleagues.roster.is_saved(Who::Expenses) && o.player.battery.ratio() > 0.95);
     assert!(o.player.spare_light > 0.0 && o.colleagues.roster.help(Who::Expenses) == Help::Ready);
@@ -157,62 +157,6 @@ fn glass_room_closed_from_outside_always_open_from_inside_free_after_the_renewal
     finish(&mut o, Who::Contract);
     for i in GLASS_DOORS {
         assert!(!o.doors[i].locked);
-    }
-}
-
-/// One after the other: each checkpoint brings back everything done until then.
-#[test]
-fn checkpoints_each_rescue_its_help_and_what_was_halfway_come_back() {
-    let mut o = joined_office(4, true);
-    for (expected, who) in (2..).zip([Who::Contract, Who::Expenses, Who::Meeting]) {
-        if who == Who::Expenses {
-            // Halfway through another mission, and a help spent before the rescue.
-            o.use_switch(0);
-            o.colleagues.roster.use_help(Who::Contract);
-        }
-        finish(&mut o, who);
-        stay(&mut o, 0.1);
-        // After the checkpoint: none of this may survive.
-        for other in OTHERS {
-            o.colleagues.roster.use_help(other);
-        }
-        o.player.spare_light = 0.0;
-        let Some(kept) = o.checkpoint else {
-            panic!("no checkpoint");
-        };
-        o = Office::resume(&empty_plan(), kept, 7 + expected, true);
-        assert!(o.running && o.colleagues.roster.count() == expected && o.colleagues.roster.is_saved(who));
-        assert!(o.player.at.distance(restart_stand(who).at) < 0.6 && o.companion.body.at.distance(o.player.at) < 3.0);
-        assert!(o.daniel.active && o.daniel.at.distance(o.player.at) >= 21.5);
-        assert!(o.colleagues.roster.help(who) == Help::Ready);
-        assert!(o.evacuees[who.index()].state == Leaving::Waiting && !o.coworkers[who.index()].is_here);
-        if who == Who::Expenses {
-            assert!(o.colleagues.roster.help(Who::Contract) == Help::Used && o.colleagues.meeting.remaining() == 2);
-            assert!(o.player.spare_light > 0.0 && o.player.battery.ratio() > 0.95 && o.pickups[3].taken);
-        }
-        assert!(o.doors[2].locked != o.colleagues.roster.is_saved(Who::Contract));
-    }
-    assert!(o.last_stretch);
-}
-
-#[test]
-fn checkpoints_a_half_signed_contract_and_the_doors_come_back_as_they_were() {
-    let mut o = joined_office(4, false);
-    let at = Errand::Renew.stand(&o);
-    put(&mut o, at);
-    hold(&mut o, Errand::Renew.aim(), 9.0);
-    let door = (0..o.doors.len()).find(|&i| !o.doors[i].locked && !o.doors[i].is_open).unwrap();
-    o.swing_door(door, true);
-    finish(&mut o, Who::Expenses);
-    let kept = o.checkpoint.unwrap();
-    let signed = o.colleagues.renewal.progress;
-    let open: Vec<bool> = o.doors.iter().map(|d| d.is_open).collect();
-    assert!(signed > 0.3 && signed < 1.0 && open[door] && open.contains(&false));
-    let o = Office::resume(&empty_plan(), kept, 9, false);
-    assert!(o.colleagues.renewal.progress == signed && o.colleagues.renewal.signed_steps() == 1);
-    for (d, was_open) in o.doors.iter().zip(open) {
-        assert!(d.is_open == was_open && d.angle == if was_open { d.spot.open_degrees } else { 0.0 });
-        assert!((o.solids[d.solid].layer == 0) == was_open);
     }
 }
 

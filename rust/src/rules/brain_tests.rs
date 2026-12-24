@@ -259,6 +259,41 @@ fn hiding_works_after_breaking_the_line_of_sight_and_leaving_unseen_reveals_noth
     assert!(b.reason == Reason::Sight);
 }
 
+/// Between the two graces he runs to where the player is, but did not see him get in.
+#[test]
+fn hiding_a_moment_out_of_his_sight_is_enough() {
+    for (unseen, known) in [(0.0, true), (0.3, false)] {
+        let mut b = chasing();
+        advance(&mut b, unseen, senses(false, false));
+        assert!(b.unseen_time < b.tuning.chase_grace);
+        b.player_hid(v3(4.0, 0.0, 4.0));
+        assert!(b.hiding_place_known == known);
+    }
+}
+
+#[test]
+fn chase_noise_leads_him_but_does_not_renew_it() {
+    let mut b = chasing();
+    let (grace, limit) = (b.tuning.chase_grace, b.tuning.chase_timeout);
+    advance(&mut b, grace + 0.1, senses(false, false));
+    let at = v3(9.0, 0.0, 1.0);
+    hear(&mut b, at);
+    assert!(b.mood == Mood::Chase && b.target == at);
+    for _ in 0..((limit / STEP).ceil() as usize) {
+        hear(&mut b, at)
+    }
+    assert!(b.mood != Mood::Chase);
+}
+
+#[test]
+fn chase_he_stops_for_a_moment_before_running() {
+    let mut b = chasing();
+    assert!(b.mood == Mood::Chase && b.is_standing());
+    let warning = b.tuning.chase_warning;
+    advance(&mut b, warning + 0.1, senses(true, false));
+    assert!(b.mood == Mood::Chase && !b.is_standing());
+}
+
 /// Lost the player at (3, 0, -3), with one hiding place beside it.
 pub fn inspecting() -> ManagerBrain {
     let tuning = ManagerTuning { inspect_chance: 1.0, ..Default::default() };

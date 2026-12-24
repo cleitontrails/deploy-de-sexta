@@ -1,5 +1,6 @@
 //! Every number that affects balance. The defaults are the values of the Godot version
-//! (`scripts/tuning/*.gd`, with nothing overridden in `resources/tuning/*.tres`).
+//! (`scripts/tuning/*.gd`, with nothing overridden in `resources/tuning/*.tres`),
+//! except for the chase: his in `ManagerTuning` and the player's stamina, set by `escape_tests.rs`.
 
 #[derive(Clone, Copy)]
 pub struct ManagerTuning {
@@ -31,8 +32,12 @@ pub struct ManagerTuning {
     pub patrol_wait_min: f32,
     pub patrol_wait_max: f32,
     pub investigate_wait: f32,
+    /// Stops and speaks before running after the player.
+    pub chase_warning: f32,
     /// Still knows where the player is after losing sight.
     pub chase_grace: f32,
+    /// Out of his sight for less than this, he still understands that the player got into a hiding place.
+    pub hiding_grace: f32,
     pub chase_timeout: f32,
     pub search_duration: f32,
     pub search_wait: f32,
@@ -80,11 +85,11 @@ impl Default for ManagerTuning {
             patrol_speed: 1.45,
             investigate_speed: 2.1,
             search_speed: 1.7,
-            chase_speed: 3.7,
+            chase_speed: 3.1,
             acceleration: 9.0,
             turn_speed: 7.0,
             vision_range: 7.5,
-            chase_vision_range: 15.0,
+            chase_vision_range: 8.5,
             vision_angle: 100.0,
             chase_vision_angle: 200.0,
             flashlight_range_factor: 1.6,
@@ -101,12 +106,14 @@ impl Default for ManagerTuning {
             patrol_wait_min: 0.6,
             patrol_wait_max: 2.6,
             investigate_wait: 2.2,
-            chase_grace: 0.9,
-            chase_timeout: 7.0,
+            chase_warning: 0.7,
+            chase_grace: 0.4,
+            hiding_grace: 0.2,
+            chase_timeout: 2.0,
             search_duration: 13.0,
             search_wait: 1.3,
             search_radius: 9.0,
-            inspect_chance: 0.65,
+            inspect_chance: 0.4,
             inspect_radius: 6.0,
             inspect_warning: 2.4,
             inspect_speed: 1.3,
@@ -174,7 +181,7 @@ impl Default for PlayerTuning {
     fn default() -> PlayerTuning {
         PlayerTuning {
             walk_speed: 2.3,
-            run_speed: 4.5,
+            run_speed: 4.6,
             crouch_speed: 1.15,
             acceleration: 14.0,
             radius: 0.28,
@@ -182,10 +189,10 @@ impl Default for PlayerTuning {
             crouch_height: 0.95,
             eye_offset: 0.12,
             crouch_blend_speed: 9.0,
-            stamina_seconds: 4.5,
-            stamina_regen_per_second: 0.55,
-            stamina_regen_delay: 1.0,
-            stamina_recover_ratio: 0.35,
+            stamina_seconds: 8.0,
+            stamina_regen_per_second: 0.8,
+            stamina_regen_delay: 0.8,
+            stamina_recover_ratio: 0.3,
             battery_seconds: 170.0,
             battery_low_ratio: 0.2,
             battery_pickup_ratio: 0.5,
@@ -209,11 +216,10 @@ impl Default for PlayerTuning {
 /// Pacing of the slice as a whole.
 #[derive(Clone, Copy)]
 pub struct SliceTuning {
-    /// Seconds without the Manager on the first attempt.
+    /// Seconds without the Manager at the start of each match.
     pub arrival_delay: f32,
     /// With the badge in hand he can arrive this early.
     pub arrival_after_badge: f32,
-    pub retry_arrival_delay: f32,
     /// From the phone message until he steps out.
     pub elevator_lead: f32,
     pub intro_message_delay: f32,
@@ -232,8 +238,6 @@ pub struct SliceTuning {
     /// How much the racks drown his steps and voice.
     pub server_mask_db: f32,
     pub server_tension_factor: f32,
-    /// From the Manager when starting over.
-    pub checkpoint_min_distance: f32,
     /// His footsteps swing the balloons this near.
     pub balloon_distance: f32,
     pub flicker_distance: f32,
@@ -255,7 +259,6 @@ impl Default for SliceTuning {
         SliceTuning {
             arrival_delay: 75.0,
             arrival_after_badge: 60.0,
-            retry_arrival_delay: 20.0,
             elevator_lead: 4.0,
             intro_message_delay: 2.0,
             message_seconds: 7.0,
@@ -268,7 +271,6 @@ impl Default for SliceTuning {
             rollback_noise_radius: 60.0,
             server_mask_db: -14.0,
             server_tension_factor: 0.45,
-            checkpoint_min_distance: 22.0,
             balloon_distance: 6.5,
             flicker_distance: 8.0,
             tension_distance: 13.0,

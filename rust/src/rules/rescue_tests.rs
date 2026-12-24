@@ -77,9 +77,9 @@ fn mission_the_whole_sequence_each_fact_once_and_nothing_out_of_its_time() {
     assert!(m.step() == Goal::Find && !m.roll_back() && !m.join() && !m.escape());
     assert!(m.find_coworker() && !m.find_coworker() && m.step() == Goal::Badge);
     m.take_badge();
-    assert!(!m.has_checkpoint() && m.step() == Goal::Servers);
+    assert!(m.step() == Goal::Servers);
     m.roll_back();
-    assert!(m.has_checkpoint() && m.step() == Goal::Fetch);
+    assert!(m.step() == Goal::Fetch);
     m.join();
     assert!(m.step() == Goal::Exit);
     m.escape();
@@ -87,11 +87,8 @@ fn mission_the_whole_sequence_each_fact_once_and_nothing_out_of_its_time() {
 }
 
 #[test]
-fn mission_another_order_loses_nothing_and_the_checkpoint_is_the_way_out() {
+fn mission_another_order_loses_nothing() {
     let mut m = Mission::default();
     m.take_badge();
     assert!(m.step() == Goal::Find && m.roll_back() && m.step() == Goal::Fetch);
-    let mut again = Mission::default();
-    again.restore_checkpoint();
-    assert!(again.step() == Goal::Exit);
 }

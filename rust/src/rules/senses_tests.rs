@@ -87,7 +87,9 @@ fn vision_has_a_range_that_light_posture_and_a_chase_change() {
     assert!(!sees(reach * 0.5, false, NORTH, Exposure::default()));
     assert!(sees(reach * 1.3, true, NORTH, Exposure { flashlight_on: true, ..Default::default() }));
     assert!(!sees(reach * 0.7, true, NORTH, Exposure { crouching: true, ..Default::default() }));
-    assert!(sees(reach * 1.5, true, NORTH, Exposure { chasing: true, ..Default::default() }));
+    let chasing = Exposure { chasing: true, ..Default::default() };
+    let farther = ManagerTuning::default().chase_vision_range;
+    assert!(farther > reach * 1.1 && sees(farther * 0.95, true, NORTH, chasing) && !sees(farther * 1.05, true, NORTH, chasing));
     assert!(!sees(reach * 0.5, true, SOUTH, Exposure::default()));
 }
 

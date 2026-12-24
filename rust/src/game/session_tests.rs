@@ -202,30 +202,55 @@ fn capture_tells_why_holds_the_view_for_a_moment_and_starts_again() {
     run_for(&mut s, 3.0);
     assert!(s.rows()[0].label == "[E] Tentar de novo");
     s.advance(TICK, Input { use_key: true, confirm: true, ..Default::default() });
-    assert!(s.screen == Screen::Playing && s.office.elapsed < 0.1 && s.play_time > 2.0 && s.play_time < 2.2);
+    assert!(s.screen == Screen::Playing && s.office.elapsed < 0.1 && s.play_time < 0.1);
+}
+
+/// Everything that a match changes, to compare one with another.
+fn state_of(o: &Office) -> String {
+    let c = &o.colleagues;
+    let doors: Vec<_> = o.doors.iter().map(|d| (d.is_open, d.locked, d.angle, o.solids[d.solid].layer)).collect();
+    let people: Vec<_> = o.coworkers.iter().map(|p| (p.is_here, o.solids[p.solid].layer)).collect();
+    let away: Vec<_> = o.evacuees.iter().map(|e| e.state).collect();
+    let items: Vec<_> = o.pickups.iter().map(|i| i.taken).collect();
+    let helps: Vec<_> = EVERYBODY.iter().map(|who| (c.roster.is_saved(*who), c.roster.help(*who))).collect();
+    let p = &o.player;
+    format!(
+        "{:?} {:?} {doors:?} {people:?} {away:?} {items:?} {helps:?} {:?} {:?} {:?} {:?} {:?}",
+        o.mission.step(),
+        (p.at.x, p.at.z, p.has_badge, p.battery.ratio(), p.battery.is_on, p.spare_light, p.stamina.ratio(), p.spot),
+        (c.rollback, c.attachment, c.renewal.progress, c.meeting.remaining(), c.report.has_receipt, c.report.attached),
+        (o.companion.active, o.daniel.active, o.daniel.anger, o.daniel.tuning.patrol_speed, o.daniel.tuning.inspect_chance),
+        (o.exit.lock, o.exit.reader_online, o.last_stretch, o.elapsed, o.arrival_time, o.intro_sent),
+        (o.announced, o.arrived, o.later.len(), o.pending_noise.is_some(), o.bright_noticed),
+        o.director.tuning.relief_seconds,
+    )
 }
 
 #[test]
-fn capture_after_a_rescue_one_goes_back_to_it_until_the_title_forgets() {
-    let mut s = playing_session();
-    s.office.take(2);
-    s.office.hold_terminal(999.0);
-    run_for(&mut s, 0.1);
-    catch_player(&mut s, Reason::Sight);
-    run_for(&mut s, 3.0);
-    assert!(s.rows()[0].label == format!("[E] Voltar até {}", names().coworkers[3]));
-    s.choose(Action::Retry);
-    assert!(s.screen == Screen::Playing && s.office.mission.rolled_back && s.office.player.has_badge);
-    finish(&mut s.office, Who::Expenses);
-    run_for(&mut s, 0.1);
-    catch_player(&mut s, Reason::Sight);
-    run_for(&mut s, 3.0);
-    assert!(s.rows()[0].label == "[E] Voltar ao último resgate");
-    s.choose(Action::Retry);
-    assert!(s.office.colleagues.roster.is_saved(Who::Expenses));
-    s.show_title();
+fn capture_loses_the_whole_match_and_the_next_one_begins_from_nothing() {
+    let mut s = fresh_session();
     s.start_attempt();
-    assert!(!s.office.mission.rolled_back && s.play_time == 0.0);
+    let first = state_of(&s.office);
+    for saved in 0..=OTHERS.len() {
+        s.office.take(2);
+        s.office.examine(Who::Deploy);
+        s.office.hold_terminal(999.0);
+        for who in &OTHERS[..saved] {
+            finish(&mut s.office, *who);
+        }
+        s.office.use_switch(0);
+        s.office.use_door(0);
+        s.office.player.battery.toggle(false);
+        run_for(&mut s, 2.0);
+        assert!(state_of(&s.office) != first && s.office.colleagues.roster.count() == saved + 1);
+        catch_player(&mut s, Reason::Sight);
+        run_for(&mut s, 3.0);
+        assert!(s.rows().len() == 1 && s.rows()[0].label == "[E] Tentar de novo");
+        s.advance(TICK, Input { use_key: true, ..Default::default() });
+        assert!(s.screen == Screen::Playing && s.play_time == 0.0);
+        assert_eq!(state_of(&s.office), first);
+        assert!(s.hud.objective.ends_with(&s.office.objective()) && s.colleagues_text().is_empty());
+    }
 }
 
 #[test]
@@ -350,4 +375,47 @@ fn frames_after_a_hitch_the_game_slows_down_instead_of_jumping() {
     let before = s.office.elapsed;
     s.advance(TICK, Input::default());
     assert!(s.office.elapsed - before < TICK * 2.5);
+}
+
+/// How many bodies of him the renderer is told to draw.
+fn bodies(o: &Office, who: Who) -> usize {
+    scene_of(o).clusters().flat_map(|(_, props)| props).filter(|p| p.mesh == piece(who, B_HEAD)).count()
+}
+
+fn check_nobody_is_doubled(o: &Office, when: &str) {
+    for who in EVERYBODY {
+        assert!(bodies(o, who) == 1, "{} aparece {} vezes {when}", who.name(), bodies(o, who));
+    }
+}
+
+#[test]
+fn people_there_is_only_one_of_each_whatever_happens_to_them() {
+    let mut s = playing_session();
+    check_nobody_is_doubled(&s.office, "no início");
+    s.office.take(2);
+    s.office.hold_terminal(999.0);
+    check_nobody_is_doubled(&s.office, "com o Brian esperando na mesa");
+    let at = s.office.companion.body.at.add(v3(0.8, 0.0, 0.0));
+    put(&mut s.office, at);
+    stay(&mut s.office, 0.2);
+    assert!(s.office.companion.brain.state == Company::Follow);
+    check_nobody_is_doubled(&s.office, "com o Brian seguindo");
+    put(&mut s.office, v3(7.4, 0.0, -40.0));
+    assert!(s.office.companion.brain.state == Company::Wait);
+    check_nobody_is_doubled(&s.office, "com o Brian esperando longe");
+    s.office.enter_hiding(3);
+    stay(&mut s.office, 1.0);
+    check_nobody_is_doubled(&s.office, "com o jogador escondido");
+    for who in OTHERS {
+        finish(&mut s.office, who);
+        check_nobody_is_doubled(&s.office, "logo depois de um resgate");
+        stay(&mut s.office, 1.0);
+    }
+    assert!(wait_for(&mut s.office, 60.0, |o| o.evacuees.iter().all(|e| e.state == Leaving::Waiting)));
+    check_nobody_is_doubled(&s.office, "com os três na saída");
+    s.office.evacuate();
+    check_nobody_is_doubled(&s.office, "com os três saindo");
+    catch_player(&mut s, Reason::Sight);
+    s.choose(Action::Retry);
+    check_nobody_is_doubled(&s.office, "depois de tentar de novo");
 }

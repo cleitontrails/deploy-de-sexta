@@ -111,10 +111,9 @@ pub struct Session {
     pub attempts: usize,
     pub seed: usize,
     pub left_over: f32,
-    /// Seconds played since the title, captures included. The office's clock goes back with each one.
+    /// Seconds played in this match.
     pub play_time: f32,
     pub reason: Reason,
-    pub checkpoint: Option<Checkpoint>,
     /// After a capture the player has to look at him for a moment.
     pub locked_left: f32,
     /// Presses seen by a frame that had no step of the simulation.
@@ -126,7 +125,7 @@ pub struct Session {
 impl Session {
     pub fn new(plan: &Plan, seed: usize) -> Session {
         Session {
-            office: Office::new(plan, true, seed),
+            office: Office::new(plan, seed),
             plan: plan.clone(),
             seed,
             hud: Hud::default(),
@@ -142,7 +141,6 @@ impl Session {
             left_over: 0.0,
             play_time: 0.0,
             reason: Reason::Unknown,
-            checkpoint: None,
             locked_left: 0.0,
             pending: Controls::default(),
             shown_step: Goal::Find,
@@ -153,22 +151,19 @@ impl Session {
     pub fn show_title(&mut self) {
         self.attempts = 0;
         self.play_time = 0.0;
-        self.checkpoint = None;
-        self.office = Office::new(&self.plan, true, self.seed);
+        self.office = Office::new(&self.plan, self.seed);
         self.go(Screen::Title)
     }
 
+    /// Always a whole new match: a capture leaves nothing behind.
     pub fn start_attempt(&mut self) {
         self.seed += 1;
-        if let Some(from) = self.checkpoint {
-            self.office = Office::resume(&self.plan, from, self.seed, self.with_daniel);
-        } else {
-            self.office = Office::new(&self.plan, self.attempts == 0, self.seed);
-            if !self.with_daniel {
-                self.office.without_daniel()
-            }
-            self.office.begin()
+        self.play_time = 0.0;
+        self.office = Office::new(&self.plan, self.seed);
+        if !self.with_daniel {
+            self.office.without_daniel()
         }
+        self.office.begin();
         self.attempts += 1;
         self.hud = Hud::default();
         self.left_over = 0.0;
@@ -238,7 +233,7 @@ impl Session {
                 if self.locked_left > 0.0 {
                     Vec::new()
                 } else {
-                    vec![Row { action: Action::Retry, label: self.retry_text(), y: 208.0 }]
+                    vec![Row { action: Action::Retry, label: "[E] Tentar de novo".to_string(), y: 208.0 }]
                 }
             }
             Screen::Escaped => vec![
@@ -256,17 +251,6 @@ pub fn one_decimal(value: f32) -> String {
 }
 
 impl Session {
-    pub fn retry_text(&self) -> String {
-        let Some(from) = self.checkpoint else {
-            return "[E] Tentar de novo".to_string();
-        };
-        if from.last_saved == Who::Deploy {
-            format!("[E] Voltar até {}", names().coworkers[3])
-        } else {
-            "[E] Voltar ao último resgate".to_string()
-        }
-    }
-
     /// One frame.
     pub fn advance(&mut self, delta: f32, input: Input) {
         if self.screen == Screen::Playing {
@@ -440,9 +424,6 @@ impl Session {
             }
         }
         self.office.cues = cues;
-        if let Some(c) = self.office.checkpoint {
-            self.checkpoint = Some(c);
-        }
         // Not every fact changes what to do next: the badge taken early does not.
         let step = self.office.mission.step();
         let saved = self.office.colleagues.roster.count();

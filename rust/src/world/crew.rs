@@ -202,8 +202,9 @@ impl Default for Companion {
 }
 
 impl Office {
-    /// Stands up at the point and waits there for the player to come.
+    /// Leaves his chair, stands up at the point and waits there for the player to come.
     pub fn release_companion(&mut self, at: Vec3) {
+        self.free_coworker(Who::Deploy);
         self.companion = Companion {
             active: true,
             body: Walker { at, stuck_origin: at, ..Default::default() },
@@ -430,6 +431,7 @@ pub struct Evacuee {
 impl Office {
     /// Gets up beside the chair and starts walking to the exit.
     pub fn release_evacuee(&mut self, who: Who) {
+        self.free_coworker(who);
         let i = who.index();
         let at = self.grid.nearest_point(coworker_stand(who).at);
         self.evacuees[i] = Evacuee {
@@ -445,8 +447,9 @@ impl Office {
         self.evacuee_says(who, V_THANKS + i, true)
     }
 
-    /// Already there, when an attempt starts over.
+    /// Already there, for the pictures.
     pub fn put_evacuee(&mut self, who: Who) {
+        self.free_coworker(who);
         let stand = WAITING[who.index()];
         let mut e = Evacuee {
             who,

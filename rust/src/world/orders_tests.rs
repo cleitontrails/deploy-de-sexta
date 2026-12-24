@@ -48,7 +48,7 @@ pub fn try_main(o: &mut Office, step: usize) {
             o.hold_terminal(999.0)
         }
         3 => {
-            put(o, restart_stand(Who::Deploy).at);
+            put(o, loop_aisle());
             pass(o, 3)
         }
         _ => try_exit(o),
@@ -86,7 +86,7 @@ pub fn can_leave_servers(o: &mut Office) -> bool {
 }
 
 pub fn floor_alone(plan: &Plan) -> Office {
-    let mut o = Office::new(plan, false, 9);
+    let mut o = Office::new(plan, 9);
     o.without_daniel();
     o.begin();
     o
@@ -222,7 +222,7 @@ fn orders_the_player_may_leave_with_any_of_the_eight_combinations_saved() {
         let mut saved: usize = 0;
         for who in OTHERS {
             if o.colleagues.roster.is_saved(who) {
-                saved += bit(who.index());
+                saved += 1 << who.index();
             }
         }
         assert!(saved == mask);

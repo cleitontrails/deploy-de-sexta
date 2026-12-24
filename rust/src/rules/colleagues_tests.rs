@@ -54,18 +54,6 @@ fn help_none_before_the_rescue_each_good_only_once() {
 }
 
 #[test]
-fn roster_what_happens_later_does_not_change_the_checkpoint_nor_does_the_attempt_that_starts_from_it() {
-    let mut r = roster_with(&[Who::Meeting]);
-    let kept = r;
-    r.save(Who::Contract);
-    r.use_help(Who::Meeting);
-    assert!(kept.count() == 2 && kept.help(Who::Meeting) == Help::Ready);
-    r = kept;
-    r.use_help(Who::Meeting);
-    assert!(r.count() == 2 && kept.help(Who::Meeting) == Help::Ready);
-}
-
-#[test]
 fn report_refused_without_the_receipt_or_the_systems_attached_once() {
     let mut r = ExpenseReport::default();
     assert!(!r.attach(true));

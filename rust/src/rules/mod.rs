@@ -41,4 +41,4 @@ pub use tuning::*;
 
 /// The tests share their helpers.
 #[cfg(test)]
-pub use {colleagues_tests::*, senses_tests::*};
+pub use senses_tests::*;
