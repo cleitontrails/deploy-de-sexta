@@ -1,0 +1,289 @@
+//! Plays the cues. Distance, side and reach follow Godot's 3D players; without a sound card
+//! everything stays silent and the game goes on.
+
+use super::{Clip, Mixer, Reaching, SAMPLE_RATE, dullness};
+use crate::gfx::rl;
+use crate::prelude::*;
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+
+/// Where a sound comes from. Voices follow whoever speaks.
+#[derive(Clone, Copy)]
+enum Origin {
+    Head,
+    Point(Vec3),
+    Daniel,
+    Crew(Who),
+}
+
+/// What a sound is doing: its own volume and where it comes from.
+#[derive(Clone, Copy)]
+struct Source {
+    gain: f32,
+    from: Origin,
+}
+
+const NOWHERE: Source = Source { gain: 0.0, from: Origin::Head };
+
+pub struct Audio {
+    /// Without a card there is nothing to play on.
+    mixer: Option<&'static Mutex<Mixer>>,
+    sources: [Source; SOUNDS.len()],
+    chase_db: f32,
+}
+
+#[derive(Clone, Copy)]
+pub struct Ear {
+    pub at: Vec3,
+    pub yaw: f32,
+}
+
+/// Shared with the thread of the sound card, which has no other way to reach it.
+static MIXER: OnceLock<Mutex<Mixer>> = OnceLock::new();
+
+/// Called by raylib from its own thread whenever the card wants more.
+extern "C" fn feed(out: *mut std::ffi::c_void, frames: u32) {
+    // SAFETY: raylib gives room for `frames` pairs of 16-bit samples, as the stream was opened.
+    let out = unsafe { std::slice::from_raw_parts_mut(out.cast::<i16>(), frames as usize * 2) };
+    match MIXER.get() {
+        Some(mixer) => lock(mixer).render(out),
+        None => out.fill(0),
+    }
+}
+
+fn lock(mixer: &Mutex<Mixer>) -> MutexGuard<'_, Mixer> {
+    mixer.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn gain_of(db: f32) -> f32 {
+    10.0_f32.powf(db / 20.0)
+}
+
+impl SoundSpec {
+    /// How loud a source at a distance is, from 0 to 1.41.
+    pub fn loudness(&self, distance: f32) -> f32 {
+        if self.reach <= 0.0 {
+            return 1.0;
+        }
+        (self.unit / distance.max(0.01)).min(1.41) * (1.0 - distance / self.reach).max(0.0)
+    }
+}
+
+/// His steps and his lines are the only ones that walls muffle, as in the Godot version.
+fn is_daniels(id: usize) -> bool {
+    (S_STEP_MANAGER..S_STEP_MANAGER + 3).contains(&id) || (S_VOICE..S_VOICE + V_BRIAN_JOIN).contains(&id)
+}
+
+/// The voices of all the sounds of the game. The recordings are part of the program, so a missing
+/// or strange one fails in the tests.
+pub fn new_mixer() -> Mixer {
+    let sounds = SOUNDS.iter().map(|spec| {
+        let file = sound_file(spec.file).unwrap_or_default();
+        (Clip::parse(file).unwrap_or(Clip::SILENCE), spec.reach > 0.0)
+    });
+    Mixer::new(sounds, ManagerTuning::default().occluded_cutoff)
+}
+
+impl Audio {
+    pub fn new() -> Audio {
+        let mixer = rl::open_sound(SAMPLE_RATE as u32, feed).then(|| MIXER.get_or_init(|| Mutex::new(new_mixer())));
+        Audio { mixer, sources: [NOWHERE; SOUNDS.len()], chase_db: -60.0 }
+    }
+
+    pub fn close(&self) {
+        if self.mixer.is_some() {
+            rl::close_sound();
+        }
+    }
+
+    fn mixer(&self) -> Option<MutexGuard<'static, Mixer>> {
+        self.mixer.map(lock)
+    }
+
+    fn start(&mut self, id: usize, source: Source, pitch: f32, o: &Office, ear: Ear) {
+        self.sources[id] = source;
+        if let Some(mut mixer) = self.mixer() {
+            mixer.start(id, pitch, self.reaching(id, o, ear));
+        }
+    }
+
+    /// A sound inside the player's head, apart from the simulation.
+    pub fn sting(&mut self, id: usize, db: f32) {
+        let gain = gain_of(db);
+        self.sources[id] = Source { gain, from: Origin::Head };
+        if let Some(mut mixer) = self.mixer() {
+            mixer.start(id, 1.0, Reaching { left: gain, right: gain, ..Default::default() });
+        }
+    }
+
+    pub fn play(&mut self, cue: &Cue, o: &Office, ear: Ear) {
+        match *cue {
+            Cue::Sound { id, at, db, pitch } => {
+                let from = at.map_or(Origin::Head, Origin::Point);
+                let mut voice = id;
+                if id == S_CRACKLE
+                    && let Some(lamp) = at
+                {
+                    // Nobody hears it from here, and it would keep a nearer lamp waiting.
+                    if lamp.distance(ear.at) >= SOUNDS[id].reach {
+                        return;
+                    }
+                    let Some(free) = free_crackle(self.busy_crackles(), lamp) else {
+                        return;
+                    };
+                    voice = free;
+                }
+                self.start(voice, Source { gain: gain_of(db), from }, pitch, o, ear);
+            }
+            Cue::Voice { line, .. } => {
+                // One mouth: a new line cuts the previous one.
+                if let Some(mut mixer) = self.mixer() {
+                    (S_VOICE..S_VOICE + V_BRIAN_JOIN).for_each(|id| mixer.stop(id));
+                }
+                self.start(S_VOICE + line, Source { gain: 1.0, from: Origin::Daniel }, 1.0, o, ear);
+            }
+            Cue::Speech { who, line, .. } => {
+                let gain = gain_of(if who == Who::Deploy { -6.0 } else { -4.0 });
+                self.start(S_VOICE + line, Source { gain, from: Origin::Crew(who) }, 1.0, o, ear);
+            }
+            Cue::Shout { line, at } => {
+                self.start(S_VOICE + line, Source { gain: gain_of(6.0), from: Origin::Point(at) }, 1.0, o, ear);
+            }
+            Cue::Keep { id, at, db } => {
+                if !self.is_playing(id) {
+                    self.start(id, Source { gain: gain_of(db), from: Origin::Point(at) }, 1.0, o, ear);
+                }
+            }
+            Cue::Stop(id) => {
+                if let Some(mut mixer) = self.mixer() {
+                    mixer.stop(id);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn is_playing(&self, id: usize) -> bool {
+        self.mixer().is_some_and(|mixer| mixer.is_playing(id))
+    }
+
+    /// The lamp of each crackle that has not finished; the echo does not count.
+    fn busy_crackles(&self) -> [Option<Vec3>; 3] {
+        CRACKLES.map(|id| match self.sources[id].from {
+            Origin::Point(at) if self.is_playing(id) => Some(at),
+            _ => None,
+        })
+    }
+
+    /// The pause holds every sound where it is.
+    pub fn hold(&self, still: bool) {
+        if let Some(mut mixer) = self.mixer() {
+            mixer.is_paused = still;
+        }
+    }
+
+    pub fn set_volume(&self, volume: f32) {
+        if let Some(mut mixer) = self.mixer() {
+            mixer.volume = volume;
+        }
+    }
+
+    /// Another attempt: whatever the last one was still saying or playing is gone. Only the sting of
+    /// the capture belongs to the game, not to the floor.
+    pub fn clear(&mut self) {
+        self.chase_db = -60.0;
+        if let Some(mut mixer) = self.mixer() {
+            mixer.clear(S_CAUGHT);
+        }
+    }
+
+    /// How the sound arrives at the ears now.
+    fn reaching(&self, id: usize, o: &Office, ear: Ear) -> Reaching {
+        let source = self.sources[id];
+        let daniels = is_daniels(id);
+        let mut gain = source.gain;
+        if daniels {
+            // Behind a wall, or from inside the server room, one hears him late.
+            gain *= gain_of(o.daniel_volume_db());
+        }
+        let place = match source.from {
+            Origin::Head => {
+                return Reaching { left: gain, right: gain, ..Default::default() };
+            }
+            Origin::Point(at) => at,
+            Origin::Daniel => o.daniel.at.add(v3(0.0, 1.8, 0.0)),
+            Origin::Crew(Who::Deploy) => o.companion.body.at.add(v3(0.0, 1.5, 0.0)),
+            Origin::Crew(who) => o.evacuees[who.index()].body.at.add(v3(0.0, 1.5, 0.0)),
+        };
+        let to = place.sub(ear.at);
+        let loudness = SOUNDS[id].loudness(to.length());
+        gain *= loudness;
+        let ahead = forward_of(ear.yaw);
+        let pan = v3(-ahead.z, 0.0, ahead.x).dot(v3(to.x, 0.0, to.z).normalize_or_zero()) * 0.7;
+        Reaching {
+            left: gain * share(-pan),
+            right: gain * share(pan),
+            dull: dullness(loudness),
+            walled: daniels && o.daniel.is_occluded,
+        }
+    }
+
+    /// Keeps a loop alive, or silences it.
+    fn sustain(&mut self, mixer: &mut Mixer, id: usize, wanted: bool, gain: f32, from: Origin) {
+        self.sources[id] = Source { gain, from };
+        if wanted && !mixer.is_playing(id) {
+            mixer.start(id, 1.0, Reaching::default());
+        } else if !wanted {
+            mixer.stop(id);
+        }
+    }
+
+    /// Loops, and the volume of what is already playing.
+    pub fn update(&mut self, o: &Office, ear: Ear, delta: f32) {
+        let Some(mut mixer) = self.mixer() else { return };
+        let mixer = &mut *mixer;
+        self.sustain(mixer, S_AMBIENT, true, gain_of(-13.0), Origin::Head);
+        let chasing = o.running && o.daniel.active && o.daniel.brain.mood == Mood::Chase;
+        let (goal, speed) = if chasing { (-9.0, 120.0) } else { (-60.0, 22.0) };
+        self.chase_db = move_toward(self.chase_db, goal, delta * speed);
+        self.sustain(mixer, S_CHASE, self.chase_db > -60.0 && o.running, gain_of(self.chase_db), Origin::Head);
+        let ringing = o.running && o.exit.lock == Lock::Unlocking && !o.exit.approved;
+        self.sustain(mixer, S_ALARM, ringing, 1.0, Origin::Point(v3(EXIT_AT.x + 0.9, 1.2, EXIT_AT.z + 0.2)));
+        self.sustain(mixer, S_SERVER_HUM, true, gain_of(2.0), Origin::Point(v3(12.0, 1.4, -7.0)));
+        self.sustain(mixer, S_SERVER_EAST, true, gain_of(-2.0), Origin::Point(v3(13.3, 1.4, -5.6)));
+        self.sustain(mixer, S_VENDING, true, gain_of(-13.0), Origin::Point(v3(12.0, 1.0, -40.58)));
+        // Every lamp hums; more than the three nearest would not be heard.
+        for (id, lamp) in [S_LAMP_HUM, S_LAMP_HUM_2, S_LAMP_HUM_3].into_iter().zip(nearest_lamps(o, ear.at)) {
+            if let Some(at) = lamp {
+                self.sustain(mixer, id, true, gain_of(-20.0), Origin::Point(at));
+            }
+        }
+        for id in 0..SOUNDS.len() {
+            if mixer.is_playing(id) {
+                mixer.adjust(id, self.reaching(id, o, ear));
+            }
+        }
+    }
+}
+
+/// What one ear gets of a source on its side, from -1 to 1: 0.69 from ahead.
+fn share(side: f32) -> f32 {
+    let near = (side + 1.0) * 0.5;
+    0.5 * near * (3.0 - near * near)
+}
+
+/// The three lamps nearest to the ear, dead ones aside.
+fn nearest_lamps(o: &Office, ear: Vec3) -> [Option<Vec3>; 3] {
+    let mut near: [Option<Vec3>; 3] = [None; 3];
+    for lamp in o.lamps.iter().filter(|lamp| lamp.spot.condition != Condition::Dead) {
+        let mut at = Some(lamp.spot.at);
+        for slot in &mut near {
+            let closer = |a: Vec3, b: Vec3| a.distance(ear) < b.distance(ear);
+            if let Some(this) = at
+                && slot.is_none_or(|other| closer(this, other))
+            {
+                std::mem::swap(slot, &mut at);
+            }
+        }
+    }
+    near
+}
