@@ -14,7 +14,7 @@ const REASONS: Dictionary[ManagerBrain.Reason, String] = {
 	ManagerBrain.Reason.PROXIMITY: "Você passou perto demais dele.",
 	ManagerBrain.Reason.HIDING: "{manager} viu você entrar no esconderijo.",
 	ManagerBrain.Reason.COMPANION: "{manager} viu {coworker_4} em pé e veio conferir.",
-	ManagerBrain.Reason.INSPECTION: "{manager} revistou o esconderijo mais perto de onde perdeu você.",
+	ManagerBrain.Reason.INSPECTION: "{manager} perdeu você ali perto e revistou o esconderijo.",
 }
 
 @export var level_scene: PackedScene
