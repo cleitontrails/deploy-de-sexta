@@ -30,6 +30,24 @@ pub fn use_names(text: &str) {
     let _ = NAMES.set(Names::parse(text));
 }
 
+/// The text of a file from any editor: UTF-8, with or without the mark Windows puts first, or else
+/// the "ANSI" of Windows in Portuguese, which also reads Latin-1.
+pub fn decode_names(file: &[u8]) -> String {
+    /// What Windows has where Latin-1 has no letters, from 0x80 to 0x9F.
+    const WINDOWS: &str = "€\u{81}‚ƒ„…†‡ˆ‰Š‹Œ\u{8d}Ž\u{8f}\u{90}‘’“”•–—˜™š›œ\u{9d}žŸ";
+    let file = file.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(file);
+    match std::str::from_utf8(file) {
+        Ok(text) => text.to_string(),
+        Err(_) => file
+            .iter()
+            .map(|&byte| match byte {
+                0x80..=0x9F => WINDOWS.chars().nth(usize::from(byte) - 0x80).unwrap_or(' '),
+                _ => char::from(byte),
+            })
+            .collect(),
+    }
+}
+
 impl Names {
     /// The defaults, with whatever this file changes.
     pub fn parse(text: &str) -> Names {

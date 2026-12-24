@@ -1,13 +1,13 @@
 #!/bin/sh
-# Extrai o pacote numa pasta nova, salva as imagens e joga duas vezes na janela, a partir de outra
-# pasta. Precisa do xvfb, do python3 e da libXtst.
+# Extrai o pacote numa pasta nova, salva as imagens e joga na janela e na tela inteira, a partir de
+# outra pasta. Precisa do xvfb, do python3 e da libXtst.
 set -eu
 cd "$(dirname "$0")"
-window="$PWD/test_window.py"
+tests="$PWD"
 package="$PWD/build/deploy-de-sexta-rust-linux.tar.gz"
 place="$(mktemp -d)"
 trap 'rm -rf "$place"' EXIT
-mkdir "$place/pasta com espaço" "$place/imagens" "$place/casa"
+mkdir "$place/pasta com espaço" "$place/casa"
 tar xzf "$package" -C "$place/pasta com espaço"
 game="$place/pasta com espaço/deploy-de-sexta-rust/deploy-de-sexta"
 echo "Bibliotecas do sistema pedidas pelo programa:"
@@ -15,23 +15,68 @@ readelf -d "$game" | sed -n 's/.*NEEDED.*\[\(.*\)\]/  \1/p'
 if ldd "$game" | grep "not found"; then exit 1; fi
 # De outra pasta, sem HOME nem nada do repositório.
 cd /
-env -i PATH=/usr/bin:/bin LIBGL_ALWAYS_SOFTWARE=1 \
-	timeout 100 xvfb-run -a -s "-screen 0 960x720x24" "$game" shots "$place/imagens" > "$place/log" 2>&1 || { cat "$place/log"; exit 1; }
+# Uso: run <saída> <comando...>; mostra a saída só se der errado.
+run() {
+	log="$1"
+	shift
+	"$@" > "$log" 2>&1 || { cat "$log"; return 1; }
+}
+# Uso: shots <programa> <pasta das imagens>
+shots() {
+	mkdir "$2"
+	run "$2.log" env -i PATH=/usr/bin:/bin LIBGL_ALWAYS_SOFTWARE=1 \
+		timeout 100 xvfb-run -a -s "-screen 0 960x720x24" "$1" shots "$2"
+}
+# Os nomes de um nomes.cfg ao lado do programa valem no jogo todo; aqui, na tela de título.
+for kind in utf8 ansi; do
+	mkdir "$place/$kind"
+	cp -r "$place/pasta com espaço/deploy-de-sexta-rust" "$place/$kind/jogo"
+done
+echo "empresa_completa = Firma do João" > "$place/utf8/jogo/nomes.cfg"
+printf 'empresa_completa = Firma do Jo\343o\n' > "$place/ansi/jogo/nomes.cfg"
+shots "$game" "$place/imagens" & first=$!
+shots "$place/utf8/jogo/deploy-de-sexta" "$place/utf8/imagens" & second=$!
+shots "$place/ansi/jogo/deploy-de-sexta" "$place/ansi/imagens" & third=$!
+wait "$first"
+wait "$second"
+wait "$third"
 count="$(ls "$place/imagens" | wc -l)"
 if [ "$count" -lt 20 ]; then
-	cat "$place/log"
+	cat "$place/imagens.log"
 	echo "só $count imagens"
 	exit 1
 fi
 echo "ok: aberto de outra pasta, $count imagens salvas"
-# Os nomes de um nomes.cfg ao lado do programa valem no jogo todo; aqui, na tela de título.
-mkdir "$place/outros"
-cp -r "$place/pasta com espaço/deploy-de-sexta-rust" "$place/outros/jogo"
-echo "empresa_completa = Firma de Teste" > "$place/outros/jogo/nomes.cfg"
-mkdir "$place/outros/imagens"
-env -i PATH=/usr/bin:/bin LIBGL_ALWAYS_SOFTWARE=1 \
-	timeout 100 xvfb-run -a -s "-screen 0 960x720x24" "$place/outros/jogo/deploy-de-sexta" shots "$place/outros/imagens" > "$place/log" 2>&1 || { cat "$place/log"; exit 1; }
-if cmp -s "$place/imagens/01-titulo.png" "$place/outros/imagens/01-titulo.png"; then echo "nomes.cfg não mudou o título"; exit 1; fi
-cmp "$place/imagens/21-rollback.png" "$place/outros/imagens/21-rollback.png"
-echo "ok: nomes trocados por nomes.cfg"
-LIBGL_ALWAYS_SOFTWARE=1 timeout 150 xvfb-run -a -s "-screen 0 960x720x24" python3 "$window" "$game" "$place/casa" 2> "$place/log" || { cat "$place/log"; exit 1; }
+if cmp -s "$place/imagens/01-titulo.png" "$place/utf8/imagens/01-titulo.png"; then echo "nomes.cfg não mudou o título"; exit 1; fi
+cmp "$place/imagens/21-rollback.png" "$place/utf8/imagens/21-rollback.png"
+cmp "$place/utf8/imagens/01-titulo.png" "$place/ansi/imagens/01-titulo.png"
+echo "ok: nomes trocados por nomes.cfg, em UTF-8 e em ANSI"
+# O que não dá para fazer é dito com clareza e sai com 1. Uso: refuse <parte da mensagem> <comando...>
+refuse() {
+	expected="$1"
+	shift
+	code=0
+	timeout 60 "$@" > "$place/log" 2>&1 || code=$?
+	if [ "$code" != 1 ] || ! grep -q "$expected" "$place/log"; then
+		cat "$place/log"
+		echo "saiu com $code; esperava 1 e \"$expected\""
+		exit 1
+	fi
+}
+refuse "não consegui abrir a janela" env -i PATH=/usr/bin:/bin "$game"
+refuse "maiores que zero" env LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$game" measure titulo 30 0
+refuse "maiores que zero" env LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$game" measure parado 0 2
+echo "ok: sem tela e com medidas zeradas, avisa e sai"
+# Uso: screen <largura>x<altura>
+screen() {
+	mkdir "$place/$1"
+	run "$place/$1.log" env LIBGL_ALWAYS_SOFTWARE=1 PYTHONDONTWRITEBYTECODE=1 \
+		timeout 100 xvfb-run -a -s "-screen 0 $1x24" python3 "$tests/test_screen.py" "$game" "$place/$1"
+	grep "^ok" "$place/$1.log"
+}
+screen 1920x1080 & first=$!
+screen 1366x768 & second=$!
+wait "$first"
+wait "$second"
+# Sozinho, porque mede o processador.
+LIBGL_ALWAYS_SOFTWARE=1 timeout 150 xvfb-run -a -s "-screen 0 960x720x24" python3 "$tests/test_window.py" "$game" "$place/casa" 2> "$place/log" || { cat "$place/log"; exit 1; }

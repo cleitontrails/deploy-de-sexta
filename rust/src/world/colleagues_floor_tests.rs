@@ -196,6 +196,27 @@ fn checkpoints_each_rescue_its_help_and_what_was_halfway_come_back() {
 }
 
 #[test]
+fn checkpoints_a_half_signed_contract_and_the_doors_come_back_as_they_were() {
+    let mut o = joined_office(4, false);
+    let at = Errand::Renew.stand(&o);
+    put(&mut o, at);
+    hold(&mut o, Errand::Renew.aim(), 9.0);
+    let door = (0..o.doors.len()).find(|&i| !o.doors[i].locked && !o.doors[i].is_open).unwrap();
+    o.swing_door(door, true);
+    finish(&mut o, Who::Expenses);
+    let kept = o.checkpoint.unwrap();
+    let signed = o.colleagues.renewal.progress;
+    let open: Vec<bool> = o.doors.iter().map(|d| d.is_open).collect();
+    assert!(signed > 0.3 && signed < 1.0 && open[door] && open.contains(&false));
+    let o = Office::resume(&empty_plan(), kept, 9, false);
+    assert!(o.colleagues.renewal.progress == signed && o.colleagues.renewal.signed_steps() == 1);
+    for (d, was_open) in o.doors.iter().zip(open) {
+        assert!(d.is_open == was_open && d.angle == if was_open { d.spot.open_degrees } else { 0.0 });
+        assert!((o.solids[d.solid].layer == 0) == was_open);
+    }
+}
+
+#[test]
 fn evacuees_the_three_get_to_the_exit_unnoticed_and_leave_when_it_opens() {
     let mut o = joined_office(4, true);
     o.summon(MANAGER_ENTRY, 0.0);

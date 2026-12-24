@@ -21,12 +21,15 @@ const KEY_DOWN: i32 = 264;
 const KEY_UP: i32 = 265;
 const KEY_LEFT_SHIFT: i32 = 340;
 const KEY_LEFT_CONTROL: i32 = 341;
+const KEY_RIGHT_SHIFT: i32 = 344;
+const KEY_RIGHT_CONTROL: i32 = 345;
 
 /// How often a menu looks at the keys, with the window in front and behind others. It draws only
 /// when something changed.
 const MENU_WAIT: Duration = Duration::from_millis(33);
 const AWAY_WAIT: Duration = Duration::from_millis(100);
-/// The picture of a menu is shown again this often, in case something covered the window.
+/// The picture of a menu is shown again this often, in case the system does not tell that something
+/// covered the window.
 const REFRESH: Duration = Duration::from_secs(1);
 
 /// All that a menu shows: while it stays the same, so does the picture.
@@ -88,10 +91,11 @@ impl Game {
 
     /// Until the player leaves, or the pilot that plays in their place.
     pub fn run(&mut self, mut pilot: Option<&mut Pilot>) {
+        rl::follow_monitor();
         let mut before = Instant::now();
         let mut due = before;
         while !rl::should_close() {
-            rl::poll_input();
+            let presses = rl::poll_input();
             let now = Instant::now();
             let delta = now.duration_since(before).as_secs_f32();
             before = now;
@@ -100,7 +104,7 @@ impl Game {
                     Some(input) => input,
                     None => break,
                 },
-                None => self.read_input(),
+                None => self.read_input(presses),
             };
             if !self.advance(delta, input) {
                 break;
@@ -165,7 +169,7 @@ impl Game {
         if self.shown != shown {
             self.shown = shown;
             self.draw();
-        } else if self.shown_at.elapsed() < REFRESH || rl::is_minimized() {
+        } else if rl::is_minimized() || !(rl::was_uncovered() || self.shown_at.elapsed() >= REFRESH) {
             return;
         }
         self.present();
@@ -197,13 +201,14 @@ impl Game {
         }
     }
 
-    fn read_input(&self) -> Input {
-        let pressed = |keys: &[i32]| keys.iter().any(|key| rl::is_key_pressed(*key));
+    fn read_input(&self, presses: rl::Presses) -> Input {
+        let pressed = |keys: &[i32]| presses.has(keys);
+        let click = !self.captured && presses.click;
         let (at, moved) = rl::mouse();
-        let (left, top, scale) = picture_frame();
+        let (left, top, scale) = window_frame();
         let use_key = pressed(&[KEY_E]);
         Input {
-            controls: read_controls(moved),
+            controls: read_controls(moved, presses, rl::is_key_down),
             up: pressed(&[KEY_UP, KEY_W]),
             down: pressed(&[KEY_DOWN, KEY_S]),
             left: pressed(&[KEY_LEFT, KEY_A]),
@@ -214,8 +219,9 @@ impl Game {
             pointer_x: (at.0 - left) / scale,
             pointer_y: (at.1 - top) / scale,
             pointer_moved: !self.captured && moved != (0.0, 0.0),
-            click: !self.captured && rl::is_button_pressed(0),
-            drag: !self.captured && rl::is_button_down(0),
+            click,
+            // A click that is already over still moves the bar it fell on.
+            drag: click || (!self.captured && rl::is_button_down(0)),
             focused: rl::is_focused(),
         }
     }
@@ -346,7 +352,7 @@ impl Game {
 
     /// Puts the finished picture in the window, in whole multiples of its pixels when they fit.
     pub fn present(&mut self) {
-        let (left, top, scale) = picture_frame();
+        let (left, top, scale) = window_frame();
         self.shown_at = Instant::now();
         rl::begin_drawing();
         if left > 0.0 || top > 0.0 {
@@ -357,25 +363,29 @@ impl Game {
     }
 }
 
-fn read_controls(moved: (f32, f32)) -> Controls {
+/// `is_down` tells whether a key is down now.
+pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i32) -> bool) -> Controls {
     let slope = PlayerTuning::default().radians_per_pixel;
-    let axis = |positive, negative| f32::from(rl::is_key_down(positive)) - f32::from(rl::is_key_down(negative));
+    let axis = |positive, negative| f32::from(is_down(positive)) - f32::from(is_down(negative));
     Controls {
         right: axis(KEY_D, KEY_A),
         ahead: axis(KEY_W, KEY_S),
-        run: rl::is_key_down(KEY_LEFT_SHIFT),
-        crouch: rl::is_key_down(KEY_LEFT_CONTROL) || rl::is_key_down(KEY_C),
-        use_pressed: rl::is_key_pressed(KEY_E),
-        use_held: rl::is_key_down(KEY_E),
-        light_pressed: rl::is_key_pressed(KEY_F),
+        run: is_down(KEY_LEFT_SHIFT) || is_down(KEY_RIGHT_SHIFT),
+        crouch: is_down(KEY_LEFT_CONTROL) || is_down(KEY_RIGHT_CONTROL) || is_down(KEY_C),
+        use_pressed: presses.has(&[KEY_E]),
+        use_held: is_down(KEY_E),
+        light_pressed: presses.has(&[KEY_F]),
         turn: -moved.0 * slope,
         tilt: -moved.1 * slope,
     }
 }
 
-/// Where the picture goes in the window: left, top and size of each pixel.
-fn picture_frame() -> (f32, f32, f32) {
-    let (width, height) = (rl::screen_width() as f32, rl::screen_height() as f32);
+fn window_frame() -> (f32, f32, f32) {
+    picture_frame(rl::screen_width() as f32, rl::screen_height() as f32)
+}
+
+/// Where the picture goes in a window of this size: left, top and size of each pixel.
+pub fn picture_frame(width: f32, height: f32) -> (f32, f32, f32) {
     let mut scale = (width / 320.0).min(height / 240.0);
     if scale >= 1.0 {
         scale = scale.floor();

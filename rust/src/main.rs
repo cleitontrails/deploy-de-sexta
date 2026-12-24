@@ -51,7 +51,10 @@ fn main() -> ExitCode {
     let path = if playing { settings_path() } else { None };
     let settings = path.as_deref().map(load_settings).unwrap_or_default();
     let seed = if playing { clock_seed() } else { 7 };
-    rl::open_window(960, 720, c"Deploy de Sexta");
+    if !rl::open_window(960, 720, c"Deploy de Sexta") {
+        eprintln!("deploy: não consegui abrir a janela; precisa de uma tela (DISPLAY, no Linux) e de OpenGL 3.3");
+        return ExitCode::FAILURE;
+    }
     let Some(mut game) = Game::new(seed, settings, path) else {
         eprintln!("deploy: a placa de vídeo recusou os shaders (OpenGL 3.3)");
         return ExitCode::FAILURE;
@@ -79,7 +82,16 @@ fn main() -> ExitCode {
 
 /// The names that whoever has the game chose, if any.
 fn names_file() -> Option<String> {
-    std::fs::read_to_string(std::env::current_exe().ok()?.with_file_name("nomes.cfg")).ok()
+    let path = std::env::current_exe().ok()?.with_file_name("nomes.cfg");
+    match std::fs::read(&path) {
+        Ok(file) => Some(decode_names(&file)),
+        Err(why) => {
+            if why.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("deploy: não consegui ler {}: {why}", path.display());
+            }
+            None
+        }
+    }
 }
 
 /// Another office each time the game opens.

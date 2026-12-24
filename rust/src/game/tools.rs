@@ -246,6 +246,10 @@ impl Game {
                 return false;
             }
         };
+        if frame_limit == 0 || !(seconds > 0.0 && seconds.is_finite()) {
+            eprintln!("deploy: os quadros por segundo e a duração precisam ser maiores que zero");
+            return false;
+        }
         self.session.settings.frame_limit = frame_limit;
         match scene {
             Scenario::Title => {}
@@ -259,6 +263,10 @@ impl Game {
         self.run(Some(&mut pilot));
         let mut times = pilot.times;
         times.sort();
+        if times.is_empty() {
+            eprintln!("0 quadros: a duração é curta demais para medir");
+            return true;
+        }
         let at = |part: f64| milliseconds(times[((times.len() - 1) as f64 * part) as usize]);
         eprintln!("{} quadros: mediana {:.1} ms, 99% {:.1} ms, pior {:.1} ms", times.len(), at(0.5), at(0.99), at(1.0));
         true

@@ -46,7 +46,7 @@ As opções ficam em `~/.config/deploy-de-sexta-rust/settings.cfg` (ou em `$XDG_
 
 ## Trocar os nomes
 
-Os nomes da empresa, dos sistemas e das pessoas ficam em `src/names.cfg`. Para trocar sem compilar, copie esse arquivo como `nomes.cfg` para a pasta do programa e mude só as linhas que quiser. As falas gravadas não mudam.
+Os nomes da empresa, dos sistemas e das pessoas ficam em `src/names.cfg`. Para trocar sem compilar, copie esse arquivo como `nomes.cfg` para a pasta do programa e mude só as linhas que quiser. As falas gravadas não mudam. O arquivo pode estar em UTF-8, com ou sem BOM, ou em ANSI (Windows-1252).
 
 ## Pacote para Linux
 
@@ -54,6 +54,8 @@ Os nomes da empresa, dos sistemas e das pessoas ficam em `src/names.cfg`. Para t
 ./package.sh        # gera build/deploy-de-sexta-rust-linux.tar.gz
 ./test_package.sh   # extrai em outra pasta e joga no xvfb, com teclas e som falsos
 ```
+
+O teste também abre a tela cheia em 1920x1080 e 1366x768, compara a imagem com a da janela e dá toques de tecla e de mouse de 5 ms.
 
 O sistema precisa ter:
 
@@ -106,8 +108,8 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | Tecla | Ação |
 | --- | --- |
 | WASD e mouse | andar e olhar |
-| Shift | correr |
-| Ctrl ou C | agachar |
+| Shift, dos dois lados | correr |
+| Ctrl, dos dois lados, ou C | agachar |
 | E | usar portas, itens, esconderijos, terminal, totem e ramais; confirmar nos menus |
 | F | lanterna |
 | Esc | pausa; fecha as opções |
@@ -125,7 +127,7 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 
 ## Como gasta pouco
 
-- **Quadros:** 30 por segundo, ou 60 nas opções. Entre um e outro o programa dorme. A simulação dá sempre 60 passos por segundo, para o jogo ser o mesmo nos dois.
+- **Quadros:** 30 por segundo, ou 60 nas opções. Entre um e outro o programa dorme, e cada imagem espera o monitor (vsync) para não rasgar. A simulação dá sempre 60 passos por segundo, para o jogo ser o mesmo nos dois.
 - **Menus e pausa:** a cena só é desenhada de novo quando algo muda na tela.
 - **Desenho:** o andar é um conjunto de 113 malhas prontas. Vai para a placa só o que está à vista e antes da neblina, do mais perto para o mais longe; a sombra da lanterna só considera o que ela alcança. A imagem de 320x240 é copiada direto para a janela.
 - **Daniel:** o que há na frente dos olhos dele é conferido 15 vezes por segundo; distância, ângulo, luz e captura contam em todos os passos. Na perseguição, a rota é refeita 4 vezes por segundo.
@@ -138,3 +140,4 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 - **Perseguição:** o Daniel passa um pouco mais perto dos móveis e alcança todo lugar onde o jogador cabe. No Godot, o fundo do nicho entre os racks dos servidores às vezes escapa.
 - **Luz:** as contas são as de um shader próprio, parecidas com as do Godot. Só a lanterna faz sombra.
 - **Menus:** desenhados à mão, com uma opção a mais: os quadros por segundo.
+- **Título e captura:** a imagem de fundo fica parada. No Godot as lâmpadas piscam e os balões balançam ali. Animar só o título levaria o gasto dele, sem placa de vídeo, de menos de 1% para cerca de 30% de um núcleo.

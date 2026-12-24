@@ -6,6 +6,8 @@
 
 use std::ffi::{CStr, CString, c_char, c_int, c_uchar, c_uint, c_void};
 use std::path::Path;
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -78,6 +80,8 @@ struct AudioStream {
 }
 
 type AudioCallback = extern "C" fn(*mut c_void, c_uint);
+type ButtonCallback = extern "C" fn(*mut c_void, c_int, c_int, c_int);
+type RefreshCallback = extern "C" fn(*mut c_void);
 
 const LOG_WARNING: c_int = 4;
 const PIXELS_RGBA8: c_int = 7;
@@ -87,6 +91,7 @@ unsafe extern "C" {
     fn InitWindow(width: c_int, height: c_int, title: *const c_char);
     fn CloseWindow();
     fn WindowShouldClose() -> bool;
+    fn IsWindowReady() -> bool;
     fn IsWindowFocused() -> bool;
     fn IsWindowMinimized() -> bool;
     fn SetTraceLogLevel(level: c_int);
@@ -97,11 +102,10 @@ unsafe extern "C" {
     fn EnableCursor();
     fn DisableCursor();
     fn ToggleBorderlessWindowed();
-    fn IsKeyPressed(key: c_int) -> bool;
+    fn GetKeyPressed() -> c_int;
     fn IsKeyDown(key: c_int) -> bool;
     fn GetMousePosition() -> Vector2;
     fn GetMouseDelta() -> Vector2;
-    fn IsMouseButtonPressed(button: c_int) -> bool;
     fn IsMouseButtonDown(button: c_int) -> bool;
     fn GetScreenWidth() -> c_int;
     fn GetScreenHeight() -> c_int;
@@ -121,6 +125,12 @@ unsafe extern "C" {
     fn LoadTextureFromImage(image: RawImage) -> Texture;
     fn LoadShaderFromMemory(vertex: *const c_char, fragment: *const c_char) -> Shader;
     fn IsShaderValid(shader: Shader) -> bool;
+
+    // From GLFW, which comes inside raylib.
+    fn glfwGetCurrentContext() -> *mut c_void;
+    fn glfwSwapInterval(interval: c_int);
+    fn glfwSetMouseButtonCallback(window: *mut c_void, callback: ButtonCallback) -> Option<ButtonCallback>;
+    fn glfwSetWindowRefreshCallback(window: *mut c_void, callback: RefreshCallback) -> Option<RefreshCallback>;
 
     fn InitAudioDevice();
     fn IsAudioDeviceReady() -> bool;
@@ -161,8 +171,20 @@ unsafe extern "C" {
     fn rlViewport(x: c_int, y: c_int, width: c_int, height: c_int);
     fn rlClearScreenBuffers();
     fn rlBindFramebuffer(target: c_uint, id: c_uint);
+    // `rlgl.h` calls some of these widths and heights, but they go as they are to `glBlitFramebuffer`,
+    // which wants the opposite corners.
     #[rustfmt::skip]
-    fn rlBlitFramebuffer(x: c_int, y: c_int, w: c_int, h: c_int, to_x: c_int, to_y: c_int, to_w: c_int, to_h: c_int, mask: c_int);
+    fn rlBlitFramebuffer(
+        left: c_int,
+        bottom: c_int,
+        right: c_int,
+        top: c_int,
+        to_left: c_int,
+        to_bottom: c_int,
+        to_right: c_int,
+        to_top: c_int,
+        mask: c_int,
+    );
 }
 
 /// The plain calls, under Rust names.
@@ -180,14 +202,11 @@ calls! {
     should_close() -> bool = WindowShouldClose;
     is_focused() -> bool = IsWindowFocused;
     is_minimized() -> bool = IsWindowMinimized;
-    poll_input() = PollInputEvents;
     begin_drawing() = BeginDrawing;
     enable_cursor() = EnableCursor;
     disable_cursor() = DisableCursor;
     toggle_borderless() = ToggleBorderlessWindowed;
-    is_key_pressed(key: i32) -> bool = IsKeyPressed;
     is_key_down(key: i32) -> bool = IsKeyDown;
-    is_button_pressed(button: i32) -> bool = IsMouseButtonPressed;
     is_button_down(button: i32) -> bool = IsMouseButtonDown;
     screen_width() -> i32 = GetScreenWidth;
     screen_height() -> i32 = GetScreenHeight;
@@ -216,14 +235,77 @@ calls! {
     clear_buffers() = rlClearScreenBuffers;
 }
 
-pub fn open_window(width: i32, height: i32, title: &CStr) {
-    // SAFETY: the title ends in zero and is only read.
+/// False when there is no screen, or no OpenGL 3.3 to draw with.
+pub fn open_window(width: i32, height: i32, title: &CStr) -> bool {
+    // SAFETY: the title ends in zero and is only read; the window is the one just opened, and the
+    // functions it calls stay valid.
     unsafe {
         SetTraceLogLevel(LOG_WARNING);
         InitWindow(width, height, title.as_ptr());
+        if !IsWindowReady() {
+            return false;
+        }
         // Escape belongs to the menus.
         SetExitKey(0);
+        let window = glfwGetCurrentContext();
+        if let Some(raylib) = glfwSetMouseButtonCallback(window, on_button) {
+            let _ = RAYLIB_BUTTON.set(raylib);
+        }
+        glfwSetWindowRefreshCallback(window, on_uncovered);
+        true
     }
+}
+
+/// From now on `show` waits for the monitor, so that no picture is cut in two.
+pub fn follow_monitor() {
+    // SAFETY: only a number goes in, with the window open.
+    unsafe { glfwSwapInterval(1) }
+}
+
+/// raylib only keeps whether a button is down now, and would miss a click shorter than a frame.
+static CLICKED: AtomicBool = AtomicBool::new(false);
+static UNCOVERED: AtomicBool = AtomicBool::new(false);
+static RAYLIB_BUTTON: OnceLock<ButtonCallback> = OnceLock::new();
+
+extern "C" fn on_button(window: *mut c_void, button: c_int, action: c_int, mods: c_int) {
+    if button == 0 && action == 1 {
+        CLICKED.store(true, Ordering::Relaxed);
+    }
+    if let Some(raylib) = RAYLIB_BUTTON.get() {
+        raylib(window, button, action, mods);
+    }
+}
+
+extern "C" fn on_uncovered(_window: *mut c_void) {
+    UNCOVERED.store(true, Ordering::Relaxed);
+}
+
+/// Everything that went down since the last poll, even if it is already up again.
+#[derive(Clone, Copy, Default)]
+pub struct Presses {
+    /// raylib keeps at most 16; the empty places are zero.
+    keys: [i32; 16],
+    pub click: bool,
+}
+
+impl Presses {
+    pub fn has(&self, keys: &[i32]) -> bool {
+        keys.iter().any(|key| self.keys.contains(key))
+    }
+}
+
+pub fn poll_input() -> Presses {
+    // SAFETY: only numbers come back.
+    unsafe {
+        PollInputEvents();
+        // Zero when there are no more.
+        Presses { keys: std::array::from_fn(|_| GetKeyPressed()), click: CLICKED.swap(false, Ordering::Relaxed) }
+    }
+}
+
+/// Whether part of the window was lost since the last time, for having been behind another.
+pub fn was_uncovered() -> bool {
+    UNCOVERED.swap(false, Ordering::Relaxed)
 }
 
 /// Shows what was drawn. Unlike `EndDrawing`, neither waits nor reads the keys: the game does both.
@@ -248,7 +330,7 @@ pub fn copy_to_window(from: RenderTexture, (left, top): (i32, i32), width: i32, 
         rlDrawRenderBatchActive();
         rlBindFramebuffer(READ, from.id);
         rlBindFramebuffer(DRAW, 0);
-        rlBlitFramebuffer(0, 0, from.texture.width, from.texture.height, left, bottom, width, height, COLOR);
+        rlBlitFramebuffer(0, 0, from.texture.width, from.texture.height, left, bottom, left + width, bottom + height, COLOR);
         rlDisableFramebuffer();
     }
 }
@@ -428,7 +510,7 @@ pub fn draw_mesh(mesh: GpuMesh) {
 pub fn draw_triangle() {
     // SAFETY: the array has no attributes, so nothing is read from memory.
     unsafe {
-        static EMPTY: std::sync::OnceLock<c_uint> = std::sync::OnceLock::new();
+        static EMPTY: OnceLock<c_uint> = OnceLock::new();
         rlEnableVertexArray(*EMPTY.get_or_init(|| rlLoadVertexArray()));
         rlDrawVertexArray(0, 3);
         rlDisableVertexArray();

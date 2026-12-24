@@ -6,6 +6,8 @@ mod session;
 mod session_tests;
 mod tools;
 mod window;
+#[cfg(test)]
+mod window_tests;
 
 pub use preferences::*;
 pub use session::*;

@@ -13,6 +13,18 @@ fn names_the_file_overrides_only_what_it_has() {
 }
 
 #[test]
+fn names_the_file_may_come_from_any_editor() {
+    let expected = "empresa = Ação – João\ngerente = Zoé\n";
+    let marked = [b"\xEF\xBB\xBF", expected.as_bytes()].concat();
+    let ansi = b"empresa = A\xE7\xE3o \x96 Jo\xE3o\ngerente = Zo\xE9\n";
+    for file in [expected.as_bytes(), marked.as_slice(), ansi] {
+        assert_eq!(decode_names(file), expected);
+        let n = Names::parse(&decode_names(file));
+        assert!(n.company == "Ação – João" && n.manager == "Zoé");
+    }
+}
+
+#[test]
 fn names_none_is_missing_from_the_file_of_the_program() {
     let n = Names::parse("");
     let all = [&n.company, &n.company_long, &n.manager, &n.deploy_system, &n.expenses, &n.projects, &n.meetings, &n.access];

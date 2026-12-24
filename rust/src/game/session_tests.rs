@@ -312,3 +312,42 @@ fn options_the_limit_of_pictures_goes_from_30_to_60_and_back() {
     s.choose(Action::Back);
     assert!(s.must_save);
 }
+
+#[test]
+fn frames_shorter_than_a_step_keep_the_turn_and_the_presses_for_the_next_one() {
+    let mut s = playing_session();
+    let yaw = s.office.player.yaw;
+    let turned = |s: &Session| s.office.player.yaw - yaw;
+    let controls = Controls { turn: 0.1, light_pressed: true, ..Default::default() };
+    s.advance(TICK * 0.4, Input { controls, ..Default::default() });
+    assert!(s.office.elapsed == 0.0 && turned(&s) == 0.0 && !s.office.player.battery.is_on);
+    let controls = Controls { turn: 0.05, ..Default::default() };
+    s.advance(TICK * 0.4, Input { controls, ..Default::default() });
+    assert!(turned(&s) == 0.0);
+    s.advance(TICK * 0.4, Input::default());
+    assert!((turned(&s) - 0.15).abs() < 0.001 && s.office.player.battery.is_on);
+    // Only once: neither the turn nor the key happens again.
+    run_for(&mut s, 0.2);
+    assert!((turned(&s) - 0.15).abs() < 0.001 && s.office.player.battery.is_on);
+}
+
+#[test]
+fn frames_at_30_have_two_steps_and_a_turn_or_a_press_counts_in_only_one() {
+    let mut s = playing_session();
+    let yaw = s.office.player.yaw;
+    let controls = Controls { turn: 0.1, light_pressed: true, ..Default::default() };
+    s.advance(TICK * 2.0, Input { controls, ..Default::default() });
+    assert!((s.office.elapsed - TICK * 2.0).abs() < 0.001);
+    assert!((s.office.player.yaw - yaw - 0.1).abs() < 0.001 && s.office.player.battery.is_on);
+}
+
+#[test]
+fn frames_after_a_hitch_the_game_slows_down_instead_of_jumping() {
+    let mut s = playing_session();
+    s.advance(5.0, Input::default());
+    assert!(s.office.elapsed > 0.05 && s.office.elapsed < 0.11);
+    // Nor does it run after the lost time.
+    let before = s.office.elapsed;
+    s.advance(TICK, Input::default());
+    assert!(s.office.elapsed - before < TICK * 2.5);
+}

@@ -36,6 +36,9 @@ class Window:
         self.display = ctypes.c_void_p(self.x.XOpenDisplay(None))
         self.x.XDefaultRootWindow.restype = ctypes.c_ulong
         self.root = self.x.XDefaultRootWindow(self.display)
+        # A janela pode ainda não aceitar o foco, ou já ter fechado: `focus` confere e diz.
+        self.on_error = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(lambda display, error: 0)
+        self.x.XSetErrorHandler(self.on_error)
 
     def children(self) -> list[int]:
         root, parent, count = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_uint()
@@ -55,7 +58,9 @@ class Window:
                 # Sem gerenciador de janelas, ninguém mais dá o foco.
                 self.x.XSetInputFocus(self.display, ctypes.c_ulong(window), 1, ctypes.c_ulong(0))
                 self.x.XSync(self.display, 0)
-                return True
+                focused, revert = ctypes.c_ulong(), ctypes.c_int()
+                self.x.XGetInputFocus(self.display, ctypes.byref(focused), ctypes.byref(revert))
+                return focused.value == window
         return False
 
     def press(self, key: str, seconds: float = 0.12) -> None:
