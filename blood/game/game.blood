@@ -30,7 +30,7 @@ pub struct Game {
     captured: bool = false
 }
 
-pub fn Game.new(font_table: str, seed: u64, settings: Settings, settings_path: str) -> Game needs { deploy.rl.Rl } fails { std.Malformed } {
+pub fn Game.new(font_table: str, seed: u64, settings: Settings, settings_path: str) -> Game needs { deploy.rl.Rl, std.sys.Fs } fails { std.Malformed, std.sys.IoError } {
     let plan = Plan.build(Font.parse(font_table))
     let renderer = Renderer.new(plan)?
     let session = Session.new(plan, seed)

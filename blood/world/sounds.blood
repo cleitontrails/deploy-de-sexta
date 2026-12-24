@@ -41,6 +41,12 @@ pub const S_SWITCH: u64 = 35
 pub const S_MEETING_OFF: u64 = 36
 pub const S_PHONE_CALL: u64 = 37
 pub const S_VOICE: u64 = 38
+// After the lines, second players of the same files, each with its own place.
+pub const S_SERVER_EAST: u64 = 68
+pub const S_VENDING: u64 = 69
+pub const S_DENIED_NEAR: u64 = 70
+pub const S_LAMP_HUM_2: u64 = 71
+pub const S_LAMP_HUM_3: u64 = 72
 
 // Lines, counted from `S_VOICE`. The first ten are Daniel's.
 /// What Daniel says about each rescue after the first.
@@ -127,6 +133,11 @@ pub fn sound_specs() -> Vec<SoundSpec> {
         SoundSpec { file: "voice_h_espera", unit: 4.0, reach: 20.0 }
         SoundSpec { file: "voice_h_porta", unit: 4.0, reach: 20.0 }
         SoundSpec { file: "voice_m_grito", unit: 14.0, reach: 70.0 }
+        SoundSpec { file: "server_hum", unit: 4.0, reach: 10.0 }
+        SoundSpec { file: "lamp_hum", unit: 2.5, reach: 11.0 }
+        SoundSpec { file: "reader_denied", unit: 4.0, reach: 14.0 }
+        SoundSpec { file: "lamp_hum", unit: 2.2, reach: 9.0 }
+        SoundSpec { file: "lamp_hum", unit: 2.2, reach: 9.0 }
     ]
 }
 

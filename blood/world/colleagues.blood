@@ -234,7 +234,7 @@ fn Office.on_spare_light_ended(mut o: Office) {
 fn Office.use_switch(mut o: Office, i: u64) {
     let at = PANEL.point(v3(0.0, 1.4, 0.0))
     if !o.colleagues.meeting.switch_off(i, o.colleagues.roster.is_online()) {
-        o.sound(S_DENIED, at, -4.0)
+        o.sound(S_DENIED_NEAR, at, -4.0)
         o.notice("$MEETINGS não deixa encerrar. Só depois do rollback do $DEPLOY_SYSTEM.")
         return
     }

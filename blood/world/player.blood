@@ -327,12 +327,12 @@ fn Office.use_target(mut o: Office, quietly: bool) {
         // The work itself is in `hold_target`; the first press only tells what is missing.
         .Terminal => {
             if o.mission.has_badge { return }
-            o.sound(S_DENIED, TERMINAL.point(math.Vec3.Y), -4.0)
+            o.sound(S_DENIED_NEAR, TERMINAL.point(math.Vec3.Y), -4.0)
             o.notice("$ACCESS: rollback só com crachá.")
         }
         .Totem => {
             if o.colleagues.roster.is_online() { return }
-            o.sound(S_DENIED, TOTEM.point(v3(0.0, 1.2, 0.0)), -4.0)
+            o.sound(S_DENIED_NEAR, TOTEM.point(v3(0.0, 1.2, 0.0)), -4.0)
             o.notice("$ACCESS fora do ar. Só depois do rollback do $DEPLOY_SYSTEM.")
         }
         .Monitor => { if !o.colleagues.report.has_receipt { o.notice("$GABRIEL: \"Rejeitado... falta a nota do café da copa...\"") } }

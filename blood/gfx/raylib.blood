@@ -32,6 +32,10 @@ pub struct AudioStream {
     channels: u32
 }
 
+/// Samples in memory. The pointer is raylib's own.
+@repr(C) @derive(Copy)
+pub struct Wave { frame_count: u32, sample_rate: u32, sample_size: u32, channels: u32, data: u64 }
+
 @repr(C) @derive(Copy)
 pub struct Sound { stream: AudioStream, frame_count: u32 }
 
@@ -98,7 +102,9 @@ pub extern service Rl {
     fn init_audio_device() = "InitAudioDevice";
     fn close_audio_device() = "CloseAudioDevice";
     fn is_audio_device_ready() -> bool = "IsAudioDeviceReady";
-    fn load_sound(path: std.ffi.CStr) -> Sound = "LoadSound";
+    fn load_wave_from_memory(kind: std.ffi.CStr, @ptr data: [u8], size: i32) -> Wave = "LoadWaveFromMemory";
+    fn unload_wave(move wave: Wave) = "UnloadWave";
+    fn load_sound_from_wave(move wave: Wave) -> Sound = "LoadSoundFromWave";
     fn load_sound_alias(move source: Sound) -> Sound = "LoadSoundAlias";
     fn play_sound(move sound: Sound) = "PlaySound";
     fn stop_sound(move sound: Sound) = "StopSound";

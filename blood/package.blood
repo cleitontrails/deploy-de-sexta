@@ -16,7 +16,7 @@ Package {
             "UnloadImage", "LoadImageFromTexture", "LoadTextureFromImage", "DrawTexturePro"
             "DrawRectangle", "IsKeyDown", "IsKeyPressed", "GetMouseDelta", "DisableCursor"
             "GetMousePosition", "IsMouseButtonPressed", "IsMouseButtonDown", "ToggleBorderlessWindowed"
-            "EnableCursor", "InitAudioDevice", "CloseAudioDevice", "IsAudioDeviceReady", "LoadSound"
+            "EnableCursor", "InitAudioDevice", "CloseAudioDevice", "IsAudioDeviceReady", "LoadWaveFromMemory", "UnloadWave", "LoadSoundFromWave"
             "LoadSoundAlias", "PlaySound", "StopSound", "IsSoundPlaying", "SetSoundVolume"
             "SetSoundPitch", "SetSoundPan", "SetMasterVolume", "GetApplicationDirectory", "ChangeDirectory"
             "DirectoryExists", "GetShaderLocation", "SetShaderValue", "rl*"
