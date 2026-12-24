@@ -22,8 +22,9 @@ func restore(ratio_: float) -> void:
 	_charge = clampf(ratio_, 0.0, 1.0) * _tuning.battery_seconds
 
 
-func toggle() -> void:
-	is_on = not is_on and _charge > 0.0
+## [param has_other_light]: there is a light that does not need the charge.
+func toggle(has_other_light: bool = false) -> void:
+	is_on = not is_on and (_charge > 0.0 or has_other_light)
 
 
 func turn_off() -> void:

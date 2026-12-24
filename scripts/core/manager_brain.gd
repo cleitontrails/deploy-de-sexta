@@ -35,7 +35,8 @@ var _search_queue: PackedVector3Array = PackedVector3Array()
 var _entrances: PackedVector3Array = PackedVector3Array()
 var _spot_to_inspect: int = -1
 var _inspect_time: float = 0.0
-var _lead: Reason = Reason.NOISE ## What he is investigating.
+## What he is investigating. NONE when he was called away: then only what he senses counts.
+var _lead: Reason = Reason.NOISE
 
 
 func _init(tuning: ManagerTuning, planner: PatrolPlanner, start: Vector3) -> void:
@@ -66,6 +67,29 @@ func tick(delta: float, senses: ManagerSenses) -> void:
 
 func set_hiding_places(entrances: PackedVector3Array) -> void:
 	_entrances = entrances
+
+
+## The escalation changes the numbers in the middle of the game.
+func retune(tuning: ManagerTuning, director: DirectorTuning) -> void:
+	_tuning = tuning
+	_planner.retune(tuning, director)
+
+
+## Keeps the patrol to these points; empty, back to the whole floor.
+func guard(points: PackedInt32Array) -> void:
+	_planner.guarded = points
+
+
+## Somebody he wants to talk to calls him from [param point]. Only a chase matters more.
+func distract(point: Vector3, seconds: float) -> bool:
+	if state == State.CHASE:
+		return false
+	_lead = Reason.NONE
+	target = point
+	if state != State.INVESTIGATE:
+		_change_state(State.INVESTIGATE)
+	_wait = seconds
+	return true
 
 
 ## Drops the current leg of the patrol, so that a new pull from the director counts at once.
@@ -234,7 +258,7 @@ func _start_chase(why: Reason) -> void:
 
 
 func _reason_from(senses: ManagerSenses) -> Reason:
-	if state == State.INVESTIGATE:
+	if state == State.INVESTIGATE and _lead != Reason.NONE:
 		return _lead
 	if senses.too_close:
 		return Reason.PROXIMITY

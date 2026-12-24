@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Encena os momentos da fatia sem monitor (Xvfb + llvmpipe) e salva os PNGs.
 # Uso: tools/capture_slice.sh [pasta_de_saida] [nome_da_cena ...]
-#      tools/capture_slice.sh --bench [segundos]
+#      tools/capture_slice.sh --bench [segundos] [parte do nome da vista]
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 godot="${GODOT:-godot}"
 if [[ "${1:-}" == "--bench" ]]; then
-	args=(--bench "${2:-10}")
+	args=(--bench "${2:-10}" "${@:3}")
 else
-	output="$(realpath -m "${1:-$root/artifacts/fase3}")"
+	output="$(realpath -m "${1:-$root/artifacts/fase4}")"
 	mkdir -p "$output"
 	args=("$output" "${@:2}")
 fi

@@ -168,8 +168,7 @@ func _leave() -> void:
 
 ## Walks to the point, reacting to what is heard on the way. False if interrupted.
 func travel(target: Vector3, tolerance: float, arrived: Callable = Callable()) -> bool:
-	var map: RID = player.get_world_3d().navigation_map
-	path = NavigationServer3D.map_get_path(map, player.global_position, target, true)
+	path = _route(player.global_position, target)
 	_cursor = 0
 	var stalled: int = 0
 	var last: Vector3 = player.global_position
@@ -179,7 +178,7 @@ func travel(target: Vector3, tolerance: float, arrived: Callable = Callable()) -
 			release()
 			return true
 		if careless:
-			_light(true)
+			await _light(true)
 			Input.action_press(&"run")
 		elif _is_chased():
 			await _escape_chase()
@@ -187,11 +186,13 @@ func travel(target: Vector3, tolerance: float, arrived: Callable = Callable()) -
 		elif _in_danger():
 			await _avoid()
 			return false
-		elif _hears():
-			_light(false)
+		elif _should_crouch():
+			await _light(false)
 			Input.action_press(&"crouch")
 		else:
 			Input.action_release(&"crouch")
+			if _wants_light():
+				await _light(true)
 		_steer(target)
 		await _step()
 		stalled = stalled + 1 if _flat(last, player.global_position) < 0.005 else 0
@@ -200,6 +201,18 @@ func travel(target: Vector3, tolerance: float, arrived: Callable = Callable()) -
 			release()
 			return false
 	return false
+
+
+func _route(from: Vector3, to: Vector3) -> PackedVector3Array:
+	return NavigationServer3D.map_get_path(player.get_world_3d().navigation_map, from, to, true)
+
+
+func _should_crouch() -> bool:
+	return _hears()
+
+
+func _hiding_reach() -> float:
+	return 7.0
 
 
 func _manager() -> Manager:
@@ -243,8 +256,8 @@ func _is_chased() -> bool:
 ## Gets into the nearest hiding place that is not on his side; without one, backs off crouching.
 func _avoid() -> void:
 	release()
-	_light(false)
-	var spot: HidingSpot = _best_spot(7.0)
+	await _light(false)
+	var spot: HidingSpot = _best_spot(_hiding_reach())
 	if spot != null and not _manager()._senses.can_see_player:
 		Input.action_press(&"crouch")
 		await _hide_in(spot)
@@ -252,8 +265,7 @@ func _avoid() -> void:
 		return
 	Input.action_press(&"crouch")
 	var away: Vector3 = _point_away(6.0)
-	path = NavigationServer3D.map_get_path(player.get_world_3d().navigation_map,
-			player.global_position, away, true)
+	path = _route(player.global_position, away)
 	_cursor = 0
 	for i: int in 150:
 		if not playing() or _is_chased() or (i > 30 and not _in_danger()):
@@ -268,13 +280,12 @@ func _avoid() -> void:
 
 func _escape_chase() -> void:
 	release()
-	_light(false)
+	await _light(false)
 	_unseen = 0.0
 	while playing() and _is_chased():
 		var spot: HidingSpot = _best_spot(60.0)
 		var goal: Vector3 = spot.entrance_position() if spot != null else _point_away(15.0)
-		path = NavigationServer3D.map_get_path(player.get_world_3d().navigation_map,
-				player.global_position, goal, true)
+		path = _route(player.global_position, goal)
 		_cursor = 0
 		for i: int in 30:
 			if not playing() or _flat(player.global_position, goal) < 0.4:
@@ -290,8 +301,7 @@ func _escape_chase() -> void:
 				# In sight there is no hiding: keeps moving.
 				path = PackedVector3Array()
 				goal = _point_away(18.0)
-				path = NavigationServer3D.map_get_path(player.get_world_3d().navigation_map,
-						player.global_position, goal, true)
+				path = _route(player.global_position, goal)
 				_cursor = 0
 				for i: int in 90:
 					if not playing():
@@ -320,8 +330,7 @@ func _best_spot(reach: float) -> HidingSpot:
 
 
 func _path_length(to: Vector3) -> float:
-	var way: PackedVector3Array = NavigationServer3D.map_get_path(
-			player.get_world_3d().navigation_map, player.global_position, to, true)
+	var way: PackedVector3Array = _route(player.global_position, to)
 	var length: float = 0.0
 	for i: int in way.size() - 1:
 		length += way[i].distance_to(way[i + 1])
@@ -348,8 +357,7 @@ func _hide_in(spot: HidingSpot) -> void:
 	if player.is_hidden():
 		return
 	var goal: Vector3 = spot.entrance_position()
-	path = NavigationServer3D.map_get_path(player.get_world_3d().navigation_map,
-			player.global_position, goal, true)
+	path = _route(player.global_position, goal)
 	_cursor = 0
 	for i: int in 900:
 		if not playing() or _flat(player.global_position, goal) < 0.45:
@@ -391,9 +399,21 @@ func _step() -> void:
 	await get_tree().physics_frame
 
 
+## With the key, like a player: that is also what lights the stronger one.
 func _light(on: bool) -> void:
-	if player.battery.is_on != on and player.battery.ratio > 0.0:
-		player.battery.toggle()
+	for i: int in 2: # From his own to the stronger one, and only then off.
+		if not playing() or player.is_hidden() or player.battery.is_on == on \
+				or (on and player.battery.ratio <= 0.0 and player.spare_light <= 0.0):
+			return
+		Input.action_press(&"flashlight")
+		await _step()
+		await _step()
+		Input.action_release(&"flashlight")
+		await _step()
+
+
+func _wants_light() -> bool:
+	return false
 
 
 func _log(text: String) -> void:

@@ -506,10 +506,35 @@ def plant():
     i.save("plant.png")
 
 
+def icon(name, rects):
+    """Ícone de 16x16 do HUD; o fundo é quase preto, como o do crachá some no escuro."""
+    i = Img(16, 16, (22, 24, 28), 0)
+    for x, y, w, h, c in rects:
+        i.rect(x, y, w, h, c)
+    i.save(name)
+
+
+def icons():
+    ink, paper = (70, 70, 78), (228, 226, 212)
+    icon("icon_receipt.png", [(4, 1, 8, 13, paper), (5, 14, 1, 1, paper), (7, 14, 1, 1, paper),
+                              (9, 14, 1, 1, paper), (11, 14, 1, 1, paper), (6, 3, 4, 1, ink),
+                              (5, 6, 6, 1, ink), (5, 8, 5, 1, ink), (8, 11, 3, 1, (190, 50, 40))])
+    icon("icon_light.png", [(1, 6, 6, 4, (120, 124, 134)), (7, 5, 3, 6, (170, 174, 184)),
+                            (10, 5, 1, 6, (255, 244, 190)), (12, 3, 1, 1, (255, 226, 120)),
+                            (12, 7, 3, 1, (255, 226, 120)), (12, 11, 1, 1, (255, 226, 120)),
+                            (13, 2, 1, 1, (255, 226, 120)), (13, 12, 1, 1, (255, 226, 120))])
+    icon("icon_phone.png", [(3, 2, 4, 4, (210, 60, 50)), (3, 2, 3, 12, (210, 60, 50)),
+                            (3, 10, 4, 4, (210, 60, 50)), (10, 5, 1, 6, (240, 210, 200)),
+                            (12, 3, 1, 10, (240, 210, 200))])
+    icon("icon_door.png", [(3, 1, 9, 14, (150, 106, 70)), (4, 2, 7, 13, (112, 76, 50)),
+                           (9, 8, 1, 2, (230, 200, 90)), (12, 6, 3, 3, (90, 220, 120)),
+                           (13, 5, 1, 5, (90, 220, 120))])
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for fn in (carpet, wall, ceiling, wood, metal, fabric, tile, door, suit, shirt, face,
                face_hooded, face_stubble, face_longbeard, face_young, plaid, vest, leaf, balloon,
-               night_window, glass, planks, panelling, skin, monitor, poster, whiteboard, vending, exit_sign, badge, plain, plant):
+               night_window, glass, planks, panelling, skin, monitor, poster, whiteboard, vending, exit_sign, badge, plain, plant, icons):
         fn()
     print(f"{len(list(OUT.glob('*.png')))} texturas em {OUT}")

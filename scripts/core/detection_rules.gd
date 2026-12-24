@@ -5,12 +5,14 @@ extends RefCounted
 
 
 static func sight_range(tuning: ManagerTuning, chasing: bool, flashlight_on: bool,
-		crouching: bool) -> float:
+		crouching: bool, lit: bool = false) -> float:
 	var reach: float = tuning.chase_vision_range if chasing else tuning.vision_range
 	if flashlight_on:
 		reach *= tuning.flashlight_range_factor
 	if crouching:
 		reach *= tuning.crouch_range_factor
+	if lit:
+		reach *= tuning.lit_range_factor
 	return reach
 
 
@@ -26,13 +28,13 @@ static func in_cone(eye: Vector3, forward: Vector3, target: Vector3, angle_degre
 ## [param reachable] is false with glass in between: then being near does not count, only the cone.
 static func can_see(tuning: ManagerTuning, eye: Vector3, forward: Vector3, target: Vector3,
 		line_clear: bool, chasing: bool, flashlight_on: bool, crouching: bool,
-		reachable: bool = true) -> bool:
+		reachable: bool = true, lit: bool = false) -> bool:
 	if not line_clear:
 		return false
 	var distance: float = eye.distance_to(target)
 	if reachable and is_too_close(tuning, eye, target):
 		return true
-	if distance > sight_range(tuning, chasing, flashlight_on, crouching):
+	if distance > sight_range(tuning, chasing, flashlight_on, crouching, lit):
 		return false
 	var angle: float = tuning.chase_vision_angle if chasing else tuning.vision_angle
 	return in_cone(eye, forward, target, angle)

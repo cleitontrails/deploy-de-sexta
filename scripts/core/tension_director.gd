@@ -47,6 +47,10 @@ func tick(delta: float, nearness: float, hunting: bool) -> void:
 				_change_phase(Phase.BUILD)
 
 
+func retune(tuning: DirectorTuning) -> void:
+	_tuning = tuning
+
+
 ## The player heard, saw or felt him.
 func notice_sign() -> void:
 	quiet_time = 0.0
@@ -55,6 +59,10 @@ func notice_sign() -> void:
 func begin_relief() -> void:
 	stress = 0.0
 	_change_phase(Phase.RELIEF)
+
+
+func end_relief() -> void:
+	_change_phase(Phase.BUILD)
 
 
 func pull() -> Pull:

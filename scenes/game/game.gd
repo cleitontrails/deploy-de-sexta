@@ -46,6 +46,10 @@ var _restart_locked: float = 0.0
 @onready var _reason: Label = $Menus/Caught/Reason
 @onready var _objective: Label = $Menus/Pause/Objective
 @onready var _escaped_time: Label = $Menus/Escaped/Time
+@onready var _escaped_heading: Label = $Menus/Escaped/Heading
+@onready var _escaped_line: Label = $Menus/Escaped/Line
+@onready var _escaped_summary: Label = $Menus/Escaped/Summary
+@onready var _pause_colleagues: Label = $Menus/Pause/Colleagues
 @onready var _options: OptionsMenu = $Menus/Options
 @onready var _caught_sound: AudioStreamPlayer = $CaughtSound
 
@@ -73,6 +77,7 @@ func _process(delta: float) -> void:
 	var danger: float = 0.0
 	if state == State.PLAYING:
 		_hud.update_player(level.player)
+		_hud.update_items(level.colleagues, level.player)
 		danger = level.tension * 0.8
 	elif state == State.CAUGHT:
 		danger = 1.0
@@ -138,6 +143,7 @@ func start_attempt() -> void:
 
 func pause() -> void:
 	_objective.text = _objective_text()
+	_pause_colleagues.text = _colleagues_text()
 	_change_state(State.PAUSED)
 	($Menus/Pause/Box/Resume as Button).grab_focus()
 
@@ -159,8 +165,7 @@ func _load_level() -> void:
 	level.subtitle_requested.connect(_hud.show_subtitle)
 	level.phone_vibrated.connect(_hud.shake)
 	level.rescue.mission.advanced.connect(_on_mission_advanced)
-	level.checkpoint_reached.connect(
-			func() -> void: _checkpoint = level.make_checkpoint())
+	level.checkpoint_reached.connect(_on_checkpoint_reached)
 	level.player_caught.connect(_on_player_caught)
 	level.player_escaped.connect(_on_player_escaped)
 
@@ -192,7 +197,26 @@ func _on_message_received(sender: String, text: String) -> void:
 
 
 func _objective_text() -> String:
-	return GameNames.current().fill(level.rescue.mission.objective())
+	var step: Mission.Step = level.rescue.mission.step()
+	return GameNames.current().fill(level.colleagues.objective() if step == Mission.Step.EXIT
+			else level.rescue.mission.objective())
+
+
+## Empty until the systems are back: before that there is nothing to do for them.
+func _colleagues_text() -> String:
+	if not level.colleagues.roster.is_online():
+		return ""
+	var lines: PackedStringArray = PackedStringArray()
+	for who: Roster.Who in Roster.OTHERS:
+		lines.append(level.colleagues.status(who))
+	return GameNames.current().fill("\n".join(lines))
+
+
+## A colleague saved: what is left to do changes too.
+func _on_checkpoint_reached() -> void:
+	_checkpoint = level.make_checkpoint()
+	if level.rescue.mission.step() == Mission.Step.EXIT:
+		_show_objective()
 
 
 func _show_objective() -> void:
@@ -212,11 +236,17 @@ func _on_player_caught(reason: ManagerBrain.Reason) -> void:
 	level.player.battery.turn_off()
 	level.player.look_at_point(level.manager.eye_position())
 	_reason.text = GameNames.current().fill(REASONS[reason])
-	_retry.text = GameNames.current().fill("[E] Voltar até {coworker_4}") if _checkpoint != null \
-			else "[E] Tentar de novo"
+	_retry.text = GameNames.current().fill(_retry_text())
 	_restart_locked = tuning.capture_look_seconds
 	_change_state(State.CAUGHT)
 	_retry.grab_focus()
+
+
+func _retry_text() -> String:
+	if _checkpoint == null:
+		return "[E] Tentar de novo"
+	return "[E] Voltar até {coworker_4}" if _checkpoint.last_saved == Roster.Who.DEPLOY \
+			else "[E] Voltar ao último resgate"
 
 
 func _on_retry_pressed() -> void:
@@ -225,6 +255,14 @@ func _on_retry_pressed() -> void:
 
 
 func _on_player_escaped() -> void:
+	var roster: Roster = level.colleagues.roster
+	var names: GameNames = GameNames.current()
+	_escaped_heading.text = Endings.heading(roster)
+	_escaped_summary.text = names.fill(Endings.summary(roster))
+	var lines: PackedStringArray = PackedStringArray()
+	for who: Roster.Who in Roster.Who.values():
+		lines.append(names.fill(Endings.line(roster, who)))
+	_escaped_line.text = "\n".join(lines)
 	var seconds: int = int(play_time)
 	@warning_ignore("integer_division")
 	_escaped_time.text = "Tempo: %d:%02d" % [seconds / 60, seconds % 60]

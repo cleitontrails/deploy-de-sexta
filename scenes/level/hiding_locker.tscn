@@ -44,70 +44,70 @@ size = Vector3(0.8, 1.95, 0.62)
 [sub_resource type="BoxShape3D" id="BoxShape3D_07ogu"]
 size = Vector3(0.8, 1.95, 0.62)
 
-[node name="HidingLocker" type="Node3D" unique_id=719868970]
+[node name="HidingLocker" type="Node3D" unique_id=540291732]
 script = ExtResource("1_3t0rk")
 
-[node name="Back" type="MeshInstance3D" parent="." unique_id=2140880151]
+[node name="Back" type="MeshInstance3D" parent="." unique_id=1114412406]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.975, -0.295)
 visibility_range_end = 16.053968
 mesh = SubResource("BoxMesh_0sewv")
 
-[node name="Left" type="MeshInstance3D" parent="." unique_id=162648868]
+[node name="Left" type="MeshInstance3D" parent="." unique_id=1405395864]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 0.975, 0)
 visibility_range_end = 16.023205
 mesh = SubResource("BoxMesh_lugo7")
 
-[node name="Right" type="MeshInstance3D" parent="." unique_id=208879887]
+[node name="Right" type="MeshInstance3D" parent="." unique_id=703349468]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 0.975, 0)
 visibility_range_end = 16.023205
 mesh = SubResource("BoxMesh_lugo7")
 
-[node name="Top" type="MeshInstance3D" parent="." unique_id=629713691]
+[node name="Top" type="MeshInstance3D" parent="." unique_id=1652271144]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
 visibility_range_end = 15.506286
 mesh = SubResource("BoxMesh_y1u1l")
 
-[node name="Front" type="Node3D" parent="." unique_id=2085070751]
+[node name="Front" type="Node3D" parent="." unique_id=2132244640]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.38, 0, 0.29)
 
-[node name="FrontLow" type="MeshInstance3D" parent="Front" unique_id=1149614173]
+[node name="FrontLow" type="MeshInstance3D" parent="Front" unique_id=73214731]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.38, 0.65, 0)
 visibility_range_end = 15.753077
 mesh = SubResource("BoxMesh_lth7e")
 
-[node name="FrontHigh" type="MeshInstance3D" parent="Front" unique_id=1905278052]
+[node name="FrontHigh" type="MeshInstance3D" parent="Front" unique_id=2033812688]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.38, 1.82, 0)
 visibility_range_end = 15.398779
 mesh = SubResource("BoxMesh_3bab3")
 
-[node name="Seam" type="MeshInstance3D" parent="Front" unique_id=1005856694]
+[node name="Seam" type="MeshInstance3D" parent="Front" unique_id=471278252]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.38, 0.975, 0.002)
 visibility_range_end = 15.975237
 mesh = SubResource("BoxMesh_yq7hh")
 
-[node name="Slat" type="MeshInstance3D" parent="Front" unique_id=2659030]
+[node name="Slat" type="MeshInstance3D" parent="Front" unique_id=2000221191]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.38, 1.385, 0)
 visibility_range_end = 15.380534
 mesh = SubResource("BoxMesh_u3h7m")
 
-[node name="Slat2" type="MeshInstance3D" parent="Front" unique_id=1942154652]
+[node name="Slat2" type="MeshInstance3D" parent="Front" unique_id=2039177865]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.38, 1.48, 0)
 visibility_range_end = 15.380534
 mesh = SubResource("BoxMesh_u3h7m")
 
-[node name="Slat3" type="MeshInstance3D" parent="Front" unique_id=1977981365]
+[node name="Slat3" type="MeshInstance3D" parent="Front" unique_id=2133647986]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.38, 1.575, 0)
 visibility_range_end = 15.380534
 mesh = SubResource("BoxMesh_u3h7m")
 
-[node name="Body" type="StaticBody3D" parent="." unique_id=238625108]
+[node name="Body" type="StaticBody3D" parent="." unique_id=2097362328]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.975, 0)
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="Body" unique_id=1350462903]
+[node name="Shape" type="CollisionShape3D" parent="Body" unique_id=289562401]
 shape = SubResource("BoxShape3D_2uge7")
 
-[node name="Interactable" type="Area3D" parent="." unique_id=209321096]
+[node name="Interactable" type="Area3D" parent="." unique_id=1994134872]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.975, 0.08)
 collision_layer = 16
 collision_mask = 0
@@ -115,16 +115,16 @@ monitoring = false
 script = ExtResource("4_ercp6")
 prompt = "Esconder no armário"
 
-[node name="Shape" type="CollisionShape3D" parent="Interactable" unique_id=2022459102]
+[node name="Shape" type="CollisionShape3D" parent="Interactable" unique_id=1876075701]
 shape = SubResource("BoxShape3D_07ogu")
 
-[node name="View" type="Marker3D" parent="." unique_id=1012969196]
+[node name="View" type="Marker3D" parent="." unique_id=1558267069]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 1.48, -0.08)
 
-[node name="Entrance" type="Marker3D" parent="." unique_id=789014614]
+[node name="Entrance" type="Marker3D" parent="." unique_id=584515155]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0.86)
 
-[node name="Sound" type="AudioStreamPlayer3D" parent="." unique_id=464648219]
+[node name="Sound" type="AudioStreamPlayer3D" parent="." unique_id=1015023238]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 stream = ExtResource("5_hbe56")
 volume_db = -4.0

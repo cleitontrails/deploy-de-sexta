@@ -44,6 +44,7 @@ func _make_materials() -> void:
 	_material("plaid", "plaid", Color.WHITE, Vector2(3, 3))
 	_material("skin", "skin", Color.WHITE, Vector2(2, 2), Color(1, 0.9, 0.8), 0.05)
 	_material("paper", "plain", Color(1.0, 1.0, 0.94), Vector2.ONE)
+	_material("receipt", "plain", Color(1.0, 1.0, 0.94), Vector2.ONE, Color(1.0, 0.98, 0.88), 0.5)
 	_material("tube", "plain", Color(0.9, 0.95, 0.9), Vector2.ONE, Color(0.85, 1.0, 0.92), 2.2)
 	_material("water", "plain", Color(0.35, 0.55, 0.75), Vector2.ONE)
 	_material("battery", "plain", Color(0.9, 0.6, 0.12), Vector2.ONE, Color(1.0, 0.6, 0.1), 0.35)

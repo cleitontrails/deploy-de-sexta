@@ -1,11 +1,14 @@
 class_name ExitDoor
 extends Node3D
 ## The way out. After hours the badge is not enough: the reader calls the Manager, loudly, and
-## only opens after he has been there. Whoever waits beside it is found, however far he was.
+## only opens after he has been there. Whoever waits beside it is found, however far he was. One
+## approval is good for the people of that moment: each rescue locks it again.
 
 signal message_requested(text: String)
 signal noise_made(position: Vector3, radius: float)
 signal player_escaped
+signal opened
+signal relocked
 
 enum State { LOCKED, UNLOCKING, OPEN }
 
@@ -22,12 +25,14 @@ var companion: Companion
 
 var _unlock_left: float = 0.0
 var _noise_left: float = 0.0
+var _swing: Tween
 
 @onready var _names: GameNames = GameNames.current()
 @onready var _hinge: Node3D = $Hinge
 @onready var _shape: CollisionShape3D = $Hinge/Body/Shape
 @onready var _reader: Interactable = $Reader
 @onready var _reader_light: OmniLight3D = $Reader/Light
+@onready var _locked_color: Color = _reader_light.light_color
 @onready var _escape_zone: Area3D = $EscapeZone
 @onready var _approval_zone: Area3D = $ApprovalZone
 @onready var _denied: AudioStreamPlayer3D = $Denied
@@ -88,14 +93,40 @@ func _on_reader_interacted(player: Player) -> void:
 
 func _open() -> void:
 	state = State.OPEN
+	opened.emit()
 	_alarm.stop()
 	_opened.play()
 	_reader_light.visible = true
 	_reader_light.light_color = Color(0.2, 1.0, 0.4)
 	_shape.set_deferred(&"disabled", true)
-	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	tween.tween_property(_hinge, ^"rotation_degrees:y", 100.0, 0.6)
+	_turn_leaf(100.0)
 	message_requested.emit(_names.fill("{access}: acesso liberado. Corre."))
+
+
+## Somebody else is back in the system: whatever was approved, or on the way to be, no longer counts.
+## The reader works from the first moment, so there is always a way out. False if it was locked.
+func relock() -> bool:
+	if state == State.LOCKED:
+		return false
+	state = State.LOCKED
+	approved = false
+	_unlock_left = 0.0
+	_noise_left = 0.0
+	_reader.enabled = true
+	_reader_light.visible = true
+	_reader_light.light_color = _locked_color
+	_alarm.stop()
+	_shape.set_deferred(&"disabled", false)
+	_turn_leaf(0.0)
+	relocked.emit()
+	return true
+
+
+func _turn_leaf(degrees: float) -> void:
+	if _swing != null:
+		_swing.kill()
+	_swing = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_swing.tween_property(_hinge, ^"rotation_degrees:y", degrees, 0.6)
 
 
 func _is_companion_near() -> bool:

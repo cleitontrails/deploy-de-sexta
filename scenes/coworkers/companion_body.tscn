@@ -167,75 +167,75 @@ _surfaces = [{
 "vertex_data": PackedByteArray("7FE4vRDXIzzNzEw97FE4PRDXIzzNzEy97FE4PRDXIzzNzEw97FE4vRDXIzzNzEy97FE4vXA9ir7NzEw97FE4PXA9ir7NzEy97FE4PXA9ir7NzEw97FE4vXA9ir7NzEy97FE4PRDXIzzNzEw97FE4vRDXIzzNzEy97FE4PRDXIzzNzEy97FE4vRDXIzzNzEw97FE4PXA9ir7NzEw97FE4vXA9ir7NzEy97FE4PXA9ir7NzEy97FE4vXA9ir7NzEw97FE4PRDXIzzNzEw97FE4vXA9ir7NzEw97FE4vRDXIzzNzEw97FE4PXA9ir7NzEw97FE4PRDXIzzNzEy97FE4vXA9ir7NzEy97FE4vRDXIzzNzEy97FE4PXA9ir7NzEy9Ctcjvbgehb7sUTg9CtcjPbgehb7sUTi9CtcjPbgehb7sUTg9Ctcjvbgehb7sUTi9CtcjvVyPwr7sUTg9CtcjPVyPwr7sUTi9CtcjPVyPwr7sUTg9CtcjvVyPwr7sUTi9CtcjPbgehb7sUTg9Ctcjvbgehb7sUTi9CtcjPbgehb7sUTi9Ctcjvbgehb7sUTg9CtcjPVyPwr7sUTg9CtcjvVyPwr7sUTi9CtcjPVyPwr7sUTi9CtcjvVyPwr7sUTg9CtcjPbgehb7sUTg9CtcjvVyPwr7sUTg9Ctcjvbgehb7sUTg9CtcjPVyPwr7sUTg9CtcjPbgehb7sUTi9CtcjvVyPwr7sUTi9Ctcjvbgehb7sUTi9CtcjPVyPwr7sUTi9/3//fwCAAID//////38AgP9//38AgACA//////9/AID/f/9/AIAAgP//////fwCA/3//fwCAAID//////38AgP//AIAAgP+/AAAAgP9//7///wCAAID/vwAAAID/f/+///8AgACA/78AAACA/3//v///AIAAgP+/AAAAgP9//78AgP//AAD/vwCAAAAAAP+/AID//wAA/78AgAAAAAD/vwCA//8AAP+/AIAAAAAA/78AgP//AAD/vwCAAAAAAP+//3//fwCAAID//////38AgP9//38AgACA//////9/AID/f/9/AIAAgP//////fwCA/3//fwCAAID//////38AgP//AIAAgP+/AAAAgP9//7///wCAAID/vwAAAID/f/+///8AgACA/78AAACA/3//v///AIAAgP+/AAAAgP9//78AgP//AAD/vwCAAAAAAP+/AID//wAA/78AgAAAAAD/vwCA//8AAP+/AIAAAAAA/78AgP//AAD/vwCAAAAAAP+/")
 }]
 
-[node name="CompanionBody" type="Node3D" unique_id=835258117]
+[node name="CompanionBody" type="Node3D" unique_id=517227585]
 script = ExtResource("1_r12e7")
 
-[node name="LeftLeg" type="Node3D" parent="." unique_id=2092379602]
+[node name="LeftLeg" type="Node3D" parent="." unique_id=58703351]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.11, 0.88, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="LeftLeg" unique_id=1613416286]
+[node name="Mesh" type="MeshInstance3D" parent="LeftLeg" unique_id=1383350970]
 visibility_range_end = 15.250799
 mesh = SubResource("ArrayMesh_4qqwm")
 
-[node name="Shin" type="Node3D" parent="LeftLeg" unique_id=1139213495]
+[node name="Shin" type="Node3D" parent="LeftLeg" unique_id=406047375]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.42, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="LeftLeg/Shin" unique_id=1382593427]
+[node name="Mesh" type="MeshInstance3D" parent="LeftLeg/Shin" unique_id=119221173]
 visibility_range_end = 15.2865305
 mesh = SubResource("ArrayMesh_020ug")
 
-[node name="RightLeg" type="Node3D" parent="." unique_id=1969178733]
+[node name="RightLeg" type="Node3D" parent="." unique_id=1061052183]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.11, 0.88, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="RightLeg" unique_id=1623108475]
+[node name="Mesh" type="MeshInstance3D" parent="RightLeg" unique_id=1509892567]
 visibility_range_end = 15.250799
 mesh = SubResource("ArrayMesh_8sy0k")
 
-[node name="Shin" type="Node3D" parent="RightLeg" unique_id=973742049]
+[node name="Shin" type="Node3D" parent="RightLeg" unique_id=894606755]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.42, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="RightLeg/Shin" unique_id=1692886379]
+[node name="Mesh" type="MeshInstance3D" parent="RightLeg/Shin" unique_id=1661848423]
 visibility_range_end = 15.2865305
 mesh = SubResource("ArrayMesh_t4sx6")
 
-[node name="Torso" type="Node3D" parent="." unique_id=1093270577]
+[node name="Torso" type="Node3D" parent="." unique_id=126395661]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
 
-[node name="Head" type="Node3D" parent="Torso" unique_id=173017169]
+[node name="Head" type="Node3D" parent="Torso" unique_id=2070236565]
 transform = Transform3D(0.96, 0, 0, 0, 0.96, 0, 0, 0, 0.96, 0, 0.63, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso/Head" unique_id=1824446471]
+[node name="Mesh" type="MeshInstance3D" parent="Torso/Head" unique_id=357601188]
 visibility_range_end = 15.323421
 mesh = SubResource("ArrayMesh_ejhxr")
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso" unique_id=1803861523]
+[node name="Mesh" type="MeshInstance3D" parent="Torso" unique_id=1575016354]
 visibility_range_end = 15.440036
 mesh = SubResource("ArrayMesh_750e0")
 
-[node name="LeftArm" type="Node3D" parent="Torso" unique_id=2018699192]
+[node name="LeftArm" type="Node3D" parent="Torso" unique_id=1485136310]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.28, 0.5, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso/LeftArm" unique_id=1486117855]
+[node name="Mesh" type="MeshInstance3D" parent="Torso/LeftArm" unique_id=422861888]
 visibility_range_end = 15.186346
 mesh = SubResource("ArrayMesh_nb7b8")
 
-[node name="Forearm" type="Node3D" parent="Torso/LeftArm" unique_id=96055839]
+[node name="Forearm" type="Node3D" parent="Torso/LeftArm" unique_id=1557443279]
 transform = Transform3D(1, 0, 0, 0, 0.9781476, -0.2079117, 0, 0.2079117, 0.9781476, 0, -0.28, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso/LeftArm/Forearm" unique_id=346600205]
+[node name="Mesh" type="MeshInstance3D" parent="Torso/LeftArm/Forearm" unique_id=1923439200]
 visibility_range_end = 15.206277
 mesh = SubResource("ArrayMesh_lmquo")
 
-[node name="RightArm" type="Node3D" parent="Torso" unique_id=1323721075]
+[node name="RightArm" type="Node3D" parent="Torso" unique_id=498488820]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, 0.5, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso/RightArm" unique_id=1563306212]
+[node name="Mesh" type="MeshInstance3D" parent="Torso/RightArm" unique_id=1190232649]
 visibility_range_end = 15.186346
 mesh = SubResource("ArrayMesh_3cloc")
 
-[node name="Forearm" type="Node3D" parent="Torso/RightArm" unique_id=128238276]
+[node name="Forearm" type="Node3D" parent="Torso/RightArm" unique_id=401863859]
 transform = Transform3D(1, 0, 0, 0, 0.9781476, -0.2079117, 0, 0.2079117, 0.9781476, 0, -0.28, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso/RightArm/Forearm" unique_id=1239305786]
+[node name="Mesh" type="MeshInstance3D" parent="Torso/RightArm/Forearm" unique_id=1496800859]
 visibility_range_end = 15.206277
 mesh = SubResource("ArrayMesh_uqdeo")

@@ -5,6 +5,8 @@ extends RefCounted
 ## tension director asks.
 
 var points: PackedVector3Array
+## Indices of the points he keeps to while guarding a place; empty for the whole floor.
+var guarded: PackedInt32Array = PackedInt32Array()
 
 var _tuning: ManagerTuning
 var _director: DirectorTuning
@@ -27,11 +29,14 @@ func next_point(region: Vector3, pull: TensionDirector.Pull = TensionDirector.Pu
 	assert(not points.is_empty(), "patrol needs at least one point")
 	var options: Array[int] = []
 	for i: int in points.size():
-		if not _recent.has(i):
+		if not _recent.has(i) and (guarded.is_empty() or guarded.has(i)):
 			options.append(i)
 	if options.is_empty():
-		options.append(_rng.randi_range(0, points.size() - 1))
-	options = _pulled(options, region, pull)
+		options.append(guarded[_rng.randi_range(0, guarded.size() - 1)] if not guarded.is_empty()
+				else _rng.randi_range(0, points.size() - 1))
+	# On guard, where the player is does not matter.
+	if guarded.is_empty():
+		options = _pulled(options, region, pull)
 	if pull == TensionDirector.Pull.AWAY and from != Vector3.INF:
 		options = _without_crossing(options, region, from)
 	var chosen: int = options[_rng.randi_range(0, options.size() - 1)]
@@ -43,6 +48,11 @@ func next_point(region: Vector3, pull: TensionDirector.Pull = TensionDirector.Pu
 	while _recent.size() > mini(_tuning.patrol_memory, points.size() - 1):
 		_recent.pop_front()
 	return points[chosen]
+
+
+func retune(tuning: ManagerTuning, director: DirectorTuning) -> void:
+	_tuning = tuning
+	_director = director
 
 
 func _pulled(options: Array[int], region: Vector3, pull: TensionDirector.Pull) -> Array[int]:
