@@ -108,13 +108,26 @@ func _test_sees_and_chases() -> void:
 
 
 func _test_walls_block_sight() -> void:
+	# Same positions and same time in both cases: only the door changes.
+	var closed: ManagerBrain = await _stare_at_meeting_door(false)
+	check(closed.state != ManagerBrain.State.CHASE and closed.awareness == 0.0,
+			"senses: a closed door blocks sight")
+	var open: ManagerBrain = await _stare_at_meeting_door(true)
+	check(open.state == ManagerBrain.State.CHASE, "senses: through the open door he sees the player")
+
+
+## Player in the meeting room, Manager in the corridor facing the door, before he starts to walk.
+func _stare_at_meeting_door(open: bool) -> ManagerBrain:
 	await _open_level()
-	# Player in the meeting room, Manager on the other side of the closed door.
+	if open:
+		_use_door(_door("Meeting"))
+		await frames(40)
 	_place_player(Vector3(4, 0, -17.5))
 	_level.summon_manager(Vector3(0.6, 0.02, -17.5), -PI * 0.5)
-	await frames(20)
-	check(_state() != ManagerBrain.State.CHASE, "senses: a closed door blocks sight")
+	await frames(90)
+	var brain: ManagerBrain = _level.manager.brain
 	await _close_level()
+	return brain
 
 
 func _test_hears_running() -> void:
