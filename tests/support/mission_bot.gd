@@ -168,8 +168,7 @@ func _leave() -> void:
 
 ## Walks to the point, reacting to what is heard on the way. False if interrupted.
 func travel(target: Vector3, tolerance: float, arrived: Callable = Callable()) -> bool:
-	var map: RID = player.get_world_3d().navigation_map
-	path = NavigationServer3D.map_get_path(map, player.global_position, target, true)
+	path = _route(player.global_position, target)
 	_cursor = 0
 	var stalled: int = 0
 	var last: Vector3 = player.global_position
@@ -187,7 +186,7 @@ func travel(target: Vector3, tolerance: float, arrived: Callable = Callable()) -
 		elif _in_danger():
 			await _avoid()
 			return false
-		elif _hears():
+		elif _should_crouch():
 			_light(false)
 			Input.action_press(&"crouch")
 		else:
@@ -200,6 +199,18 @@ func travel(target: Vector3, tolerance: float, arrived: Callable = Callable()) -
 			release()
 			return false
 	return false
+
+
+func _route(from: Vector3, to: Vector3) -> PackedVector3Array:
+	return NavigationServer3D.map_get_path(player.get_world_3d().navigation_map, from, to, true)
+
+
+func _should_crouch() -> bool:
+	return _hears()
+
+
+func _hiding_reach() -> float:
+	return 7.0
 
 
 func _manager() -> Manager:
@@ -244,7 +255,7 @@ func _is_chased() -> bool:
 func _avoid() -> void:
 	release()
 	_light(false)
-	var spot: HidingSpot = _best_spot(7.0)
+	var spot: HidingSpot = _best_spot(_hiding_reach())
 	if spot != null and not _manager()._senses.can_see_player:
 		Input.action_press(&"crouch")
 		await _hide_in(spot)
@@ -252,8 +263,7 @@ func _avoid() -> void:
 		return
 	Input.action_press(&"crouch")
 	var away: Vector3 = _point_away(6.0)
-	path = NavigationServer3D.map_get_path(player.get_world_3d().navigation_map,
-			player.global_position, away, true)
+	path = _route(player.global_position, away)
 	_cursor = 0
 	for i: int in 150:
 		if not playing() or _is_chased() or (i > 30 and not _in_danger()):
@@ -273,8 +283,7 @@ func _escape_chase() -> void:
 	while playing() and _is_chased():
 		var spot: HidingSpot = _best_spot(60.0)
 		var goal: Vector3 = spot.entrance_position() if spot != null else _point_away(15.0)
-		path = NavigationServer3D.map_get_path(player.get_world_3d().navigation_map,
-				player.global_position, goal, true)
+		path = _route(player.global_position, goal)
 		_cursor = 0
 		for i: int in 30:
 			if not playing() or _flat(player.global_position, goal) < 0.4:
@@ -290,8 +299,7 @@ func _escape_chase() -> void:
 				# In sight there is no hiding: keeps moving.
 				path = PackedVector3Array()
 				goal = _point_away(18.0)
-				path = NavigationServer3D.map_get_path(player.get_world_3d().navigation_map,
-						player.global_position, goal, true)
+				path = _route(player.global_position, goal)
 				_cursor = 0
 				for i: int in 90:
 					if not playing():
@@ -320,8 +328,7 @@ func _best_spot(reach: float) -> HidingSpot:
 
 
 func _path_length(to: Vector3) -> float:
-	var way: PackedVector3Array = NavigationServer3D.map_get_path(
-			player.get_world_3d().navigation_map, player.global_position, to, true)
+	var way: PackedVector3Array = _route(player.global_position, to)
 	var length: float = 0.0
 	for i: int in way.size() - 1:
 		length += way[i].distance_to(way[i + 1])
@@ -348,8 +355,7 @@ func _hide_in(spot: HidingSpot) -> void:
 	if player.is_hidden():
 		return
 	var goal: Vector3 = spot.entrance_position()
-	path = NavigationServer3D.map_get_path(player.get_world_3d().navigation_map,
-			player.global_position, goal, true)
+	path = _route(player.global_position, goal)
 	_cursor = 0
 	for i: int in 900:
 		if not playing() or _flat(player.global_position, goal) < 0.45:

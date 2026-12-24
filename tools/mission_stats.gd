@@ -1,6 +1,8 @@
 extends Node
 ## Measures the rescue with the robots of tests/support, over many seeds.
-## User args: <cautious|careless|newcomer> <first_seed> <count> [verbose]
+## User args: <cautious|careless|newcomer> <first_seed> <count> [verbose] [all|alone|once]
+## "all" saves everybody, in an order that changes with the seed; "alone" does it wasting the helps.
+## "once" stops at the first capture.
 
 const GAME: PackedScene = preload("res://scenes/game/game.tscn")
 const MAX_CAPTURES: int = 12
@@ -11,12 +13,18 @@ var _rests: Array[float] = [] ## From the end of a hunt until he is felt nearby 
 var _last_quiet: float = 0.0
 var _rest: float = -1.0
 var _was_hunting: bool = false
+var _everybody: bool = false
+var _alone: bool = false
+var _once: bool = false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var args: PackedStringArray = OS.get_cmdline_user_args()
-	var verbose: bool = args.size() > 3
+	var verbose: bool = args.has("verbose")
+	_alone = args.has("alone")
+	_everybody = _alone or args.has("all")
+	_once = args.has("once")
 	for i: int in args[2].to_int():
 		await _measure(StringName(args[0]), args[1].to_int() + i, verbose)
 	_quiet.sort()
@@ -64,15 +72,18 @@ func _measure(kind: StringName, seed_value: int, verbose: bool) -> void:
 	var hides: int = 0
 	var chases: int = 0
 	var played: float = 0.0
-	while captures.size() < (1 if careless else MAX_CAPTURES):
+	while captures.size() < (1 if careless or _once else MAX_CAPTURES):
 		game.start_attempt()
 		game.random_seed += 1000
 		await _frames(3)
 		var from: float = game.level.elapsed
-		var bot: MissionBot = MissionBot.new()
+		var bot: MissionBot = RescueBot.new() if _everybody else MissionBot.new()
+		if _everybody:
+			(bot as RescueBot).order = RescueBot.order_for(seed_value)
+			(bot as RescueBot).use_helps = not _alone
 		add_child(bot)
 		bot.start(game, kind)
-		await bot.play_mission()
+		await bot.play_mission(1500.0)
 		hides += bot.hides
 		chases += bot.chases
 		played += game.level.elapsed - from
@@ -85,9 +96,10 @@ func _measure(kind: StringName, seed_value: int, verbose: bool) -> void:
 				Mission.Step.keys()[bot.mission().step()]])
 		bot.queue_free()
 		await _frames(int(game.tuning.capture_look_seconds * 60.0) + 5)
-	print("%s seed %d: %s, %.0f s played, clock %.0f s, %d captures %s, %d chases, %d hides"
+	print("%s seed %d: %s, %.0f s played, clock %.0f s, %d captures %s, %d chases, %d hides, %d saved"
 			% [kind, seed_value, Game.State.keys()[game.state], played,
-			game.level.elapsed, captures.size(), captures, chases, hides])
+			game.level.elapsed, captures.size(), captures, chases, hides,
+			game.level.colleagues.roster.count()])
 	game.queue_free()
 	await _frames(3)
 
