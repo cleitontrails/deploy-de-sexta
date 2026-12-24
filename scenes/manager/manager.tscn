@@ -17,6 +17,24 @@
 [ext_resource type="AudioStream" path="res://assets/sounds/voice_despesas.wav" id="v_despesas"]
 [ext_resource type="AudioStream" path="res://assets/sounds/voice_convocacao.wav" id="v_convocacao"]
 [ext_resource type="AudioStream" path="res://assets/sounds/voice_sei.wav" id="v_sei"]
+[ext_resource type="AudioStream" path="res://assets/sounds/voice_quem.wav" id="v_quem"]
+[ext_resource type="AudioStream" path="res://assets/sounds/voice_onde.wav" id="v_onde"]
+[ext_resource type="AudioStream" path="res://assets/sounds/voice_saida.wav" id="v_saida"]
+
+[sub_resource type="Resource" id="line_quem"]
+script = ExtResource("4_line")
+text = "Quem soltou ele?"
+stream = ExtResource("v_quem")
+
+[sub_resource type="Resource" id="line_onde"]
+script = ExtResource("4_line")
+text = "Aonde vocês vão? Eu não liberei ninguém."
+stream = ExtResource("v_onde")
+
+[sub_resource type="Resource" id="line_saida"]
+script = ExtResource("4_line")
+text = "NINGUÉM SAI SEM FALAR COMIGO."
+stream = ExtResource("v_saida")
 
 [sub_resource type="Resource" id="line_minutinho"]
 script = ExtResource("4_line")
@@ -84,6 +102,7 @@ noise_lines = Array[ExtResource("4_line")]([SubResource("line_online"), SubResou
 search_lines = Array[ExtResource("4_line")]([SubResource("line_cade"), SubResource("line_convocacao"), SubResource("line_online")])
 chase_lines = Array[ExtResource("4_line")]([SubResource("line_achei"), SubResource("line_rapidinho"), SubResource("line_sistema")])
 inspect_lines = Array[ExtResource("4_line")]([SubResource("line_cade"), SubResource("line_sei")])
+angry_lines = Array[ExtResource("4_line")]([SubResource("line_quem"), SubResource("line_onde"), SubResource("line_saida")])
 
 [node name="Collision" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)

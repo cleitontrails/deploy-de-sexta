@@ -23,6 +23,8 @@ const OCCLUSION_INTERVAL: float = 0.15
 @export var search_lines: Array[VoiceLine] = []
 @export var chase_lines: Array[VoiceLine] = []
 @export var inspect_lines: Array[VoiceLine] = []
+## One for each colleague he loses after the first; from then on, he also says it on patrol.
+@export var angry_lines: Array[VoiceLine] = []
 
 var brain: ManagerBrain
 var active: bool = false
@@ -33,6 +35,8 @@ var masking_db: float = 0.0
 var pull: TensionDirector.Pull = TensionDirector.Pull.FREE
 var region_center: Vector3 = Vector3.ZERO
 var companion: Companion
+## Set by the level: the player stands in the one bright room.
+var player_is_lit: bool = false
 
 var _player: Player
 var _rng: RandomNumberGenerator
@@ -52,6 +56,9 @@ var _doors: DoorOpener = DoorOpener.new()
 var _spots: Array[HidingSpot] = []
 var _companion_seen: float = 0.0
 var _companion_rest: float = 0.0
+var _calm: ManagerTuning ## Before any escalation.
+var _furious: ManagerTuning
+var _anger: int = 0
 
 @onready var _agent: NavigationAgent3D = $Agent
 @onready var _collision: CollisionShape3D = $Collision
@@ -87,6 +94,33 @@ func activate(player: Player, points: PackedVector3Array, rng: RandomNumberGener
 	# A full second skips the pose clock: he appears already holding the phone.
 	_body.advance(1.0, global_transform, 0.0, false, ManagerBody.Pose.WALK, tuning.pose_fps)
 	stepped.emit(global_position)
+
+
+## Worse for each colleague saved after the first. May be called before he arrives.
+func escalate(level: int, escalation: EscalationTuning, director: DirectorTuning) -> void:
+	if tuning != _furious:
+		_calm = tuning
+	_furious = escalation.manager(_calm, level)
+	tuning = _furious
+	_anger = level
+	if brain != null:
+		brain.retune(tuning, director)
+
+
+## Complains about the last colleague he lost, loud enough for the whole floor.
+func vent() -> void:
+	if active and _anger > 0 and brain.state != ManagerBrain.State.CHASE:
+		_say([angry_lines[mini(_anger, angry_lines.size()) - 1]] as Array[VoiceLine], true)
+
+
+func guard(points: PackedInt32Array) -> void:
+	if brain != null:
+		brain.guard(points)
+
+
+## Somebody calls him from far away. False when he is busy with the player.
+func distract(point: Vector3, seconds: float) -> bool:
+	return active and brain.distract(point, seconds)
 
 
 func freeze() -> void:
@@ -162,7 +196,7 @@ func _update_senses() -> void:
 	_senses.player_position = _player.global_position
 	_senses.player_distance = eye.distance_to(_player.eye_position())
 	_senses.sight_range = DetectionRules.sight_range(tuning, chasing, _player.battery.is_on,
-			_player.is_crouching)
+			_player.is_crouching, player_is_lit)
 	# Noticing somebody by proximity is a matter of touch and breath: glass stops it.
 	var reachable: bool = _line_clear(eye, _player.eye_position(), BLOCKS_BODY)
 	_senses.too_close = reachable \
@@ -173,10 +207,11 @@ func _update_senses() -> void:
 		for point: Vector3 in _player.sight_points():
 			if DetectionRules.can_see(tuning, eye, -global_basis.z, point,
 					_line_clear(eye, point, BLOCKS_SIGHT),
-					chasing, _player.battery.is_on, _player.is_crouching, reachable):
+					chasing, _player.battery.is_on, _player.is_crouching, reachable,
+					player_is_lit):
 				_senses.can_see_player = true
 				_senses.flashlight_gave_away = _senses.player_distance > DetectionRules.sight_range(
-						tuning, chasing, false, _player.is_crouching)
+						tuning, chasing, false, _player.is_crouching, player_is_lit)
 				break
 	_senses.own_position = global_position
 	_senses.region_center = region_center
@@ -327,10 +362,10 @@ func _update_voice(delta: float) -> void:
 		ManagerBrain.State.INSPECT:
 			pass # Spoke when he stopped; now he listens.
 		_:
-			_say(patrol_lines)
+			_say(patrol_lines + angry_lines.slice(0, _anger))
 
 
-func _say(lines: Array[VoiceLine]) -> void:
+func _say(lines: Array[VoiceLine], from_afar: bool = false) -> void:
 	_voice_left = _rng.randf_range(tuning.voice_interval_min, tuning.voice_interval_max)
 	if lines.is_empty():
 		return
@@ -338,7 +373,7 @@ func _say(lines: Array[VoiceLine]) -> void:
 	_voice.stream = line.stream
 	_voice.play()
 	voiced.emit(global_position)
-	if _senses.player_distance <= tuning.subtitle_distance:
+	if from_afar or _senses.player_distance <= tuning.subtitle_distance:
 		spoke.emit(GameNames.current().fill(line.text))
 
 

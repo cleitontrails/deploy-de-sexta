@@ -5,6 +5,8 @@ extends CharacterBody3D
 signal noise_made(position: Vector3, radius: float)
 signal hid(spot: HidingSpot)
 signal left_hiding
+signal spare_light_started
+signal spare_light_ended
 
 @export var tuning: PlayerTuning
 @export var footsteps: Array[AudioStream] = []
@@ -18,7 +20,12 @@ var stamina: Stamina
 var battery: Battery
 ## 0..1, set by the level: the flashlight fails when the Manager is near.
 var interference: float = 0.0
+## Seconds left of the stronger flashlight a colleague gave. Spends no battery and never fails.
+var spare_light: float = 0.0
 
+var _colleagues: ColleagueTuning
+var _spare_on: bool = false
+var _spare_announced: bool = false
 var _spot: HidingSpot
 var _spot_yaw: float = 0.0
 var _height: float = 0.0
@@ -35,6 +42,8 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 @onready var _head: Node3D = $Head
 @onready var _camera: Camera3D = $Head/Camera
 @onready var _flashlight: SpotLight3D = $Head/Camera/Flashlight
+@onready var _own_range: float = _flashlight.spot_range
+@onready var _own_angle: float = _flashlight.spot_angle
 @onready var _ray: RayCast3D = $Head/Camera/InteractRay
 @onready var _step_sound: AudioStreamPlayer3D = $StepSound
 @onready var _breath: AudioStreamPlayer = $Breath
@@ -65,7 +74,10 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	battery.tick(delta)
+	if _spare_on and battery.is_on:
+		_tick_spare_light(delta)
+	else:
+		battery.tick(delta)
 	if controls_enabled and Input.is_action_just_pressed(&"interact"):
 		_interact()
 	elif controls_enabled and Input.is_action_pressed(&"interact") and not is_hidden():
@@ -78,6 +90,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if controls_enabled and Input.is_action_just_pressed(&"flashlight"):
 		battery.toggle()
+		_choose_light()
 		_click.play()
 	_move(delta)
 	_update_breath()
@@ -155,6 +168,18 @@ func collect(kind: Pickup.Kind) -> void:
 			has_badge = true
 		Pickup.Kind.BATTERY:
 			battery.recharge(tuning.battery_pickup_ratio)
+
+
+## The next time the flashlight is turned on, it is this one, until the time runs out.
+func give_spare_light(seconds: float, colleague_tuning: ColleagueTuning,
+		already_announced: bool = false) -> void:
+	spare_light = seconds
+	_colleagues = colleague_tuning
+	_spare_announced = already_announced
+
+
+func is_spare_light_on() -> bool:
+	return _spare_on and battery.is_on
 
 
 ## Text of what E does right now, or empty.
@@ -261,7 +286,28 @@ func _update_breath() -> void:
 		_breath.play()
 
 
+func _choose_light() -> void:
+	_spare_on = battery.is_on and spare_light > 0.0
+	_flashlight.spot_range = _colleagues.spare_light_range if _spare_on else _own_range
+	_flashlight.spot_angle = _colleagues.spare_light_angle if _spare_on else _own_angle
+	if _spare_on and not _spare_announced:
+		_spare_announced = true
+		spare_light_started.emit()
+
+
+func _tick_spare_light(delta: float) -> void:
+	spare_light = maxf(0.0, spare_light - delta)
+	if spare_light == 0.0:
+		_choose_light()
+		_click.play()
+		spare_light_ended.emit()
+
+
 func _update_flashlight(delta: float) -> void:
+	if is_spare_light_on():
+		_flashlight.visible = true
+		_flashlight.light_energy = tuning.flashlight_energy * _colleagues.spare_light_energy
+		return
 	_flicker_left -= delta
 	if _flicker_left <= 0.0:
 		_flicker_left = _rng.randf_range(0.04, 0.14)
