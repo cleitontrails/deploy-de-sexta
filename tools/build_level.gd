@@ -672,9 +672,9 @@ func _furnish_rows(p: Node3D) -> void:
 						continue
 					desks.append(at)
 					if key != OWN_SLOT and not SEATED_SLOTS.has(key):
-						# Beside the drawers, hips against the back, facing out.
-						_covers.append(node.position + at * Vector3(-0.2, 0.0, -0.22))
-						_cover_yaws.append(at.basis.get_euler().y + PI)
+						# Lying along it, hips against the drawers.
+						_covers.append(node.position + at * Vector3(0.16, 0.0, -0.05))
+						_cover_yaws.append(at.basis.get_euler().y + PI * 0.5)
 					if rng.randf() < 0.16:
 						flowers.append(at * Transform3D(Basis(Vector3.UP, rng.randf() * TAU),
 								Vector3(-0.5, 0.76, -0.05)))

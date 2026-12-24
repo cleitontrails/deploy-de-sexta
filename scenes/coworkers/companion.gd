@@ -18,7 +18,8 @@ signal hidden_under_desk
 
 var brain: CompanionBrain
 var active: bool = false
-## Places under the desks, and the direction the opening faces (radians).
+## Places under the desks and which way he lies there (radians): along the desk, with the opening to
+## his left.
 var covers: PackedVector3Array = PackedVector3Array()
 var cover_yaws: PackedFloat32Array = PackedFloat32Array()
 
@@ -202,9 +203,14 @@ func _pick_cover() -> void:
 			_cover = i
 	_senses.cover_approach = global_position
 	if _cover >= 0:
-		var out: Vector3 = Basis(Vector3.UP, cover_yaws[_cover]) * Vector3.FORWARD
-		_senses.cover_approach = NavigationServer3D.map_get_closest_point(
-				_agent.get_navigation_map(), covers[_cover] + out * 1.2)
+		_senses.cover_approach = cover_approach(_cover)
+
+
+## Where to stand before getting under a desk.
+func cover_approach(cover: int) -> Vector3:
+	var out: Vector3 = Basis(Vector3.UP, cover_yaws[cover]) * Vector3.LEFT
+	return NavigationServer3D.map_get_closest_point(_agent.get_navigation_map(),
+			covers[cover] + out * 1.0)
 
 
 func _update_stuck(delta: float, wants_to_move: bool) -> void:

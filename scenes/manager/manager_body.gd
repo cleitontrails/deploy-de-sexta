@@ -6,7 +6,8 @@ extends Node3D
 enum Pose { WALK, CHASE, REACH, STOOP }
 
 const HIP: float = 1.02
-const STOOPED_HIP: float = 0.6
+const STOOPED_HIP: float = 0.46
+const STOOP_BACK: float = 0.42 ## Steps back, so that the face stops at the edge of the desk.
 
 @export var glide_fps: float = 14.0
 @export var stride_degrees: float = 27.0
@@ -50,6 +51,9 @@ func advance(delta: float, target: Transform3D, stride: float, moving: bool, pos
 	_torso.rotation_degrees.x = -chase_lean_degrees if chasing else 0.0
 	_left_leg.position.y = HIP
 	_right_leg.position.y = HIP
+	_left_leg.position.z = 0.0
+	_right_leg.position.z = 0.0
+	_torso.position.z = 0.0
 	_head.rotation_degrees.x = 0.0
 	_torso.position.y = HIP + (absf(cos(stride * PI)) * 0.04 if moving else 0.0)
 	_left_arm.rotation_degrees.x = -chase_arm_degrees if chasing else -swing * 0.7
@@ -67,11 +71,14 @@ func advance(delta: float, target: Transform3D, stride: float, moving: bool, pos
 func _stoop() -> void:
 	_left_leg.position.y = STOOPED_HIP
 	_right_leg.position.y = STOOPED_HIP
-	_left_leg.rotation_degrees.x = 54.0
-	_right_leg.rotation_degrees.x = -56.0
+	_left_leg.position.z = STOOP_BACK
+	_right_leg.position.z = STOOP_BACK
+	_left_leg.rotation_degrees.x = 62.0
+	_right_leg.rotation_degrees.x = -64.0
 	_torso.position.y = STOOPED_HIP
-	_torso.rotation_degrees.x = -66.0
-	_head.rotation_degrees.x = 48.0
+	_torso.position.z = STOOP_BACK
+	_torso.rotation_degrees.x = -84.0
+	_head.rotation_degrees.x = 74.0
 	_head.rotation_degrees.z = 14.0
 	_left_arm.rotation_degrees.x = 40.0
 	_right_arm.rotation_degrees.x = 100.0

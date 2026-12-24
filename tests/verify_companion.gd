@@ -129,8 +129,7 @@ func _test_covers() -> void:
 	var covers: PackedVector3Array = _companion().covers
 	var bad: Array[Vector3] = []
 	for i: int in covers.size():
-		var out: Vector3 = Basis(Vector3.UP, _companion().cover_yaws[i]) * Vector3.FORWARD
-		var approach: Vector3 = NavigationServer3D.map_get_closest_point(map, covers[i] + out * 1.2)
+		var approach: Vector3 = _companion().cover_approach(i)
 		var way: PackedVector3Array = NavigationServer3D.map_get_path(map, OPEN_FLOOR, approach, true)
 		if way.is_empty() or way[way.size() - 1].distance_to(approach) > 0.4 \
 				or Vector2(approach.x - covers[i].x, approach.z - covers[i].z).length() > 2.0:
