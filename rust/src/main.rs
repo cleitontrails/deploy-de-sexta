@@ -8,6 +8,9 @@
 //!
 //! A `nomes.cfg` beside the program changes the names of the company and of the people.
 
+// On Windows, no console behind the game.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 mod audio;
 mod game;
 mod gfx;

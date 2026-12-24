@@ -159,3 +159,9 @@ fn scenery_the_state_of_the_boards_changes_whenever_a_text_does() {
     }
     assert!(same > 1800);
 }
+
+#[test]
+fn scenery_the_lights_of_the_tree_take_turns_and_the_first_string_begins() {
+    assert!(is_first_string(0.0, TREE_SWAP) && is_first_string(TREE_SWAP * 0.9, TREE_SWAP));
+    assert!(!is_first_string(TREE_SWAP * 1.1, TREE_SWAP) && is_first_string(TREE_SWAP * 2.1, TREE_SWAP));
+}

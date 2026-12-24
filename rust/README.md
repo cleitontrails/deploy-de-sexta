@@ -1,0 +1,140 @@
+# Deploy de Sexta em Rust
+
+Port do jogo para Rust, com a raylib para janela, vídeo, teclado, mouse e placa de som. Tem o jogo inteiro da versão Godot v0.4.1 e foi feito para gastar pouco: 30 quadros por segundo por padrão, menus que quase não usam o processador e um programa só, sem pasta de assets. A versão principal continua sendo a do Godot, na raiz do repositório; as diferenças estão no fim desta página.
+
+## Versões
+
+| O quê | Versão | Onde está fixada |
+| --- | --- | --- |
+| Rust | 1.101.0 | `rust-toolchain.toml` |
+| Crates | nenhuma | `Cargo.toml` e `Cargo.lock` |
+| raylib | 6.2, estática, Linux amd64 | SHA-256 `586bbc32f3596d439382b1c5dbc6c1c573eb7e1d00fe92be7d4deb116883720d` |
+
+## Instalar
+
+Testado só em Ubuntu 24.04 x86_64. Tudo fica em `~/.rustup`, `~/.cargo` e `~/.local`.
+
+```sh
+# Rust: baixe o instalador, leia e só então execute.
+curl -fLo rustup-init.sh https://sh.rustup.rs
+less rustup-init.sh
+sh rustup-init.sh -y --profile minimal --default-toolchain 1.101.0 -c clippy -c rustfmt --no-modify-path
+
+# raylib estática.
+mkdir -p ~/.local/raylib/link && cd ~/.local/raylib
+curl -fLO https://github.com/raysan5/raylib/releases/download/6.2/raylib-6.2_linux_amd64.tar.gz
+echo "586bbc32f3596d439382b1c5dbc6c1c573eb7e1d00fe92be7d4deb116883720d  raylib-6.2_linux_amd64.tar.gz" | sha256sum -c
+tar xzf raylib-6.2_linux_amd64.tar.gz
+ln -s ../raylib-6.2_linux_amd64/lib/libraylib.a link/libraylib.a
+# Dispensa o pacote libx11-dev: só falta o nome sem versão.
+ln -s /usr/lib/x86_64-linux-gnu/libX11.so.6 link/libX11.so
+```
+
+O Rust chama o `cc` do sistema para ligar o programa (pacote `gcc` ou `clang`). `RAYLIB_LINK` troca a pasta dos dois links.
+
+## Compilar, testar e rodar
+
+Dentro de `rust/`:
+
+```sh
+. ./env.sh
+cargo run --release   # joga
+./test.sh             # todos os testes e o clippy; sai com 0 se passarem
+```
+
+As opções ficam em `~/.config/deploy-de-sexta-rust/settings.cfg` (ou em `$XDG_CONFIG_HOME`, se for um caminho completo).
+
+## Trocar os nomes
+
+Os nomes da empresa, dos sistemas e das pessoas ficam em `src/names.cfg`. Para trocar sem compilar, copie esse arquivo como `nomes.cfg` para a pasta do programa e mude só as linhas que quiser. As falas gravadas não mudam.
+
+## Pacote para Linux
+
+```sh
+./package.sh        # gera build/deploy-de-sexta-rust-linux.tar.gz
+./test_package.sh   # extrai em outra pasta e joga no xvfb, com teclas e som falsos
+```
+
+O sistema precisa ter:
+
+| O quê | Quando |
+| --- | --- |
+| x86_64 e glibc 2.34 ou mais nova (Ubuntu 22.04, Debian 12, Fedora 35) | sempre |
+| `libX11.so.6` (que traz libxcb, libXau e libXdmcp) e `libgcc_s.so.1` | ao abrir |
+| `libGL.so.1` com OpenGL 3.3, `libXrandr.so.2`, `libXinerama.so.1`, `libXcursor.so.1`, `libXi.so.6` | carregadas ao criar a janela |
+| `libpulse.so.0` ou `libasound.so.2` | para ter som; sem elas o jogo abre mudo |
+
+A raylib pronta pediria a glibc 2.38 por causa de duas funções; `src/oldlibc.rs` pede as versões antigas delas. `package.sh` falha se outra função nova entrar.
+
+## Windows
+
+`./build_windows.sh` compila `build/deploy-de-sexta.exe` a partir do Linux. **Ele nunca foi aberto num Windows.** Pede, além do que está acima:
+
+```sh
+. ./env.sh
+rustup target add x86_64-pc-windows-gnu
+# O mingw-w64 do Ubuntu, sem sudo: baixa os pacotes e abre numa pasta.
+mkdir -p ~/.local/mingw /tmp/mingw && cd /tmp/mingw
+apt-get download gcc-mingw-w64-x86-64-win32 gcc-mingw-w64-x86-64-win32-runtime binutils-mingw-w64-x86-64 mingw-w64-x86-64-dev
+for pacote in *.deb; do dpkg -x "$pacote" ~/.local/mingw; done
+# raylib para mingw.
+cd ~/.local/raylib
+curl -fLO https://github.com/raysan5/raylib/releases/download/6.2/raylib-6.2_win64_mingw-w64.zip
+echo "48ba378d100fe7e13fc2c35d708764b855b815596f3b0a31746e37259283961f  raylib-6.2_win64_mingw-w64.zip" | sha256sum -c
+unzip raylib-6.2_win64_mingw-w64.zip
+mkdir -p link-windows && ln -s ../raylib-6.2_win64_mingw-w64/lib/libraylib.a link-windows/libraylib.a
+```
+
+As opções ficam em `%APPDATA%\deploy-de-sexta-rust\settings.cfg`.
+
+## Fotos e medições
+
+Sem monitor, com `xvfb` e Mesa:
+
+```sh
+mkdir -p build/shots
+export LIBGL_ALWAYS_SOFTWARE=1
+xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta shots build/shots
+xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta bench
+xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure daniel 30 20
+```
+
+`shots` salva uma imagem de cada situação. `bench` percorre o andar o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado` ou `daniel`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
+
+## Controles
+
+| Tecla | Ação |
+| --- | --- |
+| WASD e mouse | andar e olhar |
+| Shift | correr |
+| Ctrl ou C | agachar |
+| E | usar portas, itens, esconderijos, terminal, totem e ramais; confirmar nos menus |
+| F | lanterna |
+| Esc | pausa; fecha as opções |
+| Setas, WASD ou mouse | escolher nos menus e mover as barras das opções |
+
+## Onde está cada coisa
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `src/rules/` | regras puras: sentidos, fôlego, bateria, patrulha, diretor de tensão, missões e a cabeça do Daniel |
+| `src/world/` | o andar gerado por código, colisão, navegação, jogador, Daniel, colegas, robôs que jogam e a simulação sem janela |
+| `src/audio/` | leitura das gravações e o misturador: eco, distância, paredes e lados |
+| `src/gfx/` | ligação com a raylib, shaders, renderizador, fonte e interface |
+| `src/game/` | menus e fluxo, opções em arquivo, a janela, as fotos e as medições |
+
+## Como gasta pouco
+
+- **Quadros:** 30 por segundo, ou 60 nas opções. Entre um e outro o programa dorme. A simulação dá sempre 60 passos por segundo, para o jogo ser o mesmo nos dois.
+- **Menus e pausa:** a cena só é desenhada de novo quando algo muda na tela.
+- **Desenho:** o andar é um conjunto de 113 malhas prontas. Vai para a placa só o que está à vista e antes da neblina, do mais perto para o mais longe; a sombra da lanterna só considera o que ela alcança. A imagem de 320x240 é copiada direto para a janela.
+- **Daniel:** o que há na frente dos olhos dele é conferido 15 vezes por segundo; distância, ângulo, luz e captura contam em todos os passos. Na perseguição, a rota é refeita 4 vezes por segundo.
+- **Sons:** as gravações são lidas de dentro do próprio programa enquanto tocam. Eco e abafamento são calculados na hora, só para o que está soando.
+- **Memória:** as malhas saem da memória comum depois de irem para a placa, e as listas de cada quadro são reaproveitadas.
+
+## Diferenças em relação ao Godot
+
+- **Som:** zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.
+- **Perseguição:** o Daniel passa um pouco mais perto dos móveis e alcança todo lugar onde o jogador cabe. No Godot, o fundo do nicho entre os racks dos servidores às vezes escapa.
+- **Luz:** as contas são as de um shader próprio, parecidas com as do Godot. Só a lanterna faz sombra.
+- **Menus:** desenhados à mão, com uma opção a mais: os quadros por segundo.

@@ -110,6 +110,7 @@ unsafe extern "C" {
     fn DrawTexturePro(texture: Texture, source: Rect, dest: Rect, origin: Vector2, rotation: f32, tint: Color);
     fn BeginTextureMode(target: RenderTexture);
     fn EndTextureMode();
+    fn UnloadRenderTexture(target: RenderTexture);
     fn LoadRenderTexture(width: c_int, height: c_int) -> RenderTexture;
     fn LoadImageFromMemory(kind: *const c_char, data: *const c_uchar, size: c_int) -> RawImage;
     fn LoadImageFromTexture(texture: Texture) -> RawImage;
@@ -469,9 +470,20 @@ pub fn close_sound() {
     unsafe { CloseAudioDevice() }
 }
 
+/// Waits until everything asked for is drawn, by reading one pixel of a new picture.
+pub fn finish() {
+    let target = render_texture(1, 1);
+    begin_texture(target);
+    clear(Color { r: 0, g: 0, b: 0, a: 255 });
+    end_texture();
+    drop(Image::from_render(target));
+    // SAFETY: made just above, and nobody else knows it.
+    unsafe { UnloadRenderTexture(target) }
+}
+
 /// Gives the memory that is no longer used back to the system, which glibc would keep for later.
 pub fn return_memory() {
-    #[cfg(target_env = "gnu")]
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
     {
         unsafe extern "C" {
             fn malloc_trim(pad: usize) -> c_int;
@@ -479,4 +491,15 @@ pub fn return_memory() {
         // SAFETY: only touches memory that is free.
         unsafe { malloc_trim(0) };
     }
+}
+
+/// raylib for Windows was built with a newer mingw, where this name exists without the underline.
+#[cfg(windows)]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn stat64i32(path: *const c_char, out: *mut c_void) -> c_int {
+    unsafe extern "C" {
+        fn _stat64i32(path: *const c_char, out: *mut c_void) -> c_int;
+    }
+    // SAFETY: the same function, with the same arguments.
+    unsafe { _stat64i32(path, out) }
 }

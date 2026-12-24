@@ -10,7 +10,10 @@ fn main() {
         .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").expect("RAYLIB_LINK or HOME")).join(".local/raylib/link"));
     println!("cargo:rustc-link-search=native={}", folder.display());
     println!("cargo:rustc-link-lib=static=raylib");
-    for library in ["X11", "m", "dl", "pthread"] {
+    let is_windows = std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|system| system == "windows");
+    let system: &[&str] =
+        if is_windows { &["opengl32", "gdi32", "winmm", "user32", "shell32"] } else { &["X11", "m", "dl", "pthread"] };
+    for library in system {
         println!("cargo:rustc-link-lib=dylib={library}");
     }
 }

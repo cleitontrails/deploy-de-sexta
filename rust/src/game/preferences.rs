@@ -8,6 +8,9 @@ const FILE: &str = "deploy-de-sexta-rust/settings.cfg";
 /// None when the system tells no folder for it.
 pub fn settings_path() -> Option<PathBuf> {
     let folder = |name| std::env::var_os(name).map(PathBuf::from);
+    if cfg!(windows) {
+        return settings_file(folder("APPDATA"), None);
+    }
     settings_file(folder("XDG_CONFIG_HOME"), folder("HOME"))
 }
 

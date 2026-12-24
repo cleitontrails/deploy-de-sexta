@@ -62,7 +62,7 @@ impl Game {
         let renderer = Renderer::new(&mut plan)?;
         let mut session = Session::new(&plan, seed);
         session.settings = settings;
-        Some(Game {
+        let mut game = Game {
             session,
             renderer,
             audio: Audio::new(),
@@ -73,7 +73,17 @@ impl Game {
             captured: false,
             shown: None,
             shown_at: Instant::now(),
-        })
+        };
+        game.warm_up();
+        Some(game)
+    }
+
+    /// Video drivers only finish the shaders when they draw for the first time: that happens here,
+    /// flashlight included, and not in the first moment of the game.
+    fn warm_up(&mut self) {
+        let camera = Camera { torch: 1.0, ..self.camera() };
+        self.renderer.draw(&self.session.office, camera, 0.0);
+        rl::finish();
     }
 
     /// Until the player leaves, or the pilot that plays in their place.

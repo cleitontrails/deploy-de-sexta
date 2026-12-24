@@ -98,6 +98,9 @@ fn mixer_behind_a_wall_the_treble_goes_and_the_bass_stays() {
     };
     assert!((through(150.0, 1.0) - through(150.0, 0.0)).abs() < 1.5);
     assert!(through(5000.0, 1.0) - through(5000.0, 0.0) < -22.0);
+    // Far away without a wall, the treble starts to go much higher up.
+    let mut open = playing(clip(1500.0, 1.0, false), false, Reaching { dull: 1.0, ..CLOSE });
+    assert!(level_db(&heard(&mut open, 0.5)[4000..]) - through(1500.0, 1.0) > 6.0);
     assert!(dullness(1.41) == 0.0 && dullness(1.0) == 0.0 && dullness(0.0) > 0.999 && dullness(0.3) > dullness(0.7));
 }
 
@@ -184,9 +187,10 @@ fn mixer_too_loud_is_cut_and_each_side_and_the_volume_count() {
 #[test]
 fn mixer_a_change_of_volume_slides_instead_of_clicking() {
     let mut m = playing(clip(100.0, 1.0, false), false, CLOSE);
-    heard(&mut m, 0.1);
+    let mut all = heard(&mut m, 0.1);
+    let before = all.len();
     m.adjust(0, Reaching { left: 0.0, right: 0.0, ..CLOSE });
-    let all = heard(&mut m, 0.1);
+    all.extend(heard(&mut m, 0.1));
     assert!(all.windows(2).all(|pair| (pair[1] - pair[0]).abs() < 0.01));
-    assert!(all[300..].iter().all(|s| *s == 0.0));
+    assert!(all[before + 300..].iter().all(|s| *s == 0.0));
 }

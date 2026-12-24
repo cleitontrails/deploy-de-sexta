@@ -299,3 +299,16 @@ fn options_only_a_whole_path_is_a_place_for_the_file() {
     assert!(file("rel", "/home/a") == Some(format!("/home/a/.config/{end}")));
     assert!(file("rel", "").is_none() && file("", "rel").is_none());
 }
+
+#[test]
+fn options_the_limit_of_pictures_goes_from_30_to_60_and_back() {
+    let mut s = fresh_session();
+    s.choose(Action::Options);
+    s.cursor = s.rows().iter().position(|row| row.action == Action::FrameLimit).unwrap();
+    for expected in [60, 30] {
+        s.advance(TICK, Input { confirm: true, ..Input::default() });
+        assert!(s.settings.frame_limit == expected && s.rows()[s.cursor].label.ends_with(&expected.to_string()));
+    }
+    s.choose(Action::Back);
+    assert!(s.must_save);
+}
