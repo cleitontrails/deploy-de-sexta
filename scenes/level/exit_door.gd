@@ -17,6 +17,7 @@ var reader_online: bool = true
 var _unlock_left: float = 0.0
 var _noise_left: float = 0.0
 
+@onready var _names: GameNames = GameNames.current()
 @onready var _hinge: Node3D = $Hinge
 @onready var _shape: CollisionShape3D = $Hinge/Body/Shape
 @onready var _reader: Interactable = $Reader
@@ -48,17 +49,17 @@ func _physics_process(delta: float) -> void:
 func _on_reader_interacted(player: Player) -> void:
 	if not player.has_badge:
 		_denied.play()
-		message_requested.emit("Leitor: aproxime o crachá.")
+		message_requested.emit(_names.fill("{access}: crachá não reconhecido."))
 	elif not reader_online:
 		_denied.play()
-		message_requested.emit("Leitor fora do ar. Reiniciando após o deploy...")
+		message_requested.emit(_names.fill("{access} fora do ar. Reiniciando após o deploy do {deploy_system}..."))
 	else:
 		state = State.UNLOCKING
 		_unlock_left = tuning.exit_unlock_seconds
 		_reader.enabled = false
 		_reader_light.light_color = Color(1.0, 0.7, 0.2)
 		_alarm.play()
-		message_requested.emit("Validando acesso... aguarde.")
+		message_requested.emit(_names.fill("{access}: validando o crachá. Demora, e apita."))
 
 
 func _open() -> void:
@@ -70,7 +71,7 @@ func _open() -> void:
 	_shape.set_deferred(&"disabled", true)
 	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_property(_hinge, ^"rotation_degrees:y", 100.0, 0.6)
-	message_requested.emit("Acesso liberado. Corre.")
+	message_requested.emit(_names.fill("{access}: acesso liberado. Corre."))
 
 
 func _on_escape_zone_body_entered(body: Node3D) -> void:

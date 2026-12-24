@@ -6,6 +6,7 @@ signal interacted(player: Player)
 
 @export var prompt: String = "Usar"
 @export var enabled: bool = true
+@export var needs_key: bool = true ## False when the prompt only informs.
 
 
 func interact(player: Player) -> void:

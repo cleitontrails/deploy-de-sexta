@@ -58,7 +58,9 @@ func update_player(player: Player) -> void:
 	_stamina_fill.color = Color(0.7, 0.2, 0.15) if player.stamina.exhausted else Color(0.7, 0.72, 0.68)
 	_badge.visible = player.has_badge
 	var action: String = player.interaction_prompt()
-	_prompt.text = "" if action.is_empty() else "[E] " + action
+	if not action.is_empty() and player.prompt_needs_key():
+		action = "[E] " + action
+	_prompt.text = action
 	_crosshair.visible = not player.is_hidden()
 
 

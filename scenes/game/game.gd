@@ -7,12 +7,12 @@ signal state_changed(current: State)
 enum State { TITLE, PLAYING, PAUSED, CAUGHT, ESCAPED }
 
 const REASONS: Dictionary[ManagerBrain.Reason, String] = {
-	ManagerBrain.Reason.NONE: "Ele encontrou você.",
-	ManagerBrain.Reason.SIGHT: "Ele viu você no campo de visão dele.",
+	ManagerBrain.Reason.NONE: "{manager} encontrou você.",
+	ManagerBrain.Reason.SIGHT: "{manager} viu você no campo de visão dele.",
 	ManagerBrain.Reason.FLASHLIGHT: "A luz da lanterna entregou você de longe.",
-	ManagerBrain.Reason.NOISE: "Ele ouviu um barulho e veio conferir.",
+	ManagerBrain.Reason.NOISE: "{manager} ouviu um barulho e veio conferir.",
 	ManagerBrain.Reason.PROXIMITY: "Você passou perto demais dele.",
-	ManagerBrain.Reason.HIDING: "Ele viu você entrar no esconderijo.",
+	ManagerBrain.Reason.HIDING: "{manager} viu você entrar no esconderijo.",
 }
 
 @export var level_scene: PackedScene
@@ -45,6 +45,8 @@ var _restart_locked: float = 0.0
 
 func _ready() -> void:
 	settings.load_from_disk()
+	for node: Node in $Menus.find_children("*", "Label"):
+		(node as Label).text = GameNames.current().fill((node as Label).text)
 	_sensitivity.min_value = UserSettings.MIN_SENSITIVITY
 	_sensitivity.max_value = UserSettings.MAX_SENSITIVITY
 	_sensitivity.value = settings.mouse_sensitivity
@@ -162,7 +164,7 @@ func _on_player_caught(reason: ManagerBrain.Reason) -> void:
 	_caught_sound.play()
 	level.player.battery.turn_off()
 	level.player.look_at_point(level.manager.eye_position())
-	_reason.text = REASONS[reason]
+	_reason.text = GameNames.current().fill(REASONS[reason])
 	_restart_locked = tuning.capture_look_seconds
 	_change_state(State.CAUGHT)
 	($Menus/Caught/Box/Retry as Button).grab_focus()

@@ -68,7 +68,7 @@ offset_left = 12.0
 offset_top = 68.0
 offset_right = 308.0
 offset_bottom = 82.0
-text = "Sexta, 22h47. Produção caiu."
+text = "{company_long}. Sexta, 22h47. O {deploy_system} caiu."
 horizontal_alignment = 1
 autowrap_mode = 2
 
@@ -178,7 +178,7 @@ offset_left = 12.0
 offset_top = 172.0
 offset_right = 308.0
 offset_bottom = 200.0
-text = "Ele encontrou você."
+text = ""
 horizontal_alignment = 1
 autowrap_mode = 2
 
@@ -227,7 +227,7 @@ offset_left = 12.0
 offset_top = 90.0
 offset_right = 308.0
 offset_bottom = 120.0
-text = "Você saiu. O deploy continua quebrado.\nSegunda tem reunião sobre isso."
+text = "Você saiu. O {deploy_system} continua quebrado.\n{meetings}: segunda, 8h, sobre isso."
 horizontal_alignment = 1
 autowrap_mode = 2
 

@@ -27,10 +27,11 @@ var _heartbeat_left: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _lamps: Array[FluorescentLamp] = []
 
+@onready var _names: GameNames = GameNames.current()
 @onready var player: Player = $Player
 @onready var manager: Manager = $Manager
 @onready var exit_door: ExitDoor = $ExitDoor
-@onready var badge: Pickup = $Navigation/OfficeProps/Badge
+@onready var badge: Pickup = $Navigation/ManagerRoomProps/Badge
 @onready var _elevator: Elevator = $Elevator
 @onready var _entry: Marker3D = $ManagerEntry
 @onready var _title_view: Marker3D = $TitleView
@@ -108,10 +109,10 @@ func _physics_process(delta: float) -> void:
 func _update_messages() -> void:
 	if _intro_sent == 0 and elapsed >= tuning.intro_message_delay:
 		_intro_sent = 1
-		_send("CI/CD", "Deploy FALHOU em produção. Rollback só segunda. Vai pra casa.")
+		_send("CI/CD", "Deploy do {deploy_system} FALHOU em produção. Rollback só segunda. Vai pra casa.")
 	elif _intro_sent == 1 and elapsed >= tuning.intro_message_delay + tuning.message_seconds + 1.0:
 		_intro_sent = 2
-		_send("Portaria", "A saída só abre com crachá. O seu ficou na sala do Gerente, no fim do corredor.")
+		_send("Portaria", "A saída só abre com crachá. O seu ficou na sala do {manager}, ao lado do telão.")
 
 
 func _update_arrival() -> void:
@@ -120,7 +121,7 @@ func _update_arrival() -> void:
 	if not _announced and elapsed >= _arrival_time:
 		_announced = true
 		_arrival_time = elapsed + tuning.elevator_lead
-		_send("Gerente", "Vi que você ainda tá online. Tô subindo. Tem um minutinho?")
+		_send("{meetings}", "{manager} convocou você. Agora.")
 		_elevator.announce()
 	elif _announced and elapsed >= _arrival_time:
 		_elevator.open()
@@ -129,7 +130,7 @@ func _update_arrival() -> void:
 
 func _send(sender: String, text: String) -> void:
 	_phone.play()
-	message_received.emit(sender, text)
+	message_received.emit(_names.fill(sender), _names.fill(text))
 
 
 func _update_tension(delta: float) -> void:
@@ -174,7 +175,7 @@ func _on_player_hid(spot: HidingSpot) -> void:
 
 
 func _on_badge_collected(_kind: Pickup.Kind) -> void:
-	notice_requested.emit("Crachá recuperado. A saída fica no fim do corredor.")
+	notice_requested.emit("Crachá recuperado. A saída fica na outra ponta do corredor.")
 	if not _announced:
 		_arrival_time = minf(_arrival_time, maxf(tuning.arrival_after_badge, elapsed + 1.0))
 
