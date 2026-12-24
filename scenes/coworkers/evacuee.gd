@@ -68,6 +68,13 @@ func leave() -> void:
 		_agent.target_position = _stairs.global_position
 
 
+## The door closed before he got there.
+func turn_back() -> void:
+	if state == State.LEAVING:
+		state = State.WALKING
+		_agent.target_position = place.global_position
+
+
 func freeze() -> void:
 	set_physics_process(false)
 

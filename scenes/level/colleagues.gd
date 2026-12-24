@@ -79,6 +79,7 @@ func setup(player: Player, manager: Manager, exit: ExitDoor) -> void:
 	_manager = manager
 	_exit = exit
 	_exit.opened.connect(_on_exit_opened)
+	_exit.relocked.connect(_on_exit_relocked)
 	_player.spare_light_started.connect(_on_spare_light_started)
 	_player.spare_light_ended.connect(_on_spare_light_ended)
 
@@ -324,3 +325,10 @@ func _can_hold(door: Door) -> bool:
 func _on_exit_opened() -> void:
 	for evacuee: Evacuee in evacuees:
 		evacuee.leave()
+
+
+## Whoever had not reached the door yet waits for the next time.
+func _on_exit_relocked() -> void:
+	for evacuee: Evacuee in evacuees:
+		if _exit.to_local(evacuee.global_position).z > 0.0:
+			evacuee.turn_back()

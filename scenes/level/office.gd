@@ -337,8 +337,13 @@ func _on_first_rescue() -> void:
 func _on_colleague_saved(_who: Roster.Who) -> void:
 	_escalate()
 	_after(escalation.vent_delay, manager.vent)
+	# One message at a time: first the colleague's, then the door's.
+	var told: float = colleagues.tuning.message_delay + tuning.message_seconds + 1.0
+	if exit_door.relock():
+		_after(told, _send.bind("{access}", "Mais um voltou ao sistema. A saída trancou de novo: use o leitor."))
+		told += tuning.message_seconds + 1.0
 	if colleagues.roster.is_complete():
-		_begin_last_stretch(colleagues.tuning.message_delay + tuning.message_seconds + 1.0)
+		_begin_last_stretch(told)
 		_after(escalation.vent_delay, _send_to_exit)
 	checkpoint_reached.emit()
 

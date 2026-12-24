@@ -38,6 +38,7 @@ O objetivo também aparece por alguns segundos na tela sempre que muda. Em **Op�
 - As missões dos três só respondem depois do rollback. Antes disso, dá para pegar a nota fiscal, e o resto recusa sem se gastar.
 - Quando os sistemas voltam, a sala de reunião se tranca por fora até o contrato ser renovado. Por dentro ela sempre abre, e o Daniel passa.
 - A renovação guarda as etapas assinadas; a etapa largada no meio se perde aos poucos.
+- Cada resgate tranca a saída de novo, mesmo já aberta ou com o Daniel a caminho: a aprovação vale só para quem estava salvo naquela hora. O leitor volta a funcionar na hora.
 - Pilhas já pegas não voltam depois de um ponto de controle.
 - Sem crachá, o terminal de rollback recusa, mas não se gasta. A porta da sala de servidores só exige crachá por fora.
 - O tempo da tela final soma todas as tentativas desde o título.
