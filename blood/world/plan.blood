@@ -26,12 +26,12 @@ const L_MOVING: u32 = 1
 
 /// When a chunk is drawn.
 @derive(Copy, Eq)
-pub enum Show { Always, Near, Far, Glass, Guide }
+pub enum Reach { Always, Near, Far, Glass, Guide }
 
-pub struct Chunk { layers: u32, cell_x: i32, cell_z: i32, show: Show, mesh: Mesh = Mesh {} }
+pub struct Chunk { layers: u32, cell_x: i32, cell_z: i32, reach: Reach, mesh: Mesh = Mesh {} }
 
-fn Chunk.is_for(c: Chunk, layers: u32, cell_x: i32, cell_z: i32, show: Show) -> bool {
-    c.layers == layers && c.cell_x == cell_x && c.cell_z == cell_z && c.show == show
+fn Chunk.is_for(c: Chunk, layers: u32, cell_x: i32, cell_z: i32, reach: Reach) -> bool {
+    c.layers == layers && c.cell_x == cell_x && c.cell_z == cell_z && c.reach == reach
 }
 
 /// Colour is linear and already multiplied by the energy.
@@ -158,13 +158,13 @@ pub fn Plan.navigation(p: Plan) -> NavGrid { NavGrid.bake(p.solids, v3(-12.4, 0.
 // --- Helpers
 
 /// The chunk that holds what stands at a point, seen in the same light and at the same distance.
-fn Plan.chunk(mut p: Plan, layers: u32, at: math.Vec3, show: Show) -> u64 {
+fn Plan.chunk(mut p: Plan, layers: u32, at: math.Vec3, reach: Reach) -> u64 {
     let cell_x = (at.x / CHUNK).floor().to_i32()
     let cell_z = (at.z / CHUNK).floor().to_i32()
     for i in 0..p.chunks.len() {
-        if p.chunks[i].is_for(layers, cell_x, cell_z, show) { return i }
+        if p.chunks[i].is_for(layers, cell_x, cell_z, reach) { return i }
     }
-    p.chunks.push(Chunk { layers, cell_x, cell_z, show })
+    p.chunks.push(Chunk { layers, cell_x, cell_z, reach })
     p.chunks.len() - 1
 }
 

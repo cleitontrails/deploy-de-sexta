@@ -1,0 +1,410 @@
+/// One attempt at the slice: the floor, the player and Daniel, without window, sound or GPU.
+/// Whatever has to be shown or heard comes out as cues.
+namespace deploy
+
+pub enum Cue {
+    Sound { id: u64, at: Option<math.Vec3>, db: f32, pitch: f32 }
+    /// Comes from Daniel, wherever he is.
+    Voice { line: u64, subtitle: bool }
+    StopAlarm
+    Message { sender: str, text: str }
+    Notice { text: str }
+    Vibrate
+    Caught { reason: Reason }
+    Escaped
+}
+
+pub struct Door {
+    spot: DoorSpot
+    /// Its box among the solids.
+    solid: u64
+    is_open: bool
+    angle: f32
+    close_left: f32 = 0.0
+}
+
+pub struct Lamp {
+    spot: LampSpot
+    level: f32
+    burst: u64 = 0
+    interference: f32 = 0.0
+}
+
+/// A hiding place; the front of the lockers opens when Daniel looks inside.
+pub struct Hideout { place: HidingPlace, front: f32 = 0.0, open_left: f32 = 0.0 }
+
+pub struct Pickup { spot: ItemSpot, taken: bool = false }
+
+@derive(Copy, Eq, Show)
+pub enum Lock { Locked, Unlocking, Open }
+
+@derive(Copy)
+pub struct Exit {
+    lock: Lock = .Locked
+    solid: u64
+    /// The failed deploy took the reader down; it comes back when the Manager arrives.
+    reader_online: bool = false
+    approved: bool = false
+    unlock_left: f32 = 0.0
+    noise_left: f32 = 0.0
+    angle: f32 = 0.0
+}
+
+@derive(Copy)
+pub struct Elevator { solid: u64, hold_left: f32 = 0.0, ratio: f32 = 0.0 }
+
+/// What the player is pointing at.
+@derive(Copy, Eq, Show)
+pub enum Target {
+    Door { index: u64 }
+    Place { index: u64 }
+    Item { index: u64 }
+    Reader
+}
+
+pub struct Office {
+    tuning: SliceTuning = SliceTuning {}
+    solids: Vec<Solid>
+    grid: NavGrid
+    doors: Vec<Door>
+    lamps: Vec<Lamp>
+    hideouts: Vec<Hideout>
+    pickups: Vec<Pickup>
+    exit: Exit
+    elevator: Elevator
+    player: Player
+    daniel: Daniel
+    director: TensionDirector = TensionDirector {}
+    rng: std.rand.Rng
+    cues: Vec<Cue> = []
+    elapsed: f32 = 0.0
+    /// 0..1: how close and how dangerous Daniel is.
+    tension: f32 = 0.0
+    running: bool = false
+    arrival_time: f32
+    announced: bool = false
+    arrived: bool = false
+    intro_sent: u64
+    heartbeat_left: f32 = 0.0
+    lamp_clock: f32 = 0.0
+}
+
+const EXIT_ZONE: math.Vec3 = math.Vec3 { x: 7.4, y: 0.0, z: -47.1 }
+const LAMP_STEP: f32 = 0.071428575
+
+pub fn Office.new(plan: Plan, first_attempt: bool, seed: u64) -> Office {
+    let solids = plan.solids.clone()
+    let doors: Vec<Door> = []
+    for spot in plan.doors {
+        let leaf = Solid.turned(spot.at, radians(spot.yaw), v3(0.0, DOOR_HEIGHT * 0.5, 0.0), v3(DOOR_WIDTH - 0.02, DOOR_HEIGHT - 0.02, 0.05), ON_DOORS)
+        if spot.starts_open { leaf.layer = 0 }
+        doors.push(Door { spot, solid: solids.len(), is_open: spot.starts_open, angle: if spot.starts_open { spot.open_degrees } else { 0.0 } })
+        solids.push(leaf)
+    }
+    let exit = Exit { solid: solids.len() }
+    solids.push(Solid.centered(EXIT_AT.add(v3(0.0, DOOR_HEIGHT * 0.5, 0.0)), v3(DOOR_WIDTH - 0.02, DOOR_HEIGHT - 0.02, 0.07), ON_DOORS))
+    let elevator = Elevator { solid: solids.len() }
+    for _ in 0..2 { solids.push(Solid.centered(ELEVATOR_AT, v3(0.7, DOOR_HEIGHT, 0.05), ON_DOORS)) }
+    let tuning = SliceTuning {}
+    let o = Office {
+        solids
+        grid: plan.navigation()
+        doors
+        lamps: [Lamp { spot, level: if spot.condition == .Dead { 0.0 } else { 1.0 } } for spot in plan.lamps]
+        hideouts: [Hideout { place } for place in plan.places]
+        pickups: [Pickup { spot } for spot in plan.items]
+        exit
+        elevator
+        player: Player.new(player_start())
+        daniel: Daniel.new(seed, [place.entrance for place in plan.places])
+        rng: std.rand.seeded(seed + 17)
+        arrival_time: if first_attempt { tuning.arrival_delay } else { tuning.retry_arrival_delay }
+        intro_sent: if first_attempt { 0 } else { 1 }
+    }
+    o.place_elevator()
+    o
+}
+
+pub fn Office.begin(mut o: Office) { o.running = true }
+
+/// Advances the whole floor by one step.
+pub fn Office.tick(mut o: Office, delta: f32, controls: Controls) {
+    if !o.running { return }
+    o.elapsed += delta
+    o.tick_player(delta, controls)
+    o.tick_messages()
+    o.tick_arrival()
+    o.tick_doors(delta)
+    o.tick_hideouts(delta)
+    o.tick_elevator(delta)
+    o.tick_exit(delta)
+    if o.running { o.tick_daniel(delta) }
+    o.tick_tension(delta)
+    o.tick_lamps(delta)
+}
+
+fn Office.sound(mut o: Office, id: u64, at: math.Vec3, db: f32) {
+    o.cues.push(.Sound { id, at: .Some(at), db, pitch: 1.0 })
+}
+
+/// Played inside the player's head.
+fn Office.sting(mut o: Office, id: u64, db: f32) { o.cues.push(.Sound { id, at: .None, db, pitch: 1.0 }) }
+
+fn Office.send(mut o: Office, sender: str, text: str) {
+    o.sting(S_PHONE, -5.0)
+    o.cues.push(.Message { sender: sender.clone(), text: text.clone() })
+}
+
+fn Office.notice(mut o: Office, text: str) { o.cues.push(.Notice(text.clone())) }
+
+fn Office.tick_messages(mut o: Office) {
+    if o.intro_sent == 0 && o.elapsed >= o.tuning.intro_message_delay {
+        o.intro_sent = 1
+        o.send("CI/CD", "Deploy do $DEPLOY_SYSTEM FALHOU. Vá para casa antes que alguém marque uma reunião.")
+    } else if o.intro_sent == 1 && o.elapsed >= o.tuning.intro_message_delay + o.tuning.message_seconds + 1.0 {
+        o.intro_sent = 2
+        o.send("Portaria", "Saída: só com crachá. O seu ficou na sala do $MANAGER, junto ao telão.")
+    }
+}
+
+fn Office.tick_arrival(mut o: Office) {
+    if o.arrived || o.elapsed < o.arrival_time { return }
+    if !o.announced {
+        o.announced = true
+        o.arrival_time = o.elapsed + o.tuning.elevator_lead
+        o.send(MEETINGS, "$MANAGER convocou você. Agora.")
+        o.sound(S_ELEVATOR, ELEVATOR_AT.add(v3(0.0, 1.5, 0.0)), 4.0)
+    } else {
+        o.elevator.hold_left = 7.1
+        o.summon(MANAGER_ENTRY, 0.0)
+    }
+}
+
+/// Puts Daniel on the floor. Also used by the tests and by the screenshots.
+pub fn Office.summon(mut o: Office, at: math.Vec3, yaw: f32) {
+    o.announced = true
+    o.arrived = true
+    o.exit.reader_online = true
+    o.daniel.appear(at, yaw)
+    o.on_daniel_step()
+}
+
+// --- Doors
+
+/// The position seen from the door: x along it, z across it.
+fn Door.local(d: Door, p: math.Vec3) -> math.Vec3 { turn_y(p.sub(d.spot.at), -radians(d.spot.yaw)) }
+
+fn Door.has_in_doorway(d: Door, p: math.Vec3) -> bool {
+    let q = d.local(p)
+    q.x.abs() < 0.88 && q.z.abs() < 0.53
+}
+
+fn Office.is_doorway_clear(o: Office, i: u64) -> bool {
+    let player_in = o.player.spot.is_none() && o.doors[i].has_in_doorway(o.player.at)
+    !player_in && !(o.daniel.active && o.doors[i].has_in_doorway(o.daniel.at))
+}
+
+fn Office.swing_door(mut o: Office, i: u64, open: bool) {
+    o.doors[i].is_open = open
+    let at = o.doors[i].spot.at.add(v3(0.0, 1.1, 0.0))
+    o.sound(if open { S_DOOR_OPEN } else { S_DOOR_CLOSE }, at, 0.0)
+}
+
+/// Daniel does not need a key.
+fn Office.open_for_daniel(mut o: Office, i: u64) {
+    o.doors[i].close_left = 3.0
+    if !o.doors[i].is_open { o.swing_door(i, true) }
+}
+
+fn Office.tick_doors(mut o: Office, delta: f32) {
+    for i in 0..o.doors.len() {
+        let wanted: f32 = if o.doors[i].is_open { o.doors[i].spot.open_degrees } else { 0.0 }
+        o.doors[i].angle = move_toward(o.doors[i].angle, wanted, delta * 96.0 / 0.45)
+        // Only the closed leaf collides, so that nobody gets stuck on a moving one.
+        let solid = o.doors[i].solid
+        let shut = !o.doors[i].is_open && o.doors[i].angle == 0.0
+        if !shut {
+            o.solids[solid].layer = 0
+        } else if o.solids[solid].layer == 0 && o.is_doorway_clear(i) {
+            o.solids[solid].layer = ON_DOORS
+        }
+        if o.doors[i].is_open && o.doors[i].close_left > 0.0 {
+            o.doors[i].close_left -= delta
+            if o.doors[i].close_left <= 0.0 {
+                if o.is_doorway_clear(i) { o.swing_door(i, false) } else { o.doors[i].close_left = 0.5 }
+            }
+        }
+    }
+}
+
+fn Office.use_door(mut o: Office, i: u64) {
+    let at = o.doors[i].spot.at
+    let outside = o.doors[i].local(o.player.at).z < 0.0
+    if o.doors[i].spot.needs_badge && !o.doors[i].is_open && !o.player.has_badge && outside {
+        o.sound(S_DOOR_LOCKED, at.add(v3(0.0, 1.1, 0.0)), 0.0)
+        o.notice("$ACCESS: só com crachá.")
+        return
+    }
+    o.doors[i].close_left = 0.0
+    if o.doors[i].is_open && !o.is_doorway_clear(i) { return }
+    o.swing_door(i, !o.doors[i].is_open)
+    o.make_noise(at, 4.5)
+}
+
+fn Office.tick_hideouts(mut o: Office, delta: f32) {
+    for h in mut o.hideouts {
+        h.open_left = (h.open_left - delta).max(0.0)
+        h.front = move_toward(h.front, if h.open_left > 0.0 { -112.0 } else { 0.0 }, delta * 224.0)
+    }
+}
+
+// --- Elevator and exit
+
+fn Office.place_elevator(mut o: Office) {
+    let x = 0.35 + 0.62 * o.elevator.ratio
+    let size = v3(0.7, DOOR_HEIGHT, 0.05)
+    o.solids[o.elevator.solid] = Solid.centered(ELEVATOR_AT.add(v3(-x, DOOR_HEIGHT * 0.5, 0.0)), size, ON_DOORS)
+    o.solids[o.elevator.solid + 1] = Solid.centered(ELEVATOR_AT.add(v3(x, DOOR_HEIGHT * 0.5, 0.0)), size, ON_DOORS)
+}
+
+/// Stays open while the player is in the cabin or in the doorway: there is no button inside.
+fn Office.tick_elevator(mut o: Office, delta: f32) {
+    o.elevator.hold_left -= delta
+    let inside = (o.player.at.x - ELEVATOR_AT.x).abs() < 1.0 && o.player.at.z > -0.3
+    let wanted: f32 = if o.elevator.hold_left > 0.0 || (inside && o.elevator.ratio > 0.0) { 1.0 } else { 0.0 }
+    if o.elevator.ratio == wanted { return }
+    o.elevator.ratio = move_toward(o.elevator.ratio, wanted, delta / 1.1)
+    o.place_elevator()
+}
+
+fn Office.use_reader(mut o: Office) {
+    let at = v3(EXIT_AT.x + 0.9, 1.2, EXIT_AT.z + 0.2)
+    if !o.player.has_badge {
+        o.sound(S_DENIED, at, -2.0)
+        o.notice("$ACCESS: crachá não reconhecido.")
+    } else if !o.exit.reader_online {
+        o.sound(S_DENIED, at, -2.0)
+        o.notice("$ACCESS fora do ar. Reiniciando após o deploy do $DEPLOY_SYSTEM...")
+    } else {
+        o.exit.lock = .Unlocking
+        o.exit.unlock_left = o.tuning.exit_unlock_seconds
+        o.sound(S_ALARM, at, 0.0)
+        o.notice("$ACCESS: fora do horário. $MANAGER foi chamado para aprovar.")
+    }
+}
+
+/// The badge is not enough after hours: the reader calls Daniel, loudly, and only opens after he
+/// has been there.
+fn Office.tick_exit(mut o: Office, delta: f32) {
+    if o.exit.lock == .Open {
+        o.exit.angle = move_toward(o.exit.angle, 100.0, delta * 166.0)
+        if (o.player.at.x - EXIT_AT.x).abs() < 0.9 && o.player.at.z < EXIT_AT.z - 0.4 {
+            o.running = false
+            o.cues.push(.Escaped)
+        }
+        return
+    }
+    if o.exit.lock != .Unlocking { return }
+    if !o.exit.approved {
+        let d = o.daniel.at
+        if o.daniel.active && (d.x - EXIT_ZONE.x).abs() < 1.5 && (d.z - EXIT_ZONE.z).abs() < 1.1 {
+            o.exit.approved = true
+            o.exit.unlock_left = o.exit.unlock_left.max(o.tuning.exit_open_delay)
+            o.cues.push(.StopAlarm)
+            o.notice("$ACCESS: $MANAGER aprovou. Abrindo...")
+        } else {
+            o.exit.noise_left -= delta
+            if o.exit.noise_left <= 0.0 {
+                o.exit.noise_left = o.tuning.exit_noise_interval
+                o.make_noise(EXIT_ZONE, o.tuning.exit_noise_radius)
+            }
+        }
+    }
+    o.exit.unlock_left -= delta
+    if o.exit.unlock_left <= 0.0 && o.exit.approved {
+        o.exit.lock = .Open
+        o.solids[o.exit.solid].layer = 0
+        o.sound(S_EXIT_OPEN, EXIT_AT.add(v3(0.0, 1.2, 0.2)), 2.0)
+        o.notice("$ACCESS: acesso liberado. Corre.")
+    }
+}
+
+// --- Atmosphere
+
+fn Office.tick_tension(mut o: Office, delta: f32) {
+    let distance: f32 = 1000.0
+    let chasing = false
+    let nearness: f32 = 0.0
+    if o.daniel.active {
+        distance = o.daniel.at.distance(o.player.at)
+        chasing = o.daniel.brain.mood == .Chase
+        nearness = (1.0 - distance / o.tuning.tension_distance).clamp(0.0, 1.0)
+        if o.daniel.is_occluded { nearness *= o.tuning.occluded_tension_factor }
+        o.consult_director(delta, nearness)
+    }
+    let wanted = if chasing { nearness.max(o.tuning.chase_tension) } else { nearness }
+    let rate = if wanted > o.tension { o.tuning.tension_rise_per_second } else { o.tuning.tension_fall_per_second }
+    o.tension = move_toward(o.tension, wanted, delta * rate)
+    o.player.interference = (o.tuning.flashlight_interference - distance / o.tuning.flicker_distance).clamp(0.0, 1.0)
+    o.heartbeat_left -= delta
+    if o.tension > 0.08 && o.heartbeat_left <= 0.0 {
+        o.heartbeat_left = o.tuning.heartbeat_slow.lerp(o.tuning.heartbeat_fast, o.tension)
+        o.sting(S_HEARTBEAT, -24.0 + 24.0 * o.tension)
+    }
+}
+
+/// Daniel only learns a region and a direction from here, never a position.
+fn Office.consult_director(mut o: Office, delta: f32, nearness: f32) {
+    o.director.tick(delta, nearness, o.daniel.brain.is_hunting())
+    o.daniel.region_center = o.director.region_of(o.player.at)
+    let pull = o.director.pull()
+    if pull != o.daniel.pull {
+        o.daniel.pull = pull
+        if pull != .Free { o.daniel.replan() }
+    }
+}
+
+/// A sign for the player, if it reaches them.
+fn Office.give_sign(mut o: Office, reach: f32) {
+    let factor = if o.daniel.is_occluded { o.director.tuning.muffled_factor } else { 1.0 }
+    if o.daniel.at.distance(o.player.at) <= reach * factor { o.director.notice_sign() }
+}
+
+/// Lamps answer to each step he takes, before he is in sight.
+fn Office.on_daniel_step(mut o: Office) {
+    o.give_sign(o.director.tuning.step_sign_distance)
+    let at = o.daniel.at
+    for lamp in mut o.lamps {
+        lamp.interference = (o.tuning.lamp_interference - lamp.spot.at.distance(at) / o.tuning.flicker_distance).clamp(0.0, 1.0)
+    }
+}
+
+/// Flickers when faulty and, whatever its condition, when Daniel is near.
+fn Office.tick_lamps(mut o: Office, delta: f32) {
+    o.lamp_clock += delta
+    if o.lamp_clock < LAMP_STEP { return }
+    o.lamp_clock -= LAMP_STEP
+    for i in 0..o.lamps.len() {
+        let near = o.lamps[i].interference
+        let at = o.lamps[i].spot.at
+        if o.lamps[i].spot.condition == .Dead {
+            // Even dead tubes spark when he walks under them.
+            let spark = near > 0.55 && o.rng.unit_f32() < near * 0.22
+            o.lamps[i].level = if spark { o.rng.range_f32(0.15, 0.5) } else { 0.0 }
+            if spark { o.sound(S_CRACKLE, at, -8.0) }
+            continue
+        }
+        let chance = near * 0.45
+        if o.lamps[i].spot.condition == .Faulty { chance = chance.max(0.05) }
+        if o.lamps[i].burst == 0 && o.rng.unit_f32() < chance {
+            o.lamps[i].burst = o.rng.range_u64(2, 8)
+            o.sound(S_CRACKLE, at, -8.0)
+        }
+        if o.lamps[i].burst > 0 {
+            o.lamps[i].burst -= 1
+            o.lamps[i].level = if o.rng.unit_f32() < 0.6 { o.rng.range_f32(0.0, 0.9) } else { 0.0 }
+        } else {
+            o.lamps[i].level = 1.0
+        }
+    }
+}

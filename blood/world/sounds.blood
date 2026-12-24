@@ -1,0 +1,104 @@
+/// The sounds of the Godot version, and how far each one carries.
+namespace deploy
+
+pub struct SoundSpec {
+    file: str
+    /// Distance at which it plays at its own volume, and where it can no longer be heard.
+    unit: f32 = 0.0
+    reach: f32 = 0.0
+}
+
+pub const S_STEP_PLAYER: u64 = 0
+pub const S_STEP_MANAGER: u64 = 3
+pub const S_DOOR_OPEN: u64 = 6
+pub const S_DOOR_CLOSE: u64 = 7
+pub const S_DOOR_LOCKED: u64 = 8
+pub const S_LOCKER: u64 = 9
+pub const S_DENIED: u64 = 10
+pub const S_ALARM: u64 = 11
+pub const S_EXIT_OPEN: u64 = 12
+pub const S_ELEVATOR: u64 = 13
+pub const S_CRACKLE: u64 = 14
+pub const S_LAMP_HUM: u64 = 15
+pub const S_SERVER_HUM: u64 = 16
+pub const S_AMBIENT: u64 = 17
+pub const S_CHASE: u64 = 18
+pub const S_HEARTBEAT: u64 = 19
+pub const S_BREATH: u64 = 20
+pub const S_FLASHLIGHT: u64 = 21
+pub const S_PICKUP: u64 = 22
+pub const S_PHONE: u64 = 23
+pub const S_VIBRATE: u64 = 24
+pub const S_SPOTTED: u64 = 25
+pub const S_CAUGHT: u64 = 26
+pub const S_VOICE: u64 = 27
+
+/// Without a reach, it plays inside the player's head.
+pub fn sound_specs() -> Vec<SoundSpec> {
+    [
+        SoundSpec { file: "step_player_1", unit: 10.0, reach: 60.0 }
+        SoundSpec { file: "step_player_2", unit: 10.0, reach: 60.0 }
+        SoundSpec { file: "step_player_3", unit: 10.0, reach: 60.0 }
+        SoundSpec { file: "step_manager_1", unit: 5.0, reach: 30.0 }
+        SoundSpec { file: "step_manager_2", unit: 5.0, reach: 30.0 }
+        SoundSpec { file: "step_manager_3", unit: 5.0, reach: 30.0 }
+        SoundSpec { file: "door_open", unit: 5.0, reach: 26.0 }
+        SoundSpec { file: "door_close", unit: 6.0, reach: 28.0 }
+        SoundSpec { file: "door_locked", unit: 4.0, reach: 14.0 }
+        SoundSpec { file: "locker", unit: 4.0, reach: 16.0 }
+        SoundSpec { file: "reader_denied", unit: 5.0, reach: 24.0 }
+        SoundSpec { file: "reader_alarm", unit: 8.0, reach: 45.0 }
+        SoundSpec { file: "exit_open", unit: 8.0, reach: 45.0 }
+        SoundSpec { file: "elevator", unit: 12.0, reach: 60.0 }
+        SoundSpec { file: "lamp_flicker", unit: 3.5, reach: 18.0 }
+        SoundSpec { file: "lamp_hum", unit: 2.2, reach: 9.0 }
+        SoundSpec { file: "server_hum", unit: 5.0, reach: 13.0 }
+        SoundSpec { file: "ambient" }
+        SoundSpec { file: "chase_loop" }
+        SoundSpec { file: "heartbeat" }
+        SoundSpec { file: "breath" }
+        SoundSpec { file: "flashlight" }
+        SoundSpec { file: "pickup" }
+        SoundSpec { file: "phone_notify" }
+        SoundSpec { file: "phone_vibrate" }
+        SoundSpec { file: "sting_spotted" }
+        SoundSpec { file: "sting_caught" }
+        SoundSpec { file: "voice_minutinho", unit: 6.0, reach: 34.0 }
+        SoundSpec { file: "voice_alinhamento", unit: 6.0, reach: 34.0 }
+        SoundSpec { file: "voice_online", unit: 6.0, reach: 34.0 }
+        SoundSpec { file: "voice_achei", unit: 6.0, reach: 34.0 }
+        SoundSpec { file: "voice_rapidinho", unit: 6.0, reach: 34.0 }
+        SoundSpec { file: "voice_cade", unit: 6.0, reach: 34.0 }
+        SoundSpec { file: "voice_sistema", unit: 6.0, reach: 34.0 }
+        SoundSpec { file: "voice_despesas", unit: 6.0, reach: 34.0 }
+        SoundSpec { file: "voice_convocacao", unit: 6.0, reach: 34.0 }
+        SoundSpec { file: "voice_sei", unit: 6.0, reach: 34.0 }
+    ]
+}
+
+/// What Daniel says, in the order of the voices above.
+pub fn voice_text(line: u64) -> str {
+    match line {
+        0 => "Tem um minutinho?"
+        1 => "Só um alinhamento rápido..."
+        2 => "Eu vi você online..."
+        3 => "Te achei!"
+        4 => "É rapidinho!"
+        5 => "Cadê você?"
+        6 => "É sobre o $DEPLOY_SYSTEM."
+        7 => "Vi que você não lançou no $EXPENSES."
+        8 => "Te mandei uma convocação."
+        _ => "Eu sei que você está online."
+    }
+}
+
+/// The lines that suit what he is doing.
+pub fn voice_lines(mood: Mood) -> Vec<u64> {
+    match mood {
+        .Patrol => [0, 1, 2, 6, 7]
+        .Investigate => [2, 0, 5]
+        .Search => [5, 8, 2]
+        .Chase => [3, 4, 6]
+        .Inspect => [5, 9]
+    }
+}
