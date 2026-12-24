@@ -17,6 +17,7 @@ extends Resource
 @export_range(0.0, 360.0) var chase_vision_angle: float = 200.0
 @export var flashlight_range_factor: float = 1.6
 @export var crouch_range_factor: float = 0.5
+@export var lit_range_factor: float = 1.35 ## The player stands in the one bright room.
 @export var proximity_range: float = 1.4 ## Notices the player even from behind.
 @export var notice_time_near: float = 0.25
 @export var notice_time_far: float = 1.3

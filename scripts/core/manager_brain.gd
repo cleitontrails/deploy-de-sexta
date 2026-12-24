@@ -68,6 +68,29 @@ func set_hiding_places(entrances: PackedVector3Array) -> void:
 	_entrances = entrances
 
 
+## The escalation changes the numbers in the middle of the game.
+func retune(tuning: ManagerTuning, director: DirectorTuning) -> void:
+	_tuning = tuning
+	_planner.retune(tuning, director)
+
+
+## Keeps the patrol to these points; empty, back to the whole floor.
+func guard(points: PackedInt32Array) -> void:
+	_planner.guarded = points
+
+
+## Somebody he wants to talk to calls him from [param point]. Only a chase matters more.
+func distract(point: Vector3, seconds: float) -> bool:
+	if state == State.CHASE:
+		return false
+	_lead = Reason.NOISE
+	target = point
+	if state != State.INVESTIGATE:
+		_change_state(State.INVESTIGATE)
+	_wait = seconds
+	return true
+
+
 ## Drops the current leg of the patrol, so that a new pull from the director counts at once.
 func replan(senses: ManagerSenses) -> void:
 	if state == State.PATROL and not is_suspicious():
