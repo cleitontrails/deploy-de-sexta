@@ -354,3 +354,21 @@ test "exit: using the reader and standing there always ends in a capture" {
         assert caught_by(o).is_some() && !has_escaped(o)
     }
 }
+
+/// Knocked off the way on the way out, with a wall between him and the stairs.
+test "evacuees: whoever gets stuck on the way out finds another way" {
+    let o = joined_office(4, false)
+    finish(mut o, .Expenses)
+    o.evacuate()
+    assert o.evacuees[0].state == .Leaving
+    o.evacuees[0].body.path = [STAIRS_AT]
+    o.evacuees[0].body.at = v3(12.0, 0.0, -38.0)
+    assert !o.grid.is_straight(o.evacuees[0].body.at, EXIT_AT.add(v3(0.0, 0.0, 0.4)))
+    o.solids[o.exit.solid].layer = 0
+    assert wait_for(mut o, 40.0, |x| x.evacuees[0].body.at.z < EXIT_AT.z - 1.0)
+    // From the stairs he does not come back to the door.
+    o.evacuate()
+    stay(mut o, 0.2)
+    assert o.evacuees[0].body.at.z < EXIT_AT.z - 1.0
+    assert o.evacuees[0].body.path.len() <= 1
+}
