@@ -108,7 +108,7 @@ func _make_materials() -> void:
 	_material("vending", "vending", Color.WHITE, Vector2(1.0, 0.5), Color(1, 1, 1), 0.75,
 			Vector2(0.5, 0.5))
 	# Quads use their own UV.
-	_quad_material("face", "face", Color.WHITE, 0.16)
+	_quad_material("face", "face", Color(0.72, 0.7, 0.68), 0.12)
 	_quad_material("shirt", "shirt", Color.WHITE, 0.05)
 	_quad_material("screen", "monitor", Color.WHITE, 1.5)
 	_quad_material("screen_off", "monitor", Color(0.12, 0.12, 0.14), 0.0)
@@ -345,7 +345,7 @@ func _build_manager_body() -> Node3D:
 			_box(arm, "Phone", Vector3(0.09, 0.03, 0.17), Vector3(0, -0.88, 0), "tube")
 	# The phone's cold light on his face is what makes him readable in the dark.
 	var glow: OmniLight3D = _omni(torso, "PhoneGlow", Vector3(0.12, 0.72, -0.5),
-			Color(0.6, 0.8, 1.0), 0.75, 1.5, 0xFFFFF)
+			Color(0.6, 0.8, 1.0), 0.55, 1.6, 0xFFFFF)
 	glow.omni_attenuation = 1.2
 	return root
 
@@ -464,7 +464,7 @@ func _build_exit() -> Node3D:
 	_interactable(root, "Reader", Vector3(1.8, 2.0, 0.3), Vector3(0.2, 1.0, 0.12), "Usar leitor")
 	_omni(root.get_node("Reader"), "Light", Vector3(0.7, 0.25, 0.22), Color(1.0, 0.12, 0.08), 0.9, 1.6,
 			1 | L_CORRIDOR)
-	_quad(root, "Sign", Vector2(0.62, 0.31), Vector3(0, 2.42, 0.115), "exit_sign")
+	_quad(root, "Sign", Vector2(0.92, 0.46), Vector3(0, 2.45, 0.115), "exit_sign")
 	_omni(root, "SignLight", Vector3(0, 2.2, 0.6), Color(0.25, 1.0, 0.5), 0.8, 4.5, 1 | L_CORRIDOR)
 	_area(root, "EscapeZone", Vector3(1.6, 2.0, 1.0), Vector3(0, 1.0, -1.1), 0, LAYER_PLAYER)
 	_sound(root, "Denied", "reader_denied", -2.0, 5.0, 24.0, Vector3(0.9, 1.2, 0.2))

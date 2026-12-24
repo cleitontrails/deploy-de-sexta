@@ -56,96 +56,96 @@ size = Vector3(0.09, 0.16, 0.1)
 material = ExtResource("7_qgutr")
 size = Vector3(0.09, 0.03, 0.17)
 
-[node name="ManagerBody" type="Node3D" unique_id=928544883]
+[node name="ManagerBody" type="Node3D" unique_id=901966632]
 script = ExtResource("1_rki6w")
 
-[node name="LeftLeg" type="Node3D" parent="." unique_id=248333684]
+[node name="LeftLeg" type="Node3D" parent="." unique_id=1366754071]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 1.02, 0)
 
-[node name="Trouser" type="MeshInstance3D" parent="LeftLeg" unique_id=360992311]
+[node name="Trouser" type="MeshInstance3D" parent="LeftLeg" unique_id=694964614]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.48, 0)
 mesh = SubResource("BoxMesh_jcth3")
 
-[node name="Shoe" type="MeshInstance3D" parent="LeftLeg" unique_id=1033252329]
+[node name="Shoe" type="MeshInstance3D" parent="LeftLeg" unique_id=899230175]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.975, -0.06)
 mesh = SubResource("BoxMesh_hgqgw")
 
-[node name="RightLeg" type="Node3D" parent="." unique_id=1964090263]
+[node name="RightLeg" type="Node3D" parent="." unique_id=101386426]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 1.02, 0)
 
-[node name="Trouser" type="MeshInstance3D" parent="RightLeg" unique_id=458679886]
+[node name="Trouser" type="MeshInstance3D" parent="RightLeg" unique_id=516378564]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.48, 0)
 mesh = SubResource("BoxMesh_jcth3")
 
-[node name="Shoe" type="MeshInstance3D" parent="RightLeg" unique_id=1606637779]
+[node name="Shoe" type="MeshInstance3D" parent="RightLeg" unique_id=2121371912]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.975, -0.06)
 mesh = SubResource("BoxMesh_hgqgw")
 
-[node name="Torso" type="Node3D" parent="." unique_id=965611909]
+[node name="Torso" type="Node3D" parent="." unique_id=837481574]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.02, 0)
 
-[node name="Jacket" type="MeshInstance3D" parent="Torso" unique_id=1455010258]
+[node name="Jacket" type="MeshInstance3D" parent="Torso" unique_id=488414724]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 0)
 mesh = SubResource("BoxMesh_bgo1r")
 
-[node name="Shoulders" type="MeshInstance3D" parent="Torso" unique_id=1112519382]
+[node name="Shoulders" type="MeshInstance3D" parent="Torso" unique_id=1567742744]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, 0)
 mesh = SubResource("BoxMesh_kuehn")
 
-[node name="Shirt" type="MeshInstance3D" parent="Torso" unique_id=529033178]
+[node name="Shirt" type="MeshInstance3D" parent="Torso" unique_id=937366234]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.37, -0.145)
 mesh = SubResource("QuadMesh_0fql1")
 
-[node name="Neck" type="MeshInstance3D" parent="Torso" unique_id=1362256049]
+[node name="Neck" type="MeshInstance3D" parent="Torso" unique_id=273169303]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.76, 0)
 mesh = SubResource("BoxMesh_dkggx")
 
-[node name="Head" type="Node3D" parent="Torso" unique_id=1935567958]
+[node name="Head" type="Node3D" parent="Torso" unique_id=1340406182]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
 
-[node name="Skull" type="MeshInstance3D" parent="Torso/Head" unique_id=400769098]
+[node name="Skull" type="MeshInstance3D" parent="Torso/Head" unique_id=1116284320]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.165, 0)
 mesh = SubResource("BoxMesh_1nx7r")
 
-[node name="Hair" type="MeshInstance3D" parent="Torso/Head" unique_id=63017975]
+[node name="Hair" type="MeshInstance3D" parent="Torso/Head" unique_id=1440403469]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32, 0.005)
 mesh = SubResource("BoxMesh_mp50u")
 
-[node name="Face" type="MeshInstance3D" parent="Torso/Head" unique_id=111857382]
+[node name="Face" type="MeshInstance3D" parent="Torso/Head" unique_id=254829401]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.165, -0.13)
 mesh = SubResource("QuadMesh_8mk6i")
 
-[node name="LeftArm" type="Node3D" parent="Torso" unique_id=1984151138]
+[node name="LeftArm" type="Node3D" parent="Torso" unique_id=697299826]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.33, 0.68, 0)
 
-[node name="Sleeve" type="MeshInstance3D" parent="Torso/LeftArm" unique_id=1299328512]
+[node name="Sleeve" type="MeshInstance3D" parent="Torso/LeftArm" unique_id=212815925]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.34, 0)
 mesh = SubResource("BoxMesh_3u0uo")
 
-[node name="Hand" type="MeshInstance3D" parent="Torso/LeftArm" unique_id=55145804]
+[node name="Hand" type="MeshInstance3D" parent="Torso/LeftArm" unique_id=636435683]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.78, 0)
 mesh = SubResource("BoxMesh_yycc6")
 
-[node name="RightArm" type="Node3D" parent="Torso" unique_id=1288712078]
+[node name="RightArm" type="Node3D" parent="Torso" unique_id=1973011487]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.33, 0.68, 0)
 
-[node name="Sleeve" type="MeshInstance3D" parent="Torso/RightArm" unique_id=803948742]
+[node name="Sleeve" type="MeshInstance3D" parent="Torso/RightArm" unique_id=668720521]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.34, 0)
 mesh = SubResource("BoxMesh_3u0uo")
 
-[node name="Hand" type="MeshInstance3D" parent="Torso/RightArm" unique_id=1925537204]
+[node name="Hand" type="MeshInstance3D" parent="Torso/RightArm" unique_id=1406933914]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.78, 0)
 mesh = SubResource("BoxMesh_yycc6")
 
-[node name="Phone" type="MeshInstance3D" parent="Torso/RightArm" unique_id=699119640]
+[node name="Phone" type="MeshInstance3D" parent="Torso/RightArm" unique_id=1261899834]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.88, 0)
 mesh = SubResource("BoxMesh_qwq8p")
 
-[node name="PhoneGlow" type="OmniLight3D" parent="Torso" unique_id=1834678998]
+[node name="PhoneGlow" type="OmniLight3D" parent="Torso" unique_id=208950969]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 0.72, -0.5)
 light_color = Color(0.6, 0.8, 1, 1)
-light_energy = 0.75
+light_energy = 0.55
 light_specular = 0.0
 light_cull_mask = 1048575
-omni_range = 1.5
+omni_range = 1.6
 omni_attenuation = 1.2

@@ -60,6 +60,8 @@ func activate(player: Player, points: PackedVector3Array, rng: RandomNumberGener
 	_look_yaw = rotation.y
 	_set_present(true)
 	_body.snap_to(global_transform)
+	# A full second skips the pose clock: he appears already holding the phone.
+	_body.advance(1.0, global_transform, 0.0, false, false, tuning.pose_fps)
 
 
 func freeze() -> void:

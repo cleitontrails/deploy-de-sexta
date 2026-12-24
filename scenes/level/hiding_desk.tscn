@@ -25,33 +25,33 @@ size = Vector3(1.6, 0.76, 0.72)
 [sub_resource type="BoxShape3D" id="BoxShape3D_osf5a"]
 size = Vector3(1.5, 0.62, 0.8)
 
-[node name="HidingDesk" type="Node3D" unique_id=2065422360]
+[node name="HidingDesk" type="Node3D" unique_id=164635474]
 script = ExtResource("1_ygqgs")
 
-[node name="Top" type="MeshInstance3D" parent="." unique_id=1442737516]
+[node name="Top" type="MeshInstance3D" parent="." unique_id=1929766869]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.74, 0)
 mesh = SubResource("BoxMesh_rgnrg")
 
-[node name="SideL" type="MeshInstance3D" parent="." unique_id=1367520068]
+[node name="SideL" type="MeshInstance3D" parent="." unique_id=1627843221]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.78, 0.36, 0)
 mesh = SubResource("BoxMesh_dh6xl")
 
-[node name="SideR" type="MeshInstance3D" parent="." unique_id=48999918]
+[node name="SideR" type="MeshInstance3D" parent="." unique_id=690860347]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.78, 0.36, 0)
 mesh = SubResource("BoxMesh_dh6xl")
 
-[node name="Panel" type="MeshInstance3D" parent="." unique_id=928368444]
+[node name="Panel" type="MeshInstance3D" parent="." unique_id=132033000]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, -0.32)
 mesh = SubResource("BoxMesh_mr8eu")
 
-[node name="Body" type="StaticBody3D" parent="." unique_id=1383127533]
+[node name="Body" type="StaticBody3D" parent="." unique_id=857270438]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, 0)
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="Body" unique_id=1348697319]
+[node name="Shape" type="CollisionShape3D" parent="Body" unique_id=899353045]
 shape = SubResource("BoxShape3D_vmfoh")
 
-[node name="Interactable" type="Area3D" parent="." unique_id=1840604970]
+[node name="Interactable" type="Area3D" parent="." unique_id=2050077372]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0.14)
 collision_layer = 16
 collision_mask = 0
@@ -59,16 +59,16 @@ monitoring = false
 script = ExtResource("3_6swff")
 prompt = "Esconder embaixo da mesa"
 
-[node name="Shape" type="CollisionShape3D" parent="Interactable" unique_id=930444356]
+[node name="Shape" type="CollisionShape3D" parent="Interactable" unique_id=1135648797]
 shape = SubResource("BoxShape3D_osf5a")
 
-[node name="View" type="Marker3D" parent="." unique_id=113019952]
+[node name="View" type="Marker3D" parent="." unique_id=1761364484]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.5, -0.12)
 
-[node name="Entrance" type="Marker3D" parent="." unique_id=2044157582]
+[node name="Entrance" type="Marker3D" parent="." unique_id=755272281]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0.95)
 
-[node name="Sound" type="AudioStreamPlayer3D" parent="." unique_id=979819682]
+[node name="Sound" type="AudioStreamPlayer3D" parent="." unique_id=870900804]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
 stream = ExtResource("4_04dix")
 volume_db = -2.0

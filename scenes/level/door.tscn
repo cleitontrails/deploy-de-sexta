@@ -21,25 +21,25 @@ size = Vector3(1.2, 2.2, 0.22)
 [sub_resource type="BoxShape3D" id="BoxShape3D_ss5e2"]
 size = Vector3(1.2, 2, 0.5)
 
-[node name="Door" type="Node3D" unique_id=1943888029]
+[node name="Door" type="Node3D" unique_id=2125197945]
 script = ExtResource("1_wytq7")
 
-[node name="Hinge" type="Node3D" parent="." unique_id=1070836268]
+[node name="Hinge" type="Node3D" parent="." unique_id=1383733238]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0, 0)
 
-[node name="Leaf" type="MeshInstance3D" parent="Hinge" unique_id=1548222801]
+[node name="Leaf" type="MeshInstance3D" parent="Hinge" unique_id=17226948]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 1.1, 0)
 mesh = SubResource("BoxMesh_o5arl")
 
-[node name="Body" type="StaticBody3D" parent="Hinge" unique_id=728593331]
+[node name="Body" type="StaticBody3D" parent="Hinge" unique_id=335546796]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 1.1, 0)
 collision_layer = 8
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="Hinge/Body" unique_id=851524812]
+[node name="Shape" type="CollisionShape3D" parent="Hinge/Body" unique_id=32716253]
 shape = SubResource("BoxShape3D_vbb2y")
 
-[node name="Handle" type="Area3D" parent="Hinge" unique_id=1126989466]
+[node name="Handle" type="Area3D" parent="Hinge" unique_id=1159457742]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 1.1, 0)
 collision_layer = 16
 collision_mask = 0
@@ -47,25 +47,25 @@ monitoring = false
 script = ExtResource("3_upv0k")
 prompt = "Abrir porta"
 
-[node name="Shape" type="CollisionShape3D" parent="Hinge/Handle" unique_id=1383193484]
+[node name="Shape" type="CollisionShape3D" parent="Hinge/Handle" unique_id=749244848]
 shape = SubResource("BoxShape3D_hmefh")
 
-[node name="Doorway" type="Area3D" parent="." unique_id=214604980]
+[node name="Doorway" type="Area3D" parent="." unique_id=1090343482]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 collision_layer = 0
 collision_mask = 6
 
-[node name="Shape" type="CollisionShape3D" parent="Doorway" unique_id=1672264547]
+[node name="Shape" type="CollisionShape3D" parent="Doorway" unique_id=1846856840]
 shape = SubResource("BoxShape3D_ss5e2")
 
-[node name="OpenSound" type="AudioStreamPlayer3D" parent="." unique_id=630175014]
+[node name="OpenSound" type="AudioStreamPlayer3D" parent="." unique_id=1588756761]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
 stream = ExtResource("4_rxajt")
 unit_size = 5.0
 max_distance = 26.0
 bus = &"World"
 
-[node name="CloseSound" type="AudioStreamPlayer3D" parent="." unique_id=1982432961]
+[node name="CloseSound" type="AudioStreamPlayer3D" parent="." unique_id=255770652]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
 stream = ExtResource("5_yb026")
 unit_size = 6.0

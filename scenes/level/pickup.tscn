@@ -21,30 +21,30 @@ size = Vector3(0.06, 0.17, 0.06)
 [sub_resource type="BoxShape3D" id="BoxShape3D_3gv08"]
 size = Vector3(0.55, 0.4, 0.55)
 
-[node name="Pickup" type="Node3D" unique_id=1990012361]
+[node name="Pickup" type="Node3D" unique_id=1847522035]
 script = ExtResource("1_4v67b")
 
-[node name="Badge" type="Node3D" parent="." unique_id=960693331]
+[node name="Badge" type="Node3D" parent="." unique_id=1904362867]
 
-[node name="Card" type="MeshInstance3D" parent="Badge" unique_id=1349593042]
+[node name="Card" type="MeshInstance3D" parent="Badge" unique_id=1963106290]
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0.015, 0)
 mesh = SubResource("QuadMesh_m6wt8")
 
-[node name="Strap" type="MeshInstance3D" parent="Badge" unique_id=212802170]
+[node name="Strap" type="MeshInstance3D" parent="Badge" unique_id=1000694843]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.06, 0.008, -0.24)
 mesh = SubResource("BoxMesh_tf6f5")
 
-[node name="Batteries" type="Node3D" parent="." unique_id=1116436518]
+[node name="Batteries" type="Node3D" parent="." unique_id=1271929641]
 
-[node name="Cell" type="MeshInstance3D" parent="Batteries" unique_id=36167290]
+[node name="Cell" type="MeshInstance3D" parent="Batteries" unique_id=570761398]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 0.085, 0)
 mesh = SubResource("BoxMesh_ng0d1")
 
-[node name="Cell2" type="MeshInstance3D" parent="Batteries" unique_id=1629082742]
+[node name="Cell2" type="MeshInstance3D" parent="Batteries" unique_id=820502258]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0.085, 0)
 mesh = SubResource("BoxMesh_ng0d1")
 
-[node name="Interactable" type="Area3D" parent="." unique_id=1319901700]
+[node name="Interactable" type="Area3D" parent="." unique_id=466235866]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
 collision_layer = 16
 collision_mask = 0
@@ -52,5 +52,5 @@ monitoring = false
 script = ExtResource("5_t2h1x")
 prompt = "Pegar"
 
-[node name="Shape" type="CollisionShape3D" parent="Interactable" unique_id=1600079743]
+[node name="Shape" type="CollisionShape3D" parent="Interactable" unique_id=2044270135]
 shape = SubResource("BoxShape3D_3gv08")
