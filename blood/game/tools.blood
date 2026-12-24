@@ -16,7 +16,7 @@ fn Game.pose_at(mut g: Game, at: math.Vec3, look: math.Vec3, torch: bool) {
     g.start_attempt()
     g.office.player.at = at
     g.office.tick(TICK, Bot.look_at(g.office, look))
-    if torch { g.office.player.battery.toggle() }
+    if torch { g.office.player.battery.toggle(false) }
     g.office.player.flicker = 1.0
 }
 
@@ -65,7 +65,7 @@ pub fn Game.shots(mut g: Game, folder: str) -> u8 needs { deploy.rl.Rl, std.sys.
 /// Walks through the floor with the simulation running, as fast as the machine can.
 pub fn Game.bench(mut g: Game) needs { deploy.rl.Rl, std.sys.Stdio } {
     g.start_attempt()
-    g.office.player.battery.toggle()
+    g.office.player.battery.toggle(false)
     g.office.summon(v3(-9.0, 0.0, -14.1), 0.0)
     let bot = Bot {}
     let slowest: f64 = 0.0

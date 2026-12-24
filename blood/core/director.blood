@@ -52,6 +52,12 @@ pub fn TensionDirector.begin_relief(mut d: TensionDirector) {
     d.enter(.Relief)
 }
 
+/// From here on the numbers are these; the phase goes on.
+pub fn TensionDirector.retune(mut d: TensionDirector, tuning: DirectorTuning) { d.tuning = tuning }
+
+/// The rest is over: he has a reason to come.
+pub fn TensionDirector.end_relief(mut d: TensionDirector) { d.enter(.Build) }
+
 pub fn TensionDirector.pull(d: TensionDirector) -> Pull {
     if d.phase == .Relief { return .Away }
     if d.phase == .Build && d.quiet_time >= d.tuning.quiet_seconds { return .Closer }

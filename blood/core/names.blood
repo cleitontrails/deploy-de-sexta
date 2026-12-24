@@ -9,3 +9,8 @@ pub const EXPENSES: str = "Gestão de Despesas"
 pub const PROJECTS: str = "Gestão de Projetos"
 pub const MEETINGS: str = "Convocações"
 pub const ACCESS: str = "Kontrata"
+/// The coworkers, by `Who.index`.
+pub const COWORKERS: [str; 4] = ["Gabriel", "Michel", "Ben Hur", "Brian"]
+pub const GABRIEL: str = "Gabriel"
+pub const MICHEL: str = "Michel"
+pub const BEN_HUR: str = "Ben Hur"

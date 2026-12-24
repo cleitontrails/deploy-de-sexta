@@ -111,6 +111,16 @@ pub fn ManagerBrain.replan(mut b: ManagerBrain, senses: Senses) {
     if b.mood == .Patrol && !b.is_suspicious() { b.pick_patrol_point(senses) }
 }
 
+/// The escalation: from here on the numbers are these.
+pub fn ManagerBrain.retune(mut b: ManagerBrain, tuning: ManagerTuning, director: DirectorTuning) {
+    b.tuning = tuning
+    b.planner.tuning = tuning
+    b.planner.director = director
+}
+
+/// Keeps the patrol to these points; none lifts it.
+pub fn ManagerBrain.guard(mut b: ManagerBrain, move points: Vec<u64>) { b.planner.guarded = points }
+
 /// Standing on purpose: warning, or with a hand on the hiding place.
 pub fn ManagerBrain.is_standing(b: ManagerBrain) -> bool {
     b.is_suspicious() || (b.mood == .Inspect && b.inspect_step != .Walk)

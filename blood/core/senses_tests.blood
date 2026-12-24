@@ -37,7 +37,7 @@ test "battery drains only while on, dims when low and turns off when empty" {
     let b = Battery.new(tuning)
     assert !b.tick(10.0)
     assert b.ratio() == 1.0 && b.brightness() == 0.0
-    b.toggle()
+    b.toggle(false)
     let _ = b.tick(tuning.battery_seconds * 0.5)
     assert b.is_on && near(b.ratio(), 0.5)
     assert b.brightness() == 1.0
@@ -45,17 +45,17 @@ test "battery drains only while on, dims when low and turns off when empty" {
     assert b.is_low() && b.brightness() < 1.0
     let depleted = b.tick(tuning.battery_seconds)
     assert !b.is_on && depleted
-    b.toggle()
+    b.toggle(false)
     assert !b.is_on
 }
 
 test "spare batteries recharge up to a ceiling" {
     let tuning = PlayerTuning {}
     let b = Battery.new(tuning)
-    b.toggle()
+    b.toggle(false)
     let _ = b.tick(tuning.battery_seconds)
     b.recharge(tuning.battery_pickup_ratio)
-    b.toggle()
+    b.toggle(false)
     assert b.is_on && near(b.ratio(), 0.5)
     b.recharge(5.0)
     assert b.ratio() == 1.0

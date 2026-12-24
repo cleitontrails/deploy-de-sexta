@@ -71,6 +71,13 @@ pub struct ManagerTuning {
     voice_interval_max: f32 = 15.0
     subtitle_distance: f32 = 14.0
     occluded_volume_db: f32 = -9.0
+    /// Low-pass of his steps and voice behind a wall, in hertz.
+    occluded_cutoff: f32 = 900.0
+
+    /// How long the rescued coworker stays in plain sight before he goes to look.
+    companion_notice_time: f32 = 0.8
+    /// And the rest between two of those.
+    companion_interval: f32 = 4.0
 }
 
 @derive(Copy)
@@ -133,6 +140,19 @@ pub struct SliceTuning {
     /// The whole floor, even through walls.
     exit_noise_radius: f32 = 90.0
     exit_noise_interval: f32 = 2.0
+    /// The reader wants both of them there.
+    exit_companion_distance: f32 = 5.0
+
+    /// Holding the key, with the back to the door.
+    rollback_seconds: f32 = 20.0
+    rollback_noise_radius: f32 = 60.0
+    /// How much the racks drown his steps and voice.
+    server_mask_db: f32 = -14.0
+    server_tension_factor: f32 = 0.45
+    /// From the Manager when starting over.
+    checkpoint_min_distance: f32 = 22.0
+    /// His footsteps swing the balloons this near.
+    balloon_distance: f32 = 6.5
 
     flicker_distance: f32 = 8.0
     tension_distance: f32 = 13.0
@@ -169,4 +189,130 @@ pub struct DirectorTuning {
     region_size: f32 = 12.0
     closer_radius: f32 = 13.0
     away_radius: f32 = 20.0
+}
+
+/// The rescued coworker who walks with the player.
+@derive(Copy)
+pub struct CompanionTuning {
+    /// Starts walking when the player is farther than this.
+    follow_start: f32 = 2.3
+    follow_stop: f32 = 1.5
+    /// Closer than this he steps back.
+    personal_space: f32 = 0.75
+    /// Farther than this he walks faster to catch up.
+    hurry_distance: f32 = 5.0
+    /// Stops and waits, crouched.
+    lose_distance: f32 = 14.0
+    rejoin_distance: f32 = 8.0
+    /// To start following for the first time.
+    join_distance: f32 = 3.5
+    walk_speed: f32 = 2.4
+    hurry_speed: f32 = 3.1
+    run_speed: f32 = 4.6
+    crouch_speed: f32 = 1.5
+    /// Bent over, on the way to a desk.
+    cover_speed: f32 = 2.4
+    acceleration: f32 = 14.0
+    turn_speed: f32 = 9.0
+    /// Farther desks are not worth it: he crouches where he is.
+    cover_reach: f32 = 12.0
+    tuck_seconds: f32 = 0.6
+    walk_noise: f32 = 1.8
+    run_noise: f32 = 7.0
+    step_distance: f32 = 1.25
+    run_step_distance: f32 = 1.8
+    stuck_seconds: f32 = 0.7
+    stuck_distance: f32 = 0.12
+    door_reach: f32 = 1.1
+    pose_fps: f32 = 11.0
+    stand_eyes: f32 = 1.62
+    low_eyes: f32 = 0.8
+    /// Tells the player when the Manager is this near.
+    warn_distance: f32 = 13.0
+    warn_interval: f32 = 28.0
+    chat_interval: f32 = 38.0
+    subtitle_distance: f32 = 9.0
+}
+
+/// The three other colleagues: missions, helps, the way out and the last stretch.
+@derive(Copy)
+pub struct ColleagueTuning {
+    attach_seconds: f32 = 3.0
+    /// Of its lamp once the systems are back: no longer failing.
+    pantry_energy: f32 = 1.15
+    switch_noise: f32 = 9.0
+    /// The last switch: most of the floor hears it.
+    meeting_end_noise: f32 = 45.0
+    renewal_seconds: f32 = 18.0
+    /// A step left halfway is lost this many times faster.
+    renewal_expiry: f32 = 1.5
+    /// The totem reads each signed step aloud.
+    renewal_step_noise: f32 = 16.0
+    spare_light_seconds: f32 = 60.0
+    /// Times the player's own flashlight.
+    spare_light_energy: f32 = 1.7
+    spare_light_range: f32 = 20.0
+    spare_light_angle: f32 = 34.0
+    /// The Manager looks for who called him.
+    distraction_seconds: f32 = 9.0
+    door_hold_seconds: f32 = 8.0
+    /// After crossing it, how long it still tries to close.
+    door_hold_window: f32 = 0.5
+    walk_speed: f32 = 2.6
+    acceleration: f32 = 14.0
+    turn_speed: f32 = 9.0
+    step_distance: f32 = 1.25
+    stuck_seconds: f32 = 0.7
+    stuck_distance: f32 = 0.12
+    door_reach: f32 = 1.1
+    pose_fps: f32 = 11.0
+    /// By the exit, whoever waits speaks once.
+    greet_distance: f32 = 4.0
+    /// Of the message with the help, after getting up.
+    message_delay: f32 = 2.5
+    /// Around the exit: the patrol points he keeps to.
+    guard_radius: f32 = 14.5
+    /// A noise farther than this from the exit pulls him away.
+    lure_distance: f32 = 12.0
+    /// And he takes this long to come back to it.
+    opening_seconds: f32 = 22.0
+    /// With the last one saved, he checks the door first.
+    exit_check_seconds: f32 = 3.0
+}
+
+/// How much worse the Manager gets for each colleague saved after the first one.
+@derive(Copy)
+pub struct EscalationTuning {
+    /// Shorter rests.
+    relief_seconds: f32 = -3.0
+    /// Drawn closer sooner.
+    quiet_seconds: f32 = -1.0
+    /// Looks into hiding places more often.
+    inspect_chance: f32 = 0.1
+    inspect_radius: f32 = 1.0
+    patrol_speed: f32 = 0.1
+    min_relief_seconds: f32 = 10.0
+    min_quiet_seconds: f32 = 5.0
+    max_inspect_chance: f32 = 0.95
+    /// From the rescue until he complains about it.
+    vent_delay: f32 = 4.0
+}
+
+pub fn EscalationTuning.director(e: EscalationTuning, base: DirectorTuning, level: u64) -> DirectorTuning {
+    let times = level.to_f32()
+    DirectorTuning {
+        relief_seconds: (base.relief_seconds + e.relief_seconds * times).max(e.min_relief_seconds)
+        quiet_seconds: (base.quiet_seconds + e.quiet_seconds * times).max(e.min_quiet_seconds)
+        ..base
+    }
+}
+
+pub fn EscalationTuning.manager(e: EscalationTuning, base: ManagerTuning, level: u64) -> ManagerTuning {
+    let times = level.to_f32()
+    ManagerTuning {
+        inspect_chance: (base.inspect_chance + e.inspect_chance * times).min(e.max_inspect_chance)
+        inspect_radius: base.inspect_radius + e.inspect_radius * times
+        patrol_speed: base.patrol_speed + e.patrol_speed * times
+        ..base
+    }
 }

@@ -12,7 +12,10 @@ pub fn Battery.new(tuning: PlayerTuning) -> Battery { Battery { tuning, charge: 
 
 pub fn Battery.ratio(b: Battery) -> f32 { b.charge / b.tuning.battery_seconds }
 
-pub fn Battery.toggle(mut b: Battery) { b.is_on = !b.is_on && b.charge > 0.0 }
+pub fn Battery.restore(mut b: Battery, ratio: f32) { b.charge = ratio.clamp(0.0, 1.0) * b.tuning.battery_seconds }
+
+/// `has_other_light`: there is a light that does not need the charge.
+pub fn Battery.toggle(mut b: Battery, has_other_light: bool) { b.is_on = !b.is_on && (b.charge > 0.0 || has_other_light) }
 
 pub fn Battery.turn_off(mut b: Battery) { b.is_on = false }
 

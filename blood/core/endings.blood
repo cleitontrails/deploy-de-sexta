@@ -1,0 +1,31 @@
+/// What the last screen says, by who left.
+namespace deploy
+
+const HEADINGS: [str; 4] = ["VOCÊS SAÍRAM", "MAIS UM A SALVO", "QUASE TODOS", "NINGUÉM FICOU"]
+const SUMMARIES: [str; 4] = [
+    "Final 1 de 4. Três ficaram lá em cima."
+    "Final 2 de 4. Dois ficaram lá em cima."
+    "Final 3 de 4. Um ficou lá em cima."
+    "Final completo. Na segunda, ninguém deu bom dia ao Daniel."
+]
+const SAVED: [str; 4] = [
+    "Gabriel: despesa aprovada. 4 reais e 50."
+    "Michel: saiu da reunião sem se despedir."
+    "Ben Hur: contrato renovado. Leu as letras miúdas."
+    "Brian: \"Nunca mais deploy na sexta.\""
+]
+const LEFT: [str; 4] = [
+    "Gabriel: ainda em análise no Gestão de Despesas."
+    "Michel: ainda em reunião."
+    "Ben Hur: trancado, com o contrato vencido."
+    "Brian: ainda no laço."
+]
+
+pub fn Roster.heading(r: Roster) -> str { HEADINGS[r.escalation()] }
+
+pub fn Roster.summary(r: Roster) -> str { SUMMARIES[r.escalation()] }
+
+/// One for each colleague, always in the same order.
+pub fn Roster.ending_line(r: Roster, who: Who) -> str {
+    if r.is_saved(who) { SAVED[who.index()] } else { LEFT[who.index()] }
+}
