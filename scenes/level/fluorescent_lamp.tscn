@@ -8,35 +8,36 @@
 
 [sub_resource type="BoxMesh" id="BoxMesh_78562"]
 material = ExtResource("2_584ab")
-size = Vector3(0.34, 0.06, 1.3)
-subdivide_depth = 1
+size = Vector3(1.24, 0.05, 0.64)
+subdivide_width = 1
 
 [sub_resource type="BoxMesh" id="BoxMesh_20b5w"]
 material = ExtResource("3_8fwtx")
-size = Vector3(0.14, 0.04, 1.2)
-subdivide_depth = 1
+size = Vector3(1.12, 0.03, 0.52)
+subdivide_width = 1
 
-[node name="FluorescentLamp" type="Node3D" unique_id=1874087380]
+[node name="FluorescentLamp" type="Node3D" unique_id=432250671]
 script = ExtResource("1_b0qts")
 
-[node name="Fixture" type="MeshInstance3D" parent="." unique_id=4303008]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.03, 0)
+[node name="Fixture" type="MeshInstance3D" parent="." unique_id=1598241092]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.025, 0)
+visibility_range_end = 15.698158
 mesh = SubResource("BoxMesh_78562")
 
-[node name="Tube" type="MeshInstance3D" parent="." unique_id=1552107430]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.08, 0)
+[node name="Tube" type="MeshInstance3D" parent="." unique_id=2127119694]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.055, 0)
 mesh = SubResource("BoxMesh_20b5w")
 
-[node name="Light" type="OmniLight3D" parent="." unique_id=742411692]
+[node name="Light" type="OmniLight3D" parent="." unique_id=1654234062]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0)
-light_color = Color(0.78, 0.95, 0.82, 1)
+light_color = Color(0.78, 0.92, 0.9, 1)
 light_energy = 1.1
 light_specular = 0.0
 light_cull_mask = 1048575
 omni_range = 5.5
 omni_attenuation = 1.1
 
-[node name="Hum" type="AudioStreamPlayer3D" parent="." unique_id=362178884]
+[node name="Hum" type="AudioStreamPlayer3D" parent="." unique_id=206235040]
 stream = ExtResource("4_ssjue")
 volume_db = -20.0
 unit_size = 2.2
@@ -44,7 +45,7 @@ autoplay = true
 max_distance = 9.0
 bus = &"World"
 
-[node name="Crackle" type="AudioStreamPlayer3D" parent="." unique_id=545606457]
+[node name="Crackle" type="AudioStreamPlayer3D" parent="." unique_id=922252]
 stream = ExtResource("5_xreb0")
 volume_db = -8.0
 unit_size = 3.5

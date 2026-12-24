@@ -1,59 +1,99 @@
-extends Node3D
+extends "res://tools/people_kit.gd"
 ## Builds the block geometry of the slice and saves it as scenes, with the navmesh already baked.
 ## Usage: godot --headless res://tools/build_level.tscn
-## Everything here is layout; behaviour lives in the scripts of each scene.
+## Everything here is layout; behaviour lives in the scripts of each scene. Helpers are in
+## level_kit.gd and the characters in people_kit.gd.
 
-const HEIGHT: float = 2.7
-const DOOR_HEIGHT: float = 2.2
-const DOOR_WIDTH: float = 1.2
-const WALL: float = 0.1 ## Half wall: each room builds its own side.
-const LAYER_WORLD: int = 1
-const LAYER_DOORS: int = 8
-const LAYER_INTERACT: int = 16
-const LAYER_PLAYER: int = 2
-const LAYER_MANAGER: int = 4
+const WALL: float = 0.1 ## Half wall: each closed room builds its own side.
 
-## Rooms as Rect2 on the XZ plane. Each one has its own render layer, so that its lamps
-## do not leak through the walls (omni lights here cast no shadows).
-const CORRIDOR: Rect2 = Rect2(-1.5, -30.0, 3.0, 30.0)
-const CUBICLES: Rect2 = Rect2(-11.7, -15.0, 10.0, 13.0)
-const PANTRY: Rect2 = Rect2(1.7, -10.0, 6.5, 7.0)
-const MEETING: Rect2 = Rect2(1.7, -20.2, 8.0, 10.0)
-const OFFICE: Rect2 = Rect2(-8.7, -25.0, 7.0, 8.0)
-const STAIRS: Rect2 = Rect2(-1.5, -33.0, 3.0, 2.8)
-const CABIN: Rect2 = Rect2(-1.0, 0.2, 2.0, 2.0)
+## Rect2 on the XZ plane; north is -Z. The elevator is at the south end of the corridor and the
+## exit at the north end; the badge is in the south-west room and the player starts in the north.
+const FLOOR: Rect2 = Rect2(-12.0, -48.0, 21.0, 48.0)
+const CORRIDOR_WEST: float = 5.8 ## East of it, the light wood of the main corridor.
+const CORRIDOR_X: float = 7.4
+const OFFICE: Rect2 = Rect2(-12.0, -8.0, 7.4, 8.0)
+const PANTRY: Rect2 = Rect2(9.2, -41.0, 7.0, 7.4)
+const MEETING: Rect2 = Rect2(9.2, -33.4, 7.0, 9.0)
+const TREE: Rect2 = Rect2(9.2, -24.2, 7.0, 8.0)
+const SMALL: Rect2 = Rect2(9.2, -16.0, 7.0, 7.0)
+const STAIRS: Rect2 = Rect2(5.9, -51.0, 3.0, 2.8)
+const CABIN: Rect2 = Rect2(6.4, 0.2, 2.0, 2.0)
 
-const L_CORRIDOR: int = 1 << 1
-const L_CUBICLES: int = 1 << 2
-const L_PANTRY: int = 1 << 3
-const L_MEETING: int = 1 << 4
+## Render layers, so that lamps do not leak through solid walls (omni lights cast no shadows here).
+## What is behind glass also receives the light of the open floor.
+const L_OPEN: int = 1 << 1
+const L_MEETING: int = 1 << 2
+const L_TREE: int = 1 << 3
+const L_SMALL: int = 1 << 4
 const L_OFFICE: int = 1 << 5
-const L_STAIRS: int = 1 << 6
-const L_CABIN: int = 1 << 7
+const L_PANTRY: int = 1 << 6
+const L_STAIRS: int = 1 << 7
+const L_CABIN: int = 1 << 8
+const L_GLASSED: int = L_OPEN | L_MEETING | L_TREE | L_SMALL
+
+const DESK_WIDTH: float = 1.4
+const DESK_DEPTH: float = 0.75
+const DESK_HEIGHT: float = 0.76
+const CREAM: Color = Color(1.0, 0.95, 0.82)
+const DARK_METAL: Color = Color(0.2, 0.2, 0.22)
+const CHAIR_BLACK: Color = Color(0.2, 0.2, 0.22)
+## Beyond the fog; desks farther than this are not drawn.
+const PROP_REACH: float = 21.0
+const ROOM_REACH: float = 25.0
+const DETAIL_REACH: float = 8.5 ## Farther than this, simpler desks and chairs.
+
+## Double rows of shared desks: z, then the banks as [x of the west end, number of desks, slot of
+## the plants]. The gaps alternate, so that crossing the floor means zigzagging.
+const ROWS: Array[Array] = [
+	[-12.0, [-10.6, 5, 2], [-2.0, 5, -1]],
+	[-16.2, [-11.9, 6, 3], [-1.6, 4, -1]],
+	[-20.4, [-10.4, 3, -1], [-4.2, 6, 4]],
+	[-24.6, [-10.6, 6, 1], [-0.4, 4, 2]],
+	[-28.8, [-11.9, 4, -1], [-4.3, 6, 2]],
+	[-33.0, [-10.4, 5, 1], [-1.6, 4, -1]],
+	[-37.2, [-10.6, 4, -1], [-3.0, 5, 1]],
+	[-41.4, [-11.9, 5, 3], [-2.8, 5, 2]]]
+## Slots with something of their own: "row bank slot side" (side +1 has the chair to the south).
+const HIDING_SLOTS: Dictionary[String, String] = {
+	"0 1 1 1": "DeskSouth", "3 0 4 -1": "DeskMiddle", "5 0 3 1": "DeskNorth"}
+const SEATED_SLOTS: Dictionary[String, String] = {
+	"6 0 3 -1": "hooded", "2 1 2 -1": "curly"}
+## How far the seated ones are turned away from the desk, towards the aisle.
+const SEATED_TURN: Dictionary[String, float] = {"hooded": 0.0, "curly": 62.0}
+const OWN_SLOT: String = "7 0 1 1"
+## Lit monitors; the value is the text, or empty for a screen of code.
+const LIT_SLOTS: Dictionary[String, String] = {
+	"7 0 1 1": "{deploy_system}\nERRO 500", "6 0 3 -1": "", "2 1 2 -1": "",
+	"4 1 4 1": "{expenses}\n1 pendência", "1 0 1 1": "", "5 1 1 -1": "{projects}\natrasado",
+	"3 1 1 1": "", "0 0 0 -1": "{meetings}\n9 não lidas"}
+const LIGHT_SLOTS: Array[String] = ["7 0 1 1", "6 0 3 -1", "2 1 2 -1", "1 0 1 1"]
 
 const PATROL_POINTS: Array[Vector3] = [
-	Vector3(0, 0, -3), Vector3(0, 0, -14.5), Vector3(0, 0, -27.5),
-	Vector3(-9.2, 0, -4), Vector3(-9.2, 0, -11), Vector3(-3.8, 0, -9), Vector3(-6.0, 0, -13.7),
-	Vector3(3.2, 0, -5.2), Vector3(6.2, 0, -8.4),
-	Vector3(3.2, 0, -13), Vector3(8.4, 0, -15.5), Vector3(4.5, 0, -18.8),
-	Vector3(-3.6, 0, -19), Vector3(-7.8, 0, -23.4)]
-
-var _materials: Dictionary[String, ShaderMaterial] = {}
-var _meshes: Dictionary[String, Mesh] = {}
+	Vector3(7.4, 0, -3), Vector3(7.4, 0, -13), Vector3(7.4, 0, -22), Vector3(7.4, 0, -31),
+	Vector3(7.4, 0, -40), Vector3(7.0, 0, -45.6),
+	Vector3(0.5, 0, -5.4), Vector3(-7.5, 0, -9.6), Vector3(1.0, 0, -14.1), Vector3(-9.0, 0, -14.1),
+	Vector3(-4.6, 0, -18.3), Vector3(-9.6, 0, -22.5), Vector3(2.0, 0, -22.5), Vector3(-6.0, 0, -26.7),
+	Vector3(1.0, 0, -30.9), Vector3(-9.0, 0, -30.9), Vector3(-3.8, 0, -35.1), Vector3(-8.0, 0, -39.3),
+	Vector3(2.0, 0, -39.3), Vector3(-6.5, 0, -45.6), Vector3(1.5, 0, -45.6),
+	Vector3(-6.4, 0, -5.4), Vector3(10.4, 0, -40), Vector3(13.6, 0, -34.9),
+	Vector3(10.6, 0, -25.6), Vector3(14.9, 0, -32), Vector3(11.0, 0, -22.4), Vector3(11.0, 0, -14.6)]
 
 
 func _ready() -> void:
 	_make_materials()
 	_save(_build_manager_body(), "res://scenes/manager/manager_body.tscn")
+	_save_coworkers()
 	_save(_build_door(), "res://scenes/level/door.tscn")
-	_save(_build_lamp(), "res://scenes/level/fluorescent_lamp.tscn")
+	_save(_build_panel_lamp(), "res://scenes/level/fluorescent_lamp.tscn")
+	_save(_build_strip_lamp(), "res://scenes/level/strip_lamp.tscn")
 	_save(_build_pickup(), "res://scenes/level/pickup.tscn")
 	_save(_build_locker(), "res://scenes/level/hiding_locker.tscn")
 	_save(_build_hiding_desk(), "res://scenes/level/hiding_desk.tscn")
 	_save(_build_elevator(), "res://scenes/level/elevator.tscn")
 	_save(_build_exit(), "res://scenes/level/exit_door.tscn")
+	_save(_build_christmas_tree(), "res://scenes/level/christmas_tree.tscn")
 	# Only the static geometry enters the tree to be baked: the scripts of player, Manager and
-	# sounds must not run here, or their runtime state would be saved with the scene.
+	# texts must not run here, or their runtime state would be saved with the scene.
 	var region: NavigationRegion3D = _build_region()
 	add_child(region)
 	await get_tree().physics_frame
@@ -64,291 +104,12 @@ func _ready() -> void:
 	var level: Node3D = _scripted("Office", "res://scenes/level/office.gd")
 	level.add_child(region)
 	_place_actors(level)
+	_place_texts(_pivot(level, "Texts", Vector3.ZERO))
 	_save(level, "res://scenes/level/office.tscn")
 	get_tree().quit(0)
 
 
-# --- Helpers
-
-func _make_materials() -> void:
-	DirAccess.make_dir_recursive_absolute("res://assets/materials")
-	# name: texture, tint, uv_scale, emission, energy, fit (texture spans the given size)
-	_material("carpet", "carpet", Color.WHITE, Vector2(0.5, 0.5))
-	_material("ceiling", "ceiling", Color(0.8, 0.8, 0.8), Vector2(0.5, 0.5))
-	_material("wall_corridor", "wall", Color(0.78, 0.86, 0.8), Vector2(0.5, 0.5))
-	_material("wall_cubicles", "wall", Color(0.78, 0.82, 0.95), Vector2(0.5, 0.5))
-	_material("wall_meeting", "wall", Color(0.9, 0.85, 0.72), Vector2(0.5, 0.5))
-	_material("wall_office", "wall", Color(0.9, 0.62, 0.5), Vector2(0.5, 0.5))
-	_material("tile", "tile", Color.WHITE, Vector2.ONE)
-	_material("tile_wall", "tile", Color(0.85, 0.95, 0.9), Vector2(1.4, 1.4))
-	_material("concrete", "plain", Color(0.5, 0.52, 0.5), Vector2.ONE)
-	_material("wood", "wood", Color.WHITE, Vector2.ONE)
-	_material("wood_dark", "wood", Color(0.55, 0.42, 0.38), Vector2.ONE)
-	_material("metal", "metal", Color(0.7, 0.74, 0.78), Vector2.ONE)
-	_material("locker", "metal", Color(0.5, 0.62, 0.66), Vector2(1.4, 0.55))
-	_material("fabric", "fabric", Color.WHITE, Vector2.ONE)
-	_material("fabric_dark", "fabric", Color(0.45, 0.4, 0.42), Vector2.ONE)
-	_material("plastic_dark", "plain", Color(0.14, 0.14, 0.16), Vector2.ONE)
-	_material("plastic_light", "plain", Color(0.8, 0.8, 0.76), Vector2.ONE)
-	_material("plant", "plant", Color.WHITE, Vector2(1.5, 1.5))
-	_material("pot", "plain", Color(0.45, 0.25, 0.18), Vector2.ONE)
-	_material("suit", "suit", Color.WHITE, Vector2(1.5, 1.5))
-	_material("skin", "skin", Color.WHITE, Vector2(2, 2), Color(1, 0.9, 0.8), 0.05)
-	_material("shoe", "plain", Color(0.07, 0.06, 0.06), Vector2.ONE)
-	_material("paper", "plain", Color(1.0, 1.0, 0.94), Vector2.ONE)
-	_material("tube", "plain", Color(0.9, 0.95, 0.9), Vector2.ONE, Color(0.85, 1.0, 0.92), 2.2)
-	_material("water", "plain", Color(0.35, 0.55, 0.75), Vector2.ONE)
-	_material("battery", "plain", Color(0.9, 0.6, 0.12), Vector2.ONE, Color(1.0, 0.6, 0.1), 0.35)
-	_material("reader", "plain", Color(0.2, 0.2, 0.22), Vector2.ONE)
-	_material("warm_bulb", "plain", Color.WHITE, Vector2.ONE, Color(1.0, 0.75, 0.4), 1.6)
-	_material("door", "door", Color.WHITE, Vector2(1.0 / DOOR_WIDTH, 1.0 / DOOR_HEIGHT),
-			Color.BLACK, 0.0, Vector2(0.5, 0.5))
-	_material("exit_door", "metal", Color(0.75, 0.42, 0.36), Vector2(0.84, 0.46),
-			Color.BLACK, 0.0, Vector2(0.5, 0.5))
-	_material("vending", "vending", Color.WHITE, Vector2(1.0, 0.5), Color(1, 1, 1), 0.75,
-			Vector2(0.5, 0.5))
-	# Quads use their own UV.
-	_quad_material("face", "face", Color(0.72, 0.7, 0.68), 0.12)
-	_quad_material("shirt", "shirt", Color.WHITE, 0.05)
-	_quad_material("screen", "monitor", Color.WHITE, 1.5)
-	_quad_material("screen_off", "monitor", Color(0.12, 0.12, 0.14), 0.0)
-	_quad_material("poster", "poster", Color.WHITE, 0.0)
-	_quad_material("whiteboard", "whiteboard", Color.WHITE, 0.0)
-	_quad_material("exit_sign", "exit_sign", Color.WHITE, 1.6)
-	_quad_material("badge", "badge", Color.WHITE, 0.45)
-
-
-func _material(id: String, texture: String, tint: Color, uv_scale: Vector2,
-		emission: Color = Color.BLACK, energy: float = 0.0,
-		uv_offset: Vector2 = Vector2.ZERO) -> ShaderMaterial:
-	var material: ShaderMaterial = ShaderMaterial.new()
-	material.shader = load("res://assets/shaders/psx.gdshader") as Shader
-	material.set_shader_parameter(&"albedo_texture", load("res://assets/textures/%s.png" % texture))
-	material.set_shader_parameter(&"tint", tint)
-	material.set_shader_parameter(&"uv_scale", uv_scale)
-	material.set_shader_parameter(&"uv_offset", uv_offset)
-	material.set_shader_parameter(&"emission", emission)
-	material.set_shader_parameter(&"emission_energy", energy)
-	material.set_shader_parameter(&"box_projection", true)
-	return _store_material(id, material)
-
-
-func _quad_material(id: String, texture: String, tint: Color, energy: float) -> void:
-	var material: ShaderMaterial = _material(id, texture, tint, Vector2.ONE, Color.WHITE, energy)
-	material.set_shader_parameter(&"box_projection", false)
-	_store_material(id, material)
-
-
-func _store_material(id: String, material: ShaderMaterial) -> ShaderMaterial:
-	var path: String = "res://assets/materials/%s.tres" % id
-	ResourceSaver.save(material, path)
-	material.take_over_path(path)
-	_materials[id] = material
-	return material
-
-
-func _save(root: Node, path: String) -> void:
-	_own(root, root)
-	var packed: PackedScene = PackedScene.new()
-	var error: Error = packed.pack(root)
-	if error == OK:
-		error = ResourceSaver.save(packed, path)
-	print("%s: %s" % [path, error_string(error)])
-	packed.take_over_path(path)
-	root.free()
-
-
-## Sets the owner of everything that is not inside an instanced scene.
-func _own(node: Node, root: Node) -> void:
-	for child: Node in node.get_children():
-		if child.owner == null:
-			child.owner = root
-		if child is AudioStreamPlayer3D:
-			# Leaving the tree after the bake pauses the sounds.
-			(child as AudioStreamPlayer3D).stream_paused = false
-		if child.scene_file_path.is_empty():
-			_own(child, root)
-
-
-func _instance(parent: Node, path: String, id: String, position_: Vector3,
-		yaw: float = 0.0) -> Node3D:
-	var packed: PackedScene = load(path) as PackedScene
-	var node: Node3D = packed.instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE) as Node3D
-	node.name = id
-	node.position = position_
-	node.rotation_degrees.y = yaw
-	parent.add_child(node, true)
-	return node
-
-
-func _pivot(parent: Node, id: String, position_: Vector3, yaw: float = 0.0) -> Node3D:
-	var node: Node3D = Node3D.new()
-	node.name = id
-	node.position = position_
-	node.rotation_degrees.y = yaw
-	parent.add_child(node, true)
-	return node
-
-
-## Box mesh, tessellated every metre so that snapping and affine mapping stay under control.
-func _box(parent: Node, id: String, size: Vector3, center: Vector3, material: String,
-		layers: int = 1) -> MeshInstance3D:
-	var key: String = "%s|%s" % [size, material]
-	if not _meshes.has(key):
-		var mesh: BoxMesh = BoxMesh.new()
-		mesh.size = size
-		mesh.subdivide_width = maxi(0, ceili(size.x) - 1)
-		mesh.subdivide_height = maxi(0, ceili(size.y) - 1)
-		mesh.subdivide_depth = maxi(0, ceili(size.z) - 1)
-		mesh.material = _materials[material]
-		_meshes[key] = mesh
-	return _mesh(parent, id, _meshes[key], center, layers)
-
-
-func _quad(parent: Node, id: String, size: Vector2, center: Vector3, material: String,
-		yaw: float = 0.0, layers: int = 1) -> MeshInstance3D:
-	var mesh: QuadMesh = QuadMesh.new()
-	mesh.size = size
-	mesh.material = _materials[material]
-	var node: MeshInstance3D = _mesh(parent, id, mesh, center, layers)
-	node.rotation_degrees.y = yaw
-	return node
-
-
-func _mesh(parent: Node, id: String, mesh: Mesh, center: Vector3, layers: int) -> MeshInstance3D:
-	var node: MeshInstance3D = MeshInstance3D.new()
-	node.name = id
-	node.mesh = mesh
-	node.position = center
-	node.layers = layers
-	parent.add_child(node, true)
-	return node
-
-
-func _collider(parent: Node, id: String, size: Vector3, center: Vector3,
-		layer: int = LAYER_WORLD) -> StaticBody3D:
-	var body: StaticBody3D = StaticBody3D.new()
-	body.name = id
-	body.position = center
-	body.collision_layer = layer
-	body.collision_mask = 0
-	parent.add_child(body, true)
-	_shape(body, size)
-	return body
-
-
-func _shape(parent: Node, size: Vector3, center: Vector3 = Vector3.ZERO) -> void:
-	var shape: CollisionShape3D = CollisionShape3D.new()
-	shape.name = "Shape"
-	var box: BoxShape3D = BoxShape3D.new()
-	box.size = size
-	shape.shape = box
-	shape.position = center
-	parent.add_child(shape, true)
-
-
-func _solid(parent: Node, id: String, size: Vector3, center: Vector3, material: String,
-		layers: int = 1) -> void:
-	_box(parent, id, size, center, material, layers)
-	_collider(parent, id + "Body", size, center)
-
-
-func _area(parent: Node, id: String, size: Vector3, center: Vector3, layer: int,
-		mask: int) -> Area3D:
-	var area: Area3D = Area3D.new()
-	area.name = id
-	area.position = center
-	area.collision_layer = layer
-	area.collision_mask = mask
-	parent.add_child(area, true)
-	_shape(area, size)
-	return area
-
-
-func _interactable(parent: Node, id: String, size: Vector3, center: Vector3,
-		prompt: String) -> void:
-	var area: Area3D = _area(parent, id, size, center, LAYER_INTERACT, 0)
-	area.monitoring = false
-	area.set_script(load("res://scenes/level/interactable.gd"))
-	area.set(&"prompt", prompt)
-
-
-func _sound(parent: Node, id: String, stream: String, volume: float, unit_size: float,
-		reach: float, center: Vector3 = Vector3.ZERO, autoplay: bool = false) -> void:
-	var player: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
-	player.name = id
-	player.stream = load("res://assets/sounds/%s.wav" % stream) as AudioStream
-	player.volume_db = volume
-	player.unit_size = unit_size
-	player.max_distance = reach
-	player.position = center
-	player.bus = &"World"
-	player.autoplay = autoplay
-	parent.add_child(player, true)
-
-
-func _omni(parent: Node, id: String, center: Vector3, color: Color, energy: float, reach: float,
-		layers: int) -> OmniLight3D:
-	var light: OmniLight3D = OmniLight3D.new()
-	light.name = id
-	light.position = center
-	light.light_color = color
-	light.light_energy = energy
-	light.light_specular = 0.0
-	light.omni_range = reach
-	light.light_cull_mask = layers
-	parent.add_child(light, true)
-	return light
-
-
-func _marker(parent: Node, id: String, center: Vector3, yaw: float = 0.0) -> Marker3D:
-	var marker: Marker3D = Marker3D.new()
-	marker.name = id
-	marker.position = center
-	marker.rotation_degrees.y = yaw
-	parent.add_child(marker, true)
-	return marker
-
-
-func _scripted(id: String, script: String) -> Node3D:
-	var root: Node3D = Node3D.new()
-	root.name = id
-	root.set_script(load(script))
-	return root
-
-
 # --- Pieces with behaviour
-
-func _build_manager_body() -> Node3D:
-	var root: Node3D = _scripted("ManagerBody", "res://scenes/manager/manager_body.gd")
-	# Origin at the feet, facing -Z, 2.15 m tall.
-	for side: int in [-1, 1]:
-		var leg: Node3D = _pivot(root, "LeftLeg" if side < 0 else "RightLeg",
-				Vector3(0.12 * side, 1.02, 0))
-		_box(leg, "Trouser", Vector3(0.17, 0.96, 0.19), Vector3(0, -0.48, 0), "suit")
-		_box(leg, "Shoe", Vector3(0.16, 0.09, 0.33), Vector3(0, -0.975, -0.06), "shoe")
-	var torso: Node3D = _pivot(root, "Torso", Vector3(0, 1.02, 0))
-	_box(torso, "Jacket", Vector3(0.52, 0.7, 0.26), Vector3(0, 0.35, 0), "suit")
-	_box(torso, "Shoulders", Vector3(0.62, 0.12, 0.28), Vector3(0, 0.66, 0), "suit")
-	_quad(torso, "Shirt", Vector2(0.5, 0.68), Vector3(0, 0.37, -0.145), "shirt", 180.0)
-	_box(torso, "Neck", Vector3(0.11, 0.12, 0.11), Vector3(0, 0.76, 0), "skin")
-	var head: Node3D = _pivot(torso, "Head", Vector3(0, 0.8, 0))
-	_box(head, "Skull", Vector3(0.25, 0.33, 0.25), Vector3(0, 0.165, 0), "skin")
-	_box(head, "Hair", Vector3(0.27, 0.07, 0.27), Vector3(0, 0.32, 0.005), "shoe")
-	_quad(head, "Face", Vector2(0.25, 0.33), Vector3(0, 0.165, -0.13), "face", 180.0)
-	for side: int in [-1, 1]:
-		var arm: Node3D = _pivot(torso, "LeftArm" if side < 0 else "RightArm",
-				Vector3(0.33 * side, 0.68, 0))
-		_box(arm, "Sleeve", Vector3(0.12, 0.72, 0.14), Vector3(0, -0.34, 0), "suit")
-		_box(arm, "Hand", Vector3(0.09, 0.16, 0.1), Vector3(0, -0.78, 0), "skin")
-		if side > 0:
-			_box(arm, "Phone", Vector3(0.09, 0.03, 0.17), Vector3(0, -0.88, 0), "tube")
-	# The phone's cold light on his face is what makes him readable in the dark.
-	var glow: OmniLight3D = _omni(torso, "PhoneGlow", Vector3(0.12, 0.72, -0.5),
-			Color(0.6, 0.8, 1.0), 0.55, 1.6, 0xFFFFF)
-	glow.omni_attenuation = 1.2
-	return root
-
 
 func _build_door() -> Node3D:
 	var root: Node3D = _scripted("Door", "res://scenes/level/door.gd")
@@ -365,12 +126,21 @@ func _build_door() -> Node3D:
 	return root
 
 
-func _build_lamp() -> Node3D:
-	var root: Node3D = _scripted("FluorescentLamp", "res://scenes/level/fluorescent_lamp.gd")
-	_box(root, "Fixture", Vector3(0.34, 0.06, 1.3), Vector3(0, -0.03, 0), "plastic_light")
-	_box(root, "Tube", Vector3(0.14, 0.04, 1.2), Vector3(0, -0.08, 0), "tube")
-	var light: OmniLight3D = _omni(root, "Light", Vector3(0, -0.45, 0), Color(0.78, 0.95, 0.82),
-			1.1, 5.5, 0xFFFFF)
+func _build_panel_lamp() -> Node3D:
+	return _lamp_scene("FluorescentLamp", Vector3(1.24, 0.05, 0.64), Vector3(1.12, 0.03, 0.52), 5.5)
+
+
+## A stretch of the continuous LED line above the corridor.
+func _build_strip_lamp() -> Node3D:
+	return _lamp_scene("StripLamp", Vector3(0.2, 0.05, 6.0), Vector3(0.12, 0.03, 5.98), 6.0)
+
+
+func _lamp_scene(id: String, frame: Vector3, tube: Vector3, reach: float) -> Node3D:
+	var root: Node3D = _scripted(id, "res://scenes/level/fluorescent_lamp.gd")
+	_box(root, "Fixture", frame, Vector3(0, -frame.y * 0.5, 0), "plastic_light")
+	_box(root, "Tube", tube, Vector3(0, -frame.y - 0.005, 0), "tube")
+	var light: OmniLight3D = _omni(root, "Light", Vector3(0, -0.45, 0), Color(0.78, 0.92, 0.9),
+			1.1, reach, 0xFFFFF)
 	light.omni_attenuation = 1.1
 	_sound(root, "Hum", "lamp_hum", -20.0, 2.2, 9.0, Vector3.ZERO, true)
 	_sound(root, "Crackle", "lamp_flicker", -8.0, 3.5, 18.0)
@@ -382,7 +152,10 @@ func _build_pickup() -> Node3D:
 	var badge: Node3D = _pivot(root, "Badge", Vector3.ZERO)
 	var card: MeshInstance3D = _quad(badge, "Card", Vector2(0.2, 0.26), Vector3(0, 0.015, 0), "badge")
 	card.rotation_degrees.x = -90.0
-	_box(badge, "Strap", Vector3(0.03, 0.01, 0.3), Vector3(0.06, 0.008, -0.24), "exit_door")
+	_shape_mesh(badge, "Strap", [
+		_block(Vector3(0.03, 0.01, 0.3), Vector3(0.06, 0.008, -0.24), LANYARD),
+		_block(Vector3(0.03, 0.01, 0.3), Vector3(-0.04, 0.008, -0.25), LANYARD, "paint",
+				Vector3(0, 24, 0))])
 	var batteries: Node3D = _pivot(root, "Batteries", Vector3.ZERO)
 	for i: int in 2:
 		_box(batteries, "Cell", Vector3(0.06, 0.17, 0.06), Vector3(-0.05 + 0.1 * i, 0.085, 0),
@@ -416,20 +189,11 @@ func _build_locker() -> Node3D:
 	return root
 
 
-func _desk_mesh(root: Node3D, width: float, material: String, layers: int) -> void:
-	_box(root, "Top", Vector3(width, 0.04, 0.72), Vector3(0, 0.74, 0), material, layers)
-	_box(root, "SideL", Vector3(0.04, 0.72, 0.68), Vector3(-width * 0.5 + 0.02, 0.36, 0),
-			material, layers)
-	_box(root, "SideR", Vector3(0.04, 0.72, 0.68), Vector3(width * 0.5 - 0.02, 0.36, 0),
-			material, layers)
-	_box(root, "Panel", Vector3(width - 0.08, 0.6, 0.03), Vector3(0, 0.42, -0.32), material, layers)
-
-
 func _build_hiding_desk() -> Node3D:
 	var root: Node3D = _scripted("HidingDesk", "res://scenes/level/hiding_spot.gd")
-	_desk_mesh(root, 1.6, "wood", 1)
-	_collider(root, "Body", Vector3(1.6, 0.76, 0.72), Vector3(0, 0.38, 0))
-	_interactable(root, "Interactable", Vector3(1.5, 0.62, 0.8), Vector3(0, 0.34, 0.14),
+	_shape_mesh(root, "Desk", _desk_parts(false))
+	_collider(root, "Body", Vector3(DESK_WIDTH, DESK_HEIGHT, 0.72), Vector3(0, DESK_HEIGHT * 0.5, 0))
+	_interactable(root, "Interactable", Vector3(DESK_WIDTH - 0.1, 0.62, 0.8), Vector3(0, 0.34, 0.14),
 			"Esconder embaixo da mesa")
 	_marker(root, "View", Vector3(0, 0.5, -0.12), 180.0)
 	_marker(root, "Entrance", Vector3(0, 0.02, 0.95))
@@ -447,7 +211,7 @@ func _build_elevator() -> Node3D:
 	# Cabin and doorway: the doors do not close with the player here.
 	_area(root, "Cabin", Vector3(2.0, 2.0, 2.3), Vector3(0, 1.0, 0.95), 0, LAYER_PLAYER)
 	_omni(root, "CabinLight", Vector3(0, 2.1, 0.8), Color(1.0, 0.86, 0.62), 2.2, 6.0,
-			1 | L_CABIN | L_CORRIDOR)
+			1 | L_CABIN | L_OPEN)
 	_sound(root, "Sound", "elevator", 4.0, 12.0, 60.0, Vector3(0, 1.5, 0))
 	return root
 
@@ -465,13 +229,59 @@ func _build_exit() -> Node3D:
 	# The prompt covers door and reader: the player tries the door first.
 	_interactable(root, "Reader", Vector3(1.8, 2.0, 0.3), Vector3(0.2, 1.0, 0.12), "Usar leitor")
 	_omni(root.get_node("Reader"), "Light", Vector3(0.7, 0.25, 0.22), Color(1.0, 0.12, 0.08), 0.9, 1.6,
-			1 | L_CORRIDOR)
-	_quad(root, "Sign", Vector2(0.92, 0.46), Vector3(0, 2.45, 0.115), "exit_sign")
-	_omni(root, "SignLight", Vector3(0, 2.2, 0.6), Color(0.25, 1.0, 0.5), 0.8, 4.5, 1 | L_CORRIDOR)
+			1 | L_OPEN)
+	_quad(root, "Sign", Vector2(1.16, 0.46), Vector3(0, 2.45, 0.115), "exit_sign")
+	_omni(root, "SignLight", Vector3(0, 2.2, 0.6), Color(1.0, 0.2, 0.14), 0.9, 4.5, 1 | L_OPEN)
+	_text(root, "ReaderName", "{access}", Vector3(0.95, 1.42, 0.13), 0.0, 0.011,
+			Color(0.9, 0.9, 0.85), true)
 	_area(root, "EscapeZone", Vector3(1.6, 2.0, 1.0), Vector3(0, 1.0, -1.1), 0, LAYER_PLAYER)
 	_sound(root, "Denied", "reader_denied", -2.0, 5.0, 24.0, Vector3(0.9, 1.2, 0.2))
 	_sound(root, "Alarm", "reader_alarm", 0.0, 8.0, 45.0, Vector3(0.9, 1.2, 0.2))
 	_sound(root, "Opened", "exit_open", 2.0, 8.0, 45.0, Vector3(0, 1.2, 0.2))
+	return root
+
+
+func _build_christmas_tree() -> Node3D:
+	var root: Node3D = _scripted("ChristmasTree", "res://scenes/level/tree_lights.gd")
+	var green: Color = Color(0.2, 0.5, 0.26)
+	var parts: Array[Dictionary] = [
+		_block(Vector3(0.16, 0.4, 0.16), Vector3(0, 0.2, 0), Color(0.36, 0.24, 0.15))]
+	var tiers: Array[Vector3] = [Vector3(0.85, 0.3, 0.9), Vector3(0.66, 0.85, 0.75),
+			Vector3(0.44, 1.35, 0.65)]
+	for tier: Vector3 in tiers: # radius, bottom, height
+		var cone: CylinderMesh = CylinderMesh.new()
+		cone.top_radius = tier.x * 0.12
+		cone.bottom_radius = tier.x
+		cone.height = tier.z
+		cone.radial_segments = 7
+		cone.rings = 1
+		parts.append(_part(cone, Transform3D(Basis(Vector3.UP, tier.x), Vector3(0, tier.y + tier.z * 0.5,
+				0)), "paint", green))
+	_shape_mesh(root, "Tree", parts)
+	_shape_mesh(root, "Star", [
+		_block(Vector3(0.17, 0.17, 0.05), Vector3(0, 2.06, 0), Color(1.0, 0.85, 0.3), "warm_bulb"),
+		_block(Vector3(0.17, 0.17, 0.05), Vector3(0, 2.06, 0), Color(1.0, 0.85, 0.3), "warm_bulb",
+				Vector3(0, 0, 45))])
+	var colors: Array[Color] = [Color(1.0, 0.75, 0.3), Color(1.0, 0.25, 0.15), Color(1.0, 0.8, 0.4),
+			Color(0.35, 0.9, 0.4)]
+	var strings: Array[Array] = [[], []]
+	for i: int in 54:
+		var t: float = float(i) / 54.0
+		var y: float = 0.42 + 1.5 * t
+		var radius: float = 0.0
+		for tier: Vector3 in tiers:
+			if y >= tier.y and y <= tier.y + tier.z:
+				radius = maxf(radius, tier.x * lerpf(1.0, 0.12, (y - tier.y) / tier.z))
+		var turn: float = t * TAU * 6.5
+		strings[i % 2].append(_block(Vector3(0.075, 0.075, 0.075), Vector3(cos(turn) * radius, y,
+				sin(turn) * radius), colors[(i / 2) % colors.size()], "bulb"))
+	for i: int in 2:
+		var bulbs: Array[Dictionary] = []
+		bulbs.assign(strings[i])
+		_shape_mesh(root, "StringA" if i == 0 else "StringB", bulbs)
+	_collider(root, "Body", Vector3(1.0, 2.0, 1.0), Vector3(0, 1.0, 0))
+	_omni(root, "Light", Vector3(-0.9, 1.5, 0.5), Color(1.0, 0.62, 0.28), 1.9, 7.5,
+			1 | L_TREE | L_OPEN)
 	return root
 
 
@@ -488,53 +298,88 @@ func _build_region() -> NavigationRegion3D:
 	navmesh.agent_max_climb = 0.2
 	navmesh.region_min_size = 40.0
 	navmesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
-	navmesh.geometry_collision_mask = LAYER_WORLD
+	navmesh.geometry_collision_mask = LAYER_WORLD | LAYER_GLASS
 	region.navigation_mesh = navmesh
 
+	_build_open_floor(_pivot(region, "OpenFloor", Vector3.ZERO))
 	_build_rooms(region)
+	_furnish_rows(_pivot(region, "Desks", Vector3.ZERO))
+	_furnish_open_floor(_pivot(region, "FloorProps", Vector3.ZERO))
 	_furnish_corridor(_pivot(region, "CorridorProps", Vector3.ZERO))
-	_furnish_cubicles(_pivot(region, "CubicleProps", Vector3.ZERO))
 	_furnish_pantry(_pivot(region, "PantryProps", Vector3.ZERO))
 	_furnish_meeting(_pivot(region, "MeetingProps", Vector3.ZERO))
-	_furnish_office(_pivot(region, "OfficeProps", Vector3.ZERO))
+	_furnish_tree_room(_pivot(region, "TreeRoomProps", Vector3.ZERO))
+	_furnish_small_room(_pivot(region, "SmallRoomProps", Vector3.ZERO))
+	_furnish_office(_pivot(region, "ManagerRoomProps", Vector3.ZERO))
+	for room: Array in [["Pantry", L_PANTRY], ["Meeting", L_MEETING], ["TreeRoom", L_TREE],
+			["SmallRoom", L_SMALL], ["ManagerOffice", L_OFFICE], ["Stairs", L_STAIRS], ["Cabin", L_CABIN],
+			["PantryProps", L_PANTRY], ["MeetingProps", L_MEETING], ["TreeRoomProps", L_TREE],
+			["SmallRoomProps", L_SMALL], ["ManagerRoomProps", L_OFFICE]]:
+		_fuse(region.get_node(room[0] as String) as Node3D, room[1] as int, ROOM_REACH)
 	return region
 
 
+## The open floor's own shell. In tiles of about 8 m: the renderer limits the lights per mesh.
+func _build_open_floor(p: Node3D) -> void:
+	for i: int in 6:
+		var z: float = -48.0 + 8.0 * i
+		_slab(p, "Wood", Rect2(CORRIDOR_WEST, z, FLOOR.end.x - CORRIDOR_WEST, 8), 0.0, "planks", L_OPEN)
+		_slab(p, "Ceiling", Rect2(CORRIDOR_WEST, z, FLOOR.end.x - CORRIDOR_WEST, 8), HEIGHT, "ceiling",
+				L_OPEN, true)
+		var wests: Array[Rect2] = [Rect2(-12, z, 8.9, 8), Rect2(-3.1, z, 8.9, 8)]
+		if i == 5:
+			wests = [Rect2(OFFICE.end.x, z, CORRIDOR_WEST - OFFICE.end.x, 8)]
+		for rect: Rect2 in wests:
+			_slab(p, "Carpet", rect, 0.0, "carpet", L_OPEN)
+			_slab(p, "Ceiling", rect, HEIGHT, "ceiling", L_OPEN, true)
+	_collider(p, "FloorBody", Vector3(21.2, 0.1, 48.2), Vector3(-1.5, -0.05, -24.0))
+
+	_wall(p, "Windows", true, -12.05, -48.0, -8.0, 0.0, HEIGHT, "night_window", L_OPEN)
+	# North: the wood with the company's sign, the white wall with the discs, the exit.
+	_wall(p, "North", false, -48.05, -12.0, 6.8, 0.0, HEIGHT, "wall_white", L_OPEN)
+	_wall(p, "North", false, -48.05, 8.0, 9.0, 0.0, HEIGHT, "wall_white", L_OPEN)
+	_wall(p, "NorthLintel", false, -48.05, 6.8, 8.0, DOOR_HEIGHT, HEIGHT, "wall_white", L_OPEN)
+	_box(p, "Panelling", Vector3(7.6, HEIGHT, 0.06), Vector3(-5.2, HEIGHT * 0.5, -47.97), "panelling",
+			L_OPEN)
+	# South: the big screen and the elevator.
+	_wall(p, "South", false, 0.05, OFFICE.end.x, 6.7, 0.0, HEIGHT, "wall_white", L_OPEN)
+	_wall(p, "South", false, 0.05, 8.1, 9.0, 0.0, HEIGHT, "wall_white", L_OPEN)
+	_wall(p, "SouthLintel", false, 0.05, 6.7, 8.1, DOOR_HEIGHT, HEIGHT, "wall_white", L_OPEN)
+	# East: solid where the rooms are closed; the glass belongs to the rooms.
+	_wall(p, "East", true, 9.05, -48.0, -37.9, 0.0, HEIGHT, "wall_white", L_OPEN)
+	_wall(p, "EastLintel", true, 9.05, -37.9, -36.7, DOOR_HEIGHT, HEIGHT, "wall_white", L_OPEN)
+	_wall(p, "East", true, 9.05, -36.7, -33.4, 0.0, HEIGHT, "wall_white", L_OPEN)
+	_wall(p, "East", true, 9.05, -24.42, -24.18, 0.0, HEIGHT, "wall_white", L_OPEN)
+	_wall(p, "East", true, 9.05, -16.22, -15.98, 0.0, HEIGHT, "wall_white", L_OPEN)
+	_wall(p, "East", true, 9.05, -9.0, 0.0, 0.0, HEIGHT, "wall_white", L_OPEN)
+
+
 func _build_rooms(parent: Node3D) -> void:
-	_room(parent, "Corridor", CORRIDOR, L_CORRIDOR, "wall_corridor", "carpet", {
-		"W": [Vector2(-4.5, 1.2), Vector2(-12.5, 1.2), Vector2(-21, 1.2)],
-		"E": [Vector2(-6, 1.2), Vector2(-17.5, 1.2)],
-		"N": [Vector2(0, 1.2)], "S": [Vector2(0, 1.4)]})
-	_room(parent, "Cubicles", CUBICLES, L_CUBICLES, "wall_cubicles", "carpet", {
-		"E": [Vector2(-4.5, 1.2), Vector2(-12.5, 1.2)]})
-	_room(parent, "Pantry", PANTRY, L_PANTRY, "tile_wall", "tile", {
-		"W": [Vector2(-6, 1.2)], "N": [Vector2(6.2, 1.2)]})
-	_room(parent, "Meeting", MEETING, L_MEETING, "wall_meeting", "carpet", {
-		"W": [Vector2(-17.5, 1.2)], "S": [Vector2(6.2, 1.2)]})
-	_room(parent, "ManagerOffice", OFFICE, L_OFFICE, "wall_office", "wood_dark", {
-		"E": [Vector2(-21, 1.2)]})
-	_room(parent, "Stairs", STAIRS, L_STAIRS, "concrete", "concrete", {"S": [Vector2(0, 1.2)]})
-	_room(parent, "Cabin", CABIN, L_CABIN, "metal", "metal", {"N": [Vector2(0, 1.4)]})
+	_room(parent, "Pantry", PANTRY, L_PANTRY, "tile_wall", "tile", "", {
+		"W": [Vector2(-37.3, 1.2)], "S": [Vector2(13.5, 1.2)]})
+	_room(parent, "Meeting", MEETING, L_MEETING, "wall_meeting", "carpet", "W", {
+		"W": [Vector2(-26.2, 1.2)], "N": [Vector2(13.5, 1.2)], "S": [Vector2(14.6, 1.2)]})
+	_room(parent, "TreeRoom", TREE, L_TREE, "wall_meeting", "carpet", "W", {
+		"W": [Vector2(-17.8, 1.2)], "N": [Vector2(14.6, 1.2)]})
+	_room(parent, "SmallRoom", SMALL, L_SMALL, "wall_meeting", "carpet", "W", {
+		"W": [Vector2(-14.4, 1.2)]})
+	_room(parent, "ManagerOffice", OFFICE, L_OFFICE, "wall_office", "wood_dark", "N", {
+		"N": [Vector2(-6.0, 1.2)]})
+	_room(parent, "Stairs", STAIRS, L_STAIRS, "concrete", "concrete", "", {"S": [Vector2(7.4, 1.2)]})
+	_room(parent, "Cabin", CABIN, L_CABIN, "metal", "metal", "", {"N": [Vector2(7.4, 1.4)]})
 
 
-## Openings per side: x = centre along the wall, y = width. North is -Z.
+## Openings per side: x = centre along the wall, y = width. [param glass] lists the glass sides.
 func _room(parent: Node3D, id: String, rect: Rect2, layers: int, wall: String, floor_: String,
-		openings: Dictionary) -> void:
+		glass: String, openings: Dictionary) -> void:
 	var room: Node3D = _pivot(parent, id, Vector3.ZERO)
 	var mid: Vector2 = rect.get_center()
-	# In pieces of up to 10 m: the Compatibility renderer limits the lights per mesh.
-	var pieces: int = ceili(rect.size.y / 10.0)
-	var depth: float = rect.size.y / pieces
-	for i: int in pieces:
-		var z: float = rect.position.y + depth * (i + 0.5)
-		_box(room, "Floor", Vector3(rect.size.x, 0.1, depth), Vector3(mid.x, -0.05, z), floor_, layers)
-		_box(room, "Ceiling", Vector3(rect.size.x, 0.1, depth), Vector3(mid.x, HEIGHT + 0.05, z),
-				"ceiling", layers)
+	_slab(room, "Floor", rect, 0.0, floor_, layers)
+	_slab(room, "Ceiling", rect, HEIGHT, "ceiling", layers, true)
 	# The collider goes a little beyond, under the doorways.
 	_collider(room, "FloorBody", Vector3(rect.size.x + 0.2, 0.1, rect.size.y + 0.2),
 			Vector3(mid.x, -0.05, mid.y))
 	for side: String in ["W", "E", "N", "S"]:
-		var holes: Array = openings.get(side, [])
 		var vertical: bool = side == "W" or side == "E"
 		var from: float = rect.position.y if vertical else rect.position.x
 		var to: float = rect.end.y if vertical else rect.end.x
@@ -548,18 +393,25 @@ func _room(parent: Node3D, id: String, rect: Rect2, layers: int, wall: String, f
 				line = rect.position.y - WALL * 0.5
 			"S":
 				line = rect.end.y + WALL * 0.5
-		var sorted: Array = holes.duplicate()
+		var material: String = wall
+		if glass.contains(side):
+			material = "glass"
+		elif rect == OFFICE and side == "W":
+			material = "night_window"
+		var sorted: Array = (openings.get(side, []) as Array).duplicate()
 		sorted.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
 		var cursor: float = from
 		for hole: Vector2 in sorted:
-			_wall(room, side, vertical, line, cursor, hole.x - hole.y * 0.5, 0.0, HEIGHT, wall, layers)
-			_wall(room, side + "Lintel", vertical, line, hole.x - hole.y * 0.5, hole.x + hole.y * 0.5,
-					DOOR_HEIGHT, HEIGHT, wall, layers)
-			var sill: Vector3 = Vector3(WALL, 0.1, hole.y) if vertical else Vector3(hole.y, 0.1, WALL)
-			_box(room, side + "Sill", sill, Vector3(line, -0.05, hole.x) if vertical
-					else Vector3(hole.x, -0.05, line), "wood_dark", layers)
-			cursor = hole.x + hole.y * 0.5
-		_wall(room, side, vertical, line, cursor, to, 0.0, HEIGHT, wall, layers)
+			var start: float = hole.x - hole.y * 0.5
+			var end: float = hole.x + hole.y * 0.5
+			_wall(room, side, vertical, line, cursor, start, 0.0, HEIGHT, material, layers)
+			_wall(room, side + "Lintel", vertical, line, start, end, DOOR_HEIGHT, HEIGHT, material, layers)
+			# The sill covers the thickness of both half walls.
+			var size: Vector2 = Vector2(0.26, hole.y) if vertical else Vector2(hole.y, 0.26)
+			var middle: Vector2 = Vector2(line, hole.x) if vertical else Vector2(hole.x, line)
+			_slab(room, side + "Sill", Rect2(middle - size * 0.5, size), 0.004, "wood_dark", layers | L_OPEN)
+			cursor = end
+		_wall(room, side, vertical, line, cursor, to, 0.0, HEIGHT, material, layers)
 
 
 func _wall(parent: Node3D, id: String, vertical: bool, line: float, from: float, to: float,
@@ -570,174 +422,509 @@ func _wall(parent: Node3D, id: String, vertical: bool, line: float, from: float,
 	for i: int in pieces:
 		var along: float = from + length * (i + 0.5)
 		var y: float = (bottom + top) * 0.5
-		if vertical:
-			_solid(parent, "Wall" + id, Vector3(WALL, top - bottom, length), Vector3(line, y, along),
-					material, layers)
+		var size: Vector3 = Vector3(WALL, top - bottom, length) if vertical \
+				else Vector3(length, top - bottom, WALL)
+		var center: Vector3 = Vector3(line, y, along) if vertical else Vector3(along, y, line)
+		if material == "glass":
+			_glass(parent, "Glass" + id, vertical, size, center, layers)
 		else:
-			_solid(parent, "Wall" + id, Vector3(length, top - bottom, WALL), Vector3(along, y, line),
-					material, layers)
+			_solid(parent, "Wall" + id, size, center, material, layers)
 
 
-func _lamp(parent: Node3D, position_: Vector3, condition: int, energy: float, room: int,
-		yaw: float = 0.0) -> void:
-	var lamp: Node3D = _instance(parent, "res://scenes/level/fluorescent_lamp.tscn", "Lamp",
-			position_, yaw)
+## A pane with dark metal profiles.
+func _glass(parent: Node3D, id: String, vertical: bool, size: Vector3, center: Vector3,
+		layers: int) -> void:
+	var length: float = size.z if vertical else size.x
+	var turn: float = 90.0 if vertical else 0.0
+	var pane: Node3D = _pivot(parent, id, center, turn)
+	_box(pane, "Pane", Vector3(length, size.y, 0.02), Vector3.ZERO, "glass", layers | L_OPEN)
+	var parts: Array[Dictionary] = []
+	for y: float in [-size.y * 0.5 + 0.03, size.y * 0.5 - 0.03]:
+		parts.append(_block(Vector3(length, 0.06, 0.07), Vector3(0, y, 0), DARK_METAL))
+	var posts: int = maxi(1, roundi(length / 1.7))
+	for i: int in posts + 1:
+		var x: float = -length * 0.5 + 0.025 + (length - 0.05) * i / posts
+		parts.append(_block(Vector3(0.05, size.y, 0.07), Vector3(x, 0, 0), DARK_METAL))
+	_shape_mesh(pane, "Frame", parts, Vector3.ZERO, layers | L_OPEN)
+	_collider(pane, "Body", Vector3(length, size.y, WALL), Vector3.ZERO, LAYER_GLASS)
+
+
+func _lamp(parent: Node3D, position_: Vector3, condition: int, energy: float, lit: int,
+		kind: String = "fluorescent_lamp") -> void:
+	var lamp: Node3D = _instance(parent, "res://scenes/level/%s.tscn" % kind, "Lamp", position_)
 	lamp.set(&"condition", condition)
 	lamp.set(&"energy", energy)
-	lamp.set(&"lit_layers", 1 | room)
+	lamp.set(&"lit_layers", 1 | lit)
 	lamp.set(&"random_seed", hash(position_))
 
 
-func _desk(parent: Node3D, position_: Vector3, yaw: float, screen_on: bool, layers: int) -> void:
-	var desk: Node3D = _pivot(parent, "Desk", position_, yaw)
-	_desk_mesh(desk, 1.5, "wood", layers)
-	_collider(desk, "Body", Vector3(1.5, 0.76, 0.72), Vector3(0, 0.38, 0))
-	_monitor(desk, screen_on, layers)
-	_box(desk, "Keyboard", Vector3(0.42, 0.03, 0.15), Vector3(0, 0.775, 0.2), "plastic_dark", layers)
-	_chair(desk, Vector3(0.12, 0, 0.72), layers)
+# --- Desks
+
+## A shared desk with its half of the low divider; the chair side is +Z.
+func _desk_parts(equipped: bool) -> Array[Dictionary]:
+	var back: float = -DESK_DEPTH * 0.5
+	var parts: Array[Dictionary] = [
+		_block(Vector3(DESK_WIDTH - 0.01, 0.04, DESK_DEPTH), Vector3(0, 0.74, 0), CREAM),
+		_block(Vector3(DESK_WIDTH - 0.01, 0.24, 0.02), Vector3(0, 0.88, back + 0.01),
+				Color(0.62, 0.62, 0.6))]
+	for side: int in [-1, 1]:
+		var x: float = side * (DESK_WIDTH * 0.5 - 0.04)
+		parts.append(_block(Vector3(0.05, 0.72, 0.05), Vector3(x, 0.36, back + 0.06), DARK_METAL))
+		parts.append(_block(Vector3(0.05, 0.72, 0.05), Vector3(x, 0.36, -back - 0.06), DARK_METAL))
+	if not equipped:
+		parts.append(_block(Vector3(DESK_WIDTH - 0.08, 0.66, 0.03), Vector3(0, 0.39, back + 0.05), CREAM))
+		return parts
+	parts.append(_block(Vector3(0.38, 0.54, 0.52), Vector3(0.44, 0.3, -0.04), CREAM))
+	for y: float in [0.2, 0.38]:
+		parts.append(_block(Vector3(0.39, 0.012, 0.53), Vector3(0.44, y, -0.04), Color(0.45, 0.43, 0.38)))
+	parts.append(_block(Vector3(0.24, 0.02, 0.16), Vector3(0, 0.77, -0.14), CHAIR_BLACK))
+	parts.append(_block(Vector3(0.06, 0.16, 0.05), Vector3(0, 0.85, -0.17), CHAIR_BLACK))
+	parts.append(_block(Vector3(0.6, 0.37, 0.04), Vector3(0, 1.07, -0.14), CHAIR_BLACK))
+	parts.append(_block(Vector3(0.42, 0.02, 0.14), Vector3(-0.04, 0.77, 0.14), CHAIR_BLACK))
+	parts.append(_block(Vector3(0.06, 0.025, 0.1), Vector3(0.28, 0.77, 0.14), CHAIR_BLACK))
+	return parts
 
 
-func _monitor(desk: Node3D, screen_on: bool, layers: int) -> void:
-	_box(desk, "MonitorStand", Vector3(0.1, 0.14, 0.1), Vector3(0, 0.83, -0.12), "plastic_dark", layers)
-	_box(desk, "MonitorCase", Vector3(0.56, 0.38, 0.05), Vector3(0, 1.06, -0.12), "plastic_dark", layers)
-	_quad(desk, "Screen", Vector2(0.5, 0.32), Vector3(0, 1.06, -0.09),
-			"screen" if screen_on else "screen_off", 0.0, layers)
-	if screen_on:
-		_omni(desk, "ScreenLight", Vector3(0, 1.06, 0.3), Color(0.45, 0.8, 0.75), 0.9, 2.8, 1 | layers)
+func _chair_parts() -> Array[Dictionary]:
+	var parts: Array[Dictionary] = [
+		_block(Vector3(0.46, 0.08, 0.44), Vector3(0, 0.46, 0), CHAIR_BLACK),
+		_block(Vector3(0.42, 0.5, 0.06), Vector3(0, 0.8, 0.21), CHAIR_BLACK, "paint", Vector3(-6, 0, 0)),
+		_block(Vector3(0.06, 0.34, 0.06), Vector3(0, 0.26, 0), DARK_METAL),
+		_block(Vector3(0.5, 0.04, 0.07), Vector3(0, 0.09, 0), DARK_METAL),
+		_block(Vector3(0.07, 0.04, 0.5), Vector3(0, 0.09, 0), DARK_METAL)]
+	for wheel: Vector3 in [Vector3(0.23, 0.035, 0), Vector3(-0.23, 0.035, 0), Vector3(0, 0.035, 0.23),
+			Vector3(0, 0.035, -0.23)]:
+		parts.append(_block(Vector3(0.07, 0.07, 0.07), wheel, CHAIR_BLACK))
+	return parts
 
 
-## The chair collides only up to the seat's height, enough for the navmesh to go around it.
+## Desk and chair as seen from afar, also used to cast the shadows of the detailed ones.
+func _simple_desk_parts() -> Array[Dictionary]:
+	return [
+		_block(Vector3(DESK_WIDTH - 0.01, 0.04, DESK_DEPTH), Vector3(0, 0.74, 0), CREAM),
+		_block(Vector3(DESK_WIDTH - 0.01, 0.24, 0.02), Vector3(0, 0.88, -DESK_DEPTH * 0.5 + 0.01),
+				Color(0.62, 0.62, 0.6)),
+		_block(Vector3(0.38, 0.54, 0.52), Vector3(0.44, 0.3, -0.04), CREAM),
+		_block(Vector3(0.05, 0.72, 0.6), Vector3(-DESK_WIDTH * 0.5 + 0.04, 0.36, 0), DARK_METAL),
+		_block(Vector3(0.6, 0.37, 0.04), Vector3(0, 1.07, -0.14), CHAIR_BLACK)]
+
+
+func _simple_chair_parts() -> Array[Dictionary]:
+	return [
+		_block(Vector3(0.46, 0.08, 0.44), Vector3(0, 0.46, 0), CHAIR_BLACK),
+		_block(Vector3(0.42, 0.5, 0.06), Vector3(0, 0.8, 0.21), CHAIR_BLACK, "paint", Vector3(-6, 0, 0)),
+		_block(Vector3(0.12, 0.42, 0.12), Vector3(0, 0.22, 0), DARK_METAL)]
+
+
+## Broad green leaves around a pot.
+func _plant_parts(pot: float, tall: float, seed_value: int) -> Array[Dictionary]:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var parts: Array[Dictionary] = []
+	if pot > 0.0:
+		parts.append(_block(Vector3(0.34, pot, 0.34), Vector3(0, pot * 0.5, 0), Color(0.86, 0.85, 0.82)))
+		parts.append(_block(Vector3(0.29, 0.02, 0.29), Vector3(0, pot + 0.005, 0), Color(0.2, 0.15, 0.12)))
+	for i: int in 11:
+		var level: float = float(i) / 10.0
+		var pitch: float = lerpf(25.0, 72.0, level) + rng.randf_range(-6, 6)
+		var turn: Basis = Basis.from_euler(Vector3(deg_to_rad(pitch), i * 2.4 + rng.randf_range(-0.2, 0.2),
+				0))
+		var at: Transform3D = Transform3D(turn, Vector3(0, pot + tall * 0.42 * level, 0))
+		parts.append(_leaf(rng.randf_range(0.42, 0.56), rng.randf_range(0.2, 0.27), 0.16, at,
+				GREEN * rng.randf_range(0.75, 1.2)))
+	parts.append(_block(Vector3(0.05, tall * 0.5, 0.05), Vector3(0, pot + tall * 0.25, 0),
+			Color(0.24, 0.32, 0.18)))
+	return parts
+
+
+## Poinsettia: green leaves below, a red star above.
+func _poinsettia_parts() -> Array[Dictionary]:
+	var parts: Array[Dictionary] = [
+		_block(Vector3(0.17, 0.14, 0.17), Vector3(0, 0.07, 0), Color(0.75, 0.62, 0.3))]
+	for i: int in 6:
+		parts.append(_leaf(0.2, 0.11, 0.05, Transform3D(Basis.from_euler(Vector3(0.3, i * TAU / 6, 0)),
+				Vector3(0, 0.15, 0)), GREEN))
+	for i: int in 8:
+		var high: float = 0.05 * (i % 2)
+		parts.append(_leaf(0.17, 0.09, 0.03, Transform3D(Basis.from_euler(Vector3(0.35 + high * 6.0,
+				i * TAU / 8 + 0.2, 0)), Vector3(0, 0.23 + high, 0)), RED_LEAF))
+	parts.append(_block(Vector3(0.035, 0.03, 0.035), Vector3(0, 0.29, 0), Color(1.0, 0.85, 0.3)))
+	return parts
+
+
+func _furnish_rows(p: Node3D) -> void:
+	var desk_mesh: ArrayMesh = _merged(_desk_parts(true))
+	var chair_mesh: ArrayMesh = _merged(_chair_parts())
+	var far_desk_mesh: ArrayMesh = _merged(_simple_desk_parts())
+	var far_chair_mesh: ArrayMesh = _merged(_simple_chair_parts())
+	var flower_mesh: ArrayMesh = _merged(_poinsettia_parts())
+	var box_parts: Array[Dictionary] = [
+		_block(Vector3(DESK_WIDTH - 0.1, 0.5, 0.7), Vector3(0, 0.25, 0), Color(0.86, 0.85, 0.82))]
+	for x: float in [-0.42, 0.02, 0.45]:
+		for part: Dictionary in _plant_parts(0.0, 1.0, roundi(x * 100.0)):
+			var at: Transform3D = part["at"]
+			part["at"] = at.translated(Vector3(x, 0.5, 0))
+			box_parts.append(part)
+	var planter_mesh: ArrayMesh = _merged(box_parts)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 1312
+	for row: int in ROWS.size():
+		var z: float = ROWS[row][0]
+		for bank: int in 2:
+			var spec: Array = ROWS[row][bank + 1]
+			var west: float = spec[0]
+			var count: int = spec[1]
+			var planter: int = spec[2]
+			var length: float = count * DESK_WIDTH
+			# Origin at the middle, so that the distance limit counts from there.
+			var node: Node3D = _pivot(p, "Row%dBank%d" % [row + 1, bank + 1],
+					Vector3(west + length * 0.5, 0, z))
+			var desks: Array[Transform3D] = []
+			var chairs: Array[Transform3D] = []
+			var flowers: Array[Transform3D] = []
+			var body: StaticBody3D = _collider(node, "Body",
+					Vector3(length, DESK_HEIGHT, DESK_DEPTH * 2.0), Vector3(0, DESK_HEIGHT * 0.5, 0))
+			_collider(node, "Cover", Vector3(length, 1.25, 0.12), Vector3(0, 0.625, 0), LAYER_COVER)
+			for slot: int in count:
+				var x: float = -length * 0.5 + DESK_WIDTH * (slot + 0.5)
+				if slot == planter:
+					_mesh(node, "Planter", planter_mesh, Vector3(x, 0, 0), L_OPEN).visibility_range_end = PROP_REACH
+					_collider(node, "Leaves", Vector3(DESK_WIDTH, 1.35, 0.5), Vector3(x, 0.675, 0), LAYER_COVER)
+					continue
+				for side: int in [1, -1]:
+					var key: String = "%d %d %d %d" % [row, bank, slot, side]
+					var at: Transform3D = Transform3D(Basis(Vector3.UP, 0.0 if side > 0 else PI),
+							Vector3(x, 0, side * DESK_DEPTH * 0.5))
+					if HIDING_SLOTS.has(key):
+						_instance(node, "res://scenes/level/hiding_desk.tscn", HIDING_SLOTS[key], at.origin,
+								0.0 if side > 0 else 180.0)
+						continue
+					desks.append(at)
+					if rng.randf() < 0.16:
+						flowers.append(at * Transform3D(Basis(Vector3.UP, rng.randf() * TAU),
+								Vector3(-0.5, 0.76, -0.05)))
+					if key == OWN_SLOT:
+						continue
+					var seated: bool = SEATED_SLOTS.has(key)
+					var turn: float = rng.randf_range(-0.5, 0.5)
+					if seated:
+						turn = deg_to_rad(SEATED_TURN[SEATED_SLOTS[key]])
+					var pushed: Transform3D = Transform3D(Basis(Vector3.UP, turn),
+							Vector3(-0.06, 0, 0.72 if seated else rng.randf_range(0.6, 0.76)))
+					chairs.append(at * pushed)
+					_shape(body, Vector3(0.4, 0.95, 0.4), (at * pushed).origin
+							+ Vector3(0, 0.475 - DESK_HEIGHT * 0.5, 0))
+					if seated:
+						var look: String = SEATED_SLOTS[key]
+						_instance(node, "res://scenes/coworkers/%s.tscn" % look, "Coworker" + look.capitalize(),
+								(at * pushed).origin, rad_to_deg((at * pushed).basis.get_euler().y))
+			var no_shadow: int = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var only_shadow: int = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			for kit: Array in [["Desk", desk_mesh, far_desk_mesh, desks],
+					["Chair", chair_mesh, far_chair_mesh, chairs]]:
+				var places: Array[Transform3D] = kit[3]
+				_multi(node, kit[0] + "sNear", kit[1], places, L_OPEN, 0.0, DETAIL_REACH, no_shadow)
+				_multi(node, kit[0] + "sShadow", kit[2], places, L_OPEN, 0.0, DETAIL_REACH, only_shadow)
+				_multi(node, kit[0] + "sFar", kit[2], places, L_OPEN, DETAIL_REACH, PROP_REACH, no_shadow)
+			_multi(node, "Flowers", flower_mesh, flowers, L_OPEN, 0.0, 12.0, no_shadow)
+	for key: String in LIT_SLOTS:
+		var at: Transform3D = _slot_transform(key)
+		var blank: bool = LIT_SLOTS[key].is_empty()
+		var screen: MeshInstance3D = _quad(p, "Screen", Vector2(0.55, 0.32),
+				at * Vector3(0, 1.07, -0.112), "screen" if blank else "screen_blank", 0.0, L_OPEN)
+		screen.basis = at.basis
+		if LIGHT_SLOTS.has(key):
+			_omni(p, "ScreenLight", at * Vector3(0, 1.1, 0.3), Color(0.45, 0.8, 0.75), 0.9, 2.8, 1 | L_OPEN)
+
+
+func _slot_transform(key: String) -> Transform3D:
+	var part: PackedStringArray = key.split(" ")
+	var row: Array = ROWS[part[0].to_int()]
+	var spec: Array = row[part[1].to_int() + 1]
+	var side: int = part[3].to_int()
+	var west: float = spec[0]
+	var z: float = row[0]
+	return Transform3D(Basis(Vector3.UP, 0.0 if side > 0 else PI), Vector3(
+			west + DESK_WIDTH * (part[2].to_int() + 0.5), 0, z + side * DESK_DEPTH * 0.5))
+
+
+# --- Furniture
+
 func _chair(parent: Node3D, position_: Vector3, layers: int, yaw: float = 0.0) -> void:
-	var chair: Node3D = _pivot(parent, "Chair", position_, yaw)
-	_box(chair, "Seat", Vector3(0.44, 0.08, 0.44), Vector3(0, 0.46, 0), "fabric_dark", layers)
-	_box(chair, "Rest", Vector3(0.42, 0.5, 0.06), Vector3(0, 0.78, 0.2), "fabric_dark", layers)
-	_box(chair, "Stem", Vector3(0.07, 0.42, 0.07), Vector3(0, 0.22, 0), "plastic_dark", layers)
-	_box(chair, "Base", Vector3(0.4, 0.05, 0.4), Vector3(0, 0.03, 0), "plastic_dark", layers)
+	if not _meshes.has("chair"):
+		_meshes["chair"] = _merged(_chair_parts())
+	var chair: MeshInstance3D = _mesh(parent, "Chair", _meshes["chair"], position_, layers)
+	chair.rotation_degrees.y = yaw
 	_collider(chair, "Body", Vector3(0.4, 0.95, 0.4), Vector3(0, 0.475, 0.02))
 
 
-func _plant(parent: Node3D, position_: Vector3, layers: int) -> void:
-	var plant: Node3D = _pivot(parent, "Plant", position_)
-	_box(plant, "Pot", Vector3(0.34, 0.36, 0.34), Vector3(0, 0.18, 0), "pot", layers)
-	_box(plant, "LeavesLow", Vector3(0.5, 0.4, 0.5), Vector3(0, 0.62, 0), "plant", layers)
-	_box(plant, "LeavesHigh", Vector3(0.32, 0.45, 0.32), Vector3(0.04, 1.0, 0.02), "plant", layers)
-	_collider(plant, "Body", Vector3(0.4, 1.2, 0.4), Vector3(0, 0.6, 0))
+func _plant(parent: Node3D, position_: Vector3, layers: int, tall: float = 1.0) -> void:
+	var key: String = "plant%.1f" % tall
+	if not _meshes.has(key):
+		_meshes[key] = _merged(_plant_parts(0.42, tall, roundi(tall * 10.0)))
+	var plant: MeshInstance3D = _mesh(parent, "Plant", _meshes[key], position_, layers)
+	plant.rotation_degrees.y = fmod(position_.x * 77.0 + position_.z * 31.0, 360.0)
+	plant.visibility_range_end = PROP_REACH
+	var body: StaticBody3D = _collider(parent, "PlantBody", Vector3(0.42, 0.42 + tall * 0.8, 0.42),
+			position_ + Vector3(0, 0.21 + tall * 0.4, 0))
+	body.set_meta(&"obstacle", "plant")
+
+
+func _pillar(parent: Node3D, x: float, z: float) -> void:
+	_solid(parent, "Pillar", Vector3(0.56, HEIGHT, 0.56), Vector3(x, HEIGHT * 0.5, z), "wall_white", L_OPEN)
+
+
+## Black balloons left over from the party, tied under the ceiling.
+func _balloons(parent: Node3D, position_: Vector3, seed_value: int, swinging: bool) -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var ball: SphereMesh = SphereMesh.new()
+	ball.radius = 0.17
+	ball.height = 0.4
+	ball.radial_segments = 8
+	ball.rings = 4
+	var parts: Array[Dictionary] = []
+	for i: int in 7:
+		var turn: float = i * 2.4
+		var spread: float = 0.0 if i == 0 else 0.2 + 0.03 * i
+		var at: Vector3 = Vector3(cos(turn) * spread, -0.3 - rng.randf_range(0.0, 0.3), sin(turn) * spread)
+		parts.append(_part(ball, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4),
+				rng.randf() * TAU, rng.randf_range(-0.4, 0.4))), at), "balloon"))
+		if i % 2 == 0:
+			var ribbon: float = rng.randf_range(0.35, 0.75)
+			parts.append(_block(Vector3(0.012, ribbon, 0.012), at - Vector3(0, 0.2 + ribbon * 0.5, 0),
+					Color(0.3, 0.3, 0.34)))
+	parts.append(_block(Vector3(0.012, 0.3, 0.012), Vector3(0, -0.15, 0), Color(0.3, 0.3, 0.34)))
+	var cluster: Node3D = _pivot(parent, "Balloons", position_)
+	if swinging:
+		cluster.set_script(load("res://scenes/level/sway.gd"))
+		cluster.set(&"phase", rng.randf() * TAU)
+	_shape_mesh(cluster, "Mesh", parts, Vector3.ZERO, L_OPEN).visibility_range_end = 17.0
+
+
+func _furnish_open_floor(p: Node3D) -> void:
+	# LED panels in regular rows. The dead ones share a mesh; the others are lamps.
+	var lamps: Dictionary[Vector2i, Vector2] = { # column, row: condition, energy
+		Vector2i(1, 0): Vector2(FluorescentLamp.Condition.STEADY, 0.55),
+		Vector2i(2, 2): Vector2(FluorescentLamp.Condition.DEAD, 0.8),
+		Vector2i(0, 3): Vector2(FluorescentLamp.Condition.FAULTY, 0.8),
+		Vector2i(3, 4): Vector2(FluorescentLamp.Condition.STEADY, 0.5),
+		Vector2i(1, 5): Vector2(FluorescentLamp.Condition.DEAD, 0.8),
+		Vector2i(2, 6): Vector2(FluorescentLamp.Condition.FAULTY, 0.9),
+		Vector2i(0, 7): Vector2(FluorescentLamp.Condition.DEAD, 0.8),
+		Vector2i(1, 8): Vector2(FluorescentLamp.Condition.STEADY, 0.45),
+		Vector2i(3, 9): Vector2(FluorescentLamp.Condition.FAULTY, 0.8)}
+	var panel_mesh: ArrayMesh = _merged([
+		_block(Vector3(1.24, 0.05, 0.64), Vector3(0, -0.025, 0), Color(0.8, 0.8, 0.78)),
+		_block(Vector3(1.12, 0.03, 0.52), Vector3(0, -0.055, 0), Color(0.5, 0.54, 0.54))])
+	var off: Array[Transform3D] = []
+	for row: int in 11:
+		var z: float = -45.6 + 4.2 * row
+		for column: int in 4:
+			var at: Vector3 = Vector3(-9.6 + 4.2 * column, HEIGHT, z)
+			if OFFICE.grow(0.7).has_point(Vector2(at.x, at.z)):
+				continue
+			if lamps.has(Vector2i(column, row)):
+				var lamp: Vector2 = lamps[Vector2i(column, row)]
+				_lamp(p, at, int(lamp.x), lamp.y, L_OPEN)
+			else:
+				off.append(Transform3D(Basis.IDENTITY, at))
+		if row % 3 == 2 or row == 10:
+			_multi(p, "Panels", panel_mesh, off, L_OPEN)
+			off = []
+
+	for z: float in [-12.0, -20.4, -28.8, -37.2, -45.0]:
+		_pillar(p, 5.5, z)
+	for at: Vector2 in [Vector2(-5.9, -20.4), Vector2(-6.0, -28.8), Vector2(-4.7, -37.2)]:
+		_pillar(p, at.x, at.y)
+	for at: Vector3 in [Vector3(5.45, 0, -16.2), Vector3(5.45, 0, -33.0), Vector3(-11.6, 0, -20.4),
+			Vector3(-11.6, 0, -33.0), Vector3(-1.1, 0, -47.5), Vector3(-9.4, 0, -47.5),
+			Vector3(4.9, 0, -47.5), Vector3(-4.1, 0, -0.5), Vector3(4.6, 0, -0.5),
+			Vector3(-3.95, 0, -8.4), Vector3(-11.6, 0, -9.0)]:
+		_plant(p, at, L_OPEN, 1.0 if int(at.z) % 2 == 0 else 1.3)
+	var swinging: int = 0
+	for at: Vector3 in [Vector3(-6.9, 0, -35.3), Vector3(1.6, 0, -30.6), Vector3(-1.4, 0, -22.7),
+			Vector3(-9.2, 0, -18.6), Vector3(3.0, 0, -13.9), Vector3(-2.6, 0, -9.4),
+			Vector3(-8.0, 0, -43.9), Vector3(3.6, 0, -43.6), Vector3(5.2, 0, -24.6),
+			Vector3(-6.3, 0, -26.9)]:
+		_balloons(p, at + Vector3(0, HEIGHT, 0), int(at.z * 10.0), swinging % 3 == 0)
+		swinging += 1
+
+	# Reception: sofa and table in front of the sign, and the light that shows it.
+	_shape_mesh(p, "Sofa", [
+		_block(Vector3(2.0, 0.42, 0.75), Vector3(0, 0.21, 0), NAVY),
+		_block(Vector3(2.0, 0.42, 0.18), Vector3(0, 0.6, 0.3), NAVY)], Vector3(-5.2, 0, -45.0), L_OPEN)
+	_collider(p, "SofaBody", Vector3(2.0, 0.8, 0.78), Vector3(-5.2, 0.4, -45.0))
+	_solid(p, "Table", Vector3(0.9, 0.4, 0.5), Vector3(-5.2, 0.2, -46.3), "wood", L_OPEN)
+	_mesh(p, "Flower", _merged(_poinsettia_parts()), Vector3(-5.2, 0.4, -46.3), L_OPEN)
+	_omni(p, "SignLight", Vector3(-5.2, 2.2, -46.2), Color(1.0, 0.92, 0.8), 1.1, 4.6, 1 | L_OPEN)
+	for disc: Array in [[1.3, Color(0.9, 0.1, 0.1)], [3.3, Color(0.1, 0.25, 0.85)]]:
+		var plate: CylinderMesh = CylinderMesh.new()
+		plate.top_radius = 0.75
+		plate.bottom_radius = 0.75
+		plate.height = 0.06
+		plate.radial_segments = 16
+		plate.rings = 0
+		var center: Vector3 = Vector3(disc[0], 1.5, -47.96)
+		_shape_mesh(p, "Disc", [_part(plate, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO),
+				"paint", disc[1])], center, L_OPEN)
+
+	# The big screen, its two projectors and the chairs somebody left facing it.
+	_shape_mesh(p, "BigScreenFrame", [
+		_block(Vector3(5.8, 2.2, 0.05), Vector3.ZERO, CHAIR_BLACK)], Vector3(0.6, 1.45, -0.03), L_OPEN)
+	_quad(p, "BigScreen", Vector2(5.6, 2.0), Vector3(0.6, 1.45, -0.065), "telao", 180.0, L_OPEN)
+	_omni(p, "BigScreenLight", Vector3(0.6, 1.5, -1.8), Color(0.4, 0.62, 1.0), 1.5, 7.5, 1 | L_OPEN)
+	for x: float in [-0.9, 2.1]:
+		_shape_mesh(p, "Projector", [
+			_block(Vector3(0.05, 0.3, 0.05), Vector3(0, -0.15, 0), DARK_METAL),
+			_block(Vector3(0.42, 0.15, 0.32), Vector3(0, -0.36, 0), Color(0.9, 0.9, 0.88)),
+			_block(Vector3(0.12, 0.09, 0.03), Vector3(0.08, -0.36, 0.17), Color(0.5, 0.7, 1.0), "tube")],
+			Vector3(x, HEIGHT, -4.2), L_OPEN)
+	for x: float in [-3.0, -2.3, 0.9, 1.6, 2.3, 3.0]:
+		_chair(p, Vector3(x, 0, -3.4), L_OPEN, 180.0 + x * 9.0)
+	# Stopped in front of the screen, black against its light.
+	_instance(p, "res://scenes/coworkers/raglan.tscn", "CoworkerRaglan", Vector3(-1.0, 0, -2.4), 190.0)
 
 
 func _furnish_corridor(p: Node3D) -> void:
-	_lamp(p, Vector3(0, HEIGHT, -3), FluorescentLamp.Condition.FAULTY, 1.0, L_CORRIDOR)
-	_lamp(p, Vector3(0, HEIGHT, -9.5), FluorescentLamp.Condition.STEADY, 0.8, L_CORRIDOR)
-	_lamp(p, Vector3(0, HEIGHT, -15.5), FluorescentLamp.Condition.DEAD, 0.8, L_CORRIDOR)
-	_lamp(p, Vector3(0, HEIGHT, -21), FluorescentLamp.Condition.FAULTY, 0.9, L_CORRIDOR)
-	_lamp(p, Vector3(0, HEIGHT, -26), FluorescentLamp.Condition.DEAD, 0.8, L_CORRIDOR)
-	_instance(p, "res://scenes/level/hiding_locker.tscn", "CorridorLocker", Vector3(1.18, 0, -24.5), -90)
-	_plant(p, Vector3(-1.2, 0, -28.9), L_CORRIDOR)
-	_plant(p, Vector3(1.22, 0, -0.5), L_CORRIDOR)
-	var cooler: Node3D = _pivot(p, "WaterCooler", Vector3(-1.28, 0, -15.6), 90)
-	_box(cooler, "Base", Vector3(0.36, 0.95, 0.34), Vector3(0, 0.475, 0), "plastic_light", L_CORRIDOR)
-	_box(cooler, "Bottle", Vector3(0.27, 0.38, 0.27), Vector3(0, 1.14, 0), "water", L_CORRIDOR)
+	var stretches: Array[Vector2] = [
+		Vector2(FluorescentLamp.Condition.STEADY, 0.6), Vector2(FluorescentLamp.Condition.DEAD, 0.8),
+		Vector2(FluorescentLamp.Condition.FAULTY, 0.9), Vector2(FluorescentLamp.Condition.DEAD, 0.8),
+		Vector2(FluorescentLamp.Condition.STEADY, 0.5), Vector2(FluorescentLamp.Condition.DEAD, 0.8),
+		Vector2(FluorescentLamp.Condition.FAULTY, 0.8), Vector2(FluorescentLamp.Condition.DEAD, 0.8)]
+	for i: int in stretches.size():
+		_lamp(p, Vector3(CORRIDOR_X, HEIGHT, -45.0 + 6.0 * i), int(stretches[i].x), stretches[i].y,
+				L_GLASSED, "strip_lamp")
+	_instance(p, "res://scenes/level/hiding_locker.tscn", "CorridorLocker", Vector3(8.67, 0, -43.6), -90)
+	for z: float in [-34.4, -10.0]:
+		_shape_mesh(p, "HangingSign", [
+			_block(Vector3(0.03, 0.2, 0.03), Vector3(-0.3, 0.32, 0), DARK_METAL),
+			_block(Vector3(0.03, 0.2, 0.03), Vector3(0.3, 0.32, 0), DARK_METAL),
+			_block(Vector3(1.24, 0.5, 0.05), Vector3.ZERO, DARK_METAL),
+			_panel(Vector2(1.18, 0.46), Vector3(0, 0, 0.03), "exit_sign", 0.0),
+			_panel(Vector2(1.18, 0.46), Vector3(0, 0, -0.03), "exit_sign", 180.0)],
+			Vector3(CORRIDOR_X, 2.28, z), L_OPEN)
+	var cooler: Node3D = _pivot(p, "WaterCooler", Vector3(8.8, 0, -5.4), -90)
+	_box(cooler, "Base", Vector3(0.36, 0.95, 0.34), Vector3(0, 0.475, 0), "plastic_light", L_OPEN)
+	_box(cooler, "Bottle", Vector3(0.27, 0.38, 0.27), Vector3(0, 1.14, 0), "water", L_OPEN)
 	_collider(cooler, "Body", Vector3(0.36, 1.3, 0.34), Vector3(0, 0.65, 0))
-	var printer: Node3D = _pivot(p, "Printer", Vector3(1.2, 0, -11.6), -90)
-	_box(printer, "Case", Vector3(0.7, 0.85, 0.5), Vector3(0, 0.425, 0), "plastic_light", L_CORRIDOR)
-	_box(printer, "Lid", Vector3(0.66, 0.1, 0.46), Vector3(0, 0.92, 0), "plastic_dark", L_CORRIDOR)
-	_box(printer, "Paper", Vector3(0.22, 0.02, 0.3), Vector3(0.1, 0.6, 0.32), "paper", L_CORRIDOR)
+	var printer: Node3D = _pivot(p, "Printer", Vector3(8.72, 0, -40.4), -90)
+	_box(printer, "Case", Vector3(0.7, 0.85, 0.5), Vector3(0, 0.425, 0), "plastic_light", L_OPEN)
+	_box(printer, "Lid", Vector3(0.66, 0.1, 0.46), Vector3(0, 0.92, 0), "plastic_dark", L_OPEN)
+	_box(printer, "Paper", Vector3(0.22, 0.02, 0.3), Vector3(0.1, 0.6, 0.32), "paper", L_OPEN)
 	_collider(printer, "Body", Vector3(0.7, 1.0, 0.5), Vector3(0, 0.5, 0))
-	for z: float in [-8.4, -18.6]:
-		_quad(p, "Poster", Vector2(0.7, 0.7), Vector3(-1.49, 1.55, z), "poster", 90, L_CORRIDOR)
-	_quad(p, "Poster", Vector2(0.7, 0.7), Vector3(1.49, 1.55, -14.2), "poster", -90, L_CORRIDOR)
-	for spot: Vector3 in [Vector3(-0.5, 0.006, -10.4), Vector3(0.4, 0.006, -12.2),
-			Vector3(0.1, 0.006, -22.6)]:
-		var sheet: MeshInstance3D = _box(p, "Sheet", Vector3(0.21, 0.004, 0.3), spot, "paper", L_CORRIDOR)
-		sheet.rotation_degrees.y = spot.z * 40.0
-
-
-func _furnish_cubicles(p: Node3D) -> void:
-	var center_x: float = -6.7
-	_solid(p, "Divider", Vector3(0.06, 1.35, 7.2), Vector3(center_x, 0.675, -8.2), "fabric", L_CUBICLES)
-	for z: float in [-4.6, -6.4, -8.2, -10.0, -11.8]:
-		_solid(p, "SideDivider", Vector3(2.5, 1.35, 0.06), Vector3(center_x, 0.675, z), "fabric",
-				L_CUBICLES)
-	var rows: Array[float] = [-5.5, -7.3, -9.1, -10.9]
-	for i: int in rows.size():
-		_desk(p, Vector3(center_x - 0.4, 0, rows[i]), -90, i == 1, L_CUBICLES)
-		if i == 1:
-			_instance(p, "res://scenes/level/hiding_desk.tscn", "CubicleHidingDesk",
-					Vector3(center_x + 0.4, 0, rows[i]), 90)
-		else:
-			_desk(p, Vector3(center_x + 0.4, 0, rows[i]), 90, i == 3, L_CUBICLES)
-	_desk(p, Vector3(-11.32, 0, -5.4), 90, false, L_CUBICLES)
-	_desk(p, Vector3(-11.32, 0, -8.6), 90, false, L_CUBICLES)
-	_desk(p, Vector3(-11.32, 0, -12.4), 90, true, L_CUBICLES)
-	for i: int in 3:
-		var cabinet: Vector3 = Vector3(-2.0, 0.65, -7.4 - i * 0.62)
-		_solid(p, "Cabinet", Vector3(0.5, 1.3, 0.58), cabinet, "metal", L_CUBICLES)
-	_plant(p, Vector3(-11.3, 0, -2.4), L_CUBICLES)
-	_quad(p, "Whiteboard", Vector2(2.4, 1.1), Vector3(-6.7, 1.5, -14.98), "whiteboard", 0, L_CUBICLES)
-	_quad(p, "Poster", Vector2(0.7, 0.7), Vector3(-9.0, 1.6, -2.01), "poster", 180, L_CUBICLES)
-	_lamp(p, Vector3(-9.2, HEIGHT, -11), FluorescentLamp.Condition.FAULTY, 0.9, L_CUBICLES)
-	_lamp(p, Vector3(-9.2, HEIGHT, -5), FluorescentLamp.Condition.DEAD, 0.8, L_CUBICLES)
-	_lamp(p, Vector3(-3.9, HEIGHT, -5), FluorescentLamp.Condition.DEAD, 0.8, L_CUBICLES)
-	_lamp(p, Vector3(-3.9, HEIGHT, -11.5), FluorescentLamp.Condition.STEADY, 0.55, L_CUBICLES)
+	for z: float in [-35.0, -7.6]:
+		_quad(p, "Poster", Vector2(1.1, 1.1), Vector3(8.98, 1.55, z), "poster", -90, L_OPEN)
 
 
 func _furnish_pantry(p: Node3D) -> void:
-	_solid(p, "Counter", Vector3(0.6, 0.92, 4.2), Vector3(7.88, 0.46, -5.4), "wood_dark", L_PANTRY)
-	_box(p, "CounterTop", Vector3(0.64, 0.04, 4.24), Vector3(7.87, 0.94, -5.4), "plastic_light", L_PANTRY)
-	_box(p, "Microwave", Vector3(0.38, 0.3, 0.5), Vector3(7.92, 1.11, -4.2), "plastic_dark", L_PANTRY)
-	_box(p, "CoffeeMaker", Vector3(0.26, 0.38, 0.24), Vector3(7.95, 1.15, -6.4), "plastic_dark", L_PANTRY)
-	_solid(p, "Fridge", Vector3(0.68, 1.8, 0.7), Vector3(7.84, 0.9, -8.6), "plastic_light", L_PANTRY)
-	_solid(p, "Table", Vector3(1.1, 0.05, 1.1), Vector3(5.0, 0.74, -6.0), "wood", L_PANTRY)
-	_solid(p, "TableLeg", Vector3(0.12, 0.72, 0.12), Vector3(5.0, 0.36, -6.0), "metal", L_PANTRY)
-	_chair(p, Vector3(4.1, 0, -6.1), L_PANTRY, -95)
-	_chair(p, Vector3(5.2, 0, -5.0), L_PANTRY, 10)
-	var vending: Node3D = _pivot(p, "Vending", Vector3(3.0, 0, -3.42), 180)
+	_solid(p, "Counter", Vector3(0.6, 0.92, 4.2), Vector3(15.88, 0.46, -38.7), "wood_dark", L_PANTRY)
+	_box(p, "CounterTop", Vector3(0.64, 0.04, 4.24), Vector3(15.87, 0.94, -38.7), "plastic_light", L_PANTRY)
+	_box(p, "Microwave", Vector3(0.38, 0.3, 0.5), Vector3(15.92, 1.11, -37.5), "plastic_dark", L_PANTRY)
+	_box(p, "CoffeeMaker", Vector3(0.26, 0.38, 0.24), Vector3(15.95, 1.15, -39.8), "plastic_dark", L_PANTRY)
+	_solid(p, "Fridge", Vector3(0.68, 1.8, 0.7), Vector3(15.84, 0.9, -34.3), "plastic_light", L_PANTRY)
+	_solid(p, "Table", Vector3(1.1, 0.05, 1.1), Vector3(12.8, 0.74, -37.6), "wood", L_PANTRY)
+	_solid(p, "TableLeg", Vector3(0.12, 0.72, 0.12), Vector3(12.8, 0.36, -37.6), "metal", L_PANTRY)
+	_chair(p, Vector3(11.9, 0, -37.7), L_PANTRY, -95)
+	_chair(p, Vector3(13.0, 0, -36.6), L_PANTRY, 10)
+	var vending: Node3D = _pivot(p, "Vending", Vector3(12.0, 0, -40.58), 0)
 	_box(vending, "Case", Vector3(1.0, 2.0, 0.76), Vector3(0, 1.0, 0), "vending", L_PANTRY)
 	_collider(vending, "Body", Vector3(1.0, 2.0, 0.76), Vector3(0, 1.0, 0))
 	_omni(vending, "Glow", Vector3(0, 1.2, 0.9), Color(1.0, 0.55, 0.4), 1.0, 4.5, 1 | L_PANTRY)
 	_sound(vending, "Hum", "lamp_hum", -13.0, 2.5, 11.0, Vector3(0, 1, 0), true)
-	_instance(p, "res://scenes/level/hiding_locker.tscn", "PantryLocker", Vector3(2.03, 0, -8.7), 90)
-	_lamp(p, Vector3(5.6, HEIGHT, -7.4), FluorescentLamp.Condition.FAULTY, 0.7, L_PANTRY)
+	_instance(p, "res://scenes/level/hiding_locker.tscn", "PantryLocker", Vector3(9.53, 0, -34.7), 90)
+	_lamp(p, Vector3(13.4, HEIGHT, -36.4), FluorescentLamp.Condition.FAULTY, 0.7, L_PANTRY)
 	var batteries: Node3D = _instance(p, "res://scenes/level/pickup.tscn", "PantryBatteries",
-			Vector3(7.75, 0.96, -5.3))
+			Vector3(15.72, 0.96, -38.6))
 	batteries.set(&"kind", Pickup.Kind.BATTERY)
 
 
 func _furnish_meeting(p: Node3D) -> void:
-	_solid(p, "Table", Vector3(1.4, 0.76, 4.2), Vector3(5.7, 0.38, -14.8), "wood_dark", L_MEETING)
-	for z: float in [-13.4, -14.8, -16.2]:
-		_chair(p, Vector3(4.6, 0, z), L_MEETING, -90 + (z + 14.8) * 12.0)
-		_chair(p, Vector3(6.8, 0, z), L_MEETING, 90 - (z + 14.8) * 9.0)
-	_box(p, "TvCase", Vector3(0.06, 1.05, 1.75), Vector3(9.66, 1.5, -14.8), "plastic_dark", L_MEETING)
-	_quad(p, "TvScreen", Vector2(1.65, 0.95), Vector3(9.62, 1.5, -14.8), "screen", -90, L_MEETING)
-	_omni(p, "TvLight", Vector3(8.9, 1.5, -14.8), Color(0.5, 0.75, 0.85), 1.1, 5.0, 1 | L_MEETING)
-	_quad(p, "Whiteboard", Vector2(2.4, 1.1), Vector3(5.6, 1.5, -20.18), "whiteboard", 0, L_MEETING)
-	_plant(p, Vector3(9.3, 0, -19.8), L_MEETING)
-	_plant(p, Vector3(2.1, 0, -10.6), L_MEETING)
-	_solid(p, "Sideboard", Vector3(1.6, 0.8, 0.42), Vector3(7.6, 0.4, -19.96), "wood", L_MEETING)
-	_lamp(p, Vector3(4.0, HEIGHT, -18.4), FluorescentLamp.Condition.FAULTY, 0.7, L_MEETING)
-	_lamp(p, Vector3(4.0, HEIGHT, -12.4), FluorescentLamp.Condition.DEAD, 0.7, L_MEETING)
+	_solid(p, "Table", Vector3(1.4, 0.76, 4.2), Vector3(13.2, 0.38, -28.9), "wood_dark", L_MEETING)
+	for z: float in [-27.5, -28.9, -30.3]:
+		_chair(p, Vector3(12.1, 0, z), L_MEETING, -90 + (z + 28.9) * 12.0)
+		_chair(p, Vector3(14.3, 0, z), L_MEETING, 90 - (z + 28.9) * 9.0)
+	_box(p, "TvCase", Vector3(0.06, 1.65, 3.0), Vector3(16.16, 1.5, -28.9), "plastic_dark", L_MEETING)
+	_quad(p, "TvScreen", Vector2(2.9, 1.55), Vector3(16.12, 1.5, -28.9), "screen_blank", -90, L_MEETING)
+	_omni(p, "TvLight", Vector3(15.2, 1.5, -28.9), Color(0.5, 0.75, 0.85), 1.2, 6.0,
+			1 | L_MEETING | L_OPEN)
+	_quad(p, "Whiteboard", Vector2(2.4, 1.1), Vector3(11.0, 1.5, -33.38), "whiteboard", 0, L_MEETING)
+	_plant(p, Vector3(15.8, 0, -24.9), L_MEETING)
+	_plant(p, Vector3(9.65, 0, -33.0), L_MEETING, 1.3)
+	_lamp(p, Vector3(11.4, HEIGHT, -31.4), FluorescentLamp.Condition.DEAD, 0.7, L_MEETING | L_OPEN)
+	_lamp(p, Vector3(11.4, HEIGHT, -26.4), FluorescentLamp.Condition.FAULTY, 0.7, L_MEETING | L_OPEN)
 	var batteries: Node3D = _instance(p, "res://scenes/level/pickup.tscn", "MeetingBatteries",
-			Vector3(5.35, 0.77, -16.4))
+			Vector3(12.85, 0.77, -27.3))
 	batteries.set(&"kind", Pickup.Kind.BATTERY)
+	# Seen from the corridor through the glass, against the TV.
+	_instance(p, "res://scenes/coworkers/vest.tscn", "CoworkerVest", Vector3(10.5, 0, -29.6), -70.0)
+
+
+func _furnish_tree_room(p: Node3D) -> void:
+	_instance(p, "res://scenes/level/christmas_tree.tscn", "ChristmasTree", Vector3(12.6, 0, -20.4))
+	var wreath: Array[Dictionary] = []
+	for i: int in 14:
+		var turn: float = TAU * i / 14.0
+		wreath.append(_block(Vector3(0.17, 0.13, 0.1), Vector3(cos(turn), sin(turn), 0) * 0.32,
+				Color(0.3, 0.7, 0.36) * (0.85 + 0.3 * (i % 2)), "paint", Vector3(0, 0, rad_to_deg(turn) + 90)))
+		if i % 3 == 0:
+			wreath.append(_block(Vector3(0.05, 0.05, 0.05), Vector3(cos(turn) * 0.3, sin(turn) * 0.3, 0.07),
+					Color(1.0, 0.7, 0.3), "warm_bulb"))
+	for side: int in [-1, 1]:
+		wreath.append(_block(Vector3(0.16, 0.1, 0.05), Vector3(0.09 * side, -0.32, 0.08), RED_LEAF, "paint",
+				Vector3(0, 0, 25 * side)))
+	_shape_mesh(p, "Wreath", wreath, Vector3(16.12, 1.65, -22.2), L_TREE).rotation_degrees.y = -90
+	_shape_mesh(p, "Gifts", [
+		_block(Vector3(0.4, 0.3, 0.35), Vector3(-0.9, 0.15, 0.5), Color(0.8, 0.12, 0.12)),
+		_block(Vector3(0.06, 0.31, 0.36), Vector3(-0.9, 0.156, 0.5), Color(0.95, 0.85, 0.5)),
+		_block(Vector3(0.3, 0.22, 0.3), Vector3(-0.55, 0.11, 0.95), Color(0.12, 0.25, 0.7)),
+		_block(Vector3(0.31, 0.225, 0.05), Vector3(-0.55, 0.115, 0.95), Color(0.95, 0.95, 0.95))],
+		Vector3(12.6, 0, -20.4), L_TREE)
+	_collider(p, "GiftsBody", Vector3(0.9, 0.4, 0.9), Vector3(11.9, 0.2, -19.7))
+	_shape_mesh(p, "Sofa", [
+		_block(Vector3(0.75, 0.42, 1.8), Vector3(0, 0.21, 0), CHAIR_BLACK),
+		_block(Vector3(0.18, 0.42, 1.8), Vector3(0.3, 0.6, 0), CHAIR_BLACK)], Vector3(15.75, 0, -17.6), L_TREE)
+	_collider(p, "SofaBody", Vector3(0.78, 0.8, 1.8), Vector3(15.75, 0.4, -17.6))
+	_plant(p, Vector3(9.65, 0, -23.8), L_TREE)
+	for at: Vector3 in [Vector3(15.8, 0, -23.7), Vector3(15.8, 0, -16.6)]:
+		_mesh(p, "Flower", _merged(_poinsettia_parts()), at, L_TREE).scale = Vector3.ONE * 1.8
+
+
+func _furnish_small_room(p: Node3D) -> void:
+	_solid(p, "Table", Vector3(1.8, 0.76, 1.1), Vector3(13.2, 0.38, -13.0), "wood", L_SMALL)
+	_chair(p, Vector3(12.6, 0, -11.9), L_SMALL, 5)
+	_chair(p, Vector3(13.8, 0, -11.9), L_SMALL, -20)
+	_chair(p, Vector3(13.0, 0, -14.1), L_SMALL, 175)
+	_box(p, "TvCase", Vector3(0.06, 1.0, 1.7), Vector3(16.16, 1.5, -13.0), "plastic_dark", L_SMALL)
+	_quad(p, "TvScreen", Vector2(1.6, 0.9), Vector3(16.12, 1.5, -13.0), "screen_blank", -90, L_SMALL)
+	_omni(p, "TvLight", Vector3(15.2, 1.5, -13.0), Color(0.5, 0.75, 0.85), 0.9, 4.5, 1 | L_SMALL)
+	_instance(p, "res://scenes/level/hiding_locker.tscn", "MeetingLocker", Vector3(11.0, 0, -9.36), 180)
+	_plant(p, Vector3(15.8, 0, -9.5), L_SMALL, 1.3)
 
 
 func _furnish_office(p: Node3D) -> void:
-	_instance(p, "res://scenes/level/hiding_desk.tscn", "ManagerHidingDesk", Vector3(-6.2, 0, -21), -90)
-	var top: Node3D = _pivot(p, "DeskTop", Vector3(-6.2, 0, -21), -90)
-	_box(top, "LampBase", Vector3(0.14, 0.03, 0.14), Vector3(0.62, 0.775, -0.1), "plastic_dark", L_OFFICE)
-	_box(top, "LampStem", Vector3(0.03, 0.34, 0.03), Vector3(0.62, 0.94, -0.1), "plastic_dark", L_OFFICE)
-	_box(top, "LampShade", Vector3(0.2, 0.12, 0.2), Vector3(0.62, 1.14, -0.1), "warm_bulb", L_OFFICE)
-	_omni(top, "LampLight", Vector3(0.5, 1.2, 0.0), Color(1.0, 0.66, 0.34), 1.0, 4.2, 1 | L_OFFICE)
-	_box(top, "Mug", Vector3(0.09, 0.11, 0.09), Vector3(-0.6, 0.815, 0.1), "paper", L_OFFICE)
-	_solid(p, "Shelf", Vector3(0.36, 2.0, 2.6), Vector3(-8.5, 1.0, -19.0), "wood", L_OFFICE)
-	_solid(p, "Sofa", Vector3(1.7, 0.42, 0.75), Vector3(-4.2, 0.21, -24.55), "fabric_dark", L_OFFICE)
-	_box(p, "SofaBack", Vector3(1.7, 0.5, 0.18), Vector3(-4.2, 0.62, -24.88), "fabric_dark", L_OFFICE)
-	_plant(p, Vector3(-2.1, 0, -17.4), L_OFFICE)
-	_plant(p, Vector3(-8.3, 0, -24.6), L_OFFICE)
-	_quad(p, "Poster", Vector2(1.0, 1.0), Vector3(-8.69, 1.6, -21.6), "poster", 90, L_OFFICE)
-	_quad(p, "Poster", Vector2(0.8, 0.8), Vector3(-5.0, 1.6, -17.01), "poster", 180, L_OFFICE)
-	_lamp(p, Vector3(-4.0, HEIGHT, -21), FluorescentLamp.Condition.DEAD, 0.7, L_OFFICE)
-	_instance(p, "res://scenes/level/pickup.tscn", "Badge", Vector3(-6.05, 0.77, -20.95), 90)
+	var desk: Vector3 = Vector3(-9.4, 0, -4.2)
+	_instance(p, "res://scenes/level/hiding_desk.tscn", "ManagerHidingDesk", desk, 90)
+	var top: Node3D = _pivot(p, "DeskTop", desk, 90)
+	_shape_mesh(top, "Lamp", [
+		_block(Vector3(0.14, 0.03, 0.14), Vector3(0.52, 0.775, -0.1), CHAIR_BLACK),
+		_block(Vector3(0.03, 0.34, 0.03), Vector3(0.52, 0.94, -0.1), CHAIR_BLACK),
+		_block(Vector3(0.2, 0.12, 0.2), Vector3(0.52, 1.14, -0.1), Color.WHITE, "warm_bulb"),
+		_block(Vector3(0.09, 0.11, 0.09), Vector3(-0.5, 0.815, 0.1), WHITE_CLOTH)],
+		Vector3.ZERO, L_OFFICE)
+	_omni(top, "LampLight", Vector3(0.4, 1.2, 0.0), Color(1.0, 0.66, 0.34), 1.1, 5.0, 1 | L_OFFICE)
+	_chair(p, desk + Vector3(-0.75, 0, 0.1), L_OFFICE, -95)
+	_box(p, "Rug", Vector3(2.6, 0.012, 2.0), Vector3(-6.7, 0.006, -3.4), "fabric_dark", L_OFFICE)
+	_solid(p, "LowTable", Vector3(0.9, 0.36, 0.6), Vector3(-6.4, 0.18, -2.4), "wood", L_OFFICE)
+	_mesh(p, "Flower", _merged(_poinsettia_parts()), Vector3(-6.4, 0.36, -2.4), L_OFFICE)
+	_solid(p, "Shelf", Vector3(2.6, 2.0, 0.36), Vector3(-8.6, 1.0, -0.2), "wood", L_OFFICE)
+	_solid(p, "Sofa", Vector3(0.75, 0.42, 1.7), Vector3(-5.0, 0.21, -2.4), "fabric_dark", L_OFFICE)
+	_box(p, "SofaBack", Vector3(0.18, 0.5, 1.7), Vector3(-4.72, 0.62, -2.4), "fabric_dark", L_OFFICE)
+	_plant(p, Vector3(-5.0, 0, -0.5), L_OFFICE)
+	_plant(p, Vector3(-11.6, 0, -7.6), L_OFFICE, 1.3)
+	_quad(p, "Poster", Vector2(1.1, 1.1), Vector3(-4.62, 1.6, -4.6), "poster", -90, L_OFFICE)
+	_lamp(p, Vector3(-7.4, HEIGHT, -4.2), FluorescentLamp.Condition.DEAD, 0.7, L_OFFICE)
+	_instance(p, "res://scenes/level/pickup.tscn", "Badge", desk + Vector3(0.12, 0.77, 0.05), 90)
 
 
 func _place_door(parent: Node3D, id: String, position_: Vector3, yaw: float, degrees: float,
@@ -749,24 +936,36 @@ func _place_door(parent: Node3D, id: String, position_: Vector3, yaw: float, deg
 
 func _place_actors(root: Node3D) -> void:
 	var doors: Node3D = _pivot(root, "Doors", Vector3.ZERO)
-	_place_door(doors, "CubiclesSouth", Vector3(-1.6, 0, -4.5), 90, 96, false)
-	_place_door(doors, "CubiclesNorth", Vector3(-1.6, 0, -12.5), 90, 96, true)
-	_place_door(doors, "Pantry", Vector3(1.6, 0, -6), 90, -96, false)
-	_place_door(doors, "PantryMeeting", Vector3(6.2, 0, -10.1), 0, 96, true)
-	_place_door(doors, "Meeting", Vector3(1.6, 0, -17.5), 90, -96, false)
-	_place_door(doors, "ManagerOffice", Vector3(-1.6, 0, -21), 90, 96, false)
-	_instance(root, "res://scenes/level/exit_door.tscn", "ExitDoor", Vector3(0, 0, -30.1))
-	_instance(root, "res://scenes/level/elevator.tscn", "Elevator", Vector3(0, 0, 0.1))
-	_omni(root, "StairsLight", Vector3(0, 2.2, -31.8), Color(0.6, 1.0, 0.75), 1.4, 5.0, 1 | L_STAIRS)
+	_place_door(doors, "Pantry", Vector3(9.1, 0, -37.3), 90, -96, false)
+	_place_door(doors, "PantryMeeting", Vector3(13.5, 0, -33.5), 0, 96, true)
+	_place_door(doors, "Meeting", Vector3(9.15, 0, -26.2), 90, -96, false)
+	_place_door(doors, "MeetingTree", Vector3(14.6, 0, -24.3), 0, 96, true)
+	_place_door(doors, "TreeRoom", Vector3(9.15, 0, -17.8), 90, -96, false)
+	_place_door(doors, "SmallRoom", Vector3(9.15, 0, -14.4), 90, -96, false)
+	_place_door(doors, "ManagerOffice", Vector3(-6.0, 0, -8.05), 0, -96, false)
+	_instance(root, "res://scenes/level/exit_door.tscn", "ExitDoor", Vector3(CORRIDOR_X, 0, -48.1))
+	_instance(root, "res://scenes/level/elevator.tscn", "Elevator", Vector3(CORRIDOR_X, 0, 0.1))
+	_omni(root, "StairsLight", Vector3(CORRIDOR_X, 2.2, -49.8), Color(0.6, 1.0, 0.75), 1.4, 5.0,
+			1 | L_STAIRS)
 
 	var points: Node3D = _pivot(root, "PatrolPoints", Vector3.ZERO)
 	for point: Vector3 in PATROL_POINTS:
 		_marker(points, "Point", point)
-	_marker(root, "ManagerEntry", Vector3(0, 0.02, 1.2))
-	_marker(root, "TitleView", Vector3(0.35, 1.45, -4.2), 4.0)
+	_marker(root, "ManagerEntry", Vector3(CORRIDOR_X, 0.02, 1.2))
+	_marker(root, "TitleView", Vector3(5.0, 1.5, -9.2), 60.0)
 
-	_instance(root, "res://scenes/player/player.tscn", "Player", Vector3(-10.2, 0.02, -12.4), 90)
-	_instance(root, "res://scenes/manager/manager.tscn", "Manager", Vector3(0, 0.02, 1.2))
+	var start: Vector3 = _slot_transform(OWN_SLOT) * Vector3(0, 0.02, 1.3)
+	_instance(root, "res://scenes/player/player.tscn", "Player", start, 0)
+	_instance(root, "res://scenes/manager/manager.tscn", "Manager", Vector3(CORRIDOR_X, 0.02, 1.2))
+
+	var sign: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	sign.name = "CompanySign"
+	sign.set_script(load("res://scenes/level/pixel_sign.gd"))
+	sign.set(&"font", load("res://assets/fonts/deploy_pixel.fnt"))
+	sign.material_override = _materials["paint"]
+	sign.position = Vector3(-5.2, 1.65, -47.9)
+	sign.layers = L_OPEN
+	root.add_child(sign)
 
 	var world: WorldEnvironment = WorldEnvironment.new()
 	world.name = "WorldEnvironment"
@@ -781,3 +980,44 @@ func _place_actors(root: Node3D) -> void:
 		sound.volume_db = spec[2]
 		sound.autoplay = spec[0] == "Ambient"
 		root.add_child(sound)
+
+
+## Few and short: they have to be read at 320x240.
+func _place_texts(p: Node3D) -> void:
+	var green: Color = Color(0.55, 1.0, 0.65)
+	var red: Color = Color(1.0, 0.42, 0.36)
+	var pale: Color = Color(0.75, 0.92, 1.0)
+	# The big screen: a red title and the log rolling below it.
+	_text(p, "BigScreenTitle", "{deploy_system}: DEPLOY FALHOU", Vector3(3.25, 2.4, -0.09), 180, 0.038,
+			red).visibility_range_end = 20.0
+	_log(_text(p, "BigScreenLog", "> build ok\n> tabela travada\n> rollback: segunda\n"
+			+ "> tentando de novo\n> avisando {manager}",
+			Vector3(3.25, 1.9, -0.09), 180, 0.038, green), 3, 1.7)
+	_text(p, "MeetingTvTitle", "{deploy_system} 500", Vector3(16.09, 2.24, -30.25), -90, 0.024, red)
+	_log(_text(p, "MeetingTvLog", "{access}\n  sem rede\n{expenses}\n  212 na fila\n{projects}\n  0%\n"
+			+ "{meetings}\n  47 novas", Vector3(16.09, 1.93, -30.25), -90, 0.024, pale), 4, 1.4)
+	_text(p, "SmallRoomTv", "{projects}\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta",
+			Vector3(16.09, 1.9, -13.72), -90, 0.0142, pale)
+	for key: String in LIT_SLOTS:
+		if LIT_SLOTS[key].is_empty():
+			continue
+		var at: Transform3D = _slot_transform(key)
+		var label: Label3D = _text(p, "MonitorText", LIT_SLOTS[key], at * Vector3(0, 1.07, -0.105),
+				0.0 if key.ends_with(" 1") else 180.0, 0.009 if key == OWN_SLOT else 0.0066,
+				red if key == OWN_SLOT else pale, true)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD
+		label.width = 0.52 / label.pixel_size
+	var ink: Color = Color(0.1, 0.12, 0.2)
+	_text(p, "PosterProjects", "{projects}:\ntudo no prazo", Vector3(8.96, 1.28, -35.0), -90, 0.0095, ink,
+			true)
+	_text(p, "PosterExpenses", "{expenses}:\nvocê já lançou?", Vector3(8.96, 1.28, -7.6), -90, 0.0095, ink,
+			true)
+	_text(p, "PosterMeetings", "{meetings}:\ndizer não é opção", Vector3(-4.64, 1.33, -4.6), -90, 0.0095, ink,
+			true)
+	_text(p, "ManagerDoorName", "{manager}", Vector3(-7.4, 1.72, -8.1), 180, 0.02, Color(0.95, 0.95, 0.9),
+			true)
+
+
+func _log(label: Label3D, lines: int, seconds: float) -> void:
+	label.set(&"rolling_lines", lines)
+	label.set(&"line_seconds", seconds)

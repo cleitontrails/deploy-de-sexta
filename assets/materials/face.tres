@@ -7,7 +7,7 @@
 render_priority = 0
 shader = ExtResource("1_fhjto")
 shader_parameter/albedo_texture = ExtResource("2_glj4y")
-shader_parameter/tint = Color(0.72, 0.7, 0.68, 1)
+shader_parameter/tint = Color(0.78, 0.76, 0.74, 1)
 shader_parameter/emission = Color(1, 1, 1, 1)
 shader_parameter/emission_energy = 0.12
 shader_parameter/box_projection = false
