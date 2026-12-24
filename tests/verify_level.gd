@@ -1,0 +1,173 @@
+extends TestCase
+## The level: navigation, senses, hiding and capture with the real scenes and physics.
+
+const LEVEL: PackedScene = preload("res://scenes/level/office.tscn")
+const GAME: PackedScene = preload("res://scenes/game/game.tscn")
+const SEED: int = 20261218
+
+var _level: Office
+
+
+func _run() -> void:
+	await _test_navigation()
+	await _test_sees_and_chases()
+	await _test_walls_block_sight()
+	await _test_hears_running()
+	await _test_hidden_unseen()
+	await _test_hidden_seen()
+	await _test_capture_and_restart()
+
+
+func _open_level() -> void:
+	_level = LEVEL.instantiate() as Office
+	add_child(_level)
+	_level.begin(true, SEED)
+	_level.player.controls_enabled = false
+	# The navigation map synchronises after the first steps.
+	await frames(5)
+
+
+func _close_level() -> void:
+	_level.queue_free()
+	await frames(3)
+
+
+func _place_player(at: Vector3) -> void:
+	_level.player.global_position = at + Vector3.UP * 0.02
+
+
+func _state() -> ManagerBrain.State:
+	return _level.manager.brain.state
+
+
+func _reachable(from: Vector3, to: Vector3, tolerance: float) -> bool:
+	var map: RID = _level.get_world_3d().navigation_map
+	var path: PackedVector3Array = NavigationServer3D.map_get_path(map, from, to, true)
+	if path.is_empty():
+		return false
+	var end: Vector3 = path[path.size() - 1]
+	return Vector2(end.x - to.x, end.z - to.z).length() <= tolerance
+
+
+func _test_navigation() -> void:
+	await _open_level()
+	check(_level.player != null and _level.manager != null and _level.exit_door != null,
+			"level: loads with player, Manager and exit")
+	check(not _level.manager.active, "level: starts without the Manager")
+	var entry: Vector3 = (_level.get_node("ManagerEntry") as Marker3D).global_position
+	var points: PackedVector3Array = _level.patrol_positions()
+	check(points.size() >= 8, "level: has patrol points")
+	for i: int in points.size():
+		check(_reachable(entry, points[i], 0.3), "navigation: entry -> patrol point %d %s"
+				% [i + 1, points[i]])
+	check(_reachable(entry, _level.badge.global_position, 1.2), "navigation: entry -> badge")
+	check(_reachable(entry, _level.exit_door.global_position + Vector3(0, 0, 0.7), 0.3),
+			"navigation: entry -> exit")
+	check(_reachable(entry, _level.player.global_position, 0.5), "navigation: entry -> player start")
+	var spots: Array[Node] = _level.find_children("*", "HidingSpot")
+	check(spots.size() >= 2, "level: has at least 2 hiding spots (%d)" % spots.size())
+	for node: Node in spots:
+		var spot: HidingSpot = node as HidingSpot
+		check(_reachable(entry, spot.entrance_position(), 0.4), "navigation: entry -> " + spot.name)
+	await _close_level()
+
+
+func _test_sees_and_chases() -> void:
+	await _open_level()
+	_place_player(Vector3(0, 0, -16))
+	_level.summon_manager(Vector3(0, 0.02, -11), 0.0)
+	var chased: bool = await wait_until(
+			func() -> bool: return _state() == ManagerBrain.State.CHASE, 3.0)
+	check(chased, "senses: facing the player, enters CHASE in up to 3 s")
+	await _close_level()
+
+
+func _test_walls_block_sight() -> void:
+	await _open_level()
+	# Player in the meeting room, Manager on the other side of the closed door.
+	_place_player(Vector3(4, 0, -17.5))
+	_level.summon_manager(Vector3(0.6, 0.02, -17.5), -PI * 0.5)
+	await frames(20)
+	check(_state() != ManagerBrain.State.CHASE, "senses: a closed door blocks sight")
+	await _close_level()
+
+
+func _test_hears_running() -> void:
+	await _open_level()
+	_level.summon_manager(Vector3(0, 0.02, -3), PI)
+	await frames(2)
+	_level.player.noise_made.emit(Vector3(0, 0, -9), _level.player.tuning.run_noise)
+	await frames(3)
+	check(_state() == ManagerBrain.State.INVESTIGATE, "senses: running draws him to investigate")
+	await _close_level()
+
+
+func _test_hidden_unseen() -> void:
+	await _open_level()
+	var player: Player = _level.player
+	var spot: HidingSpot = _level.find_child("CorridorLocker") as HidingSpot
+	_place_player(Vector3(0, 0, -20))
+	_level.summon_manager(Vector3(0, 0.02, -15.2), 0.0)
+	await wait_until(func() -> bool: return _state() == ManagerBrain.State.CHASE, 3.0)
+	# The player vanishes into the pantry (closed door); only after losing him do they get into the locker.
+	_place_player(Vector3(4, 0, -8.8))
+	await frames(ceili(_level.manager.tuning.chase_grace * Engine.physics_ticks_per_second) + 10)
+	player.enter_hiding(spot)
+	check(player.is_hidden() and not _level.manager.brain.hiding_place_known,
+			"hiding: he did not see the player go in")
+	var visited: Array[ManagerBrain.State] = []
+	_level.manager.state_changed.connect(
+			func(_from: ManagerBrain.State, to: ManagerBrain.State) -> void: visited.append(to))
+	if _state() == ManagerBrain.State.SEARCH:
+		visited.append(ManagerBrain.State.SEARCH)
+	var back: bool = await wait_until(
+			func() -> bool: return _state() == ManagerBrain.State.PATROL, 40.0)
+	check(visited.has(ManagerBrain.State.SEARCH), "hiding: goes through SEARCH")
+	check(back and _level.manager.active, "hiding: goes back to PATROL without catching the player")
+	await _close_level()
+
+
+func _test_hidden_seen() -> void:
+	await _open_level()
+	var caught: Array[ManagerBrain.Reason] = []
+	_level.player_caught.connect(func(why: ManagerBrain.Reason) -> void: caught.append(why))
+	var spot: HidingSpot = _level.find_child("CorridorLocker") as HidingSpot
+	_place_player(Vector3(0, 0, -24.5))
+	_level.summon_manager(Vector3(0, 0.02, -18.5), 0.0)
+	await wait_until(func() -> bool: return _state() == ManagerBrain.State.CHASE, 3.0)
+	_level.player.enter_hiding(spot)
+	await wait_until(func() -> bool: return not caught.is_empty(), 10.0)
+	check(caught == [ManagerBrain.Reason.HIDING], "hiding: if he saw it, he pulls the player out")
+	await _close_level()
+
+
+func _test_capture_and_restart() -> void:
+	var game: Game = GAME.instantiate() as Game
+	game.random_seed = SEED
+	add_child(game)
+	await frames(5)
+	check(game.state == Game.State.TITLE, "flow: opens on the title")
+	game.start_attempt()
+	await frames(2)
+	check(game.state == Game.State.PLAYING, "flow: starts playing")
+	game.pause()
+	var before: float = game.level.elapsed
+	await frames(30)
+	check(game.state == Game.State.PAUSED and game.level.elapsed == before, "flow: pause stops time")
+	game.resume()
+	game.level.player.controls_enabled = false
+	game.level.player.global_position = Vector3(0, 0.02, -12)
+	game.level.summon_manager(Vector3(0, 0.02, -8), 0.0)
+	var caught: bool = await wait_until(
+			func() -> bool: return game.state == Game.State.CAUGHT, 10.0)
+	check(caught, "capture: reaching the player leads to the capture state")
+	var label: Label = game.get_node("Menus/Caught/Reason") as Label
+	check(not label.text.is_empty() and label.is_visible_in_tree(), "capture: shows why")
+	var retry: Button = game.get_node("Menus/Caught/Box/Retry") as Button
+	await frames(int(game.tuning.capture_look_seconds * Engine.physics_ticks_per_second) + 5)
+	retry.pressed.emit()
+	var restarted: bool = await wait_until(
+			func() -> bool: return game.state == Game.State.PLAYING, 1.5)
+	check(restarted and not game.level.manager.active, "capture: restarts in under 3 s")
+	game.queue_free()
+	await frames(3)

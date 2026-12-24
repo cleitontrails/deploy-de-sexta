@@ -178,7 +178,7 @@ func _searching() -> ManagerBrain:
 func _test_brain_noise() -> void:
 	var brain: ManagerBrain = _new_brain()
 	check(brain.state == ManagerBrain.State.PATROL, "brain: starts on patrol")
-	brain.tick(STEP, _senses(false, true))
+	_advance(brain, _tuning.arrival_wait + 0.1, _senses(false, true))
 	check(_points().has(brain.target), "brain: patrol picks a point")
 	_hear(brain, Vector3(9, 0, 1))
 	check(brain.state == ManagerBrain.State.INVESTIGATE and brain.target == Vector3(9, 0, 1),
@@ -200,6 +200,10 @@ func _test_brain_sight() -> void:
 	brain.tick(STEP, _senses(true))
 	check(brain.state == ManagerBrain.State.PATROL and brain.awareness > 0.0,
 			"brain: a glimpse is not enough")
+	check(not brain.is_suspicious(), "brain: a glimpse does not make him stop")
+	_advance(brain, _tuning.notice_time_far * 0.5, _senses(true))
+	check(brain.is_suspicious() and brain.state == ManagerBrain.State.PATROL,
+			"brain: in doubt he stops and stares before chasing")
 	_advance(brain, 5.0, _senses())
 	check(brain.awareness == 0.0, "brain: doubt fades")
 	_advance(brain, _tuning.notice_time_far + 0.1, _senses(true))

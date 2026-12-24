@@ -1,0 +1,125 @@
+extends TestCase
+## Automatic play: a bot finishes the slice, and then the Manager patrols without jamming.
+
+const GAME: PackedScene = preload("res://scenes/game/game.tscn")
+const PATROL_SECONDS: float = 240.0
+const MAX_STILL_SECONDS: float = 6.0
+const SEEDS: Array[int] = [11, 2026]
+
+
+func _run() -> void:
+	await _test_bot_finishes()
+	for value: int in SEEDS:
+		await _test_manager_keeps_moving(value)
+	await _test_bot_with_manager()
+
+
+func _start(manager_enabled: bool, seed_value: int) -> Game:
+	var game: Game = GAME.instantiate() as Game
+	game.random_seed = seed_value
+	game.manager_enabled = manager_enabled
+	add_child(game)
+	await frames(5)
+	game.start_attempt()
+	await frames(3)
+	return game
+
+
+func _finish(game: Game) -> void:
+	game.queue_free()
+	await frames(3)
+
+
+## Badge, reader, exit. Stops early if the Manager interrupts.
+func _play(game: Game, bot: PlayerBot) -> void:
+	var level: Office = game.level
+	var badge: Vector3 = level.badge.global_position
+	var exit: Vector3 = level.exit_door.global_position
+	if not await bot.go_to(badge, 1.35, 60.0):
+		return
+	await bot.use(badge)
+	if not await bot.go_to(exit + Vector3(0, 0, 1.0), 0.4, 60.0):
+		return
+	await bot.use(exit + Vector3(0.6, 1.2, 0.1))
+	var settled: Callable = func() -> bool:
+		return level.exit_door.state == ExitDoor.State.OPEN or game.state != Game.State.PLAYING
+	await wait_until(settled, 20.0)
+	await frames(45)
+	await bot.go_to(exit + Vector3(0, 0, -1.6), 0.3, 10.0)
+
+
+func _test_bot_finishes() -> void:
+	var game: Game = await _start(false, 1)
+	var bot: PlayerBot = PlayerBot.new()
+	add_child(bot)
+	bot.setup(game.level.player)
+	await bot.use(game.level.exit_door.global_position)
+	check(game.level.exit_door.state == ExitDoor.State.LOCKED, "bot: the exit starts locked")
+	await _play(game, bot)
+	check(game.level.player.has_badge, "bot: picked up the badge")
+	check(game.level.exit_door.state == ExitDoor.State.OPEN, "bot: opened the exit with the badge")
+	check(game.state == Game.State.ESCAPED, "bot: reached the end screen (%.0f s)"
+			% game.level.elapsed)
+	bot.release()
+	bot.queue_free()
+	await _finish(game)
+
+
+func _test_manager_keeps_moving(seed_value: int) -> void:
+	var game: Game = await _start(true, seed_value)
+	var level: Office = game.level
+	level.player.controls_enabled = false
+	level.player.enter_hiding(level.find_child("PantryLocker") as HidingSpot)
+	level.summon_manager()
+	var manager: Manager = level.manager
+	var origin: Vector3 = manager.global_position
+	var still: int = 0
+	var longest: int = 0
+	var travelled: float = 0.0
+	var last: Vector3 = origin
+	var rooms: Dictionary[String, bool] = {}
+	for i: int in int(PATROL_SECONDS * Engine.physics_ticks_per_second):
+		# From time to time, a noise somewhere on the floor.
+		if i % 1500 == 1499:
+			manager.hear(level.patrol_positions()[(i / 1500 * 5) % level.patrol_positions().size()], 60.0)
+		await get_tree().physics_frame
+		travelled += manager.global_position.distance_to(last)
+		last = manager.global_position
+		rooms[_room_of(last)] = true
+		if last.distance_to(origin) > 0.3:
+			origin = last
+			still = 0
+		else:
+			still += 1
+			longest = maxi(longest, still)
+	var seconds: float = float(longest) / Engine.physics_ticks_per_second
+	check(game.state == Game.State.PLAYING, "patrol (seed %d): did not find the hidden player"
+			% seed_value)
+	check(seconds <= MAX_STILL_SECONDS, "patrol (seed %d): longest stop %.1f s" % [seed_value, seconds])
+	check(travelled > PATROL_SECONDS * 0.6, "patrol (seed %d): walked %.0f m" % [seed_value, travelled])
+	check(rooms.size() >= 4, "patrol (seed %d): went through %s" % [seed_value, rooms.keys()])
+	await _finish(game)
+
+
+func _test_bot_with_manager() -> void:
+	# The careless bot may win or be caught; what matters is that the game reaches a valid end.
+	var game: Game = await _start(true, 5)
+	game.level.summon_manager()
+	var bot: PlayerBot = PlayerBot.new()
+	add_child(bot)
+	bot.setup(game.level.player)
+	await _play(game, bot)
+	check(game.state == Game.State.CAUGHT or game.state == Game.State.ESCAPED,
+			"bot with the Manager: ends in %s after %.0f s"
+			% [Game.State.keys()[game.state], game.level.elapsed])
+	bot.release()
+	bot.queue_free()
+	await _finish(game)
+
+
+func _room_of(at: Vector3) -> String:
+	if absf(at.x) <= 1.6:
+		return "corredor"
+	if at.x < 0.0:
+		return "baias" if at.z > -16.0 else "sala do Gerente"
+	return "copa" if at.z > -10.1 else "reunião"
