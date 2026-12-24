@@ -1,0 +1,372 @@
+//! The window around `Session`: keys, mouse, picture, sound and the file of preferences.
+
+use crate::gfx::rl;
+use crate::prelude::*;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+const KEY_SPACE: i32 = 32;
+const KEY_A: i32 = 65;
+const KEY_C: i32 = 67;
+const KEY_D: i32 = 68;
+const KEY_E: i32 = 69;
+const KEY_F: i32 = 70;
+const KEY_S: i32 = 83;
+const KEY_W: i32 = 87;
+const KEY_ESCAPE: i32 = 256;
+const KEY_ENTER: i32 = 257;
+const KEY_RIGHT: i32 = 262;
+const KEY_LEFT: i32 = 263;
+const KEY_DOWN: i32 = 264;
+const KEY_UP: i32 = 265;
+const KEY_LEFT_SHIFT: i32 = 340;
+const KEY_LEFT_CONTROL: i32 = 341;
+
+/// How often a menu looks at the keys, with the window in front and behind others. It draws only
+/// when something changed.
+const MENU_WAIT: Duration = Duration::from_millis(33);
+const AWAY_WAIT: Duration = Duration::from_millis(100);
+/// The picture of a menu is shown again this often, in case something covered the window.
+const REFRESH: Duration = Duration::from_secs(1);
+
+/// All that a menu shows: while it stays the same, so does the picture.
+#[derive(Clone, Copy, PartialEq)]
+struct Shown {
+    screen: Screen,
+    in_options: bool,
+    cursor: usize,
+    rows: usize,
+    settings: Settings,
+    window: (i32, i32),
+}
+
+pub struct Game {
+    pub session: Session,
+    pub renderer: Renderer,
+    pub audio: Audio,
+    ui: Interface,
+    /// Where the preferences are kept; None when there is no home folder.
+    settings_path: Option<PathBuf>,
+    volume_now: f32,
+    fullscreen_now: bool,
+    captured: bool,
+    shown: Option<Shown>,
+    shown_at: Instant,
+}
+
+impl Game {
+    /// None when the video card refuses the shaders. Needs the window open.
+    pub fn new(seed: usize, settings: Settings, settings_path: Option<PathBuf>) -> Option<Game> {
+        let font = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
+        let mut plan = Plan::build(font.clone());
+        let renderer = Renderer::new(&mut plan)?;
+        let mut session = Session::new(&plan, seed);
+        session.settings = settings;
+        Some(Game {
+            session,
+            renderer,
+            audio: Audio::new(),
+            ui: Interface::new(font)?,
+            settings_path,
+            volume_now: -1.0,
+            fullscreen_now: false,
+            captured: false,
+            shown: None,
+            shown_at: Instant::now(),
+        })
+    }
+
+    /// Until the player leaves, or the pilot that plays in their place.
+    pub fn run(&mut self, mut pilot: Option<&mut Pilot>) {
+        let mut before = Instant::now();
+        let mut due = before;
+        while !rl::should_close() {
+            rl::poll_input();
+            let now = Instant::now();
+            let delta = now.duration_since(before).as_secs_f32();
+            before = now;
+            let input = match &mut pilot {
+                Some(pilot) => match pilot.input(&mut self.session, delta) {
+                    Some(input) => input,
+                    None => break,
+                },
+                None => self.read_input(),
+            };
+            if !self.advance(delta, input) {
+                break;
+            }
+            let wait = if self.session.screen == Screen::Playing {
+                self.draw();
+                self.present();
+                self.shown = None;
+                Duration::from_secs(1) / self.session.settings.frame_limit
+            } else {
+                self.show_menu();
+                if rl::is_focused() { MENU_WAIT } else { AWAY_WAIT }
+            };
+            if let Some(pilot) = &mut pilot {
+                pilot.note(now.elapsed());
+            }
+            // The next one is counted from when this one was due, unless this one was late.
+            due = (due + wait).max(Instant::now().min(now + wait));
+            std::thread::sleep(due.saturating_duration_since(Instant::now()));
+        }
+        self.save_settings();
+    }
+
+    /// One frame, without the picture. Returns false when the player leaves.
+    fn advance(&mut self, delta: f32, input: Input) -> bool {
+        let before = self.session.screen;
+        let attempts = self.session.attempts;
+        self.session.advance(delta, input);
+        // Before the cues: those are already of the new attempt.
+        match self.session.hush(before, attempts) {
+            Hush::Keep => {}
+            Hush::Freeze => self.audio.hold(true),
+            Hush::Thaw => self.audio.hold(false),
+            Hush::Clear => self.audio.clear(),
+        }
+        self.pass_cues();
+        if self.session.screen == Screen::Caught && before == Screen::Playing {
+            self.audio.sting(S_CAUGHT, 0.0);
+        }
+        self.apply_settings();
+        if self.session.must_save {
+            self.session.must_save = false;
+            self.save_settings();
+        }
+        if self.session.screen != Screen::Paused {
+            self.audio.update(&self.session.office, self.ear(), delta);
+        }
+        !self.session.wants_to_quit
+    }
+
+    /// Draws a menu only when it is different from what is already in the window.
+    fn show_menu(&mut self) {
+        let s = &self.session;
+        let shown = Some(Shown {
+            screen: s.screen,
+            in_options: s.in_options,
+            cursor: s.cursor,
+            rows: s.rows().len(),
+            settings: s.settings,
+            window: (rl::screen_width(), rl::screen_height()),
+        });
+        if self.shown != shown {
+            self.shown = shown;
+            self.draw();
+        } else if self.shown_at.elapsed() < REFRESH || rl::is_minimized() {
+            return;
+        }
+        self.present();
+    }
+
+    /// Volume, window and cursor, only when they change.
+    fn apply_settings(&mut self) {
+        let settings = self.session.settings;
+        if settings.volume != self.volume_now {
+            self.volume_now = settings.volume;
+            self.audio.set_volume(settings.volume);
+        }
+        if settings.fullscreen != self.fullscreen_now {
+            self.fullscreen_now = settings.fullscreen;
+            rl::toggle_borderless();
+        }
+        let captured = self.session.screen == Screen::Playing;
+        if captured != self.captured {
+            self.captured = captured;
+            if captured { rl::disable_cursor() } else { rl::enable_cursor() }
+        }
+    }
+
+    pub fn save_settings(&self) {
+        if let Some(path) = &self.settings_path
+            && let Err(why) = write_settings(path, &self.session.settings)
+        {
+            eprintln!("deploy: não consegui gravar {}: {why}", path.display());
+        }
+    }
+
+    fn read_input(&self) -> Input {
+        let pressed = |keys: &[i32]| keys.iter().any(|key| rl::is_key_pressed(*key));
+        let (at, moved) = rl::mouse();
+        let (left, top, scale) = picture_frame();
+        let use_key = pressed(&[KEY_E]);
+        Input {
+            controls: read_controls(moved),
+            up: pressed(&[KEY_UP, KEY_W]),
+            down: pressed(&[KEY_DOWN, KEY_S]),
+            left: pressed(&[KEY_LEFT, KEY_A]),
+            right: pressed(&[KEY_RIGHT, KEY_D]),
+            confirm: use_key || pressed(&[KEY_ENTER, KEY_SPACE]),
+            use_key,
+            escape: pressed(&[KEY_ESCAPE]),
+            pointer_x: (at.0 - left) / scale,
+            pointer_y: (at.1 - top) / scale,
+            pointer_moved: !self.captured && moved != (0.0, 0.0),
+            click: !self.captured && rl::is_button_pressed(0),
+            drag: !self.captured && rl::is_button_down(0),
+            focused: rl::is_focused(),
+        }
+    }
+
+    fn ear(&self) -> Ear {
+        Ear { at: self.session.office.eye(), yaw: self.session.office.player.yaw }
+    }
+
+    /// What the simulation asked to be heard.
+    fn pass_cues(&mut self) {
+        let mut cues = std::mem::take(&mut self.session.office.cues);
+        let ear = self.ear();
+        for cue in cues.drain(..) {
+            self.audio.play(&cue, &self.session.office, ear);
+        }
+        // The empty list goes back, with the room it already has.
+        self.session.office.cues = cues;
+    }
+
+    fn camera(&self) -> Camera {
+        let camera =
+            Camera { eye: v3(5.0, 1.5, -9.2), yaw: radians(60.0), pitch: 0.0, torch: 0.0, torch_reach: 13.0, torch_angle: 27.0 };
+        if self.session.screen == Screen::Title {
+            return camera;
+        }
+        let o = &self.session.office;
+        let p = &o.player;
+        let bob = if p.spot.is_none() { p.bob.sin().abs() * p.tuning.head_bob } else { 0.0 };
+        let strong = ColleagueTuning::default();
+        let (torch_reach, torch_angle) =
+            if p.is_spare_light_on() { (strong.spare_light_range, strong.spare_light_angle) } else { (13.0, 27.0) };
+        Camera {
+            eye: o.eye().sub(v3(0.0, bob, 0.0)),
+            yaw: p.yaw,
+            pitch: p.pitch,
+            torch: p.light_level() * p.tuning.flashlight_energy,
+            torch_reach,
+            torch_angle,
+        }
+    }
+
+    /// Draws the scene and the interface, without showing them yet.
+    pub fn draw(&mut self) {
+        let danger = match self.session.screen {
+            Screen::Playing | Screen::Paused => self.session.office.tension * 0.8,
+            Screen::Caught => 1.0,
+            _ => 0.0,
+        };
+        let camera = self.camera();
+        self.renderer.draw(&self.session.office, camera, danger);
+        rl::begin_texture(self.renderer.screen);
+        self.draw_interface();
+        rl::end_texture();
+    }
+
+    fn draw_interface(&self) {
+        let s = &self.session;
+        let ui = &self.ui;
+        let red = ink(0.86, 0.22, 0.17, 1.0);
+        let pale = ink(0.86, 0.86, 0.8, 1.0);
+        let grey = ink(0.6, 0.6, 0.56, 1.0);
+        let green = ink(0.6, 0.85, 0.65, 1.0);
+        let title = |text: &str, y, color| ui.text(text, 160.0, y, 0.0, Anchor::Middle, 2.0, color);
+        let line = |text: &str, y, limit, color| ui.text(text, 160.0, y, limit, Anchor::Middle, 1.0, color);
+        if matches!(s.screen, Screen::Playing | Screen::Paused) {
+            ui.draw_hud(&s.hud, &s.office, s.screen == Screen::Paused);
+        }
+        if s.screen == Screen::Paused {
+            ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.0, 0.0, 0.0, 0.72));
+        }
+        if s.in_options {
+            title("OPÇÕES", 38.0, pale);
+            self.draw_rows();
+            return;
+        }
+        match s.screen {
+            Screen::Title => {
+                title("DEPLOY DE SEXTA", 38.0, red);
+                let n = names();
+                line(&format!("{}. Sexta, 22h47. O {} caiu.", n.company_long, n.deploy_system), 68.0, 300.0, pale);
+                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Esc pausa\nUse fones de ouvido.";
+                line(keys, 178.0, 0.0, grey);
+            }
+            Screen::Playing => {}
+            Screen::Paused => {
+                title("PAUSA", 50.0, pale);
+                line(&s.colleagues_text(), 150.0, 304.0, grey);
+                line(&s.office.objective(), 204.0, 296.0, green);
+            }
+            Screen::Caught => {
+                title("Tem um minutinho?", 18.0, red);
+                line(&reason_text(s.reason), 172.0, 296.0, pale);
+            }
+            Screen::Escaped => {
+                ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.01, 0.02, 0.02, 0.94));
+                let r = s.office.colleagues.roster;
+                title(&r.heading(), 22.0, ink(0.5, 0.9, 0.6, 1.0));
+                line(&r.summary(), 52.0, 304.0, pale);
+                let mut y = 76.0;
+                for who in EVERYBODY {
+                    y += line(&r.ending_line(who), y, 304.0, if r.is_saved(who) { pale } else { grey });
+                }
+                line(&format!("Tempo: {}", clock_text(s.play_time)), y.max(138.0) + 6.0, 0.0, grey);
+            }
+        }
+        self.draw_rows();
+    }
+
+    fn draw_rows(&self) {
+        let ui = &self.ui;
+        let settings = self.session.settings;
+        let rows = self.session.rows();
+        for (i, row) in rows.iter().enumerate() {
+            let chosen = i == self.session.cursor;
+            let color = if chosen { ink(1.0, 0.92, 0.6, 1.0) } else { ink(0.7, 0.7, 0.66, 1.0) };
+            let label = if chosen && rows.len() > 1 { &format!("> {} <", row.label) } else { &row.label };
+            ui.text(label, 160.0, row.y, 0.0, Anchor::Middle, 1.0, color);
+            let ratio = match row.action {
+                Action::Volume => settings.volume,
+                Action::Sensitivity => (settings.mouse_sensitivity - MIN_SENSITIVITY) / (MAX_SENSITIVITY - MIN_SENSITIVITY),
+                _ => continue,
+            };
+            ui.fill(SLIDER_LEFT, row.y + 17.0, SLIDER_WIDTH, 2.0, ink(0.3, 0.3, 0.3, 1.0));
+            ui.fill(SLIDER_LEFT, row.y + 17.0, SLIDER_WIDTH * ratio, 2.0, color);
+            ui.fill(SLIDER_LEFT + SLIDER_WIDTH * ratio - 2.0, row.y + 14.0, 4.0, 8.0, color);
+        }
+    }
+
+    /// Puts the finished picture in the window, in whole multiples of its pixels when they fit.
+    pub fn present(&mut self) {
+        let (left, top, scale) = picture_frame();
+        self.shown_at = Instant::now();
+        rl::begin_drawing();
+        rl::clear(ink(0.0, 0.0, 0.0, 1.0));
+        draw_picture(self.renderer.screen.texture, left, top, 320.0 * scale, 240.0 * scale);
+        rl::show();
+    }
+}
+
+fn read_controls(moved: (f32, f32)) -> Controls {
+    let slope = PlayerTuning::default().radians_per_pixel;
+    let axis = |positive, negative| f32::from(rl::is_key_down(positive)) - f32::from(rl::is_key_down(negative));
+    Controls {
+        right: axis(KEY_D, KEY_A),
+        ahead: axis(KEY_W, KEY_S),
+        run: rl::is_key_down(KEY_LEFT_SHIFT),
+        crouch: rl::is_key_down(KEY_LEFT_CONTROL) || rl::is_key_down(KEY_C),
+        use_pressed: rl::is_key_pressed(KEY_E),
+        use_held: rl::is_key_down(KEY_E),
+        light_pressed: rl::is_key_pressed(KEY_F),
+        turn: -moved.0 * slope,
+        tilt: -moved.1 * slope,
+    }
+}
+
+/// Where the picture goes in the window: left, top and size of each pixel.
+fn picture_frame() -> (f32, f32, f32) {
+    let (width, height) = (rl::screen_width() as f32, rl::screen_height() as f32);
+    let mut scale = (width / 320.0).min(height / 240.0);
+    if scale >= 1.0 {
+        scale = scale.floor();
+    }
+    (((width - 320.0 * scale) * 0.5).floor(), ((height - 240.0 * scale) * 0.5).floor(), scale)
+}

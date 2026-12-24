@@ -1,0 +1,13 @@
+//! The game around the floor: menus, options, window and preferences.
+
+mod preferences;
+mod session;
+#[cfg(test)]
+mod session_tests;
+mod tools;
+mod window;
+
+pub use preferences::*;
+pub use session::*;
+pub use tools::*;
+pub use window::*;

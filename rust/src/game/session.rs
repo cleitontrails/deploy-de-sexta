@@ -1,0 +1,491 @@
+//! Flow of the game: title, play, pause, options, capture and end. Knows nothing of the window, so
+//! that all of it can be tested; `game.blood` gives it the input and shows what it says.
+
+use crate::prelude::*;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Screen {
+    Title,
+    Playing,
+    Paused,
+    Caught,
+    Escaped,
+}
+
+/// What happens to the sounds that are playing when the screen changes.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Hush {
+    Keep,
+    Freeze,
+    Thaw,
+    Clear,
+}
+
+/// Steps per second of the simulation, whatever the picture does.
+pub const TICK: f32 = 0.016666668;
+
+/// What a row of a menu does.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Action {
+    Start,
+    Resume,
+    Options,
+    Quit,
+    Volume,
+    Sensitivity,
+    WindowMode,
+    FrameLimit,
+    Back,
+    Retry,
+    Again,
+}
+
+pub struct Row {
+    pub action: Action,
+    pub label: String,
+    pub y: f32,
+}
+
+/// One frame of keys and mouse, already in pixels of the 320x240 picture.
+#[derive(Clone, Copy)]
+pub struct Input {
+    pub controls: Controls,
+    pub up: bool,
+    pub down: bool,
+    pub left: bool,
+    pub right: bool,
+    pub confirm: bool,
+    /// The key that uses things also tries again.
+    pub use_key: bool,
+    pub escape: bool,
+    pub pointer_x: f32,
+    pub pointer_y: f32,
+    pub pointer_moved: bool,
+    /// The left button: pressed now, and still down.
+    pub click: bool,
+    pub drag: bool,
+    pub focused: bool,
+}
+
+impl Default for Input {
+    fn default() -> Input {
+        Input {
+            controls: Controls::default(),
+            up: false,
+            down: false,
+            left: false,
+            right: false,
+            confirm: false,
+            use_key: false,
+            escape: false,
+            pointer_x: 0.0,
+            pointer_y: 0.0,
+            pointer_moved: false,
+            click: false,
+            drag: false,
+            focused: true,
+        }
+    }
+}
+
+pub const SLIDER_LEFT: f32 = 90.0;
+pub const SLIDER_WIDTH: f32 = 140.0;
+pub const VOLUME_STEP: f32 = 0.05;
+pub const SENSITIVITY_STEP: f32 = 0.1;
+
+pub struct Session {
+    pub plan: Plan,
+    pub office: Office,
+    pub hud: Hud,
+    pub screen: Screen,
+    pub in_options: bool,
+    /// The row of the menu that is chosen.
+    pub cursor: usize,
+    /// A bar follows the mouse only when the button went down on it.
+    pub grabbed: bool,
+    pub settings: Settings,
+    /// Tells `Game` to write the settings to the disk.
+    pub must_save: bool,
+    pub wants_to_quit: bool,
+    pub with_daniel: bool,
+    pub attempts: usize,
+    pub seed: usize,
+    pub left_over: f32,
+    /// Seconds played since the title, captures included. The office's clock goes back with each one.
+    pub play_time: f32,
+    pub reason: Reason,
+    pub checkpoint: Option<Checkpoint>,
+    /// After a capture the player has to look at him for a moment.
+    pub locked_left: f32,
+    /// Presses seen by a frame that had no step of the simulation.
+    pub pending: Controls,
+    pub shown_step: Goal,
+    pub shown_saved: usize,
+}
+
+impl Session {
+    pub fn new(plan: &Plan, seed: usize) -> Session {
+        Session {
+            office: Office::new(plan, true, seed),
+            plan: plan.clone(),
+            seed,
+            hud: Hud::default(),
+            screen: Screen::Title,
+            in_options: false,
+            cursor: 0,
+            grabbed: false,
+            settings: Settings::default(),
+            must_save: false,
+            wants_to_quit: false,
+            with_daniel: true,
+            attempts: 0,
+            left_over: 0.0,
+            play_time: 0.0,
+            reason: Reason::Unknown,
+            checkpoint: None,
+            locked_left: 0.0,
+            pending: Controls::default(),
+            shown_step: Goal::Find,
+            shown_saved: 0,
+        }
+    }
+
+    pub fn show_title(&mut self) {
+        self.attempts = 0;
+        self.play_time = 0.0;
+        self.checkpoint = None;
+        self.office = Office::new(&self.plan, true, self.seed);
+        self.go(Screen::Title)
+    }
+
+    pub fn start_attempt(&mut self) {
+        self.seed += 1;
+        if let Some(from) = self.checkpoint {
+            self.office = Office::resume(&self.plan, from, self.seed, self.with_daniel);
+        } else {
+            self.office = Office::new(&self.plan, self.attempts == 0, self.seed);
+            if !self.with_daniel {
+                self.office.without_daniel()
+            }
+            self.office.begin()
+        }
+        self.attempts += 1;
+        self.hud = Hud::default();
+        self.left_over = 0.0;
+        self.pending = Controls::default();
+        self.shown_step = self.office.mission.step();
+        self.shown_saved = self.office.colleagues.roster.count();
+        self.hud.show_objective(&self.office.objective());
+        self.go(Screen::Playing)
+    }
+
+    /// Between two frames, given the screen and the number of attempts of the first one.
+    pub fn hush(&self, screen: Screen, attempts: usize) -> Hush {
+        if self.attempts != attempts {
+            return Hush::Clear;
+        }
+        if (self.screen == Screen::Paused) == (screen == Screen::Paused) {
+            return Hush::Keep;
+        }
+        if self.screen == Screen::Paused { Hush::Freeze } else { Hush::Thaw }
+    }
+
+    pub fn go(&mut self, next: Screen) {
+        self.screen = next;
+        self.in_options = false;
+        self.cursor = 0;
+    }
+
+    /// The rows of whatever menu is open. None while playing, nor just after a capture.
+    pub fn rows(&self) -> Vec<Row> {
+        if self.in_options {
+            return vec![
+                Row {
+                    action: Action::Volume,
+                    label: format!("Volume: {}%", ((self.settings.volume * 100.0).round() as usize)),
+                    y: 84.0,
+                },
+                Row {
+                    action: Action::Sensitivity,
+                    label: format!("Sensibilidade do mouse: {}", one_decimal(self.settings.mouse_sensitivity)),
+                    y: 112.0,
+                },
+                Row {
+                    action: Action::WindowMode,
+                    label: if self.settings.fullscreen { "Tela: cheia".to_string() } else { "Tela: janela".to_string() },
+                    y: 140.0,
+                },
+                Row {
+                    action: Action::FrameLimit,
+                    label: format!("Quadros por segundo: {}", self.settings.frame_limit),
+                    y: 155.0,
+                },
+                Row { action: Action::Back, label: "Voltar".to_string(), y: 170.0 },
+            ];
+        }
+        match self.screen {
+            Screen::Title => vec![
+                Row { action: Action::Start, label: "Entrar".to_string(), y: 126.0 },
+                Row { action: Action::Options, label: "Opções".to_string(), y: 141.0 },
+                Row { action: Action::Quit, label: "Sair".to_string(), y: 156.0 },
+            ],
+            Screen::Paused => vec![
+                Row { action: Action::Resume, label: "Continuar".to_string(), y: 94.0 },
+                Row { action: Action::Options, label: "Opções".to_string(), y: 109.0 },
+                Row { action: Action::Quit, label: "Sair do jogo".to_string(), y: 124.0 },
+            ],
+            Screen::Caught => {
+                if self.locked_left > 0.0 {
+                    Vec::new()
+                } else {
+                    vec![Row { action: Action::Retry, label: self.retry_text(), y: 208.0 }]
+                }
+            }
+            Screen::Escaped => vec![
+                Row { action: Action::Again, label: "Jogar de novo".to_string(), y: 176.0 },
+                Row { action: Action::Quit, label: "Sair".to_string(), y: 191.0 },
+            ],
+            Screen::Playing => Vec::new(),
+        }
+    }
+}
+
+pub fn one_decimal(value: f32) -> String {
+    let tenths = (value * 10.0).round() as usize;
+    format!("{}.{}", tenths / 10, tenths % 10)
+}
+
+impl Session {
+    pub fn retry_text(&self) -> String {
+        let Some(from) = self.checkpoint else {
+            return "[E] Tentar de novo".to_string();
+        };
+        if from.last_saved == Who::Deploy {
+            format!("[E] Voltar até {}", names().coworkers[3])
+        } else {
+            "[E] Voltar ao último resgate".to_string()
+        }
+    }
+
+    /// One frame.
+    pub fn advance(&mut self, delta: f32, input: Input) {
+        if self.screen == Screen::Playing {
+            if input.escape || !input.focused {
+                self.go(Screen::Paused)
+            } else {
+                self.play(delta, input.controls)
+            }
+            return;
+        }
+        if self.screen == Screen::Caught {
+            self.locked_left -= delta;
+            if input.use_key && self.locked_left <= 0.0 {
+                self.start_attempt();
+                return;
+            }
+        }
+        if input.escape {
+            if self.in_options {
+                self.close_options()
+            } else if self.screen == Screen::Paused {
+                self.go(Screen::Playing)
+            }
+            return;
+        }
+        self.use_menu(input)
+    }
+
+    pub fn use_menu(&mut self, input: Input) {
+        let rows = self.rows();
+        if rows.is_empty() {
+            return;
+        }
+        if input.down {
+            self.cursor = (self.cursor + 1) % rows.len();
+        }
+        if input.up {
+            self.cursor = (self.cursor + rows.len() - 1) % rows.len();
+        }
+        if self.cursor >= rows.len() {
+            self.cursor = 0;
+        }
+        let mut pointed = false;
+        for i in 0..rows.len() {
+            let tall: f32 = if let Action::Volume | Action::Sensitivity = rows[i].action { 26.0 } else { 14.0 };
+            let inside = input.pointer_y >= rows[i].y - 1.0
+                && input.pointer_y < rows[i].y + tall - 1.0
+                && (input.pointer_x - 160.0).abs() < 90.0;
+            if !inside {
+                continue;
+            }
+            pointed = true;
+            if (input.pointer_moved && !self.grabbed) || input.click {
+                self.cursor = i;
+            }
+        }
+        let action = rows[self.cursor].action;
+        self.grabbed =
+            input.drag && (self.grabbed || (input.click && pointed && matches!(action, Action::Volume | Action::Sensitivity)));
+        match action {
+            Action::Volume | Action::Sensitivity => {
+                let mut ratio: Option<f32> = None;
+                if self.grabbed {
+                    ratio = Some(((input.pointer_x - SLIDER_LEFT) / SLIDER_WIDTH).clamp(0.0, 1.0));
+                }
+                let steps: f32 = if input.right == input.left {
+                    0.0
+                } else if input.right {
+                    1.0
+                } else {
+                    -1.0
+                };
+                if ratio.is_some() || steps != 0.0 {
+                    self.slide(action, ratio, steps)
+                }
+            }
+            _ => {
+                if input.confirm || (input.click && pointed) {
+                    self.choose(action)
+                }
+            }
+        }
+    }
+
+    /// To a place on the bar, or so many steps to the right.
+    pub fn slide(&mut self, action: Action, ratio: Option<f32>, steps: f32) {
+        if action == Action::Volume {
+            let wanted = ratio.unwrap_or(self.settings.volume + steps * VOLUME_STEP);
+            self.settings.volume = ((wanted / VOLUME_STEP).round() * VOLUME_STEP).clamp(0.0, 1.0);
+            return;
+        }
+        let wanted = if let Some(r) = ratio {
+            MIN_SENSITIVITY + r * (MAX_SENSITIVITY - MIN_SENSITIVITY)
+        } else {
+            self.settings.mouse_sensitivity + steps * SENSITIVITY_STEP
+        };
+        self.settings.mouse_sensitivity =
+            ((wanted / SENSITIVITY_STEP).round() * SENSITIVITY_STEP).clamp(MIN_SENSITIVITY, MAX_SENSITIVITY);
+    }
+
+    pub fn choose(&mut self, action: Action) {
+        match action {
+            Action::Start | Action::Retry => self.start_attempt(),
+            Action::Resume => self.go(Screen::Playing),
+            Action::Options => {
+                self.in_options = true;
+                self.cursor = 0;
+            }
+            Action::WindowMode => {
+                self.settings.fullscreen = !self.settings.fullscreen;
+            }
+            Action::FrameLimit => {
+                self.settings.frame_limit = if self.settings.frame_limit == 30 { 60 } else { 30 };
+            }
+            Action::Back => self.close_options(),
+            Action::Again => self.show_title(),
+            Action::Quit => {
+                self.must_save = true;
+                self.wants_to_quit = true;
+            }
+            Action::Volume | Action::Sensitivity => {}
+        }
+    }
+
+    pub fn close_options(&mut self) {
+        self.in_options = false;
+        self.must_save = true;
+        // Back on the row that opened them.
+        self.cursor = 1;
+    }
+
+    /// Runs the steps that fit in the frame. The cues stay in the office for whoever plays the sounds.
+    pub fn play(&mut self, delta: f32, controls: Controls) {
+        let mut c = Controls {
+            use_pressed: controls.use_pressed || self.pending.use_pressed,
+            light_pressed: controls.light_pressed || self.pending.light_pressed,
+            turn: controls.turn * self.settings.mouse_sensitivity + self.pending.turn,
+            tilt: controls.tilt * self.settings.mouse_sensitivity + self.pending.tilt,
+            ..controls
+        };
+        self.play_time += delta;
+        // After a hitch the game slows down instead of jumping.
+        self.left_over += delta.min(0.1);
+        while self.left_over >= TICK {
+            self.left_over -= TICK;
+            self.office.tick(TICK, c);
+            // The presses and the turn count only once.
+            c = Controls { use_pressed: false, light_pressed: false, turn: 0.0, tilt: 0.0, ..c };
+        }
+        self.pending = c;
+        self.hud.update(delta);
+        self.take_cues()
+    }
+
+    pub fn take_cues(&mut self) {
+        let seconds = self.office.tuning.message_seconds;
+        let cues = std::mem::take(&mut self.office.cues);
+        for cue in &cues {
+            self.hud.take(cue, seconds);
+            match cue {
+                Cue::Caught(reason) => {
+                    if self.screen != Screen::Playing {
+                        continue;
+                    }
+                    self.reason = *reason;
+                    self.locked_left = self.office.tuning.capture_look_seconds;
+                    self.go(Screen::Caught)
+                }
+                Cue::Escaped if self.screen == Screen::Playing => self.go(Screen::Escaped),
+                _ => {}
+            }
+        }
+        self.office.cues = cues;
+        if let Some(c) = self.office.checkpoint {
+            self.checkpoint = Some(c);
+        }
+        // Not every fact changes what to do next: the badge taken early does not.
+        let step = self.office.mission.step();
+        let saved = self.office.colleagues.roster.count();
+        if self.screen != Screen::Playing
+            || step == Goal::Done
+            || (step == self.shown_step && (saved == self.shown_saved || step != Goal::Exit))
+        {
+            return;
+        }
+        self.shown_step = step;
+        self.shown_saved = saved;
+        self.hud.show_objective(&self.office.objective())
+    }
+
+    /// Empty until the systems are back: before that there is nothing to do for them.
+    pub fn colleagues_text(&self) -> String {
+        if !self.office.colleagues.roster.is_online() {
+            return "".to_string();
+        }
+        format!(
+            "{}\n{}\n{}",
+            self.office.status(Who::Expenses),
+            self.office.status(Who::Meeting),
+            self.office.status(Who::Contract)
+        )
+    }
+}
+
+/// Minutes and seconds.
+pub fn clock_text(seconds: f32) -> String {
+    let whole = seconds as usize;
+    format!("{}:{}{}", whole / 60, whole % 60 / 10, whole % 10)
+}
+
+pub fn reason_text(reason: Reason) -> String {
+    match reason {
+        Reason::Unknown => format!("{} encontrou você.", names().manager),
+        Reason::Sight => format!("{} viu você no campo de visão dele.", names().manager),
+        Reason::Flashlight => "A luz da lanterna entregou você de longe.".to_string(),
+        Reason::Noise => format!("{} ouviu um barulho e veio conferir.", names().manager),
+        Reason::Proximity => "Você passou perto demais dele.".to_string(),
+        Reason::Hiding => format!("{} viu você entrar no esconderijo.", names().manager),
+        Reason::Companion => format!("{} viu {} em pé e veio conferir.", names().manager, names().coworkers[3]),
+        Reason::Inspection => format!("{} perdeu você ali perto e revistou o esconderijo.", names().manager),
+    }
+}

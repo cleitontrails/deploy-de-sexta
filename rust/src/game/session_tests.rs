@@ -1,0 +1,301 @@
+//! Menus, options, pause, objective, capture and end, without a window. Same checks as
+//! `tests/verify_options.gd`, `verify_flow.gd` and the capture in `verify_level.gd`.
+
+use crate::prelude::*;
+
+pub fn fresh_session() -> Session {
+    Session::new(&empty_plan(), 40)
+}
+
+/// Playing, with nobody coming.
+pub fn playing_session() -> Session {
+    let mut s = fresh_session();
+    s.with_daniel = false;
+    s.start_attempt();
+    s
+}
+
+pub fn run_for(s: &mut Session, seconds: f32) {
+    for _ in 0..((seconds * 60.0) as usize) {
+        s.advance(TICK, Input::default())
+    }
+}
+
+pub fn chosen(s: &Session) -> Action {
+    s.rows()[s.cursor].action
+}
+
+#[test]
+fn session_opens_on_the_title_and_the_keys_walk_around_its_menu() {
+    let mut s = fresh_session();
+    assert!(s.screen == Screen::Title && chosen(&s) == Action::Start);
+    s.advance(TICK, Input { down: true, ..Default::default() });
+    assert!(chosen(&s) == Action::Options);
+    s.advance(TICK, Input { up: true, ..Default::default() });
+    s.advance(TICK, Input { up: true, ..Default::default() });
+    assert!(chosen(&s) == Action::Quit && !s.wants_to_quit);
+    s.advance(TICK, Input { confirm: true, ..Default::default() });
+    assert!(s.wants_to_quit && s.must_save);
+}
+
+#[test]
+fn session_a_click_counts_where_it_lands_and_only_there() {
+    let mut s = fresh_session();
+    let row = s.rows()[0].y + 4.0;
+    s.advance(TICK, Input { click: true, drag: true, pointer_x: 160.0, pointer_y: 20.0, ..Default::default() });
+    assert!(s.screen == Screen::Title);
+    s.advance(TICK, Input { click: true, drag: true, pointer_x: 160.0, pointer_y: row, ..Default::default() });
+    assert!(s.screen == Screen::Playing);
+}
+
+#[test]
+fn options_open_in_place_of_the_menu_change_at_once_and_esc_closes_only_them() {
+    let mut s = fresh_session();
+    s.choose(Action::Options);
+    assert!(s.in_options && chosen(&s) == Action::Volume);
+    for _ in 0..10 {
+        s.advance(TICK, Input { left: true, ..Default::default() })
+    }
+    assert!((s.settings.volume - 0.5).abs() < 0.001 && s.rows()[0].label == "Volume: 50%");
+    // With the mouse: the whole way to the left is silence.
+    let bar = s.rows()[0].y + 18.0;
+    s.advance(TICK, Input { click: true, drag: true, pointer_x: SLIDER_LEFT - 5.0, pointer_y: bar, ..Default::default() });
+    assert!(s.settings.volume == 0.0);
+    s.advance(TICK, Input { drag: true, pointer_x: SLIDER_LEFT + SLIDER_WIDTH * 0.25, pointer_y: bar, ..Default::default() });
+    assert!((s.settings.volume - 0.25).abs() < 0.001);
+    s.advance(TICK, Input { down: true, ..Default::default() });
+    for _ in 0..7 {
+        s.advance(TICK, Input { right: true, ..Default::default() })
+    }
+    assert!((s.settings.mouse_sensitivity - 1.7).abs() < 0.001 && s.rows()[1].label == "Sensibilidade do mouse: 1.7");
+    s.advance(TICK, Input { down: true, ..Default::default() });
+    s.advance(TICK, Input { confirm: true, ..Default::default() });
+    assert!(s.settings.fullscreen);
+    s.advance(TICK, Input { confirm: true, ..Default::default() });
+    assert!(!s.settings.fullscreen && !s.must_save);
+    s.advance(TICK, Input { escape: true, ..Default::default() });
+    assert!(!s.in_options && s.screen == Screen::Title && s.must_save && chosen(&s) == Action::Options);
+}
+
+#[test]
+fn options_the_click_that_opens_them_moves_no_bar() {
+    let mut s = playing_session();
+    s.advance(TICK, Input { escape: true, ..Default::default() });
+    let at = s.rows()[1].y + 5.0;
+    s.advance(TICK, Input { click: true, drag: true, pointer_x: 160.0, pointer_y: at, ..Default::default() });
+    assert!(s.in_options);
+    for _ in 0..5 {
+        s.advance(TICK, Input { drag: true, pointer_moved: true, pointer_x: 150.0, pointer_y: at, ..Default::default() })
+    }
+    assert!(s.settings == Settings::default());
+}
+
+#[test]
+fn options_from_the_pause_they_go_back_to_the_pause_and_the_sensitivity_counts_at_once() {
+    let mut s = playing_session();
+    let mut yaw = s.office.player.yaw;
+    s.advance(TICK, Input { controls: Controls { turn: 0.1, ..Default::default() }, ..Default::default() });
+    assert!((s.office.player.yaw - yaw - 0.1).abs() < 0.001);
+    s.advance(TICK, Input { escape: true, ..Default::default() });
+    assert!(s.screen == Screen::Paused);
+    s.choose(Action::Options);
+    s.settings.mouse_sensitivity = 0.6;
+    s.advance(TICK, Input { escape: true, ..Default::default() });
+    assert!(!s.in_options && s.screen == Screen::Paused);
+    s.advance(TICK, Input { escape: true, ..Default::default() });
+    assert!(s.screen == Screen::Playing);
+    yaw = s.office.player.yaw;
+    s.advance(TICK, Input { controls: Controls { turn: 0.1, ..Default::default() }, ..Default::default() });
+    assert!((s.office.player.yaw - yaw - 0.06).abs() < 0.001);
+}
+
+#[test]
+fn options_the_file_is_written_read_back_and_nothing_breaks_without_it() {
+    let folder = std::env::temp_dir().join(format!("deploy-settings-{}", std::process::id()));
+    let path = folder.join("novo/settings.cfg");
+    assert!(load_settings(&path) == Settings::default());
+    let wanted = Settings { mouse_sensitivity: 1.7, volume: 0.25, fullscreen: true, frame_limit: 60 };
+    write_settings(&path, &wanted).unwrap();
+    assert!(load_settings(&path) == wanted);
+    write_settings(&path, &Settings::default()).unwrap();
+    assert!(load_settings(&path) == Settings::default());
+    // No leftovers beside it.
+    assert!(std::fs::read_dir(folder.join("novo")).unwrap().count() == 1);
+    // Where it cannot be written, it says so and nothing breaks.
+    assert!(write_settings(&path.join("settings.cfg"), &wanted).is_err());
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn pause_time_stops_and_messages_notices_and_the_objective_wait() {
+    let mut s = playing_session();
+    s.office.intro_sent = 2;
+    s.hud.take(&Cue::Message { sender: "Portaria".to_string(), text: "Teste".to_string() }, 3.0);
+    s.hud.take(&Cue::Notice("Teste".to_string()), 3.0);
+    run_for(&mut s, 1.0);
+    let elapsed = s.office.elapsed;
+    let played = s.play_time;
+    assert!(s.hud.phone == 1.0 && s.hud.objective_left > 0.0);
+    s.advance(TICK, Input { escape: true, ..Default::default() });
+    let left = s.hud.objective_left;
+    run_for(&mut s, 10.0);
+    assert!(s.office.elapsed == elapsed && s.play_time == played && s.hud.phone == 1.0 && s.hud.objective_left == left);
+    s.advance(TICK, Input { confirm: true, ..Default::default() });
+    run_for(&mut s, 1.0);
+    assert!(s.screen == Screen::Playing && s.hud.phone == 1.0 && s.hud.notice_left > 0.0);
+    run_for(&mut s, 4.0);
+    assert!(s.hud.phone == 0.0 && s.hud.notice_left <= 0.0);
+}
+
+#[test]
+fn focus_losing_it_pauses_the_game_and_nothing_else() {
+    let mut s = fresh_session();
+    let away = Input { focused: false, ..Default::default() };
+    s.advance(TICK, away);
+    assert!(s.screen == Screen::Title);
+    s.start_attempt();
+    s.advance(TICK, away);
+    assert!(s.screen == Screen::Paused);
+    s.advance(TICK, away);
+    assert!(s.screen == Screen::Paused);
+}
+
+#[test]
+fn objective_shown_at_the_start_and_at_each_change_never_for_what_does_not_change_it() {
+    let mut s = playing_session();
+    assert!(s.hud.objective.contains(&names().coworkers[3]) && s.hud.objective_left > 0.0);
+    run_for(&mut s, 7.0);
+    assert!(s.hud.objective_left <= 0.0);
+    // The badge taken early.
+    s.office.take(2);
+    run_for(&mut s, 0.1);
+    assert!(s.hud.objective_left <= 0.0);
+    s.office.examine(Who::Deploy);
+    run_for(&mut s, 0.1);
+    assert!(s.hud.objective.contains("rollback") && s.hud.objective_left > 0.0);
+    s.office.hold_terminal(999.0);
+    run_for(&mut s, 0.1);
+    assert!(s.hud.objective.contains("Volte à mesa"));
+    s.office.mission.join();
+    run_for(&mut s, 0.1);
+    assert!(s.hud.objective.contains(&names().coworkers[0]));
+    s.hud.objective_left = 0.0;
+    finish(&mut s.office, Who::Expenses);
+    run_for(&mut s, 0.1);
+    assert!(!s.hud.objective.contains(&names().coworkers[0]) && s.hud.objective_left > 0.0);
+}
+
+pub fn catch_player(s: &mut Session, why: Reason) {
+    s.office.cues.push(Cue::Caught(why));
+    s.office.running = false;
+    s.advance(TICK, Input::default())
+}
+
+#[test]
+fn capture_tells_why_holds_the_view_for_a_moment_and_starts_again() {
+    let mut s = playing_session();
+    run_for(&mut s, 2.0);
+    catch_player(&mut s, Reason::Noise);
+    assert!(s.screen == Screen::Caught && reason_text(s.reason).contains("barulho") && s.rows().is_empty());
+    s.advance(TICK, Input { use_key: true, confirm: true, ..Default::default() });
+    assert!(s.screen == Screen::Caught);
+    run_for(&mut s, 3.0);
+    assert!(s.rows()[0].label == "[E] Tentar de novo");
+    s.advance(TICK, Input { use_key: true, confirm: true, ..Default::default() });
+    assert!(s.screen == Screen::Playing && s.office.elapsed < 0.1 && s.play_time > 2.0 && s.play_time < 2.2);
+}
+
+#[test]
+fn capture_after_a_rescue_one_goes_back_to_it_until_the_title_forgets() {
+    let mut s = playing_session();
+    s.office.take(2);
+    s.office.hold_terminal(999.0);
+    run_for(&mut s, 0.1);
+    catch_player(&mut s, Reason::Sight);
+    run_for(&mut s, 3.0);
+    assert!(s.rows()[0].label == format!("[E] Voltar até {}", names().coworkers[3]));
+    s.choose(Action::Retry);
+    assert!(s.screen == Screen::Playing && s.office.mission.rolled_back && s.office.player.has_badge);
+    finish(&mut s.office, Who::Expenses);
+    run_for(&mut s, 0.1);
+    catch_player(&mut s, Reason::Sight);
+    run_for(&mut s, 3.0);
+    assert!(s.rows()[0].label == "[E] Voltar ao último resgate");
+    s.choose(Action::Retry);
+    assert!(s.office.colleagues.roster.is_saved(Who::Expenses));
+    s.show_title();
+    s.start_attempt();
+    assert!(!s.office.mission.rolled_back && s.play_time == 0.0);
+}
+
+#[test]
+fn threshold_caught_beside_the_open_exit_nobody_escapes_afterwards() {
+    let mut s = playing_session();
+    catch_player(&mut s, Reason::Sight);
+    s.office.cues.push(Cue::Escaped);
+    s.play(TICK, Controls::default());
+    assert!(s.screen == Screen::Caught);
+}
+
+#[test]
+fn end_tells_who_left_how_long_it_took_and_goes_back_to_the_title() {
+    let mut s = playing_session();
+    s.office.take(2);
+    s.office.hold_terminal(999.0);
+    run_for(&mut s, 1.0);
+    leave_now(&mut s.office);
+    s.advance(TICK, Input::default());
+    assert!(s.screen == Screen::Escaped && s.office.colleagues.roster.count() == 1);
+    assert!(clock_text(65.9) == "1:05" && clock_text(605.0) == "10:05");
+    s.advance(TICK, Input { confirm: true, ..Default::default() });
+    assert!(s.screen == Screen::Title && s.play_time == 0.0 && !s.office.mission.rolled_back);
+}
+
+#[test]
+fn hud_the_colleagues_lines_say_who_speaks() {
+    let mut h = Hud::default();
+    h.take(&Cue::Speech { who: Who::Deploy, line: V_BRIAN_JOIN, subtitle: true }, 3.0);
+    assert!(h.subtitle.starts_with(&format!("- {}: ", names().coworkers[3])));
+    h.take(&Cue::Shout { line: V_SHOUT, at: Vec3::ZERO }, 3.0);
+    assert!(h.subtitle == format!("- {}: {}, tem um minutinho?", names().coworkers[1], names().manager));
+}
+
+#[test]
+fn sounds_the_pause_holds_them_and_another_attempt_starts_without_those_of_the_last_one() {
+    let mut s = fresh_session();
+    s.with_daniel = false;
+    assert!(s.hush(Screen::Title, 0) == Hush::Keep);
+    s.start_attempt();
+    assert!(s.hush(Screen::Title, 0) == Hush::Clear);
+    let attempts = s.attempts;
+    s.advance(TICK, Input::default());
+    assert!(s.hush(Screen::Playing, attempts) == Hush::Keep);
+    s.advance(TICK, Input { escape: true, ..Default::default() });
+    assert!(s.hush(Screen::Playing, attempts) == Hush::Freeze);
+    s.advance(TICK, Input { down: true, ..Default::default() });
+    assert!(s.hush(Screen::Paused, attempts) == Hush::Keep);
+    s.advance(TICK, Input { escape: true, ..Default::default() });
+    assert!(s.hush(Screen::Paused, attempts) == Hush::Thaw);
+    // The capture does not cut what he is saying; trying again does.
+    s.office.cues.push(Cue::Caught(Reason::Sight));
+    s.advance(TICK, Input::default());
+    assert!(s.screen == Screen::Caught && s.hush(Screen::Playing, attempts) == Hush::Keep);
+    s.locked_left = 0.0;
+    s.advance(TICK, Input { use_key: true, ..Default::default() });
+    assert!(s.screen == Screen::Playing && s.hush(Screen::Caught, attempts) == Hush::Clear);
+    s.show_title();
+    assert!(s.hush(Screen::Escaped, attempts + 1) == Hush::Clear);
+}
+
+#[test]
+fn options_only_a_whole_path_is_a_place_for_the_file() {
+    let end = "deploy-de-sexta-rust/settings.cfg";
+    let file = |config: &str, home: &str| {
+        let path = |text: &str| (!text.is_empty()).then(|| text.into());
+        settings_file(path(config), path(home)).map(|p| p.display().to_string())
+    };
+    assert!(file("/x", "/home/a") == Some(format!("/x/{end}")));
+    assert!(file("", "/home/a") == Some(format!("/home/a/.config/{end}")));
+    assert!(file("rel", "/home/a") == Some(format!("/home/a/.config/{end}")));
+    assert!(file("rel", "").is_none() && file("", "rel").is_none());
+}

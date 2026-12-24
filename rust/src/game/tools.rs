@@ -1,0 +1,299 @@
+//! Pictures and measurements without anybody at the keyboard.
+
+use crate::gfx::rl::Image;
+use crate::prelude::*;
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+/// The scenes of `shots`, in the order they are saved.
+struct Shots<'a> {
+    game: &'a mut Game,
+    folder: &'a Path,
+    all_saved: bool,
+}
+
+impl Shots<'_> {
+    fn save(&mut self, name: &str) {
+        self.game.draw();
+        let path = self.folder.join(name).with_extension("png");
+        let saved = Image::from_render(self.game.renderer.screen).is_some_and(|image| image.save(&path));
+        eprintln!("{name}: {} malhas, salvo = {saved}", self.game.renderer.drawn);
+        self.all_saved &= saved;
+    }
+
+    fn session(&mut self) -> &mut Session {
+        &mut self.game.session
+    }
+
+    fn office(&mut self) -> &mut Office {
+        &mut self.game.session.office
+    }
+
+    /// Puts the player somewhere looking at a point, in a fresh attempt.
+    fn pose(&mut self, at: Vec3, look: Vec3, torch: bool) {
+        self.session().start_attempt();
+        self.office().player.at = at;
+        self.look(look);
+        if torch {
+            self.office().player.battery.toggle(false);
+        }
+        self.office().player.flicker = 1.0;
+    }
+
+    fn look(&mut self, at: Vec3) {
+        let controls = Bot::look_at(self.office(), at);
+        self.office().tick(TICK, controls);
+    }
+
+    fn wait(&mut self, ticks: usize) {
+        for _ in 0..ticks {
+            self.office().tick(TICK, Controls::default());
+        }
+    }
+
+    fn floor(&mut self) {
+        self.save("01-titulo");
+        self.pose(player_start(), v3(-9.0, 1.1, -41.5), false);
+        self.save("02-inicio");
+        self.pose(v3(7.4, 0.0, -30.0), v3(7.4, 1.4, -48.0), true);
+        self.save("03-corredor-saida");
+        self.pose(v3(-4.6, 0.0, -18.3), v3(2.0, 1.0, -22.0), true);
+        self.save("04-mesas-lanterna");
+        self.pose(v3(0.6, 0.0, -7.2), v3(0.6, 1.4, 0.0), false);
+        self.save("05-telao");
+        self.pose(v3(-7.6, 0.0, -4.4), v3(-9.4, 0.7, -4.2), false);
+        self.save("06-cracha");
+        self.pose(v3(7.6, 0.0, -20.0), v3(12.6, 1.1, -20.4), false);
+        self.save("07-arvore-pelo-vidro");
+        self.pose(v3(11.0, 0.0, -38.5), v3(12.4, 1.0, -40.6), false);
+        self.save("08-copa");
+        // The sign from the side, where the letters used to sink into the wall.
+        self.pose(v3(-9.0, 0.0, -41.0), v3(-3.6, 1.6, -47.9), false);
+        self.save("13-letreiro");
+        self.pose(v3(-4.6, 0.0, -18.3), v3(2.0, 1.0, -22.0), true);
+        self.office().player.spare_light = 60.0;
+        self.office().player.battery.toggle(false);
+        self.office().tick(TICK, Controls { light_pressed: true, ..Controls::default() });
+        self.save("14-luz-forte");
+    }
+
+    fn daniel(&mut self) {
+        // At three metres, with the flashlight on him.
+        self.pose(v3(7.4, 0.0, -24.0), v3(7.4, 1.5, -20.0), true);
+        self.office().summon(v3(7.4, 0.0, -20.8), 0.0);
+        self.wait(20);
+        self.office().player.flicker = 1.0;
+        self.save("09-daniel");
+        // Inside a locker, through the slats.
+        self.pose(v3(7.6, 0.0, -43.6), v3(8.6, 1.4, -43.6), false);
+        self.office().enter_hiding(3);
+        self.office().summon(v3(6.8, 0.0, -43.0), 0.0);
+        self.wait(20);
+        self.save("10-armario");
+        // Played until he catches.
+        self.pose(v3(7.4, 0.0, -20.0), v3(7.4, 1.6, -14.0), true);
+        self.office().summon(v3(7.4, 0.0, -14.0), 0.0);
+        for _ in 0..900 {
+            if self.session().screen == Screen::Playing {
+                self.session().play(TICK, Controls::default());
+            }
+        }
+        self.session().locked_left = 0.0;
+        self.save("11-captura");
+        self.all_saved &= self.session().screen == Screen::Caught;
+    }
+
+    /// The four of them stuck, then free, and what the rescue changes on the floor.
+    fn colleagues(&mut self) {
+        for who in EVERYBODY {
+            let stand = coworker_stand(who);
+            let aside = if who == Who::Deploy { -1.0 } else { 0.9 };
+            let (before, height) = if who.is_seated() { (1.2, 1.0) } else { (-1.7, 1.3) };
+            let from = self.office().grid.nearest_point(stand.point(v3(aside, 0.0, before)));
+            self.pose(from, stand.at.add(v3(0.0, height, 0.0)), true);
+            self.save(["20-despesa", "20-reuniao", "20-contrato", "20-deploy"][who.index()]);
+        }
+        let at = Errand::Rollback.stand(self.office());
+        self.pose(at, TERMINAL.point(v3(0.0, 1.3, 0.0)), false);
+        self.office().colleagues.rollback = 0.43;
+        self.save("21-rollback");
+        let at = Errand::Renew.stand(self.office());
+        self.pose(at, TOTEM.point(v3(0.0, 1.2, 0.0)), true);
+        self.save("22-totem");
+        self.pose(PANEL.point(v3(0.1, 0.0, 1.5)), PANEL.point(v3(0.0, 1.4, 0.0)), true);
+        self.save("23-painel");
+        // Everybody free, waiting beside the exit, with the first one following.
+        self.pose(v3(7.4, 0.0, -41.0), v3(7.4, 1.2, -47.5), true);
+        let o = self.office();
+        o.without_daniel();
+        o.examine(Who::Deploy);
+        o.take(2);
+        o.hold_terminal(999.0);
+        o.tick(TICK, Controls::default());
+        for who in OTHERS {
+            o.save_colleague(who, "", "");
+            o.put_evacuee(who);
+        }
+        o.companion.body.at = v3(6.7, 0.0, -43.2);
+        self.wait(60);
+        self.look(v3(7.4, 1.0, -47.5));
+        let objective = self.office().objective();
+        let hud = &mut self.session().hud;
+        hud.show_objective(&objective);
+        hud.take(&Cue::Speech { who: Who::Deploy, line: V_BRIAN_JOIN, subtitle: true }, 3.0);
+        self.save("24-saida-com-todos");
+    }
+
+    fn menus(&mut self) {
+        self.session().screen = Screen::Paused;
+        self.save("30-pausa");
+        self.session().in_options = true;
+        self.save("31-opcoes");
+        self.session().in_options = false;
+        self.session().screen = Screen::Playing;
+        self.office().player.at = v3(6.4, 0.0, -40.0);
+        let friend = self.office().companion.body.at;
+        self.look(friend.add(v3(0.0, 1.1, 0.0)));
+        self.save("25-ao-lado");
+        self.session().screen = Screen::Escaped;
+        self.session().play_time = 754.0;
+        self.save("12-fim");
+        self.session().start_attempt();
+        self.session().screen = Screen::Escaped;
+        self.save("12-fim-so-dois");
+    }
+}
+
+/// Plays in the place of a person for a while, and takes note of every picture.
+pub struct Pilot {
+    scene: Scenario,
+    left: f32,
+    bot: Bot,
+    goal: usize,
+    /// How long each picture took to be made, without the wait for the next.
+    times: Vec<Duration>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Scenario {
+    Title,
+    Pause,
+    /// Standing at the desk where the game begins.
+    Still,
+    /// Around the floor with the flashlight on and Daniel after them.
+    Chased,
+}
+
+const ROUND: [Vec3; 4] = [v3(1.5, 0.0, -45.6), v3(7.4, 0.0, -40.0), v3(7.4, 0.0, -13.0), v3(-6.4, 0.0, -9.6)];
+
+/// A new attempt with the flashlight on and Daniel already on the floor.
+fn begin_round(s: &mut Session) {
+    s.start_attempt();
+    s.office.player.battery.toggle(false);
+    s.office.summon(v3(-9.0, 0.0, -14.1), 0.0);
+}
+
+impl Pilot {
+    /// None when the time is over.
+    pub fn input(&mut self, s: &mut Session, delta: f32) -> Option<Input> {
+        self.left -= delta;
+        if self.left <= 0.0 {
+            return None;
+        }
+        if self.scene == Scenario::Chased {
+            if s.screen != Screen::Playing {
+                begin_round(s);
+                self.goal = 0;
+            }
+            if Bot::is_at(&s.office, ROUND[self.goal]) {
+                self.goal = (self.goal + 1) % ROUND.len();
+            }
+            let controls = self.bot.walk_to(&s.office, ROUND[self.goal], false, delta);
+            return Some(Input { controls, ..Input::default() });
+        }
+        Some(Input::default())
+    }
+
+    pub fn note(&mut self, took: Duration) {
+        self.times.push(took);
+    }
+}
+
+fn milliseconds(time: Duration) -> f64 {
+    time.as_secs_f64() * 1000.0
+}
+
+impl Game {
+    /// False when one of them could not be saved.
+    pub fn shots(&mut self, folder: &Path) -> bool {
+        let mut shots = Shots { game: self, folder, all_saved: true };
+        shots.floor();
+        shots.daniel();
+        shots.colleagues();
+        shots.menus();
+        shots.all_saved
+    }
+
+    /// Plays a scene in the same loop as the real game. False when there is no such scene.
+    pub fn measure(&mut self, scene: &str, frame_limit: u32, seconds: f32) -> bool {
+        let scene = match scene {
+            "titulo" => Scenario::Title,
+            "pausa" => Scenario::Pause,
+            "parado" => Scenario::Still,
+            "daniel" => Scenario::Chased,
+            _ => {
+                eprintln!("deploy: as cenas são titulo, pausa, parado e daniel");
+                return false;
+            }
+        };
+        self.session.settings.frame_limit = frame_limit;
+        match scene {
+            Scenario::Title => {}
+            Scenario::Pause | Scenario::Still => self.session.start_attempt(),
+            Scenario::Chased => begin_round(&mut self.session),
+        }
+        if scene == Scenario::Pause {
+            self.session.go(Screen::Paused);
+        }
+        let mut pilot = Pilot { scene, left: seconds, bot: Bot::default(), goal: 0, times: Vec::with_capacity(8192) };
+        self.run(Some(&mut pilot));
+        let mut times = pilot.times;
+        times.sort();
+        let at = |part: f64| milliseconds(times[((times.len() - 1) as f64 * part) as usize]);
+        eprintln!("{} quadros: mediana {:.1} ms, 99% {:.1} ms, pior {:.1} ms", times.len(), at(0.5), at(0.99), at(1.0));
+        true
+    }
+
+    /// Walks through the floor with the simulation running, as fast as the machine can.
+    pub fn bench(&mut self) {
+        begin_round(&mut self.session);
+        let mut bot = Bot::default();
+        let mut slowest = Duration::ZERO;
+        let (mut frames, mut meshes) = (0, 0);
+        let began = Instant::now();
+        for goal in ROUND {
+            for _ in 0..1500 {
+                let o = &mut self.session.office;
+                if Bot::is_at(o, goal) || !o.running {
+                    break;
+                }
+                let start = Instant::now();
+                let controls = bot.walk_to(o, goal, false, TICK);
+                o.tick(TICK, controls);
+                o.cues.clear();
+                self.draw();
+                self.present();
+                slowest = slowest.max(start.elapsed());
+                meshes += self.renderer.drawn;
+                frames += 1;
+            }
+        }
+        let seconds = began.elapsed().as_secs_f64();
+        eprintln!(
+            "{frames} quadros em {seconds:.2} s: média {:.1} FPS, pior quadro {:.1} ms, {} malhas por quadro",
+            f64::from(frames) / seconds,
+            milliseconds(slowest),
+            meshes / frames.max(1) as usize
+        );
+    }
+}
