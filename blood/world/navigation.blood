@@ -3,7 +3,9 @@
 namespace deploy
 
 const CELL: f32 = 0.2
-const CLEARANCE: f32 = 0.36
+/// His body has 0.28. With 0.36 the way into the niche between the racks of the server room, 80 cm
+/// wide, was closed to him and open to the player.
+const CLEARANCE: f32 = 0.34
 const DIAGONAL: f32 = 1.4142135
 
 pub struct NavGrid {
@@ -82,11 +84,14 @@ pub fn NavGrid.nearest_point(g: NavGrid, p: math.Vec3) -> math.Vec3 {
     g.center(cell)
 }
 
-/// Corners to walk through, the last one first (pop them from the end). Empty when there is no way.
+/// Corners to walk through, the last one first (pop them from the end). When there is no way, they
+/// lead to the reachable place nearest to the target. Empty only when the start itself is closed in.
 pub fn NavGrid.path(g: NavGrid, from: math.Vec3, to: math.Vec3) -> Vec<math.Vec3> {
     let .Some(start) = g.nearest_open(from) else { return [] }
-    let .Some(goal) = g.nearest_open(to) else { return [] }
-    let end = g.center(goal)
+    let goal = g.nearest_open(to)
+    let end = if goal is .Some(cell) { g.center(cell) } else { to }
+    let nearest = start
+    let nearest_gap = flat_distance(g.center(start), to)
     let cost: Vec<f32> = Vec.filled(g.open.len(), 1000000.0)
     let came: Vec<u64> = Vec.filled(g.open.len(), start)
     let queue: std.BinaryHeap<Step> = std.BinaryHeap.new()
@@ -94,8 +99,13 @@ pub fn NavGrid.path(g: NavGrid, from: math.Vec3, to: math.Vec3) -> Vec<math.Vec3
     queue.push(Step { total: 0.0, cell: start })
     while queue.pop() is .Some(step) {
         let cell = step.cell
-        if cell == goal { return g.straighten(came, start, goal, to) }
+        if goal == .Some(cell) { return g.straighten(came, start, cell, to) }
         let here = g.center(cell)
+        let gap = flat_distance(here, to)
+        if gap < nearest_gap {
+            nearest = cell
+            nearest_gap = gap
+        }
         // An older entry for a cell that already got cheaper.
         if step.total > cost[cell] + flat_distance(here, end) + 0.001 { continue }
         let row = cell / g.columns
@@ -116,11 +126,11 @@ pub fn NavGrid.path(g: NavGrid, from: math.Vec3, to: math.Vec3) -> Vec<math.Vec3
             }
         }
     }
-    []
+    g.straighten(came, start, nearest, to)
 }
 
 fn NavGrid.straighten(g: NavGrid, came: Vec<u64>, start: u64, goal: u64, to: math.Vec3) -> Vec<math.Vec3> {
-    let last = if g.open[g.cell_of(to)] { v3(to.x, 0.0, to.z) } else { g.center(goal) }
+    let last = if g.cell_of(to) == goal { v3(to.x, 0.0, to.z) } else { g.center(goal) }
     let corners: Vec<math.Vec3> = [last]
     let anchor = last
     let cell = goal

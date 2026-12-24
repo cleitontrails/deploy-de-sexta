@@ -25,7 +25,7 @@ test "a turned box covers the same floor" {
     assert (s.hi.z - s.lo.z - 0.8).abs() < 0.001
 }
 
-test "paths go around a wall, and there is none into a closed box" {
+test "paths go around a wall, and into a closed box they end at its wall" {
     let solids = wall()
     let g = NavGrid.bake(solids, v3(-5.0, 0.0, -5.0), v3(5.0, 0.0, 5.0))
     let path = g.path(v3(0.0, 0.0, 2.0), v3(0.0, 0.0, -2.0))
@@ -41,5 +41,11 @@ test "paths go around a wall, and there is none into a closed box" {
     }
     solids.push(Solid.centered(v3(0.0, 1.0, -4.0), v3(4.0, 2.0, 0.2), ON_WORLD))
     let closed = NavGrid.bake(solids, v3(-5.0, 0.0, -5.0), v3(5.0, 0.0, 5.0))
-    assert closed.path(v3(0.0, 0.0, 2.0), v3(0.0, 0.0, -2.0)).is_empty()
+    let to_box = closed.path(v3(0.0, 0.0, 2.0), v3(0.0, 0.0, -2.0))
+    assert !to_box.is_empty() && !Solid.centered(v3(0.0, 1.0, -2.0), v3(4.2, 2.0, 4.2), ON_WORLD).contains_flat(to_box[0])
+    assert flat_distance(to_box[0], v3(0.0, 0.0, -2.0)) < 2.7
+    // Beyond the reach of `nearest_open`, too.
+    let wide = NavGrid.bake([Solid.centered(v3(0.0, 1.0, -2.0), v3(4.0, 2.0, 4.0), ON_WORLD)], v3(-5.0, 0.0, -5.0), v3(5.0, 0.0, 5.0))
+    let to_middle = wide.path(v3(0.0, 0.0, 2.0), v3(0.0, 0.0, -2.0))
+    assert !to_middle.is_empty() && flat_distance(to_middle[0], v3(0.0, 0.0, -2.0)) < 2.6
 }
