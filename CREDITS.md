@@ -8,6 +8,6 @@ Nenhum asset de terceiros. Texturas, fonte e sons são gerados pelos scripts do 
 | `assets/fonts/deploy_pixel.*` | `tools/generate_font.py` |
 | `assets/sounds/*.wav` | `tools/generate_sounds.py` |
 
-As falas do Gerente são síntese por formantes feita no mesmo script de sons, sem gravação de voz. Elas são genéricas ("é sobre o sistema"): trocar um nome em `resources/names.tres` muda a legenda, mas não o áudio.
+As falas do Gerente e dos colegas são síntese por formantes feita no mesmo script de sons, sem gravação de voz. Elas são genéricas ("é sobre o sistema"): trocar um nome em `resources/names.tres` muda a legenda, mas não o áudio.
 
 Se um asset externo for adicionado, só vale CC0 (Kenney.nl ou OpenGameArt), registrado aqui com arquivo, URL e licença.
