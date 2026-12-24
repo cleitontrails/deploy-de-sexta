@@ -1,0 +1,77 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/level/hiding_spot.gd" id="1_ygqgs"]
+[ext_resource type="Material" path="res://assets/materials/wood.tres" id="2_qr6cy"]
+[ext_resource type="Script" path="res://scenes/level/interactable.gd" id="3_6swff"]
+[ext_resource type="AudioStream" path="res://assets/sounds/step_player_1.wav" id="4_04dix"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_rgnrg"]
+material = ExtResource("2_qr6cy")
+size = Vector3(1.6, 0.04, 0.72)
+subdivide_width = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_dh6xl"]
+material = ExtResource("2_qr6cy")
+size = Vector3(0.04, 0.72, 0.68)
+
+[sub_resource type="BoxMesh" id="BoxMesh_mr8eu"]
+material = ExtResource("2_qr6cy")
+size = Vector3(1.52, 0.6, 0.03)
+subdivide_width = 1
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_vmfoh"]
+size = Vector3(1.6, 0.76, 0.72)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_osf5a"]
+size = Vector3(1.5, 0.62, 0.8)
+
+[node name="HidingDesk" type="Node3D" unique_id=2065422360]
+script = ExtResource("1_ygqgs")
+
+[node name="Top" type="MeshInstance3D" parent="." unique_id=1442737516]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.74, 0)
+mesh = SubResource("BoxMesh_rgnrg")
+
+[node name="SideL" type="MeshInstance3D" parent="." unique_id=1367520068]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.78, 0.36, 0)
+mesh = SubResource("BoxMesh_dh6xl")
+
+[node name="SideR" type="MeshInstance3D" parent="." unique_id=48999918]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.78, 0.36, 0)
+mesh = SubResource("BoxMesh_dh6xl")
+
+[node name="Panel" type="MeshInstance3D" parent="." unique_id=928368444]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, -0.32)
+mesh = SubResource("BoxMesh_mr8eu")
+
+[node name="Body" type="StaticBody3D" parent="." unique_id=1383127533]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, 0)
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Body" unique_id=1348697319]
+shape = SubResource("BoxShape3D_vmfoh")
+
+[node name="Interactable" type="Area3D" parent="." unique_id=1840604970]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0.14)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("3_6swff")
+prompt = "Esconder embaixo da mesa"
+
+[node name="Shape" type="CollisionShape3D" parent="Interactable" unique_id=930444356]
+shape = SubResource("BoxShape3D_osf5a")
+
+[node name="View" type="Marker3D" parent="." unique_id=113019952]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.5, -0.12)
+
+[node name="Entrance" type="Marker3D" parent="." unique_id=2044157582]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0.95)
+
+[node name="Sound" type="AudioStreamPlayer3D" parent="." unique_id=979819682]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+stream = ExtResource("4_04dix")
+volume_db = -2.0
+unit_size = 4.0
+max_distance = 14.0
+bus = &"World"

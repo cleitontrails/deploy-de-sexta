@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/level/door.gd" id="1_wytq7"]
+[ext_resource type="Material" path="res://assets/materials/door.tres" id="2_cnhct"]
+[ext_resource type="Script" path="res://scenes/level/interactable.gd" id="3_upv0k"]
+[ext_resource type="AudioStream" path="res://assets/sounds/door_open.wav" id="4_rxajt"]
+[ext_resource type="AudioStream" path="res://assets/sounds/door_close.wav" id="5_yb026"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_o5arl"]
+material = ExtResource("2_cnhct")
+size = Vector3(1.18, 2.18, 0.05)
+subdivide_width = 1
+subdivide_height = 2
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_vbb2y"]
+size = Vector3(1.18, 2.18, 0.05)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hmefh"]
+size = Vector3(1.2, 2.2, 0.22)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ss5e2"]
+size = Vector3(1.2, 2, 0.5)
+
+[node name="Door" type="Node3D" unique_id=1943888029]
+script = ExtResource("1_wytq7")
+
+[node name="Hinge" type="Node3D" parent="." unique_id=1070836268]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0, 0)
+
+[node name="Leaf" type="MeshInstance3D" parent="Hinge" unique_id=1548222801]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 1.1, 0)
+mesh = SubResource("BoxMesh_o5arl")
+
+[node name="Body" type="StaticBody3D" parent="Hinge" unique_id=728593331]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 1.1, 0)
+collision_layer = 8
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Hinge/Body" unique_id=851524812]
+shape = SubResource("BoxShape3D_vbb2y")
+
+[node name="Handle" type="Area3D" parent="Hinge" unique_id=1126989466]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 1.1, 0)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("3_upv0k")
+prompt = "Abrir porta"
+
+[node name="Shape" type="CollisionShape3D" parent="Hinge/Handle" unique_id=1383193484]
+shape = SubResource("BoxShape3D_hmefh")
+
+[node name="Doorway" type="Area3D" parent="." unique_id=214604980]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+collision_layer = 0
+collision_mask = 6
+
+[node name="Shape" type="CollisionShape3D" parent="Doorway" unique_id=1672264547]
+shape = SubResource("BoxShape3D_ss5e2")
+
+[node name="OpenSound" type="AudioStreamPlayer3D" parent="." unique_id=630175014]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+stream = ExtResource("4_rxajt")
+unit_size = 5.0
+max_distance = 26.0
+bus = &"World"
+
+[node name="CloseSound" type="AudioStreamPlayer3D" parent="." unique_id=1982432961]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+stream = ExtResource("5_yb026")
+unit_size = 6.0
+max_distance = 28.0
+bus = &"World"

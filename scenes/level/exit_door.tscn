@@ -1,0 +1,128 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/level/exit_door.gd" id="1_loypw"]
+[ext_resource type="Resource" path="res://resources/tuning/slice.tres" id="2_cryn1"]
+[ext_resource type="Material" path="res://assets/materials/exit_door.tres" id="3_lbe5d"]
+[ext_resource type="Material" path="res://assets/materials/metal.tres" id="4_8ddq4"]
+[ext_resource type="Material" path="res://assets/materials/reader.tres" id="5_i5e3r"]
+[ext_resource type="Script" path="res://scenes/level/interactable.gd" id="6_cdi3n"]
+[ext_resource type="Material" path="res://assets/materials/exit_sign.tres" id="7_kmulj"]
+[ext_resource type="AudioStream" path="res://assets/sounds/reader_denied.wav" id="8_uk2nd"]
+[ext_resource type="AudioStream" path="res://assets/sounds/reader_alarm.wav" id="9_n12yu"]
+[ext_resource type="AudioStream" path="res://assets/sounds/exit_open.wav" id="10_87m75"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_bwgx5"]
+material = ExtResource("3_lbe5d")
+size = Vector3(1.18, 2.18, 0.07)
+subdivide_width = 1
+subdivide_height = 2
+
+[sub_resource type="BoxMesh" id="BoxMesh_i4emc"]
+material = ExtResource("4_8ddq4")
+size = Vector3(0.95, 0.07, 0.07)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_f71ag"]
+size = Vector3(1.18, 2.18, 0.07)
+
+[sub_resource type="BoxMesh" id="BoxMesh_8hpm7"]
+material = ExtResource("5_i5e3r")
+size = Vector3(0.16, 0.24, 0.06)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_4dqll"]
+size = Vector3(1.8, 2, 0.3)
+
+[sub_resource type="QuadMesh" id="QuadMesh_wr26c"]
+material = ExtResource("7_kmulj")
+size = Vector2(0.62, 0.31)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_k51yc"]
+size = Vector3(1.6, 2, 1)
+
+[node name="ExitDoor" type="Node3D" unique_id=733394837]
+script = ExtResource("1_loypw")
+tuning = ExtResource("2_cryn1")
+
+[node name="Hinge" type="Node3D" parent="." unique_id=1788445652]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0, 0)
+
+[node name="Leaf" type="MeshInstance3D" parent="Hinge" unique_id=121398162]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 1.1, 0)
+mesh = SubResource("BoxMesh_bwgx5")
+
+[node name="Bar" type="MeshInstance3D" parent="Hinge" unique_id=744748493]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 1.0500001, 0.07)
+mesh = SubResource("BoxMesh_i4emc")
+
+[node name="Body" type="StaticBody3D" parent="Hinge" unique_id=1992246561]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 1.1, 0)
+collision_layer = 8
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Hinge/Body" unique_id=421386829]
+shape = SubResource("BoxShape3D_f71ag")
+
+[node name="ReaderBox" type="MeshInstance3D" parent="." unique_id=1918142778]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 1.2, 0.13)
+mesh = SubResource("BoxMesh_8hpm7")
+
+[node name="Reader" type="Area3D" parent="." unique_id=1499174759]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 1, 0.12)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("6_cdi3n")
+prompt = "Usar leitor"
+
+[node name="Shape" type="CollisionShape3D" parent="Reader" unique_id=1735527378]
+shape = SubResource("BoxShape3D_4dqll")
+
+[node name="Light" type="OmniLight3D" parent="Reader" unique_id=663985735]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 0.25, 0.22)
+light_color = Color(1, 0.12, 0.08, 1)
+light_energy = 0.9
+light_specular = 0.0
+light_cull_mask = 3
+omni_range = 1.6
+
+[node name="Sign" type="MeshInstance3D" parent="." unique_id=997269339]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.42, 0.115)
+mesh = SubResource("QuadMesh_wr26c")
+
+[node name="SignLight" type="OmniLight3D" parent="." unique_id=1741906857]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0.6)
+light_color = Color(0.25, 1, 0.5, 1)
+light_energy = 0.8
+light_specular = 0.0
+light_cull_mask = 3
+omni_range = 4.5
+
+[node name="EscapeZone" type="Area3D" parent="." unique_id=1321374590]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -1.1)
+collision_layer = 0
+collision_mask = 2
+
+[node name="Shape" type="CollisionShape3D" parent="EscapeZone" unique_id=2018870950]
+shape = SubResource("BoxShape3D_k51yc")
+
+[node name="Denied" type="AudioStreamPlayer3D" parent="." unique_id=2079226142]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 1.2, 0.2)
+stream = ExtResource("8_uk2nd")
+volume_db = -2.0
+unit_size = 5.0
+max_distance = 24.0
+bus = &"World"
+
+[node name="Alarm" type="AudioStreamPlayer3D" parent="." unique_id=1654850572]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 1.2, 0.2)
+stream = ExtResource("9_n12yu")
+unit_size = 8.0
+max_distance = 45.0
+bus = &"World"
+
+[node name="Opened" type="AudioStreamPlayer3D" parent="." unique_id=1304046116]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0.2)
+stream = ExtResource("10_87m75")
+volume_db = 2.0
+unit_size = 8.0
+max_distance = 45.0
+bus = &"World"

@@ -1,0 +1,56 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/level/pickup.gd" id="1_4v67b"]
+[ext_resource type="Material" path="res://assets/materials/badge.tres" id="2_gfqvx"]
+[ext_resource type="Material" path="res://assets/materials/exit_door.tres" id="3_kmd1w"]
+[ext_resource type="Material" path="res://assets/materials/battery.tres" id="4_s8bwd"]
+[ext_resource type="Script" path="res://scenes/level/interactable.gd" id="5_t2h1x"]
+
+[sub_resource type="QuadMesh" id="QuadMesh_m6wt8"]
+material = ExtResource("2_gfqvx")
+size = Vector2(0.2, 0.26)
+
+[sub_resource type="BoxMesh" id="BoxMesh_tf6f5"]
+material = ExtResource("3_kmd1w")
+size = Vector3(0.03, 0.01, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ng0d1"]
+material = ExtResource("4_s8bwd")
+size = Vector3(0.06, 0.17, 0.06)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_3gv08"]
+size = Vector3(0.55, 0.4, 0.55)
+
+[node name="Pickup" type="Node3D" unique_id=1990012361]
+script = ExtResource("1_4v67b")
+
+[node name="Badge" type="Node3D" parent="." unique_id=960693331]
+
+[node name="Card" type="MeshInstance3D" parent="Badge" unique_id=1349593042]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0.015, 0)
+mesh = SubResource("QuadMesh_m6wt8")
+
+[node name="Strap" type="MeshInstance3D" parent="Badge" unique_id=212802170]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.06, 0.008, -0.24)
+mesh = SubResource("BoxMesh_tf6f5")
+
+[node name="Batteries" type="Node3D" parent="." unique_id=1116436518]
+
+[node name="Cell" type="MeshInstance3D" parent="Batteries" unique_id=36167290]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 0.085, 0)
+mesh = SubResource("BoxMesh_ng0d1")
+
+[node name="Cell2" type="MeshInstance3D" parent="Batteries" unique_id=1629082742]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0.085, 0)
+mesh = SubResource("BoxMesh_ng0d1")
+
+[node name="Interactable" type="Area3D" parent="." unique_id=1319901700]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("5_t2h1x")
+prompt = "Pegar"
+
+[node name="Shape" type="CollisionShape3D" parent="Interactable" unique_id=1600079743]
+shape = SubResource("BoxShape3D_3gv08")

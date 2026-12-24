@@ -1,0 +1,65 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/level/elevator.gd" id="1_jgckm"]
+[ext_resource type="Material" path="res://assets/materials/metal.tres" id="2_horxx"]
+[ext_resource type="AudioStream" path="res://assets/sounds/elevator.wav" id="3_2w7ko"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_87tn3"]
+material = ExtResource("2_horxx")
+size = Vector3(0.7, 2.2, 0.05)
+subdivide_height = 2
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_b4v2d"]
+size = Vector3(0.7, 2.2, 0.05)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_55nwn"]
+size = Vector3(0.7, 2.2, 0.05)
+
+[node name="Elevator" type="Node3D" unique_id=539992884]
+script = ExtResource("1_jgckm")
+
+[node name="Left" type="Node3D" parent="." unique_id=371720469]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 0, 0)
+
+[node name="Leaf" type="MeshInstance3D" parent="Left" unique_id=1387307488]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+mesh = SubResource("BoxMesh_87tn3")
+
+[node name="Body" type="StaticBody3D" parent="Left" unique_id=418624057]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+collision_layer = 8
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Left/Body" unique_id=890301238]
+shape = SubResource("BoxShape3D_b4v2d")
+
+[node name="Right" type="Node3D" parent="." unique_id=66398980]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 0, 0)
+
+[node name="Leaf" type="MeshInstance3D" parent="Right" unique_id=24871359]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+mesh = SubResource("BoxMesh_87tn3")
+
+[node name="Body" type="StaticBody3D" parent="Right" unique_id=46444770]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+collision_layer = 8
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Right/Body" unique_id=558366886]
+shape = SubResource("BoxShape3D_55nwn")
+
+[node name="CabinLight" type="OmniLight3D" parent="." unique_id=1163432866]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0.8)
+light_color = Color(1, 0.86, 0.62, 1)
+light_energy = 2.2
+light_specular = 0.0
+light_cull_mask = 131
+omni_range = 6.0
+
+[node name="Sound" type="AudioStreamPlayer3D" parent="." unique_id=1790039856]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+stream = ExtResource("3_2w7ko")
+volume_db = 4.0
+unit_size = 12.0
+max_distance = 60.0
+bus = &"World"
