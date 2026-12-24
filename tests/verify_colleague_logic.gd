@@ -183,6 +183,20 @@ func _test_distraction() -> void:
 	brain._start_chase(ManagerBrain.Reason.SIGHT)
 	check(not brain.distract(Vector3(5, 0, 5), 9.0) and brain.state == ManagerBrain.State.CHASE,
 			"distraction: refused during a chase")
+	# Caught on the way: no noise brought him, so the screen must not blame one.
+	for close: bool in [false, true]:
+		brain = ManagerBrain.new(_manager, planner, Vector3.ZERO)
+		brain.distract(Vector3(5, 0, 5), 9.0)
+		senses = ManagerSenses.new()
+		senses.can_see_player = true
+		senses.too_close = close
+		senses.player_distance = 1.0
+		senses.sight_range = 10.0
+		while brain.state != ManagerBrain.State.CHASE:
+			brain.tick(STEP, senses)
+		check(brain.reason == (ManagerBrain.Reason.PROXIMITY if close else ManagerBrain.Reason.SIGHT),
+				"distraction: the capture is blamed on what gave the player away (%s)"
+				% ManagerBrain.Reason.keys()[brain.reason])
 
 
 func _test_light() -> void:

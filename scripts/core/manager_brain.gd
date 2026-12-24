@@ -35,7 +35,8 @@ var _search_queue: PackedVector3Array = PackedVector3Array()
 var _entrances: PackedVector3Array = PackedVector3Array()
 var _spot_to_inspect: int = -1
 var _inspect_time: float = 0.0
-var _lead: Reason = Reason.NOISE ## What he is investigating.
+## What he is investigating. NONE when he was called away: then only what he senses counts.
+var _lead: Reason = Reason.NOISE
 
 
 func _init(tuning: ManagerTuning, planner: PatrolPlanner, start: Vector3) -> void:
@@ -83,7 +84,7 @@ func guard(points: PackedInt32Array) -> void:
 func distract(point: Vector3, seconds: float) -> bool:
 	if state == State.CHASE:
 		return false
-	_lead = Reason.NOISE
+	_lead = Reason.NONE
 	target = point
 	if state != State.INVESTIGATE:
 		_change_state(State.INVESTIGATE)
@@ -257,7 +258,7 @@ func _start_chase(why: Reason) -> void:
 
 
 func _reason_from(senses: ManagerSenses) -> Reason:
-	if state == State.INVESTIGATE:
+	if state == State.INVESTIGATE and _lead != Reason.NONE:
 		return _lead
 	if senses.too_close:
 		return Reason.PROXIMITY
