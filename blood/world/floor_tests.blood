@@ -210,3 +210,54 @@ test "corners: Daniel gets away from every corner of the desks" {
     }
     assert corners >= 20
 }
+
+fn room_name(at: math.Vec3) -> str {
+    if at.x > 9.1 {
+        if at.z < -33.5 { return "copa" }
+        if at.z < -24.3 { return "reunião" }
+        return if at.z < -16.1 { "sala da árvore" } else { "sala pequena" }
+    }
+    if at.x > 5.8 { return "corredor" }
+    if at.z > -8.0 && at.x < -4.6 { return "sala do Daniel" }
+    if at.z < -26.7 { "mesas ao norte" } else { "mesas ao sul" }
+}
+
+/// Four minutes with a noise somewhere now and then, and the limits of `verify_playthrough.gd`.
+fn check_patrol(seed: u64) {
+    let o = new_office(seed)
+    o.enter_hiding(6)
+    o.summon(MANAGER_ENTRY, 0.0)
+    let origin = o.daniel.at
+    let last = origin
+    let still: f32 = 0.0
+    let longest: f32 = 0.0
+    let travelled: f32 = 0.0
+    let rooms: Vec<str> = []
+    let points = patrol_points()
+    for i in 0..14400 {
+        if i % 1500 == 1499 { o.make_noise(points[(i / 1500 * 5) % points.len()], 60.0) }
+        o.tick(STEP, Controls {})
+        o.cues.clear()
+        travelled += o.daniel.at.distance(last)
+        last = o.daniel.at
+        let room = room_name(last)
+        if !rooms.contains(room) { rooms.push(room) }
+        if last.distance(origin) > 0.3 {
+            origin = last
+            still = 0.0
+        } else {
+            still += STEP
+            longest = longest.max(still)
+        }
+    }
+    let count = rooms.len()
+    dbg("seed $seed: longest stop $longest s, walked $travelled m, $count rooms")
+    assert o.running
+    assert longest <= 6.0
+    assert travelled > 144.0
+    assert count >= 4
+}
+
+test "daniel: with noises around, never stops for long and covers the floor (seed 11)" { check_patrol(11) }
+
+test "daniel: with noises around, never stops for long and covers the floor (seed 2026)" { check_patrol(2026) }
