@@ -22,9 +22,9 @@ pub fn Settings.parse(text: str) -> Settings {
             section = line
             continue
         }
-        let .Some((name, value)) = (try line.split_once("=")).ok() else { continue }
-        let key = name.trim()
-        let stored = value.trim()
+        let .Some(pair) = (try line.split_once("=")).ok() else { continue }
+        let key = pair.before.trim()
+        let stored = pair.after.trim()
         if section == "[input]" && key == "mouse_sensitivity" {
             s.mouse_sensitivity = number(stored, s.mouse_sensitivity, MIN_SENSITIVITY, MAX_SENSITIVITY)
         } else if section == "[audio]" && key == "volume" {
