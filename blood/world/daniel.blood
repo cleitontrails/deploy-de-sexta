@@ -164,7 +164,8 @@ fn Office.sense_companion(mut o: Office, delta: f32, mut senses: Senses) {
     let tuning = o.daniel.tuning
     let eye = o.daniel.eye()
     let point = o.companion_eye()
-    let how = Exposure { chasing: o.daniel.brain.mood == .Chase }
+    // Always as if he were not chasing anybody: he is only after the player.
+    let how = Exposure {}
     let clear = line_clear(o.solids, eye, point, BLOCKS_SIGHT)
     if !can_see(tuning, eye, forward_of(o.daniel.yaw), point, clear, clear, how) {
         o.daniel.companion_seen = 0.0

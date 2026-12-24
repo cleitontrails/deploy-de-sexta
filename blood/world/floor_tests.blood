@@ -261,3 +261,22 @@ fn check_patrol(seed: u64) {
 test "daniel: with noises around, never stops for long and covers the floor (seed 11)" { check_patrol(11) }
 
 test "daniel: with noises around, never stops for long and covers the floor (seed 2026)" { check_patrol(2026) }
+
+/// Ten metres is within his reach only during a chase, and for the coworker the chase does not count.
+test "coworker: a chase does not let him see Brian from farther away" {
+    for gap in [10.0f32, 6.0] {
+        let o = joined_office(6, true)
+        o.companion.body.at = v3(7.4, 0.0, -30.0)
+        o.companion.brain.state = .Follow
+        o.summon(v3(7.4, 0.0, -30.0 + gap), 0.0)
+        o.daniel.brain.start_chase(.Sight)
+        assert !o.is_companion_low()
+        let saw = false
+        for _ in 0..90 {
+            let senses = o.sense()
+            o.sense_companion(STEP, mut senses)
+            saw = saw || senses.saw_companion
+        }
+        assert saw == (gap < 7.5)
+    }
+}
