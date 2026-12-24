@@ -5,6 +5,9 @@ extends CharacterBody3D
 signal caught_player
 signal spoke(text: String)
 signal state_changed(previous: ManagerBrain.State, current: ManagerBrain.State)
+## At each footstep, and when he appears. What reacts to his presence listens to this.
+signal stepped(position: Vector3)
+signal voiced(position: Vector3)
 
 const DOORS: int = 8
 ## Sight goes through glass, but not through monitors and leaves above the desks.
@@ -19,10 +22,17 @@ const OCCLUSION_INTERVAL: float = 0.15
 @export var noise_lines: Array[VoiceLine] = []
 @export var search_lines: Array[VoiceLine] = []
 @export var chase_lines: Array[VoiceLine] = []
+@export var inspect_lines: Array[VoiceLine] = []
 
 var brain: ManagerBrain
 var active: bool = false
 var is_occluded: bool = true
+## Set by the level: noise around the player that drowns his steps and voice.
+var masking_db: float = 0.0
+## The director's request, updated by the level.
+var pull: TensionDirector.Pull = TensionDirector.Pull.FREE
+var region_center: Vector3 = Vector3.ZERO
+var companion: Companion
 
 var _player: Player
 var _rng: RandomNumberGenerator
@@ -38,7 +48,10 @@ var _voice_left: float = 0.0
 var _occlusion_left: float = 0.0
 var _look_time: float = 0.0
 var _look_yaw: float = 0.0
-var _waiting_door: Door
+var _doors: DoorOpener = DoorOpener.new()
+var _spots: Array[HidingSpot] = []
+var _companion_seen: float = 0.0
+var _companion_rest: float = 0.0
 
 @onready var _agent: NavigationAgent3D = $Agent
 @onready var _collision: CollisionShape3D = $Collision
@@ -53,18 +66,27 @@ func _ready() -> void:
 
 
 ## Puts the Manager in the level. [param points] are the patrol points.
-func activate(player: Player, points: PackedVector3Array, rng: RandomNumberGenerator) -> void:
+func activate(player: Player, points: PackedVector3Array, rng: RandomNumberGenerator,
+		spots: Array[HidingSpot] = [], director: DirectorTuning = null) -> void:
 	_player = player
 	_rng = rng
-	brain = ManagerBrain.new(tuning, PatrolPlanner.new(tuning, points, rng), global_position)
+	_spots = spots
+	brain = ManagerBrain.new(tuning, PatrolPlanner.new(tuning, points, rng, director),
+			global_position)
+	var entrances: PackedVector3Array = PackedVector3Array()
+	for spot: HidingSpot in spots:
+		entrances.append(spot.entrance_position())
+	brain.set_hiding_places(entrances)
 	brain.state_changed.connect(_on_brain_state_changed)
+	brain.inspect_step_changed.connect(_on_inspect_step_changed)
 	_voice_left = 1.5
 	_stuck_origin = global_position
 	_look_yaw = rotation.y
 	_set_present(true)
 	_body.snap_to(global_transform)
 	# A full second skips the pose clock: he appears already holding the phone.
-	_body.advance(1.0, global_transform, 0.0, false, false, tuning.pose_fps)
+	_body.advance(1.0, global_transform, 0.0, false, ManagerBody.Pose.WALK, tuning.pose_fps)
+	stepped.emit(global_position)
 
 
 func freeze() -> void:
@@ -102,18 +124,33 @@ func notice_leaving() -> void:
 		brain.player_left_hiding()
 
 
+## The director changed its mind: the patrol takes another direction now, not at the next stop.
+func replan() -> void:
+	if active:
+		_senses.own_position = global_position
+		_senses.region_center = region_center
+		_senses.pull = pull
+		brain.replan(_senses)
+
+
+## Chasing, searching or looking inside a hiding place.
+func is_hunting() -> bool:
+	return active and brain.state in [ManagerBrain.State.CHASE, ManagerBrain.State.SEARCH,
+			ManagerBrain.State.INSPECT]
+
+
 func _physics_process(delta: float) -> void:
 	if not active:
 		return
 	if NavigationServer3D.map_get_iteration_id(_agent.get_navigation_map()) == 0:
 		return
 	_update_senses()
+	_update_companion_sense(delta)
 	brain.tick(delta, _senses)
 	_walk(delta)
 	_update_occlusion(delta)
 	_update_voice(delta)
-	_body.advance(delta, global_transform, _stride, _speed() > 0.2,
-			brain.state == ManagerBrain.State.CHASE, tuning.pose_fps)
+	_body.advance(delta, global_transform, _stride, _speed() > 0.2, _pose(), tuning.pose_fps)
 	if _can_catch():
 		freeze()
 		caught_player.emit()
@@ -141,6 +178,12 @@ func _update_senses() -> void:
 				_senses.flashlight_gave_away = _senses.player_distance > DetectionRules.sight_range(
 						tuning, chasing, false, _player.is_crouching)
 				break
+	_senses.own_position = global_position
+	_senses.region_center = region_center
+	_senses.pull = pull
+	_senses.player_in_inspected_spot = brain.state == ManagerBrain.State.INSPECT \
+			and brain.inspect_step == ManagerBrain.InspectStep.OPEN and _player.is_hidden() \
+			and _player.hiding_spot() == _spots[brain.inspected_spot]
 	_senses.heard_noise = _noise_pending
 	_senses.noise_position = _noise_position
 	_noise_pending = false
@@ -154,17 +197,41 @@ func _update_senses() -> void:
 		_path_target = Vector3.INF
 
 
+## Somebody standing in sight is worth a visit, but he is only after the player.
+func _update_companion_sense(delta: float) -> void:
+	_senses.saw_companion = false
+	_companion_rest -= delta
+	if companion == null or not companion.active or companion.is_low():
+		_companion_seen = 0.0
+		return
+	if _companion_rest > 0.0:
+		return
+	var eye: Vector3 = eye_position()
+	var point: Vector3 = companion.eye_position()
+	if not DetectionRules.can_see(tuning, eye, -global_basis.z, point,
+			_line_clear(eye, point, BLOCKS_SIGHT), false, false, false):
+		_companion_seen = 0.0
+		return
+	_companion_seen += delta
+	if _companion_seen >= tuning.companion_notice_time:
+		_companion_seen = 0.0
+		_companion_rest = tuning.companion_interval
+		_senses.saw_companion = true
+		_senses.companion_position = companion.global_position
+
+
 func _walk(delta: float) -> void:
 	if not _path_target.is_equal_approx(brain.target):
 		_path_target = brain.target
 		_agent.target_position = brain.target
 	var direction: Vector3 = Vector3.ZERO
-	if not brain.is_suspicious() and _flat_distance(brain.target) > tuning.arrive_distance \
+	if not brain.is_standing() and _flat_distance(brain.target) > tuning.arrive_distance \
 			and not _agent.is_navigation_finished():
 		direction = _agent.get_next_path_position() - global_position
 		direction.y = 0.0
 		direction = direction.normalized()
-	if direction != Vector3.ZERO and _wait_for_door(direction):
+	# He does not collide with doors, so he never jams in one.
+	if direction != Vector3.ZERO and _doors.is_blocked(self, direction, tuning.door_reach):
 		direction = Vector3.ZERO
 	var flat: Vector3 = Vector3(velocity.x, 0.0, velocity.z).move_toward(
 			direction * _target_speed(), tuning.acceleration * delta)
@@ -184,6 +251,8 @@ func _target_speed() -> float:
 			return tuning.chase_speed
 		ManagerBrain.State.SEARCH:
 			return tuning.search_speed
+		ManagerBrain.State.INSPECT:
+			return tuning.inspect_speed
 	return tuning.patrol_speed
 
 
@@ -192,6 +261,12 @@ func _turn(delta: float, direction: Vector3) -> void:
 	if _senses.can_see_player and (brain.state == ManagerBrain.State.CHASE or brain.is_suspicious()):
 		var to_player: Vector3 = _player.global_position - global_position
 		wanted = atan2(-to_player.x, -to_player.z)
+		_look_yaw = wanted
+	elif brain.state == ManagerBrain.State.INSPECT \
+			and brain.inspect_step != ManagerBrain.InspectStep.WARN \
+			and _flat_distance(_spots[brain.inspected_spot].entrance_position()) < 0.8:
+		var to_spot: Vector3 = _spots[brain.inspected_spot].global_position - global_position
+		wanted = atan2(-to_spot.x, -to_spot.z)
 		_look_yaw = wanted
 	elif direction != Vector3.ZERO:
 		wanted = atan2(-direction.x, -direction.z)
@@ -202,28 +277,6 @@ func _turn(delta: float, direction: Vector3) -> void:
 		_look_time += delta
 		wanted = _look_yaw + sin(_look_time * 1.6) * 1.1
 	rotation.y = lerp_angle(rotation.y, wanted, 1.0 - exp(-tuning.turn_speed * delta))
-
-
-## Opens the door ahead and waits for it. He does not collide with doors, so he never jams.
-func _wait_for_door(direction: Vector3) -> bool:
-	if _waiting_door != null:
-		if _waiting_door.is_blocking():
-			# Somebody closed it meanwhile: he opens it again, or he would wait forever.
-			if not _waiting_door.is_open:
-				_waiting_door.open_for_manager()
-			return true
-		_waiting_door = null
-	var origin: Vector3 = global_position + Vector3.UP
-	var hit: Dictionary = _raycast(origin, origin + direction * tuning.door_reach, DOORS)
-	if hit.is_empty():
-		return false
-	var leaf: Node = hit["collider"] as Node
-	var door: Door = leaf.owner as Door
-	if door == null:
-		return false
-	door.open_for_manager()
-	_waiting_door = door
-	return true
 
 
 func _update_stuck(delta: float, wants_to_move: bool) -> void:
@@ -245,6 +298,7 @@ func _advance_steps(distance: float) -> void:
 	_step_sound.stream = footsteps[_rng.randi_range(0, footsteps.size() - 1)]
 	_step_sound.pitch_scale = _rng.randf_range(0.94, 1.04)
 	_step_sound.play()
+	stepped.emit(global_position)
 
 
 ## Walls and glass muffle his steps and voice.
@@ -255,7 +309,7 @@ func _update_occlusion(delta: float) -> void:
 	_occlusion_left = OCCLUSION_INTERVAL
 	is_occluded = not _line_clear(eye_position(), _player.eye_position(), BLOCKS_BODY)
 	for source: AudioStreamPlayer3D in [_step_sound, _voice]:
-		source.volume_db = tuning.occluded_volume_db if is_occluded else 0.0
+		source.volume_db = masking_db + (tuning.occluded_volume_db if is_occluded else 0.0)
 		source.attenuation_filter_cutoff_hz = tuning.occluded_cutoff_hz if is_occluded else 5000.0
 
 
@@ -270,6 +324,8 @@ func _update_voice(delta: float) -> void:
 			_say(search_lines)
 		ManagerBrain.State.INVESTIGATE:
 			_say(noise_lines)
+		ManagerBrain.State.INSPECT:
+			pass # Spoke when he stopped; now he listens.
 		_:
 			_say(patrol_lines)
 
@@ -281,11 +337,24 @@ func _say(lines: Array[VoiceLine]) -> void:
 	var line: VoiceLine = lines[_rng.randi_range(0, lines.size() - 1)]
 	_voice.stream = line.stream
 	_voice.play()
+	voiced.emit(global_position)
 	if _senses.player_distance <= tuning.subtitle_distance:
 		spoke.emit(GameNames.current().fill(line.text))
 
 
+func _pose() -> ManagerBody.Pose:
+	if brain.state == ManagerBrain.State.CHASE:
+		return ManagerBody.Pose.CHASE
+	if brain.state == ManagerBrain.State.INSPECT \
+			and brain.inspect_step >= ManagerBrain.InspectStep.OPEN:
+		return ManagerBody.Pose.STOOP if _spots[brain.inspected_spot].is_low() \
+				else ManagerBody.Pose.REACH
+	return ManagerBody.Pose.WALK
+
+
 func _can_catch() -> bool:
+	if brain.found_in_hiding:
+		return true
 	if brain.state != ManagerBrain.State.CHASE:
 		return false
 	if _player.is_hidden():
@@ -327,4 +396,11 @@ func _on_brain_state_changed(previous: ManagerBrain.State, current: ManagerBrain
 			_say(search_lines)
 		ManagerBrain.State.INVESTIGATE:
 			_say(noise_lines)
+		ManagerBrain.State.INSPECT:
+			_say(inspect_lines)
 	state_changed.emit(previous, current)
+
+
+func _on_inspect_step_changed(step: ManagerBrain.InspectStep) -> void:
+	if step == ManagerBrain.InspectStep.OPEN:
+		_spots[brain.inspected_spot].open_for_inspection()

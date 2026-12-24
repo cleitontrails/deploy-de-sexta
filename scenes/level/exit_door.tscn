@@ -43,37 +43,37 @@ size = Vector3(1.6, 2, 1)
 [sub_resource type="BoxShape3D" id="BoxShape3D_nejui"]
 size = Vector3(2.6, 2, 1.8)
 
-[node name="ExitDoor" type="Node3D" unique_id=100382652]
+[node name="ExitDoor" type="Node3D" unique_id=371232151]
 script = ExtResource("1_lbe5d")
 tuning = ExtResource("2_8ddq4")
 
-[node name="Hinge" type="Node3D" parent="." unique_id=1797934603]
+[node name="Hinge" type="Node3D" parent="." unique_id=107716630]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0, 0)
 
-[node name="Leaf" type="MeshInstance3D" parent="Hinge" unique_id=829604186]
+[node name="Leaf" type="MeshInstance3D" parent="Hinge" unique_id=1709190487]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 1.1, 0)
 visibility_range_end = 16.23993
 mesh = SubResource("BoxMesh_4dqll")
 
-[node name="Bar" type="MeshInstance3D" parent="Hinge" unique_id=276491967]
+[node name="Bar" type="MeshInstance3D" parent="Hinge" unique_id=986724382]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 1.0500001, 0.07)
 visibility_range_end = 15.4775715
 mesh = SubResource("BoxMesh_wr26c")
 
-[node name="Body" type="StaticBody3D" parent="Hinge" unique_id=1865197617]
+[node name="Body" type="StaticBody3D" parent="Hinge" unique_id=1363363593]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 1.1, 0)
 collision_layer = 8
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="Hinge/Body" unique_id=1465213313]
+[node name="Shape" type="CollisionShape3D" parent="Hinge/Body" unique_id=237424802]
 shape = SubResource("BoxShape3D_k51yc")
 
-[node name="ReaderBox" type="MeshInstance3D" parent="." unique_id=1529371047]
+[node name="ReaderBox" type="MeshInstance3D" parent="." unique_id=1330204070]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 1.2, 0.13)
 visibility_range_end = 15.147309
 mesh = SubResource("BoxMesh_ln1cq")
 
-[node name="Reader" type="Area3D" parent="." unique_id=1636133181]
+[node name="Reader" type="Area3D" parent="." unique_id=1072942881]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 1, 0.12)
 collision_layer = 16
 collision_mask = 0
@@ -81,10 +81,10 @@ monitoring = false
 script = ExtResource("6_uk2nd")
 prompt = "Usar leitor"
 
-[node name="Shape" type="CollisionShape3D" parent="Reader" unique_id=1322063537]
+[node name="Shape" type="CollisionShape3D" parent="Reader" unique_id=1436704345]
 shape = SubResource("BoxShape3D_tmshn")
 
-[node name="Light" type="OmniLight3D" parent="Reader" unique_id=1641868103]
+[node name="Light" type="OmniLight3D" parent="Reader" unique_id=1624236750]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 0.25, 0.22)
 light_color = Color(1, 0.12, 0.08, 1)
 light_energy = 0.9
@@ -92,11 +92,11 @@ light_specular = 0.0
 light_cull_mask = 3
 omni_range = 1.6
 
-[node name="Sign" type="MeshInstance3D" parent="." unique_id=1550245991]
+[node name="Sign" type="MeshInstance3D" parent="." unique_id=243901714]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, 0.115)
 mesh = SubResource("QuadMesh_amiy5")
 
-[node name="SignLight" type="OmniLight3D" parent="." unique_id=214687896]
+[node name="SignLight" type="OmniLight3D" parent="." unique_id=1477849668]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0.6)
 light_color = Color(1, 0.2, 0.14, 1)
 light_energy = 0.9
@@ -104,7 +104,7 @@ light_specular = 0.0
 light_cull_mask = 3
 omni_range = 4.5
 
-[node name="ReaderName" type="Label3D" parent="." unique_id=553738893]
+[node name="ReaderName" type="Label3D" parent="." unique_id=1181346107]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 1.42, 0.13)
 visibility_range_end = 12.0
 pixel_size = 0.011
@@ -118,23 +118,23 @@ outline_size = 0
 script = ExtResource("9_bwgx5")
 template = "{access}"
 
-[node name="EscapeZone" type="Area3D" parent="." unique_id=817046769]
+[node name="EscapeZone" type="Area3D" parent="." unique_id=1932002082]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -1.1)
 collision_layer = 0
 collision_mask = 2
 
-[node name="Shape" type="CollisionShape3D" parent="EscapeZone" unique_id=1921376570]
+[node name="Shape" type="CollisionShape3D" parent="EscapeZone" unique_id=1252299356]
 shape = SubResource("BoxShape3D_gbdct")
 
-[node name="ApprovalZone" type="Area3D" parent="." unique_id=1295861332]
+[node name="ApprovalZone" type="Area3D" parent="." unique_id=629097176]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1)
 collision_layer = 0
 collision_mask = 4
 
-[node name="Shape" type="CollisionShape3D" parent="ApprovalZone" unique_id=1816172669]
+[node name="Shape" type="CollisionShape3D" parent="ApprovalZone" unique_id=59038453]
 shape = SubResource("BoxShape3D_nejui")
 
-[node name="Denied" type="AudioStreamPlayer3D" parent="." unique_id=1898306448]
+[node name="Denied" type="AudioStreamPlayer3D" parent="." unique_id=690024996]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 1.2, 0.2)
 stream = ExtResource("10_i4emc")
 volume_db = -2.0
@@ -142,14 +142,14 @@ unit_size = 5.0
 max_distance = 24.0
 bus = &"World"
 
-[node name="Alarm" type="AudioStreamPlayer3D" parent="." unique_id=650054058]
+[node name="Alarm" type="AudioStreamPlayer3D" parent="." unique_id=1886093919]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 1.2, 0.2)
 stream = ExtResource("11_f71ag")
 unit_size = 8.0
 max_distance = 45.0
 bus = &"World"
 
-[node name="Opened" type="AudioStreamPlayer3D" parent="." unique_id=181433854]
+[node name="Opened" type="AudioStreamPlayer3D" parent="." unique_id=338980018]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0.2)
 stream = ExtResource("12_8hpm7")
 volume_db = 2.0

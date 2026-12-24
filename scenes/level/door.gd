@@ -1,13 +1,16 @@
 class_name Door
 extends Node3D
-## Hinged door. The player uses it with E; the Manager opens it by himself and it closes later.
+## Hinged door. The player uses it with E, some only with the badge; the Manager and the rescued
+## coworker open it just by walking and it closes later.
 ## Only the closed leaf collides, so that nobody gets stuck on a moving one.
 
 signal noise_made(position: Vector3, radius: float)
+signal message_requested(text: String)
 
 @export var starts_open: bool = false
 @export var open_degrees: float = 96.0 ## The sign chooses the side it opens to.
 @export var swing_seconds: float = 0.45
+@export var needs_badge: bool = false
 @export var manager_close_delay: float = 3.0
 @export var noise_radius: float = 4.5
 
@@ -23,6 +26,7 @@ var _swinging: bool = false
 @onready var _doorway: Area3D = $Doorway
 @onready var _open_sound: AudioStreamPlayer3D = $OpenSound
 @onready var _close_sound: AudioStreamPlayer3D = $CloseSound
+@onready var _locked_sound: AudioStreamPlayer3D = $LockedSound
 
 
 func _ready() -> void:
@@ -43,7 +47,7 @@ func _physics_process(delta: float) -> void:
 			_close_left = 0.5
 
 
-func open_for_manager() -> void:
+func open_by_itself() -> void:
 	_close_left = manager_close_delay
 	if not is_open:
 		_swing(true)
@@ -64,7 +68,11 @@ func is_blocking() -> bool:
 	return not is_open or _swinging
 
 
-func _on_handle_interacted(_player: Player) -> void:
+func _on_handle_interacted(player: Player) -> void:
+	if needs_badge and not is_open and not player.has_badge:
+		_locked_sound.play()
+		message_requested.emit(GameNames.current().fill("{access}: só com crachá."))
+		return
 	_close_left = 0.0
 	if is_open:
 		if not close():

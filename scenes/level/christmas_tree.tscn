@@ -64,33 +64,33 @@ _surfaces = [{
 [sub_resource type="BoxShape3D" id="BoxShape3D_e0ipv"]
 size = Vector3(1, 2, 1)
 
-[node name="ChristmasTree" type="Node3D" unique_id=1781275350]
+[node name="ChristmasTree" type="Node3D" unique_id=843192507]
 script = ExtResource("1_d1lpb")
 
-[node name="Tree" type="MeshInstance3D" parent="." unique_id=1502172689]
+[node name="Tree" type="MeshInstance3D" parent="." unique_id=593816889]
 visibility_range_end = 19.533184
 mesh = SubResource("ArrayMesh_6qf64")
 
-[node name="Star" type="MeshInstance3D" parent="." unique_id=511019545]
+[node name="Star" type="MeshInstance3D" parent="." unique_id=689041150]
 visibility_range_end = 15.171828
 mesh = SubResource("ArrayMesh_jbv2n")
 
-[node name="StringA" type="MeshInstance3D" parent="." unique_id=1494958760]
+[node name="StringA" type="MeshInstance3D" parent="." unique_id=797174868]
 visibility_range_end = 19.264986
 mesh = SubResource("ArrayMesh_in44q")
 
-[node name="StringB" type="MeshInstance3D" parent="." unique_id=1838169741]
+[node name="StringB" type="MeshInstance3D" parent="." unique_id=140868574]
 visibility_range_end = 16.125423
 mesh = SubResource("ArrayMesh_u77lf")
 
-[node name="Body" type="StaticBody3D" parent="." unique_id=2140454546]
+[node name="Body" type="StaticBody3D" parent="." unique_id=1693877440]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="Body" unique_id=44771499]
+[node name="Shape" type="CollisionShape3D" parent="Body" unique_id=1155919148]
 shape = SubResource("BoxShape3D_e0ipv")
 
-[node name="Light" type="OmniLight3D" parent="." unique_id=2104226476]
+[node name="Light" type="OmniLight3D" parent="." unique_id=1581611914]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 1.5, 0.5)
 light_color = Color(1, 0.62, 0.28, 1)
 light_energy = 1.9

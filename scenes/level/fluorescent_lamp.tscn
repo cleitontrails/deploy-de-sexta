@@ -16,19 +16,19 @@ material = ExtResource("3_8fwtx")
 size = Vector3(1.12, 0.03, 0.52)
 subdivide_width = 1
 
-[node name="FluorescentLamp" type="Node3D" unique_id=432250671]
+[node name="FluorescentLamp" type="Node3D" unique_id=945010214]
 script = ExtResource("1_b0qts")
 
-[node name="Fixture" type="MeshInstance3D" parent="." unique_id=1598241092]
+[node name="Fixture" type="MeshInstance3D" parent="." unique_id=113082495]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.025, 0)
 visibility_range_end = 15.698158
 mesh = SubResource("BoxMesh_78562")
 
-[node name="Tube" type="MeshInstance3D" parent="." unique_id=2127119694]
+[node name="Tube" type="MeshInstance3D" parent="." unique_id=1118508505]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.055, 0)
 mesh = SubResource("BoxMesh_20b5w")
 
-[node name="Light" type="OmniLight3D" parent="." unique_id=1654234062]
+[node name="Light" type="OmniLight3D" parent="." unique_id=1649864830]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0)
 light_color = Color(0.78, 0.92, 0.9, 1)
 light_energy = 1.1
@@ -37,7 +37,7 @@ light_cull_mask = 1048575
 omni_range = 5.5
 omni_attenuation = 1.1
 
-[node name="Hum" type="AudioStreamPlayer3D" parent="." unique_id=206235040]
+[node name="Hum" type="AudioStreamPlayer3D" parent="." unique_id=791721507]
 stream = ExtResource("4_ssjue")
 volume_db = -20.0
 unit_size = 2.2
@@ -45,7 +45,7 @@ autoplay = true
 max_distance = 9.0
 bus = &"World"
 
-[node name="Crackle" type="AudioStreamPlayer3D" parent="." unique_id=922252]
+[node name="Crackle" type="AudioStreamPlayer3D" parent="." unique_id=1249022093]
 stream = ExtResource("5_xreb0")
 volume_db = -8.0
 unit_size = 3.5

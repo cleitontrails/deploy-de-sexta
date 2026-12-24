@@ -16,6 +16,7 @@
 [ext_resource type="AudioStream" path="res://assets/sounds/voice_sistema.wav" id="v_sistema"]
 [ext_resource type="AudioStream" path="res://assets/sounds/voice_despesas.wav" id="v_despesas"]
 [ext_resource type="AudioStream" path="res://assets/sounds/voice_convocacao.wav" id="v_convocacao"]
+[ext_resource type="AudioStream" path="res://assets/sounds/voice_sei.wav" id="v_sei"]
 
 [sub_resource type="Resource" id="line_minutinho"]
 script = ExtResource("4_line")
@@ -62,6 +63,11 @@ script = ExtResource("4_line")
 text = "Te mandei uma convocação."
 stream = ExtResource("v_convocacao")
 
+[sub_resource type="Resource" id="line_sei"]
+script = ExtResource("4_line")
+text = "Eu sei que você está online."
+stream = ExtResource("v_sei")
+
 [sub_resource type="CapsuleShape3D" id="capsule"]
 radius = 0.28
 height = 2.0
@@ -77,6 +83,7 @@ patrol_lines = Array[ExtResource("4_line")]([SubResource("line_minutinho"), SubR
 noise_lines = Array[ExtResource("4_line")]([SubResource("line_online"), SubResource("line_minutinho"), SubResource("line_cade")])
 search_lines = Array[ExtResource("4_line")]([SubResource("line_cade"), SubResource("line_convocacao"), SubResource("line_online")])
 chase_lines = Array[ExtResource("4_line")]([SubResource("line_achei"), SubResource("line_rapidinho"), SubResource("line_sistema")])
+inspect_lines = Array[ExtResource("4_line")]([SubResource("line_cade"), SubResource("line_sei")])
 
 [node name="Collision" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)

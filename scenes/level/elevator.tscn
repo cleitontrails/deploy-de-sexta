@@ -18,50 +18,50 @@ size = Vector3(0.7, 2.2, 0.05)
 [sub_resource type="BoxShape3D" id="BoxShape3D_vw6ry"]
 size = Vector3(2, 2, 2.3)
 
-[node name="Elevator" type="Node3D" unique_id=1136005253]
+[node name="Elevator" type="Node3D" unique_id=18713521]
 script = ExtResource("1_jgckm")
 
-[node name="Left" type="Node3D" parent="." unique_id=1524647598]
+[node name="Left" type="Node3D" parent="." unique_id=1853881763]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 0, 0)
 
-[node name="Leaf" type="MeshInstance3D" parent="Left" unique_id=128520329]
+[node name="Leaf" type="MeshInstance3D" parent="Left" unique_id=256954101]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
 visibility_range_end = 16.15461
 mesh = SubResource("BoxMesh_87tn3")
 
-[node name="Body" type="StaticBody3D" parent="Left" unique_id=96688375]
+[node name="Body" type="StaticBody3D" parent="Left" unique_id=487716745]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
 collision_layer = 8
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="Left/Body" unique_id=417012081]
+[node name="Shape" type="CollisionShape3D" parent="Left/Body" unique_id=2094630809]
 shape = SubResource("BoxShape3D_b4v2d")
 
-[node name="Right" type="Node3D" parent="." unique_id=143534017]
+[node name="Right" type="Node3D" parent="." unique_id=239250458]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 0, 0)
 
-[node name="Leaf" type="MeshInstance3D" parent="Right" unique_id=1016568095]
+[node name="Leaf" type="MeshInstance3D" parent="Right" unique_id=684830154]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
 visibility_range_end = 16.15461
 mesh = SubResource("BoxMesh_87tn3")
 
-[node name="Body" type="StaticBody3D" parent="Right" unique_id=1965200011]
+[node name="Body" type="StaticBody3D" parent="Right" unique_id=188136443]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
 collision_layer = 8
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="Right/Body" unique_id=1349077349]
+[node name="Shape" type="CollisionShape3D" parent="Right/Body" unique_id=1963016681]
 shape = SubResource("BoxShape3D_55nwn")
 
-[node name="Cabin" type="Area3D" parent="." unique_id=2039652135]
+[node name="Cabin" type="Area3D" parent="." unique_id=790375326]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0.95)
 collision_layer = 0
 collision_mask = 2
 
-[node name="Shape" type="CollisionShape3D" parent="Cabin" unique_id=2018435332]
+[node name="Shape" type="CollisionShape3D" parent="Cabin" unique_id=1402537549]
 shape = SubResource("BoxShape3D_vw6ry")
 
-[node name="CabinLight" type="OmniLight3D" parent="." unique_id=1768435791]
+[node name="CabinLight" type="OmniLight3D" parent="." unique_id=1462679222]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0.8)
 light_color = Color(1, 0.86, 0.62, 1)
 light_energy = 2.2
@@ -69,7 +69,7 @@ light_specular = 0.0
 light_cull_mask = 259
 omni_range = 6.0
 
-[node name="Sound" type="AudioStreamPlayer3D" parent="." unique_id=104185340]
+[node name="Sound" type="AudioStreamPlayer3D" parent="." unique_id=289855990]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 stream = ExtResource("3_2w7ko")
 volume_db = 4.0

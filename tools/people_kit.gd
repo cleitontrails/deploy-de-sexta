@@ -7,6 +7,8 @@ const NAVY: Color = Color(0.12, 0.17, 0.36)
 const JEANS: Color = Color(0.2, 0.25, 0.36)
 const BLACK: Color = Color(0.09, 0.09, 0.1)
 const WHITE_CLOTH: Color = Color(0.9, 0.9, 0.88)
+const ROYAL: Color = Color(0.14, 0.3, 0.95)
+const CURLY_TROUSER: Color = Color(0.26, 0.26, 0.3)
 const LANYARD: Color = Color(0.1, 0.32, 0.85)
 const HIP: float = 0.88
 const SEAT: float = 0.54
@@ -99,6 +101,7 @@ func _save_coworkers() -> void:
 	_save(_build_raglan(), "res://scenes/coworkers/raglan.tscn")
 	_save(_build_vest(), "res://scenes/coworkers/vest.tscn")
 	_save(_build_curly(), "res://scenes/coworkers/curly.tscn")
+	_save(_build_companion_body(), "res://scenes/coworkers/companion_body.tscn")
 
 
 ## Legs, torso and head pivots, collision and the prompt. Facing -Z, origin on the floor.
@@ -160,7 +163,7 @@ func _arm(torso: Node3D, side: int, shoulder: Vector3, elbow: Vector3, upper: Co
 
 ## Plaid hooded sweatshirt with the hood up and a full dark beard; hands stopped over the keys.
 func _build_hooded() -> Node3D:
-	var root: Node3D = _coworker(0, "{name} não responde.", true, JEANS)
+	var root: Node3D = _coworker(0, "{name} não responde.\nMas o cursor dele voltou a piscar.", true, JEANS)
 	var torso: Node3D = root.get_node("Torso") as Node3D
 	var grey: Color = Color(0.6, 0.6, 0.62)
 	var body: Array[Dictionary] = _torso_parts(Color.WHITE, "plaid")
@@ -192,7 +195,7 @@ func _build_hooded() -> Node3D:
 ## White T-shirt with navy raglan sleeves, sunglasses on the collar, hair combed up; a sip of
 ## coffee that never ends.
 func _build_raglan() -> Node3D:
-	var root: Node3D = _coworker(1, "{name} não responde. O café esfriou.", false, JEANS)
+	var root: Node3D = _coworker(1, "{name} não responde. O café esfriou.\nOs olhos dele seguem você. Ele ouve.", false, JEANS)
 	var torso: Node3D = root.get_node("Torso") as Node3D
 	var body: Array[Dictionary] = _torso_parts(WHITE_CLOTH)
 	for side: int in [-1, 1]:
@@ -227,7 +230,7 @@ func _build_raglan() -> Node3D:
 ## Black leather vest with white patches over a black T-shirt, a very long beard, long hair tied
 ## back, arms crossed.
 func _build_vest() -> Node3D:
-	var root: Node3D = _coworker(2, "{name} travou de braços cruzados.", false, Color(0.17, 0.17, 0.2))
+	var root: Node3D = _coworker(2, "{name} travou de braços cruzados.\nUm dedo bate no braço: S.O.S.", false, Color(0.17, 0.17, 0.2))
 	var torso: Node3D = root.get_node("Torso") as Node3D
 	var shirt: Color = Color(0.11, 0.11, 0.12)
 	var leather: Color = Color(0.21, 0.19, 0.19)
@@ -274,14 +277,42 @@ func _build_vest() -> Node3D:
 ## The youngest: short curly hair, no beard, royal blue T-shirt, dark lanyard with a light green
 ## badge; one hand on the head, looking at the screen.
 func _build_curly() -> Node3D:
-	var root: Node3D = _coworker(3, "{name} não responde. Carregando...", true, Color(0.26, 0.26, 0.3))
+	var root: Node3D = _coworker(3, "{name} não responde. Carregando...", true, CURLY_TROUSER)
+	var interactable: Area3D = root.get_node("Interactable") as Area3D
+	interactable.set(&"needs_key", true)
+	root.set(&"line", "Sacudir {name}")
 	var torso: Node3D = root.get_node("Torso") as Node3D
-	var royal: Color = Color(0.14, 0.3, 0.95)
-	var body: Array[Dictionary] = _torso_parts(royal)
-	_lanyard(body, 0.55, 0.28, -0.14, Color(0.1, 0.1, 0.12), Color(0.62, 1.0, 0.62))
-	_shape_mesh(torso, "Mesh", body)
 	var head: Node3D = torso.get_node("Head") as Node3D
 	head.rotation_degrees = Vector3(-4, 12, 7)
+	_curly_look(torso, head)
+	_arm(torso, -1, Vector3(40, 0, 6), Vector3(46, 0, 0), ROYAL, SKIN)
+	_arm(torso, 1, Vector3(96, 0, 24), Vector3(104, 0, 20), ROYAL, SKIN)
+	return root
+
+
+## The same person on his feet: legs with knees, so that he can bend over and curl up.
+func _build_companion_body() -> Node3D:
+	var root: Node3D = _scripted("CompanionBody", "res://scenes/coworkers/companion_body.gd")
+	for side: int in [-1, 1]:
+		var leg: Node3D = _pivot(root, "LeftLeg" if side < 0 else "RightLeg",
+				Vector3(0.11 * side, HIP, 0))
+		_shape_mesh(leg, "Mesh", [
+			_block(Vector3(0.16, 0.44, 0.18), Vector3(0, -0.2, 0), CURLY_TROUSER)])
+		var shin: Node3D = _pivot(leg, "Shin", Vector3(0, -0.42, 0))
+		_shape_mesh(shin, "Mesh", [
+			_block(Vector3(0.14, 0.42, 0.15), Vector3(0, -0.19, 0), CURLY_TROUSER),
+			_block(Vector3(0.14, 0.08, 0.28), Vector3(0, -0.42, -0.05), WHITE_CLOTH)])
+	var torso: Node3D = _pivot(root, "Torso", Vector3(0, HIP, 0))
+	_curly_look(torso, _pivot(torso, "Head", Vector3(0, 0.63, 0)))
+	_arm(torso, -1, Vector3.ZERO, Vector3(12, 0, 0), ROYAL, SKIN)
+	_arm(torso, 1, Vector3.ZERO, Vector3(12, 0, 0), ROYAL, SKIN)
+	return root
+
+
+func _curly_look(torso: Node3D, head: Node3D) -> void:
+	var body: Array[Dictionary] = _torso_parts(ROYAL)
+	_lanyard(body, 0.55, 0.28, -0.14, Color(0.1, 0.1, 0.12), Color(0.62, 1.0, 0.62))
+	_shape_mesh(torso, "Mesh", body)
 	head.scale = Vector3(0.96, 0.96, 0.96)
 	var parts: Array[Dictionary] = _head_parts("face_young")
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -299,6 +330,3 @@ func _build_curly() -> Node3D:
 				parts.append(_block(Vector3(size, size, size), at, Color(0.5, 0.33, 0.2) * shade,
 						"paint", Vector3(rng.randf_range(0, 45), rng.randf_range(0, 45), 0)))
 	_shape_mesh(head, "Mesh", parts)
-	_arm(torso, -1, Vector3(40, 0, 6), Vector3(46, 0, 0), royal, SKIN)
-	_arm(torso, 1, Vector3(96, 0, 24), Vector3(104, 0, 20), royal, SKIN)
-	return root

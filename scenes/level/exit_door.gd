@@ -17,6 +17,8 @@ var reader_online: bool = true
 ## False only when nobody is coming (levels without the Manager): then the time is enough.
 var needs_approval: bool = true
 var approved: bool = false
+## Who has to leave together with the player.
+var companion: Companion
 
 var _unlock_left: float = 0.0
 var _noise_left: float = 0.0
@@ -35,10 +37,11 @@ var _noise_left: float = 0.0
 
 func _ready() -> void:
 	_reader.interacted.connect(_on_reader_interacted)
-	_escape_zone.body_entered.connect(_on_escape_zone_body_entered)
 
 
 func _physics_process(delta: float) -> void:
+	if state == State.OPEN and _escape_zone.has_overlapping_bodies() and _is_companion_near():
+		player_escaped.emit()
 	if state != State.UNLOCKING:
 		return
 	if needs_approval and not approved:
@@ -70,6 +73,10 @@ func _on_reader_interacted(player: Player) -> void:
 	elif not reader_online:
 		_denied.play()
 		message_requested.emit(_names.fill("{access} fora do ar. Reiniciando após o deploy do {deploy_system}..."))
+	elif not _is_companion_near():
+		_denied.play()
+		message_requested.emit(_names.fill(
+				"{access}: {coworker_4} ainda consta no prédio. Só libera com os dois aqui."))
 	else:
 		state = State.UNLOCKING
 		_unlock_left = tuning.exit_unlock_seconds
@@ -91,6 +98,6 @@ func _open() -> void:
 	message_requested.emit(_names.fill("{access}: acesso liberado. Corre."))
 
 
-func _on_escape_zone_body_entered(body: Node3D) -> void:
-	if state == State.OPEN and body is Player:
-		player_escaped.emit()
+func _is_companion_near() -> bool:
+	return companion != null \
+			and companion.is_near(global_position, tuning.exit_companion_distance)

@@ -203,51 +203,51 @@ _surfaces = [{
 "vertex_data": PackedByteArray("7FE4vQAAYL97FK497FE4PQAAYL97FK697FE4PQAAYL97FK497FE4vQAAYL97FK697FE4vRSuZ797FK497FE4PRSuZ797FK697FE4PRSuZ797FK497FE4vRSuZ797FK697FE4PQAAYL97FK497FE4vQAAYL97FK697FE4PQAAYL97FK697FE4vQAAYL97FK497FE4PRSuZ797FK497FE4vRSuZ797FK697FE4PRSuZ797FK697FE4vRSuZ797FK497FE4PQAAYL97FK497FE4vRSuZ797FK497FE4vQAAYL97FK497FE4PRSuZ797FK497FE4PQAAYL97FK697FE4vRSuZ797FK697FE4vQAAYL97FK697FE4PRSuZ797FK69/3//fwCAAID//////38AgP9//38AgACA//////9/AID/f/9/AIAAgP//////fwCA/3//fwCAAID//////38AgP//AIAAgP+/AAAAgP9//7///wCAAID/vwAAAID/f/+///8AgACA/78AAACA/3//v///AIAAgP+/AAAAgP9//78AgP//AAD/vwCAAAAAAP+/AID//wAA/78AgAAAAAD/vwCA//8AAP+/AIAAAAAA/78AgP//AAD/vwCAAAAAAP+/")
 }]
 
-[node name="ManagerBody" type="Node3D" unique_id=1894440218]
+[node name="ManagerBody" type="Node3D" unique_id=966436456]
 script = ExtResource("1_g7ebl")
 
-[node name="LeftLeg" type="Node3D" parent="." unique_id=2001746144]
+[node name="LeftLeg" type="Node3D" parent="." unique_id=1752250495]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 1.02, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="LeftLeg" unique_id=517430426]
+[node name="Mesh" type="MeshInstance3D" parent="LeftLeg" unique_id=1278341433]
 visibility_range_end = 15.542725
 mesh = SubResource("ArrayMesh_bgo1r")
 
-[node name="RightLeg" type="Node3D" parent="." unique_id=383355113]
+[node name="RightLeg" type="Node3D" parent="." unique_id=698512567]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 1.02, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="RightLeg" unique_id=666153154]
+[node name="Mesh" type="MeshInstance3D" parent="RightLeg" unique_id=947315916]
 visibility_range_end = 15.542725
 mesh = SubResource("ArrayMesh_kuehn")
 
-[node name="Torso" type="Node3D" parent="." unique_id=310190724]
+[node name="Torso" type="Node3D" parent="." unique_id=1932713940]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.02, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso" unique_id=42668051]
+[node name="Mesh" type="MeshInstance3D" parent="Torso" unique_id=1472075394]
 visibility_range_end = 15.551319
 mesh = SubResource("ArrayMesh_0fql1")
 
-[node name="Head" type="Node3D" parent="Torso" unique_id=1775734365]
+[node name="Head" type="Node3D" parent="Torso" unique_id=2111248371]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso/Head" unique_id=887471489]
+[node name="Mesh" type="MeshInstance3D" parent="Torso/Head" unique_id=1442057785]
 visibility_range_end = 15.31993
 mesh = SubResource("ArrayMesh_dkggx")
 
-[node name="LeftArm" type="Node3D" parent="Torso" unique_id=1979603704]
+[node name="LeftArm" type="Node3D" parent="Torso" unique_id=679495818]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.33, 0.68, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso/LeftArm" unique_id=1675731951]
+[node name="Mesh" type="MeshInstance3D" parent="Torso/LeftArm" unique_id=844745842]
 visibility_range_end = 15.454451
 mesh = SubResource("ArrayMesh_1nx7r")
 
-[node name="RightArm" type="Node3D" parent="Torso" unique_id=1014883541]
+[node name="RightArm" type="Node3D" parent="Torso" unique_id=1445555602]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.33, 0.68, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso/RightArm" unique_id=618536244]
+[node name="Mesh" type="MeshInstance3D" parent="Torso/RightArm" unique_id=232857789]
 mesh = SubResource("ArrayMesh_mp50u")
 
-[node name="PhoneGlow" type="OmniLight3D" parent="Torso" unique_id=1926491886]
+[node name="PhoneGlow" type="OmniLight3D" parent="Torso" unique_id=1632998893]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 0.72, -0.5)
 light_color = Color(0.6, 0.8, 1, 1)
 light_energy = 0.55

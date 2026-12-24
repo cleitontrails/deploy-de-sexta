@@ -132,72 +132,71 @@ size = Vector3(0.5, 1.49, 0.44)
 [sub_resource type="BoxShape3D" id="BoxShape3D_hon6y"]
 size = Vector3(0.75, 1.49, 0.75)
 
-[node name="Coworker" type="Node3D" unique_id=1016785360]
+[node name="Coworker" type="Node3D" unique_id=2032865242]
 script = ExtResource("1_6e34e")
 index = 3
-line = "{name} não responde. Carregando..."
+line = "Sacudir {name}"
 
-[node name="Legs" type="MeshInstance3D" parent="." unique_id=2032681970]
+[node name="Legs" type="MeshInstance3D" parent="." unique_id=147560857]
 visibility_range_end = 15.469794
 mesh = SubResource("ArrayMesh_qfxhg")
 
-[node name="Torso" type="Node3D" parent="." unique_id=1668506047]
+[node name="Torso" type="Node3D" parent="." unique_id=344348663]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.54, 0)
 
-[node name="Head" type="Node3D" parent="Torso" unique_id=820653379]
+[node name="Head" type="Node3D" parent="Torso" unique_id=22754248]
 transform = Transform3D(0.93032557, -0.12825724, 0.19910903, 0.11670958, 0.95052326, 0.06696621, -0.20609026, -0.040690053, 0.9367343, 0, 0.63, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso/Head" unique_id=1684450756]
+[node name="Mesh" type="MeshInstance3D" parent="Torso/Head" unique_id=1387490961]
 visibility_range_end = 15.323421
 mesh = SubResource("ArrayMesh_jiiu2")
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso" unique_id=992469068]
+[node name="Mesh" type="MeshInstance3D" parent="Torso" unique_id=543545213]
 visibility_range_end = 15.440036
 mesh = SubResource("ArrayMesh_q5y43")
 
-[node name="LeftArm" type="Node3D" parent="Torso" unique_id=587748711]
+[node name="LeftArm" type="Node3D" parent="Torso" unique_id=1380076337]
 transform = Transform3D(0.9945219, -0.104528464, 0, 0.080073446, 0.761848, -0.6427876, 0.0671896, 0.6392663, 0.76604444, -0.28, 0.5, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso/LeftArm" unique_id=285544027]
+[node name="Mesh" type="MeshInstance3D" parent="Torso/LeftArm" unique_id=548396378]
 visibility_range_end = 15.186346
 mesh = SubResource("ArrayMesh_jw5gs")
 
-[node name="Forearm" type="Node3D" parent="Torso/LeftArm" unique_id=491042942]
+[node name="Forearm" type="Node3D" parent="Torso/LeftArm" unique_id=1182720525]
 transform = Transform3D(1, 0, 0, 0, 0.6946584, -0.7193398, 0, 0.7193398, 0.6946584, 0, -0.28, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso/LeftArm/Forearm" unique_id=778644444]
+[node name="Mesh" type="MeshInstance3D" parent="Torso/LeftArm/Forearm" unique_id=1005797226]
 visibility_range_end = 15.206277
 mesh = SubResource("ArrayMesh_h84d2")
 
-[node name="RightArm" type="Node3D" parent="Torso" unique_id=1318119608]
+[node name="RightArm" type="Node3D" parent="Torso" unique_id=284246978]
 transform = Transform3D(0.9135454, -0.40673664, 0, -0.042515576, -0.09549154, -0.9945219, 0.4045085, 0.90854096, -0.10452851, 0.28, 0.5, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso/RightArm" unique_id=41364530]
+[node name="Mesh" type="MeshInstance3D" parent="Torso/RightArm" unique_id=574259653]
 visibility_range_end = 15.186346
 mesh = SubResource("ArrayMesh_3ctql")
 
-[node name="Forearm" type="Node3D" parent="Torso/RightArm" unique_id=469926675]
+[node name="Forearm" type="Node3D" parent="Torso/RightArm" unique_id=509769242]
 transform = Transform3D(0.9396926, -0.34202012, 0, -0.08274215, -0.22733219, -0.9702957, 0.33186066, 0.9117797, -0.24192187, 0, -0.28, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Torso/RightArm/Forearm" unique_id=1197565727]
+[node name="Mesh" type="MeshInstance3D" parent="Torso/RightArm/Forearm" unique_id=408612300]
 visibility_range_end = 15.206277
 mesh = SubResource("ArrayMesh_3bv3g")
 
-[node name="Body" type="StaticBody3D" parent="." unique_id=63546081]
+[node name="Body" type="StaticBody3D" parent="." unique_id=1858800231]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.745, 0)
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="Body" unique_id=179621141]
+[node name="Shape" type="CollisionShape3D" parent="Body" unique_id=1541924824]
 shape = SubResource("BoxShape3D_4kyxb")
 
-[node name="Interactable" type="Area3D" parent="." unique_id=521326065]
+[node name="Interactable" type="Area3D" parent="." unique_id=577559097]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.745, 0)
 collision_layer = 16
 collision_mask = 0
 monitoring = false
 script = ExtResource("5_wy0pa")
 prompt = ""
-needs_key = false
 
-[node name="Shape" type="CollisionShape3D" parent="Interactable" unique_id=652139545]
+[node name="Shape" type="CollisionShape3D" parent="Interactable" unique_id=1129063218]
 shape = SubResource("BoxShape3D_hon6y")

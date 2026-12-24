@@ -16,6 +16,7 @@ const PANTRY: Rect2 = Rect2(9.2, -41.0, 7.0, 7.4)
 const MEETING: Rect2 = Rect2(9.2, -33.4, 7.0, 9.0)
 const TREE: Rect2 = Rect2(9.2, -24.2, 7.0, 8.0)
 const SMALL: Rect2 = Rect2(9.2, -16.0, 7.0, 7.0)
+const SERVERS: Rect2 = Rect2(9.2, -8.0, 4.6, 5.4)
 const STAIRS: Rect2 = Rect2(5.9, -51.0, 3.0, 2.8)
 const CABIN: Rect2 = Rect2(6.4, 0.2, 2.0, 2.0)
 
@@ -29,6 +30,7 @@ const L_OFFICE: int = 1 << 5
 const L_PANTRY: int = 1 << 6
 const L_STAIRS: int = 1 << 7
 const L_CABIN: int = 1 << 8
+const L_SERVERS: int = 1 << 9
 const L_GLASSED: int = L_OPEN | L_MEETING | L_TREE | L_SMALL
 
 const DESK_WIDTH: float = 1.4
@@ -63,9 +65,11 @@ const SEATED_TURN: Dictionary[String, float] = {"hooded": 0.0, "curly": 62.0}
 const OWN_SLOT: String = "7 0 1 1"
 ## Lit monitors; the value is the text, or empty for a screen of code.
 const LIT_SLOTS: Dictionary[String, String] = {
-	"7 0 1 1": "{deploy_system}\nERRO 500", "6 0 3 -1": "", "2 1 2 -1": "",
+	"7 0 1 1": "{deploy_system}\nERRO 500", "6 0 3 -1": "",
+	"2 1 2 -1": "{meetings}\n aceitar?\n > SIM\n conflito\n remarcando\n",
 	"4 1 4 1": "{expenses}\n1 pendência", "1 0 1 1": "", "5 1 1 -1": "{projects}\natrasado",
 	"3 1 1 1": "", "0 0 0 -1": "{meetings}\n9 não lidas"}
+const LOOP_SLOT: String = "2 1 2 -1" ## Its text rolls without end.
 const LIGHT_SLOTS: Array[String] = ["7 0 1 1", "6 0 3 -1", "2 1 2 -1", "1 0 1 1"]
 
 const PATROL_POINTS: Array[Vector3] = [
@@ -76,7 +80,12 @@ const PATROL_POINTS: Array[Vector3] = [
 	Vector3(1.0, 0, -30.9), Vector3(-9.0, 0, -30.9), Vector3(-3.8, 0, -35.1), Vector3(-8.0, 0, -39.3),
 	Vector3(2.0, 0, -39.3), Vector3(-6.5, 0, -45.6), Vector3(1.5, 0, -45.6),
 	Vector3(-6.4, 0, -5.4), Vector3(10.4, 0, -40), Vector3(13.6, 0, -34.9),
-	Vector3(10.6, 0, -25.6), Vector3(14.9, 0, -32), Vector3(11.0, 0, -22.4), Vector3(11.0, 0, -14.6)]
+	Vector3(10.6, 0, -25.6), Vector3(14.9, 0, -32), Vector3(11.0, 0, -22.4), Vector3(11.0, 0, -14.6),
+	Vector3(11.2, 0, -4.6)]
+
+## Under each ordinary desk there is room for the rescued coworker. Filled by _furnish_rows.
+var _covers: PackedVector3Array = PackedVector3Array()
+var _cover_yaws: PackedFloat32Array = PackedFloat32Array()
 
 
 func _ready() -> void:
@@ -92,6 +101,8 @@ func _ready() -> void:
 	_save(_build_elevator(), "res://scenes/level/elevator.tscn")
 	_save(_build_exit(), "res://scenes/level/exit_door.tscn")
 	_save(_build_christmas_tree(), "res://scenes/level/christmas_tree.tscn")
+	_save(_build_terminal(), "res://scenes/level/rollback_terminal.tscn")
+	_save(_build_rack(), "res://scenes/level/server_rack.tscn")
 	# Only the static geometry enters the tree to be baked: the scripts of player, Manager and
 	# texts must not run here, or their runtime state would be saved with the scene.
 	var region: NavigationRegion3D = _build_region()
@@ -123,6 +134,7 @@ func _build_door() -> Node3D:
 			LAYER_PLAYER | LAYER_MANAGER)
 	_sound(root, "OpenSound", "door_open", 0.0, 5.0, 26.0, Vector3(0, 1.1, 0))
 	_sound(root, "CloseSound", "door_close", 0.0, 6.0, 28.0, Vector3(0, 1.1, 0))
+	_sound(root, "LockedSound", "door_locked", 0.0, 4.0, 14.0, Vector3(0, 1.1, 0))
 	return root
 
 
@@ -174,11 +186,14 @@ func _build_locker() -> Node3D:
 	_box(root, "Right", Vector3(0.03, h, d), Vector3(w * 0.5, h * 0.5, 0), "locker")
 	_box(root, "Top", Vector3(w, 0.03, d), Vector3(0, h, 0), "locker")
 	var front: float = d * 0.5 - 0.02
-	_box(root, "FrontLow", Vector3(w - 0.04, 1.3, 0.03), Vector3(0, 0.65, front), "locker")
-	_box(root, "FrontHigh", Vector3(w - 0.04, 0.24, 0.03), Vector3(0, 1.82, front), "locker")
-	_box(root, "Seam", Vector3(0.025, h, 0.035), Vector3(0, h * 0.5, front + 0.002), "plastic_dark")
+	# The whole front is one leaf: the Manager opens it when he looks inside.
+	var leaf: Node3D = _pivot(root, "Front", Vector3(-w * 0.5 + 0.02, 0, front))
+	var middle: float = w * 0.5 - 0.02
+	_box(leaf, "FrontLow", Vector3(w - 0.04, 1.3, 0.03), Vector3(middle, 0.65, 0), "locker")
+	_box(leaf, "FrontHigh", Vector3(w - 0.04, 0.24, 0.03), Vector3(middle, 1.82, 0), "locker")
+	_box(leaf, "Seam", Vector3(0.025, h, 0.035), Vector3(middle, h * 0.5, 0.002), "plastic_dark")
 	for i: int in 3:
-		_box(root, "Slat", Vector3(w - 0.04, 0.035, 0.02), Vector3(0, 1.385 + 0.095 * i, front),
+		_box(leaf, "Slat", Vector3(w - 0.04, 0.035, 0.02), Vector3(middle, 1.385 + 0.095 * i, 0),
 				"locker")
 	_collider(root, "Body", Vector3(w, h, d), Vector3(0, h * 0.5, 0))
 	_interactable(root, "Interactable", Vector3(w, h, d), Vector3(0, h * 0.5, 0.08),
@@ -198,6 +213,55 @@ func _build_hiding_desk() -> Node3D:
 	_marker(root, "View", Vector3(0, 0.5, -0.12), 180.0)
 	_marker(root, "Entrance", Vector3(0, 0.02, 0.95))
 	_sound(root, "Sound", "step_player_1", -2.0, 4.0, 14.0, Vector3(0, 0.4, 0))
+	return root
+
+
+## A console on a narrow table; whoever uses it has the back to the door.
+func _build_terminal() -> Node3D:
+	var root: Node3D = _scripted("RollbackTerminal", "res://scenes/level/rollback_terminal.gd")
+	root.set(&"tuning", load("res://resources/tuning/slice.tres"))
+	_shape_mesh(root, "Console", [
+		_block(Vector3(1.0, 0.05, 0.5), Vector3(0, 0.92, 0), DARK_METAL),
+		_block(Vector3(0.06, 0.9, 0.4), Vector3(-0.45, 0.45, 0), DARK_METAL),
+		_block(Vector3(0.06, 0.9, 0.4), Vector3(0.45, 0.45, 0), DARK_METAL),
+		_block(Vector3(0.94, 0.62, 0.06), Vector3(0, 1.32, -0.18), CHAIR_BLACK),
+		_block(Vector3(0.46, 0.025, 0.16), Vector3(0, 0.957, 0.12), Color(0.5, 0.5, 0.48))])
+	_quad(root, "Glass", Vector2(0.86, 0.54), Vector3(0, 1.32, -0.146), "screen_blank")
+	_text(root, "Screen", "", Vector3(-0.38, 1.55, -0.138), 0.0, 0.0115, Color(0.55, 1.0, 0.65))
+	_collider(root, "Body", Vector3(1.0, 1.6, 0.5), Vector3(0, 0.8, 0))
+	var use: Area3D = _area(root, "Use", Vector3(1.0, 1.0, 0.7), Vector3(0, 1.2, 0.05), LAYER_INTERACT, 0)
+	use.monitoring = false
+	use.set_script(load("res://scenes/level/hold_interactable.gd"))
+	use.set(&"label", "rollback do {deploy_system}")
+	_omni(root, "Light", Vector3(0, 1.4, 0.5), Color(0.5, 1.0, 0.7), 1.1, 3.2, 1 | L_SERVERS)
+	_sound(root, "Typing", "typing", -6.0, 3.0, 9.0, Vector3(0, 1, 0))
+	_sound(root, "Done", "rollback_done", 6.0, 12.0, 50.0, Vector3(0, 1, 0))
+	return root
+
+
+## Cabinet full of small lights that take turns.
+func _build_rack() -> Node3D:
+	var root: Node3D = _scripted("ServerRack", "res://scenes/level/tree_lights.gd")
+	root.set(&"swap_seconds", 0.37)
+	root.set(&"energy", 0.8)
+	var parts: Array[Dictionary] = [
+		_block(Vector3(0.7, 2.0, 0.7), Vector3(0, 1.0, 0), Color(0.1, 0.1, 0.12))]
+	for i: int in 11:
+		parts.append(_block(Vector3(0.6, 0.12, 0.02), Vector3(0, 0.22 + 0.16 * i, 0.355),
+				Color(0.24, 0.25, 0.28)))
+	_shape_mesh(root, "Case", parts)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 404
+	for id: String in ["StringA", "StringB"]:
+		var leds: Array[Dictionary] = []
+		for i: int in 26:
+			var colors: Array[Color] = [Color(0.3, 1.0, 0.4), Color(0.3, 1.0, 0.4), Color(0.3, 0.6, 1.0),
+					Color(1.0, 0.5, 0.1)]
+			leds.append(_block(Vector3(0.03, 0.03, 0.02), Vector3(-0.26 + 0.06 * rng.randi_range(0, 9),
+					0.22 + 0.16 * rng.randi_range(0, 10), 0.37), colors[rng.randi_range(0, 3)], "bulb"))
+		_shape_mesh(root, id, leds)
+	_collider(root, "Body", Vector3(0.7, 2.0, 0.7), Vector3(0, 1.0, 0))
+	_omni(root, "Light", Vector3(0, 1.2, 0.8), Color(0.35, 0.75, 1.0), 0.8, 3.5, 1 | L_SERVERS)
 	return root
 
 
@@ -312,11 +376,12 @@ func _build_region() -> NavigationRegion3D:
 	_furnish_meeting(_pivot(region, "MeetingProps", Vector3.ZERO))
 	_furnish_tree_room(_pivot(region, "TreeRoomProps", Vector3.ZERO))
 	_furnish_small_room(_pivot(region, "SmallRoomProps", Vector3.ZERO))
+	_furnish_servers(_pivot(region, "ServerProps", Vector3.ZERO))
 	_furnish_office(_pivot(region, "ManagerRoomProps", Vector3.ZERO))
 	for room: Array in [["Pantry", L_PANTRY], ["Meeting", L_MEETING], ["TreeRoom", L_TREE],
-			["SmallRoom", L_SMALL], ["ManagerOffice", L_OFFICE], ["Stairs", L_STAIRS], ["Cabin", L_CABIN],
+			["SmallRoom", L_SMALL], ["Servers", L_SERVERS], ["ManagerOffice", L_OFFICE], ["Stairs", L_STAIRS], ["Cabin", L_CABIN],
 			["PantryProps", L_PANTRY], ["MeetingProps", L_MEETING], ["TreeRoomProps", L_TREE],
-			["SmallRoomProps", L_SMALL], ["ManagerRoomProps", L_OFFICE]]:
+			["SmallRoomProps", L_SMALL], ["ServerProps", L_SERVERS], ["ManagerRoomProps", L_OFFICE]]:
 		_fuse(region.get_node(room[0] as String) as Node3D, room[1] as int, ROOM_REACH)
 	return region
 
@@ -353,7 +418,9 @@ func _build_open_floor(p: Node3D) -> void:
 	_wall(p, "East", true, 9.05, -36.7, -33.4, 0.0, HEIGHT, "wall_white", L_OPEN)
 	_wall(p, "East", true, 9.05, -24.42, -24.18, 0.0, HEIGHT, "wall_white", L_OPEN)
 	_wall(p, "East", true, 9.05, -16.22, -15.98, 0.0, HEIGHT, "wall_white", L_OPEN)
-	_wall(p, "East", true, 9.05, -9.0, 0.0, 0.0, HEIGHT, "wall_white", L_OPEN)
+	_wall(p, "East", true, 9.05, -9.0, -4.2, 0.0, HEIGHT, "wall_white", L_OPEN)
+	_wall(p, "EastLintel", true, 9.05, -4.2, -3.0, DOOR_HEIGHT, HEIGHT, "wall_white", L_OPEN)
+	_wall(p, "East", true, 9.05, -3.0, 0.0, 0.0, HEIGHT, "wall_white", L_OPEN)
 
 
 func _build_rooms(parent: Node3D) -> void:
@@ -365,6 +432,8 @@ func _build_rooms(parent: Node3D) -> void:
 		"W": [Vector2(-17.8, 1.2)], "N": [Vector2(14.6, 1.2)]})
 	_room(parent, "SmallRoom", SMALL, L_SMALL, "wall_meeting", "carpet", "W", {
 		"W": [Vector2(-14.4, 1.2)]})
+	_room(parent, "Servers", SERVERS, L_SERVERS, "concrete", "tile", "", {
+		"W": [Vector2(-3.6, 1.2)]})
 	_room(parent, "ManagerOffice", OFFICE, L_OFFICE, "wall_office", "wood_dark", "N", {
 		"N": [Vector2(-6.0, 1.2)]})
 	_room(parent, "Stairs", STAIRS, L_STAIRS, "concrete", "concrete", "", {"S": [Vector2(7.4, 1.2)]})
@@ -602,6 +671,10 @@ func _furnish_rows(p: Node3D) -> void:
 								0.0 if side > 0 else 180.0)
 						continue
 					desks.append(at)
+					if key != OWN_SLOT and not SEATED_SLOTS.has(key):
+						# Beside the drawers, hips against the back, facing out.
+						_covers.append(node.position + at * Vector3(-0.2, 0.0, -0.22))
+						_cover_yaws.append(at.basis.get_euler().y + PI)
 					if rng.randf() < 0.16:
 						flowers.append(at * Transform3D(Basis(Vector3.UP, rng.randf() * TAU),
 								Vector3(-0.5, 0.76, -0.05)))
@@ -698,9 +771,9 @@ func _balloons(parent: Node3D, position_: Vector3, seed_value: int, swinging: bo
 					Color(0.3, 0.3, 0.34)))
 	parts.append(_block(Vector3(0.012, 0.3, 0.012), Vector3(0, -0.15, 0), Color(0.3, 0.3, 0.34)))
 	var cluster: Node3D = _pivot(parent, "Balloons", position_)
-	if swinging:
-		cluster.set_script(load("res://scenes/level/sway.gd"))
-		cluster.set(&"phase", rng.randf() * TAU)
+	cluster.set_script(load("res://scenes/level/sway.gd"))
+	cluster.set(&"phase", rng.randf() * TAU)
+	cluster.set(&"degrees", 6.0 if swinging else 0.0)
 	_shape_mesh(cluster, "Mesh", parts, Vector3.ZERO, L_OPEN).visibility_range_end = 17.0
 
 
@@ -904,6 +977,19 @@ func _furnish_small_room(p: Node3D) -> void:
 	_plant(p, Vector3(15.8, 0, -9.5), L_SMALL, 1.3)
 
 
+## Small and loud: racks on two sides, the terminal in front of the door and one place to hide.
+func _furnish_servers(p: Node3D) -> void:
+	for x: float in [10.6, 11.35, 12.1, 12.85]:
+		_instance(p, "res://scenes/level/server_rack.tscn", "Rack", Vector3(x, 0, -7.6))
+	_instance(p, "res://scenes/level/server_rack.tscn", "Rack", Vector3(13.4, 0, -6.1), -90)
+	_instance(p, "res://scenes/level/rollback_terminal.tscn", "Terminal", Vector3(13.5, 0, -3.8), -90)
+	_instance(p, "res://scenes/level/hiding_locker.tscn", "ServerLocker", Vector3(11.4, 0, -2.95), 180)
+	_box(p, "CableTray", Vector3(4.4, 0.06, 0.3), Vector3(11.5, 2.45, -6.9), "metal", L_SERVERS)
+	_lamp(p, Vector3(11.3, HEIGHT, -4.9), FluorescentLamp.Condition.DEAD, 0.7, L_SERVERS)
+	_sound(p, "Hum", "server_hum", 2.0, 5.0, 13.0, Vector3(12.0, 1.4, -7.0), true)
+	_sound(p, "HumEast", "server_hum", -2.0, 4.0, 10.0, Vector3(13.3, 1.4, -5.6), true)
+
+
 func _furnish_office(p: Node3D) -> void:
 	var desk: Vector3 = Vector3(-9.4, 0, -4.2)
 	_instance(p, "res://scenes/level/hiding_desk.tscn", "ManagerHidingDesk", desk, 90)
@@ -945,6 +1031,11 @@ func _place_actors(root: Node3D) -> void:
 	_place_door(doors, "TreeRoom", Vector3(9.15, 0, -17.8), 90, -96, false)
 	_place_door(doors, "SmallRoom", Vector3(9.15, 0, -14.4), 90, -96, false)
 	_place_door(doors, "ManagerOffice", Vector3(-6.0, 0, -8.05), 0, -96, false)
+	_place_door(doors, "Servers", Vector3(9.15, 0, -3.6), 90, -96, false)
+	doors.get_node("Servers").set(&"needs_badge", true)
+	_area(root, "ServerRoom", Vector3(SERVERS.size.x, 2.4, SERVERS.size.y),
+			Vector3(SERVERS.get_center().x, 1.2, SERVERS.get_center().y), 0, LAYER_PLAYER)
+	_place_rescue(root)
 	_instance(root, "res://scenes/level/exit_door.tscn", "ExitDoor", Vector3(CORRIDOR_X, 0, -48.1))
 	_instance(root, "res://scenes/level/elevator.tscn", "Elevator", Vector3(CORRIDOR_X, 0, 0.1))
 	_omni(root, "StairsLight", Vector3(CORRIDOR_X, 2.2, -49.8), Color(0.6, 1.0, 0.75), 1.4, 5.0,
@@ -975,6 +1066,7 @@ func _place_actors(root: Node3D) -> void:
 	root.add_child(world)
 	for spec: Array in [["Ambient", "ambient", -13.0], ["Heartbeat", "heartbeat", -40.0],
 			["ChaseLoop", "chase_loop", -60.0], ["Phone", "phone_notify", -5.0],
+			["Vibration", "phone_vibrate", -4.0],
 			["Spotted", "sting_spotted", -5.0]]:
 		var sound: AudioStreamPlayer = AudioStreamPlayer.new()
 		sound.name = spec[0]
@@ -982,6 +1074,22 @@ func _place_actors(root: Node3D) -> void:
 		sound.volume_db = spec[2]
 		sound.autoplay = spec[0] == "Ambient"
 		root.add_child(sound)
+
+
+func _place_rescue(root: Node3D) -> void:
+	var rescue: Node = Node.new()
+	rescue.name = "Rescue"
+	rescue.set_script(load("res://scenes/level/rescue.gd"))
+	root.add_child(rescue)
+	rescue.set(&"tuning", load("res://resources/tuning/slice.tres"))
+	rescue.set(&"covers", _covers)
+	rescue.set(&"cover_yaws", _cover_yaws)
+	rescue.set(&"coworker_path", rescue.get_path_to(root.find_child("CoworkerCurly", true, false)))
+	rescue.set(&"terminal_path", rescue.get_path_to(root.find_child("Terminal", true, false)))
+	_instance(rescue, "res://scenes/coworkers/companion.tscn", "Companion", Vector3.ZERO)
+	# In the aisle behind his chair.
+	var chair: Vector3 = _slot_transform(LOOP_SLOT) * Vector3(0, 0.02, 1.75)
+	_marker(rescue, "Checkpoint", chair, 180.0)
 
 
 ## Few and short: they have to be read at 320x240.
@@ -1009,6 +1117,9 @@ func _place_texts(p: Node3D) -> void:
 				red if key == OWN_SLOT else pale, true)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD
 		label.width = 0.52 / label.pixel_size
+		if key == LOOP_SLOT:
+			label.autowrap_mode = TextServer.AUTOWRAP_OFF
+			_log(label, 3, 0.45)
 	var ink: Color = Color(0.1, 0.12, 0.2)
 	_text(p, "PosterProjects", "{projects}:\ntudo no prazo", Vector3(8.96, 1.28, -35.0), -90, 0.0095, ink,
 			true)
@@ -1016,6 +1127,8 @@ func _place_texts(p: Node3D) -> void:
 			true)
 	_text(p, "PosterMeetings", "{meetings}:\ndizer não é opção", Vector3(-4.64, 1.33, -4.6), -90, 0.0095, ink,
 			true)
+	_text(p, "ServersDoorName", "SERVIDORES", Vector3(8.98, 2.46, -3.6), -90, 0.022,
+			Color(0.2, 0.25, 0.4), true)
 	_text(p, "ManagerDoorName", "{manager}", Vector3(-7.4, 1.72, -8.1), 180, 0.02, Color(0.95, 0.95, 0.9),
 			true)
 

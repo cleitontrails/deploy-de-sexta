@@ -25,21 +25,21 @@ size = Vector3(1.4, 0.76, 0.72)
 [sub_resource type="BoxShape3D" id="BoxShape3D_mr8eu"]
 size = Vector3(1.3, 0.62, 0.8)
 
-[node name="HidingDesk" type="Node3D" unique_id=50172322]
+[node name="HidingDesk" type="Node3D" unique_id=1367351678]
 script = ExtResource("1_ygqgs")
 
-[node name="Desk" type="MeshInstance3D" parent="." unique_id=1334918445]
+[node name="Desk" type="MeshInstance3D" parent="." unique_id=557719941]
 visibility_range_end = 15.934692
 mesh = SubResource("ArrayMesh_rgnrg")
 
-[node name="Body" type="StaticBody3D" parent="." unique_id=1381041986]
+[node name="Body" type="StaticBody3D" parent="." unique_id=1497641514]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, 0)
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="Body" unique_id=328979876]
+[node name="Shape" type="CollisionShape3D" parent="Body" unique_id=426117752]
 shape = SubResource("BoxShape3D_dh6xl")
 
-[node name="Interactable" type="Area3D" parent="." unique_id=270809997]
+[node name="Interactable" type="Area3D" parent="." unique_id=2123682321]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0.14)
 collision_layer = 16
 collision_mask = 0
@@ -47,16 +47,16 @@ monitoring = false
 script = ExtResource("3_6swff")
 prompt = "Esconder embaixo da mesa"
 
-[node name="Shape" type="CollisionShape3D" parent="Interactable" unique_id=2055021212]
+[node name="Shape" type="CollisionShape3D" parent="Interactable" unique_id=1482763478]
 shape = SubResource("BoxShape3D_mr8eu")
 
-[node name="View" type="Marker3D" parent="." unique_id=402458429]
+[node name="View" type="Marker3D" parent="." unique_id=1541513013]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.5, -0.12)
 
-[node name="Entrance" type="Marker3D" parent="." unique_id=982159915]
+[node name="Entrance" type="Marker3D" parent="." unique_id=1234655079]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0.95)
 
-[node name="Sound" type="AudioStreamPlayer3D" parent="." unique_id=804572093]
+[node name="Sound" type="AudioStreamPlayer3D" parent="." unique_id=1106660298]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
 stream = ExtResource("4_04dix")
 volume_db = -2.0

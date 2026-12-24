@@ -68,6 +68,10 @@ func _physics_process(delta: float) -> void:
 	battery.tick(delta)
 	if controls_enabled and Input.is_action_just_pressed(&"interact"):
 		_interact()
+	elif controls_enabled and Input.is_action_pressed(&"interact") and not is_hidden():
+		var held: HoldInteractable = _ray.get_collider() as HoldInteractable
+		if held != null:
+			held.hold(delta)
 	if is_hidden():
 		stamina.tick(delta, false)
 		_update_breath()
@@ -138,6 +142,9 @@ func leave_hiding() -> void:
 	_apply_height()
 	_collision.set_deferred(&"disabled", false)
 	spot.play_sound()
+	# In a hurry it makes noise; holding the crouch key, it does not.
+	if not Input.is_action_pressed(&"crouch"):
+		noise_made.emit(global_position, tuning.leave_noise)
 	left_hiding.emit()
 
 
@@ -153,7 +160,7 @@ func collect(kind: Pickup.Kind) -> void:
 ## Text of what E does right now, or empty.
 func interaction_prompt() -> String:
 	if is_hidden():
-		return "Sair"
+		return "Sair (agachado, sem barulho)"
 	var target: Interactable = _ray.get_collider() as Interactable
 	return target.prompt if target != null and target.enabled else ""
 

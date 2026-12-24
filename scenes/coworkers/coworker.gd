@@ -1,6 +1,9 @@
 class_name Coworker
 extends Node3D
 ## A colleague as a hung process: frozen mid-gesture, barely trembling. Never moves or reacts.
+## The one who can be rescued is replaced by a Companion when the system comes back.
+
+signal examined
 
 @export var index: int = 0 ## Position in GameNames.coworkers.
 @export var line: String = "{name} não responde."
@@ -20,11 +23,20 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.seed = index + 1
-	_label.prompt = line.format({"name": display_name()})
+	_label.prompt = GameNames.current().fill(line.format({"name": display_name()}))
+	_label.interacted.connect(func(_player: Player) -> void: examined.emit())
 
 
 func display_name() -> String:
 	return GameNames.current().coworkers[index]
+
+
+## Leaves the chair empty.
+func vanish() -> void:
+	visible = false
+	set_process(false)
+	_label.enabled = false
+	(get_node("Body/Shape") as CollisionShape3D).set_deferred(&"disabled", true)
 
 
 func _process(delta: float) -> void:
