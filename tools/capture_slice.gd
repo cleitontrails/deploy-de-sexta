@@ -7,12 +7,17 @@ const SHOTS: Array[StringName] = [&"titulo", &"andar_aberto", &"fileira_baloes",
 		&"corredor", &"telao", &"plantas", &"colega_gabriel", &"colega_michel", &"colega_ben_hur",
 		&"colega_brian", &"colegas_vidro", &"sala_natal", &"copa", &"sala_daniel", &"daniel_longe",
 		&"daniel_vidro", &"daniel_perto", &"captura", &"esconderijo_mesa", &"esconderijo_armario",
-		&"agachado", &"leitor", &"saida", &"tv_logs", &"mensagem", &"convocacao", &"pausa", &"fim"]
+		&"agachado", &"leitor", &"saida", &"tv_logs", &"mensagem", &"convocacao", &"pausa", &"fim",
+		&"brian_laco", &"servidores_porta", &"sala_servidores", &"terminal_rollback", &"brian_seguindo",
+		&"brian_agachado", &"brian_mesa", &"revista_aviso", &"revista_armario", &"revista_armario_dentro",
+		&"revista_mesa", &"revista_mesa_dentro", &"paineis_piscando", &"celular_vibrando",
+		&"paineis_apagados", &"saida_brian", &"captura_revista", &"daniel_ve_brian"]
 
 ## Where the FPS is measured: from, looking at.
 const BENCH_VIEWS: Dictionary[String, Array] = {
 	"Andar inteiro, em diagonal:": [Vector3(5.0, 0.02, -39.3), Vector3(-6.0, 0.02, -20.0)],
 	"Corredor, com as salas de vidro:": [Vector3(7.2, 0.02, -34.0), Vector3(8.6, 0.02, -15.0)],
+	"Sala de servidores:": [Vector3(9.9, 0.02, -3.2), Vector3(12.6, 0.02, -6.6)],
 }
 
 var _game: Game
@@ -246,10 +251,218 @@ func _stage_fim() -> void:
 	await _frames(5)
 
 
+# --- Phase 3
+
+## The badge taken and the coworker free, with him at the given place.
+func _rescued(at: Vector3, look: Vector3, companion_at: Vector3, light: bool) -> void:
+	await _play(at, look, light)
+	_game.level._intro_sent = 2
+	_game.level.exit_door.reader_online = true
+	_game.level.player.has_badge = true
+	_game.level.rescue.restore()
+	_game.level.rescue.companion.global_position = companion_at
+	_game.level.rescue.companion._body.snap_to(_game.level.rescue.companion.global_transform)
+	await _frames(3)
+
+
+func _stage_brian_laco() -> void:
+	var desk: Node3D = _node("CoworkerCurly")
+	var slot: Vector3 = _node("Row3Bank2").global_position
+	await _play(desk.to_global(Vector3(0.62, 0, 0.2)) * Vector3(1, 0, 1),
+			Vector3(desk.global_position.x + 0.12, 1.12, slot.z - 0.3), false)
+	_game.level._intro_sent = 2
+	await _frames(40)
+
+
+func _stage_servidores_porta() -> void:
+	await _play(Vector3(6.6, 0, -5.6), Vector3(9.1, 1.5, -3.6), true)
+
+
+func _stage_sala_servidores() -> void:
+	await _play(Vector3(9.9, 0, -3.2), Vector3(12.6, 1.0, -6.6), true)
+
+
+func _stage_terminal_rollback() -> void:
+	var terminal: RollbackTerminal = _game.level.rescue.terminal
+	await _play(terminal.to_global(Vector3(0.15, 0, 1.05)) * Vector3(1, 0, 1),
+			terminal.to_global(Vector3(0, 1.3, -0.1)), false)
+	terminal = _game.level.rescue.terminal
+	terminal.use_point.hold(_game.tuning.rollback_seconds * 0.47)
+	await _frames(10)
+
+
+func _stage_brian_seguindo() -> void:
+	await _rescued(Vector3(7.2, 0, -30.0), Vector3(7.4, 1.2, -26), Vector3(7.7, 0, -25.4), true)
+	_game.level.player.look_at_point(Vector3(7.5, 1.15, -26))
+	await _frames(28)
+
+
+## From the side: head-on, the bent legs do not read.
+func _stage_brian_agachado() -> void:
+	await _rescued(Vector3(7.4, 0, -34.0), Vector3(7.4, 0.6, -30), Vector3(7.4, 0, -30.8), true)
+	var player: Player = _game.level.player
+	var companion: Companion = _game.level.rescue.companion
+	Input.action_press(&"crouch")
+	player.controls_enabled = true
+	await _frames(45)
+	# Still, so that letting go of the key does not raise them before the picture.
+	player.set_physics_process(false)
+	companion.set_physics_process(false)
+	Input.action_release(&"crouch")
+	player.global_position = companion.global_position + Vector3(-1.9, 0.02, -1.0)
+	player.look_at_point(companion.global_position + Vector3.UP * 0.6)
+	await _frames(3)
+
+
+func _stage_brian_mesa() -> void:
+	await _rescued(Vector3(-2.6, 0, -30.9), Vector3(0, 0.6, -30), Vector3(-0.8, 0, -30.9), false)
+	var companion: Companion = _game.level.rescue.companion
+	var player: Player = _game.level.player
+	# Only for him: the camera stays outside to see the desk.
+	player._spot = _node("DeskNorth") as HidingSpot
+	player.hid.emit(player._spot)
+	for i: int in 400:
+		await _frames(1)
+		if companion.is_under_desk():
+			break
+	player.set_physics_process(false)
+	player._spot = null
+	companion.set_physics_process(false)
+	var out: Vector3 = -companion.global_basis.x
+	var side: Vector3 = out.cross(Vector3.UP)
+	player.global_position = companion.global_position + out * 1.25 + side * 1.35
+	player.global_position.y = -0.55
+	player.battery.toggle()
+	player.look_at_point(companion.global_position + Vector3.UP * 0.4)
+	await _frames(12)
+
+
+## The brain straight into the inspection of one place, seen from [param at].
+func _inspect(id: String, at: Vector3, look: Vector3, from: Vector3, step: ManagerBrain.InspectStep,
+		light: bool) -> void:
+	await _play(at, look, light)
+	_game.level._intro_sent = 2
+	var spot: HidingSpot = _node(id) as HidingSpot
+	_summon(from, 0.0, false)
+	var manager: Manager = _game.level.manager
+	manager.tuning = manager.tuning.duplicate() as ManagerTuning
+	manager.tuning.vision_range = 0.0
+	manager.tuning.proximity_range = 0.0
+	manager.brain._tuning = manager.tuning
+	await _frames(2)
+	manager.brain.inspected_spot = _game.level.hiding_spots().find(spot)
+	manager.brain._change_state(ManagerBrain.State.INSPECT)
+	for i: int in 900:
+		await _frames(1)
+		if manager.brain.inspect_step == step:
+			break
+
+
+## Into the place he is already walking to, without the noise that would change his mind.
+func _hide_quietly(id: String) -> void:
+	var manager: Manager = _game.level.manager
+	_game.level.player.enter_hiding(_node(id) as HidingSpot)
+	manager._noise_pending = false
+	for i: int in 900:
+		if manager.brain.inspect_step == ManagerBrain.InspectStep.OPEN:
+			break
+		await _frames(1)
+
+
+func _stage_revista_aviso() -> void:
+	await _inspect("CorridorLocker", Vector3(6.1, 0, -46.2), Vector3(7.6, 1.4, -42), Vector3(7.2, 0, -41.0),
+			ManagerBrain.InspectStep.WARN, false)
+	_game.level.manager.rotation.y = 0.0
+	await _frames(25)
+
+
+func _stage_revista_armario() -> void:
+	await _inspect("CorridorLocker", Vector3(6.0, 0, -45.6), Vector3(8.2, 1.2, -43.6),
+			Vector3(7.4, 0, -42.6), ManagerBrain.InspectStep.OPEN, true)
+	await _frames(50)
+
+
+func _stage_revista_armario_dentro() -> void:
+	await _inspect("CorridorLocker", Vector3(6.0, 0, -45.6), Vector3(8.2, 1.2, -43.6),
+			Vector3(7.4, 0, -42.6), ManagerBrain.InspectStep.WALK, false)
+	await _hide_quietly("CorridorLocker")
+	await _frames(24)
+
+
+func _stage_revista_mesa() -> void:
+	var desk: Node3D = _node("DeskSouth")
+	var at: Vector3 = desk.global_position + Vector3(2.4, 0, 1.9)
+	await _inspect("DeskSouth", at, desk.global_position + Vector3(0, 0.7, 0.8),
+			desk.global_position + Vector3(-0.8, 0, 2.0), ManagerBrain.InspectStep.OPEN, true)
+	await _frames(50)
+
+
+func _stage_revista_mesa_dentro() -> void:
+	var desk: Vector3 = _node("DeskSouth").global_position
+	await _inspect("DeskSouth", desk + Vector3(2.4, 0, 1.9), desk, desk + Vector3(-0.8, 0, 2.0),
+			ManagerBrain.InspectStep.WALK, false)
+	await _hide_quietly("DeskSouth")
+	await _frames(40)
+
+
+func _stage_captura_revista() -> void:
+	await _stage_revista_armario_dentro()
+	for i: int in 300:
+		if _game.state == Game.State.CAUGHT:
+			break
+		await _frames(1)
+	await _frames(20)
+
+
+## The same place an instant later, with the panel above him out.
+func _stage_paineis_apagados() -> void:
+	await _stage_paineis_piscando()
+	var panel: FluorescentLamp = null
+	for lamp: FluorescentLamp in _game.level._lamps:
+		if lamp.global_position.distance_to(Vector3(3.0, 2.7, -28.8)) < 0.5:
+			panel = lamp
+	for i: int in 600:
+		await _frames(1)
+		if not (panel.get_node("Light") as OmniLight3D).visible:
+			break
+
+
+## Balloons pushed aside and lamps failing as he goes by.
+func _stage_paineis_piscando() -> void:
+	await _play(Vector3(-2.6, 0, -31.0), Vector3(1.6, 1.8, -30.6), true)
+	_summon(Vector3(2.6, 0, -31.2), PI * 0.5)
+	for i: int in 6:
+		_game.level.manager.stepped.emit(_game.level.manager.global_position)
+		await _frames(9)
+
+
+func _stage_celular_vibrando() -> void:
+	await _play(Vector3(-2.6, 0, -9.8), Vector3(2, 1.2, -9.4), false)
+	_game.level.phone_vibrated.emit()
+	_game.get_node("Hud").call(&"show_subtitle", "Cadê você?")
+	await _frames(4)
+
+
+func _stage_saida_brian() -> void:
+	await _rescued(Vector3(6.7, 0, -44.0), Vector3(7.6, 1.3, -48), Vector3(8.1, 0, -46.7), true)
+	_game.level.rescue.companion.set_physics_process(false)
+	_game.level.exit_door.needs_approval = false
+	(_game.level.exit_door.get_node("Reader") as Interactable).interact(_game.level.player)
+	_game.level.exit_door._unlock_left = 0.1
+	await _frames(70)
+
+
+func _stage_daniel_ve_brian() -> void:
+	await _rescued(Vector3(5.0, 0, -26.8), Vector3(7.4, 1.3, -22), Vector3(7.0, 0, -24.0), false)
+	_game.level.rescue.companion.set_physics_process(false)
+	_summon(Vector3(7.5, 0, -19.6), 0.0)
+	await _frames(6)
+
+
 ## Real play conditions: the level drawn at full rate while the Manager patrols near the player.
 func _benchmark(seconds: float, from: Vector3, to: Vector3) -> void:
 	await _open()
-	await _play(from, to, true)
+	await _rescued(from, to, from + (to - from).normalized() * 2.0, true)
 	_game.level.player.battery.recharge(1.0)
 	# Blind, so that he patrols during the whole measurement instead of ending the game.
 	var blind: ManagerTuning = _game.level.manager.tuning.duplicate() as ManagerTuning
@@ -275,7 +488,7 @@ func _benchmark(seconds: float, from: Vector3, to: Vector3) -> void:
 		position_before = _game.level.manager.global_position
 		frames += 1
 	var elapsed: float = float(last - start) / 1_000_000.0
-	print("Benchmark: %d frames in %.2f s = %.1f FPS (mean %.2f ms, worst %.1f ms), Manager active: %s, walked %.1f m, draw calls: %d"
+	print("Benchmark: %d frames in %.2f s = %.1f FPS (mean %.2f ms, worst %.1f ms), Manager active: %s, walked %.1f m, companion active: %s, draw calls: %d"
 			% [frames, elapsed, frames / elapsed, 1000.0 * elapsed / frames, worst,
-			_game.level.manager.active, walked,
+			_game.level.manager.active, walked, _game.level.rescue.companion.active,
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
