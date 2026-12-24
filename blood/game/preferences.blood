@@ -3,13 +3,14 @@ namespace deploy
 
 /// Empty when the system tells no folder for it.
 pub fn settings_path() -> str needs { std.sys.Env } {
-    let base = std.sys.Env.var("XDG_CONFIG_HOME") ?? ""
-    if base == "" {
-        let home = std.sys.Env.var("HOME") ?? ""
-        if home == "" { return "" }
-        base = "$home/.config"
-    }
-    "$base/deploy-de-sexta-blood/settings.cfg"
+    settings_file(std.sys.Env.var("XDG_CONFIG_HOME") ?? "", std.sys.Env.var("HOME") ?? "")
+}
+
+/// Only whole paths count, as the XDG specification asks: the game changes folder when it opens,
+/// and a relative one would end up inside its own.
+fn settings_file(config: str, home: str) -> str {
+    if config.starts_with("/") { return "$config/deploy-de-sexta-blood/settings.cfg" }
+    if home.starts_with("/") { "$home/.config/deploy-de-sexta-blood/settings.cfg" } else { "" }
 }
 
 /// Without the file, or with a damaged one, the defaults.
