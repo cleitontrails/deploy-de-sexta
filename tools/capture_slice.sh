@@ -9,7 +9,7 @@ godot="${GODOT:-godot}"
 if [[ "${1:-}" == "--bench" ]]; then
 	args=(--bench "${2:-10}")
 else
-	output="$(realpath -m "${1:-$root/artifacts/fase3}")"
+	output="$(realpath -m "${1:-$root/artifacts/fase4}")"
 	mkdir -p "$output"
 	args=("$output" "${@:2}")
 fi
