@@ -15,7 +15,7 @@ fn the_floor_every_patrol_point_and_every_hiding_place_can_be_reached_from_the_e
         assert!(!grid.path(MANAGER_ENTRY, place.entrance).is_empty());
     }
     assert!(!grid.path(player_start(), v3(7.4, 0.0, -47.2)).is_empty());
-    assert!(p.places.len() == 8 && p.doors.len() == 8 && p.items.len() == 4);
+    assert!(p.places.len() == 18 && p.doors.len() == 25 && p.items.len() == 8);
 }
 
 #[test]

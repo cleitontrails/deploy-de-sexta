@@ -125,7 +125,7 @@ fn robot_at_a_door_he_comes_it_is_held_in_every_real_chase_and_he_does_not_get_t
 fn hiding_every_hiding_place_is_entered_with_the_key_standing_or_crouched() {
     let mut o = new_office(3);
     o.without_daniel();
-    for i in 0..o.hideouts.len() {
+    for i in 0..o.closed_hideouts {
         for crouch in [false, true] {
             let place = o.hideouts[i].place;
             put(&mut o, place.entrance);

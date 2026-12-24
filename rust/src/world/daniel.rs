@@ -156,6 +156,16 @@ impl Office {
         let mut senses = self.sense();
         self.sense_companion(delta, &mut senses);
         self.daniel.brain.tick(delta, senses);
+        // Sure of who is under the desk, he goes and pulls them out.
+        if let Some(i) = self.player.spot
+            && self.hideouts[i].place.open
+            && self.daniel.sees_player
+            && self.daniel.brain.mood == Mood::Chase
+            && !self.daniel.brain.hiding_place_known
+        {
+            self.daniel.brain.player_hid(self.hideouts[i].place.entrance)
+        }
+        self.tidy_up();
         self.follow_brain();
         self.walk_daniel(delta);
         self.daniel.occlusion_left -= delta;
@@ -212,6 +222,7 @@ impl Office {
             flashlight_on: self.player.battery.is_on,
             crouching: self.player.crouching,
             lit: self.player.lit,
+            dark: self.player.dark,
         };
         let Sight { reachable, eyes, waist, .. } = self.daniel.sight;
         let distance = eye.distance(player_eye);
@@ -221,6 +232,8 @@ impl Office {
                 seen = seen || can_see(tuning, eye, forward_of(self.daniel.yaw), point, clear, reachable, how);
             }
         }
+        let under_desk = self.player.spot.is_some_and(|i| self.is_seen_under_desk(i));
+        seen = seen || under_desk;
         let blocked = self.daniel.stuck_time >= tuning.stuck_seconds;
         if blocked {
             self.daniel.stuck_time = 0.0;
@@ -237,8 +250,9 @@ impl Office {
             player_position: self.player.at,
             player_distance: distance,
             sight_range: sight_range(tuning, how),
-            too_close: reachable && is_too_close(tuning, eye, self.player.at),
-            flashlight_gave_away: seen && distance > sight_range(tuning, Exposure { flashlight_on: false, ..how }),
+            at_slammed_door: self.is_at_slammed_door(),
+            too_close: self.player.spot.is_none() && reachable && is_too_close(tuning, eye, self.player.at),
+            flashlight_gave_away: seen && !under_desk && distance > sight_range(tuning, Exposure { flashlight_on: false, ..how }),
             region_center: self.daniel.region_center,
             own_position: Some(self.daniel.at),
             pull: self.daniel.pull,
@@ -455,7 +469,8 @@ impl Office {
             if !clear {
                 // Somebody may have closed it meanwhile.
                 if !self.doors[i].is_open {
-                    self.open_by_itself(i)
+                    self.open_by_itself(i);
+                    self.pound(i)
                 }
                 return true;
             }
@@ -472,6 +487,14 @@ impl Office {
             }
         }
         false
+    }
+
+    /// Whoever slammed it hears him on the other side.
+    fn pound(&mut self, i: usize) {
+        let d = &self.doors[i];
+        if d.is_slammed && d.held_left > 0.0 && (d.held_left / 0.7).fract() > (d.held_left / 0.7 + 0.024).fract() {
+            self.sound(S_DOOR_LOCKED, d.spot.at.add(v3(0.0, 1.1, 0.0)), 4.0)
+        }
     }
 
     pub fn turn_daniel(&mut self, delta: f32, direction: Vec3) {

@@ -13,6 +13,13 @@ No Ubuntu 24.04:
   sudo apt install libx11-6 libxrandr2 libxinerama1 libxcursor1 libxi6 libgl1 libasound2t64
 
 Controles: WASD e mouse, Shift corre, Ctrl ou C agacha, E usa, F lanterna, Esc pausa.
+Para despistar o Daniel:
+- E pega uma caneca ou um grampeador; R ou o botão esquerdo do mouse arremessa;
+- Q bate a porta aberta ao seu lado e segura o Daniel por 3 segundos;
+- E num disjuntor apaga as luzes do setor por 25 segundos;
+- agachado, E entra embaixo de qualquer mesa.
+Quase tudo está escuro: a lanterna acha os itens, mas o Daniel vê você de mais longe com ela acesa.
+A distância aparece em cima da bateria.
 
 O jogo mostra 30 quadros por segundo; nas opções dá para escolher 60. As opções ficam em
 ~/.config/deploy-de-sexta-rust/settings.cfg.

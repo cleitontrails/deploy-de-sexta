@@ -13,23 +13,32 @@ pub struct Stand {
 
 pub const TERMINAL: Stand = Stand { at: Vec3 { x: 13.5, y: 0.0, z: -3.8 }, yaw: -90.0 };
 pub const TOTEM: Stand = Stand { at: Vec3 { x: 8.72, y: 0.0, z: -29.6 }, yaw: -90.0 };
-pub const PANEL: Stand = Stand { at: Vec3 { x: 5.75, y: 0.0, z: 0.0 }, yaw: 180.0 };
+/// The big screen of the endless meeting, on the north wall of the large meeting room.
+pub const WALL_SCREEN: Stand = Stand { at: Vec3 { x: 25.2, y: 0.0, z: -45.4 }, yaw: 0.0 };
+pub const PANEL: Stand = Stand { at: Vec3 { x: 20.05, y: 0.0, z: -45.4 }, yaw: 0.0 };
 
-pub const PHONES: [Stand; 5] = [
+pub const PHONES: [Stand; 8] = [
     Stand { at: Vec3 { x: 0.1, y: 0.0, z: -48.0 }, yaw: 0.0 },
     Stand { at: Vec3 { x: 8.99, y: 0.0, z: -36.15 }, yaw: -90.0 },
     Stand { at: Vec3 { x: 5.79, y: 0.0, z: -20.4 }, yaw: 90.0 },
     Stand { at: Vec3 { x: -5.61, y: 0.0, z: -20.4 }, yaw: 90.0 },
     Stand { at: Vec3 { x: 8.99, y: 0.0, z: -8.6 }, yaw: -90.0 },
+    Stand { at: Vec3 { x: 19.09, y: 0.0, z: -40.6 }, yaw: -90.0 },
+    Stand { at: Vec3 { x: 28.0, y: 0.0, z: -13.31 }, yaw: 180.0 },
+    Stand { at: Vec3 { x: 41.31, y: 0.0, z: -27.0 }, yaw: 90.0 },
 ];
 
 /// Loudspeakers from which Michel calls Daniel.
-pub const SPEAKERS: [Vec3; 5] = [
+pub const SPEAKERS: [Vec3; 9] = [
     Vec3 { x: 0.6, y: 0.0, z: -4.6 },
     Vec3 { x: -9.0, y: 0.0, z: -14.1 },
     Vec3 { x: -9.0, y: 0.0, z: -30.9 },
     Vec3 { x: 11.0, y: 0.0, z: -14.6 },
     Vec3 { x: -6.5, y: 0.0, z: -45.6 },
+    Vec3 { x: 24.5, y: 0.0, z: -32.3 },
+    Vec3 { x: 36.0, y: 0.0, z: -20.0 },
+    Vec3 { x: 34.4, y: 0.0, z: -40.0 },
+    Vec3 { x: 36.0, y: 0.0, z: -9.0 },
 ];
 
 /// Where whoever was saved waits, near the exit; by `Who.index`.
@@ -41,10 +50,10 @@ pub const WAITING: [Stand; 3] = [
 
 pub const STAIRS_AT: Vec3 = Vec3 { x: 7.4, y: 0.0, z: -50.2 };
 pub const LOOP_SLOT: Slot = Slot { row: 2, bank: 1, desk: 2, side: -1 };
-pub const EXPENSE_SLOT: Slot = Slot { row: 6, bank: 0, desk: 3, side: -1 };
+pub const EXPENSE_SLOT: Slot = Slot { row: 9, bank: 1, desk: 1, side: -1 };
 /// In the aisle behind the chair of the refused expense.
 #[cfg(test)]
-pub const EXPENSE_AISLE: Vec3 = Vec3 { x: -5.7, y: 0.0, z: -39.3 };
+pub const EXPENSE_AISLE: Vec3 = Vec3 { x: 27.7, y: 0.0, z: -25.3 };
 pub const RECEIPT_AT: Vec3 = Vec3 { x: 12.45, y: 0.0, z: -39.75 };
 
 /// Doors of the glass room that Ben Hur's expired contract keeps locked, by index in `Plan.doors`.
@@ -72,7 +81,7 @@ impl Stand {
 pub fn coworker_stand(who: Who) -> Stand {
     match who {
         Who::Expenses => seat(EXPENSE_SLOT, 0.0),
-        Who::Meeting => Stand { at: v3(-1.0, 0.0, -2.4), yaw: 190.0 },
+        Who::Meeting => Stand { at: WALL_SCREEN.point(v3(1.6, 0.0, 2.4)), yaw: 10.0 },
         Who::Contract => Stand { at: v3(10.5, 0.0, -29.6), yaw: -70.0 },
         Who::Deploy => seat(LOOP_SLOT, 62.0),
     }
@@ -114,7 +123,7 @@ impl Plan {
         let k = self.chunk(L_OPEN, TOTEM.at, Reach::Always);
         self.chunks[k].mesh.totem(TOTEM.place());
         self.solids.push(Solid::turned(TOTEM.at, radians(TOTEM.yaw), v3(0.0, 0.75, -0.02), v3(0.6, 1.5, 0.3), ON_WORLD));
-        let b = self.chunk(L_OPEN, PANEL.at, Reach::Always);
+        let b = self.chunk(L_BOARD, PANEL.at, Reach::Always);
         self.chunks[b].mesh.switch_box(PANEL.place());
         self.write(
             &names().meetings,
@@ -125,11 +134,11 @@ impl Plan {
                 color: v3(0.95, 0.9, 0.7),
                 centered: true,
                 limit: 0.0,
-                layers: 2,
+                layers: L_BOARD,
             },
         );
         for phone in PHONES {
-            let c = self.chunk(L_OPEN, phone.at, Reach::Always);
+            let c = self.chunk(if WING.holds(phone.at) { L_WING } else { L_OPEN }, phone.at, Reach::Always);
             self.chunks[c].mesh.phone(phone.place())
         }
         self.items.push(ItemSpot { item: Item::Receipt, at: RECEIPT_AT, yaw: 25.0 })

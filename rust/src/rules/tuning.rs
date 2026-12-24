@@ -17,6 +17,8 @@ pub struct ManagerTuning {
     pub flashlight_range_factor: f32,
     pub crouch_range_factor: f32,
     pub lit_range_factor: f32,
+    /// Where a breaker put the lights out.
+    pub dark_range_factor: f32,
     /// Notices the player even from behind.
     pub proximity_range: f32,
     pub notice_time_near: f32,
@@ -85,16 +87,17 @@ impl Default for ManagerTuning {
             patrol_speed: 1.45,
             investigate_speed: 2.1,
             search_speed: 1.7,
-            chase_speed: 3.1,
+            chase_speed: 3.2,
             acceleration: 9.0,
             turn_speed: 7.0,
             vision_range: 7.5,
-            chase_vision_range: 8.5,
+            chase_vision_range: 10.0,
             vision_angle: 100.0,
             chase_vision_angle: 200.0,
             flashlight_range_factor: 1.6,
             crouch_range_factor: 0.5,
             lit_range_factor: 1.35,
+            dark_range_factor: 0.5,
             proximity_range: 1.4,
             notice_time_near: 0.25,
             notice_time_far: 1.3,
@@ -109,7 +112,7 @@ impl Default for ManagerTuning {
             chase_warning: 0.7,
             chase_grace: 0.4,
             hiding_grace: 0.2,
-            chase_timeout: 2.0,
+            chase_timeout: 3.0,
             search_duration: 13.0,
             search_wait: 1.3,
             search_radius: 9.0,
@@ -193,10 +196,10 @@ impl Default for PlayerTuning {
             stamina_regen_per_second: 0.8,
             stamina_regen_delay: 0.8,
             stamina_recover_ratio: 0.3,
-            battery_seconds: 170.0,
+            battery_seconds: 240.0,
             battery_low_ratio: 0.2,
             battery_pickup_ratio: 0.5,
-            flashlight_energy: 3.4,
+            flashlight_energy: 5.5,
             walk_noise: 2.2,
             run_noise: 9.5,
             crouch_noise: 0.0,
@@ -252,6 +255,21 @@ pub struct SliceTuning {
     pub heartbeat_slow: f32,
     pub heartbeat_fast: f32,
     pub capture_look_seconds: f32,
+    pub throw_speed: f32,
+    pub mug_noise: f32,
+    pub stapler_noise: f32,
+    /// From the door, to slam it without looking.
+    pub slam_reach: f32,
+    pub slam_seconds: f32,
+    /// Before the same door holds him again.
+    pub latch_rest: f32,
+    pub slam_noise: f32,
+    pub breaker_seconds: f32,
+    /// After the lights are back.
+    pub breaker_rest: f32,
+    pub breaker_noise: f32,
+    /// From how near he sees who is under a desk without a front.
+    pub open_desk_sight: f32,
 }
 
 impl Default for SliceTuning {
@@ -283,6 +301,17 @@ impl Default for SliceTuning {
             heartbeat_slow: 1.25,
             heartbeat_fast: 0.42,
             capture_look_seconds: 0.9,
+            throw_speed: 9.0,
+            mug_noise: 15.0,
+            stapler_noise: 11.0,
+            slam_reach: 2.4,
+            slam_seconds: 3.0,
+            latch_rest: 30.0,
+            slam_noise: 8.0,
+            breaker_seconds: 25.0,
+            breaker_rest: 45.0,
+            breaker_noise: 6.0,
+            open_desk_sight: 2.6,
         }
     }
 }

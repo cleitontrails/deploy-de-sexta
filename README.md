@@ -42,6 +42,7 @@ O objetivo também aparece por alguns segundos na tela sempre que muda. Em **Op�
 - Na versão Godot, pilhas já pegas não voltam depois de um ponto de controle.
 - Sem crachá, o terminal de rollback recusa, mas não se gasta. A porta da sala de servidores só exige crachá por fora.
 - O tempo da tela final soma todas as tentativas desde o título. No port em Rust, conta só a última partida.
+- O [port em Rust](rust/README.md) tem um andar com o dobro do tamanho, é bem mais escuro e traz outros jeitos de despistar o Daniel. Lá, o Michel está na reunião grande e o Gabriel no financeiro, os dois na ala leste.
 
 ## Requisitos
 

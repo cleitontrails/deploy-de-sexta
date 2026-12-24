@@ -11,6 +11,8 @@ const KEY_C: i32 = 67;
 const KEY_D: i32 = 68;
 const KEY_E: i32 = 69;
 const KEY_F: i32 = 70;
+const KEY_Q: i32 = 81;
+const KEY_R: i32 = 82;
 const KEY_S: i32 = 83;
 const KEY_W: i32 = 87;
 const KEY_ESCAPE: i32 = 256;
@@ -302,8 +304,8 @@ impl Game {
                 title("DEPLOY DE SEXTA", 38.0, red);
                 let n = names();
                 line(&format!("{}. Sexta, 22h47. O {} caiu.", n.company_long, n.deploy_system), 68.0, 300.0, pale);
-                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Esc pausa\nUse fones de ouvido.";
-                line(keys, 178.0, 0.0, grey);
+                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Q bate a porta\nR ou clique arremessa   Esc pausa\nAgachado + E: embaixo das mesas";
+                line(keys, 176.0, 0.0, grey);
             }
             Screen::Playing => {}
             Screen::Paused => {
@@ -375,6 +377,8 @@ pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i
         use_pressed: presses.has(&[KEY_E]),
         use_held: is_down(KEY_E),
         light_pressed: presses.has(&[KEY_F]),
+        throw_pressed: presses.has(&[KEY_R]) || presses.click,
+        slam_pressed: presses.has(&[KEY_Q]),
         turn: -moved.0 * slope,
         tilt: -moved.1 * slope,
     }

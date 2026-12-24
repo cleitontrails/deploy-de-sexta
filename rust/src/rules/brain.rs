@@ -52,6 +52,8 @@ pub struct Senses {
     pub player_distance: f32,
     pub sight_range: f32,
     pub too_close: bool,
+    /// Pushing a door that was just slammed on him.
+    pub at_slammed_door: bool,
     /// Only visible because the flashlight is on.
     pub flashlight_gave_away: bool,
     /// Large square of floor, for the patrol to lean on.
@@ -77,6 +79,7 @@ impl Default for Senses {
             player_distance: 1000000.0,
             sight_range: 1.0,
             too_close: false,
+            at_slammed_door: false,
             flashlight_gave_away: false,
             region_center: Vec3::ZERO,
             own_position: None,
@@ -293,6 +296,10 @@ impl ManagerBrain {
         if senses.can_see_player {
             self.unseen_time = 0.0;
             self.target = senses.player_position;
+            return;
+        }
+        // Losing sight of whoever shut the door on him does not make him forget them.
+        if senses.at_slammed_door {
             return;
         }
         self.unseen_time += delta;

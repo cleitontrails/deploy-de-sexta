@@ -13,6 +13,8 @@ pub struct Controls {
     pub use_pressed: bool,
     pub use_held: bool,
     pub light_pressed: bool,
+    pub throw_pressed: bool,
+    pub slam_pressed: bool,
     pub turn: f32,
     pub tilt: f32,
 }
@@ -27,6 +29,8 @@ impl Default for Controls {
             use_pressed: false,
             use_held: false,
             light_pressed: false,
+            throw_pressed: false,
+            slam_pressed: false,
             turn: 0.0,
             tilt: 0.0,
         }
@@ -52,6 +56,10 @@ pub struct Player {
     pub spare_announced: bool,
     /// Standing in the one bright room.
     pub lit: bool,
+    /// Where a breaker put the lights out.
+    pub dark: bool,
+    /// Already told how far the flashlight is seen from.
+    pub light_announced: bool,
     /// The hiding place the player is in.
     pub spot: Option<usize>,
     /// 0..1: the flashlight fails when Daniel is near.
@@ -82,6 +90,8 @@ impl Player {
             spare_on: false,
             spare_announced: false,
             lit: false,
+            dark: false,
+            light_announced: false,
             spot: None,
             interference: 0.0,
             flicker: 1.0,
@@ -119,6 +129,21 @@ impl Office {
         self.player.at.add(v3(0.0, self.player.height - self.player.tuning.eye_offset, 0.0))
     }
 
+    /// How far Daniel would see the player from right now, in metres.
+    pub fn seen_from(&self) -> f32 {
+        if let Some(i) = self.player.spot {
+            return if self.hideouts[i].place.open { self.tuning.open_desk_sight } else { 0.0 };
+        }
+        let how = Exposure {
+            chasing: self.daniel.active && self.daniel.brain.mood == Mood::Chase,
+            flashlight_on: self.player.battery.is_on,
+            crouching: self.player.crouching,
+            lit: self.player.lit,
+            dark: self.player.dark,
+        };
+        sight_range(self.daniel.tuning, how)
+    }
+
     /// Daniel hears it if it reaches him.
     pub fn make_noise(&mut self, at: Vec3, radius: f32) {
         if !self.daniel.active || radius <= 0.0 {
@@ -148,6 +173,12 @@ impl Office {
             if c.light_pressed {
                 self.press_flashlight()
             }
+            if c.throw_pressed {
+                self.throw_carried()
+            }
+            if c.slam_pressed {
+                self.slam_door()
+            }
             self.move_player(delta, c)
         }
         self.player.breath_left -= delta;
@@ -170,7 +201,11 @@ impl Office {
             self.player.battery.toggle(has_spare)
         }
         self.choose_light();
-        self.sting(S_FLASHLIGHT, 0.0)
+        self.sting(S_FLASHLIGHT, 0.0);
+        if self.player.battery.is_on && !self.player.spare_on && !self.player.light_announced {
+            self.player.light_announced = true;
+            self.notice(&format!("Lanterna acesa: {} vê você de até {:.0} m.", names().manager, self.seen_from()))
+        }
     }
 
     pub fn choose_light(&mut self) {
@@ -276,7 +311,7 @@ impl Office {
             Who::Expenses => format!("{} não responde.\nMas o cursor dele voltou a piscar.", names().coworkers[0]),
             Who::Meeting => {
                 if online {
-                    format!("{}: \"Só mais um ponto...\"\nO painel do telão fica junto ao elevador.", names().coworkers[1])
+                    format!("{}: \"Só mais um ponto...\"\nO painel do telão fica no canto da sala.", names().coworkers[1])
                 } else {
                     format!("{} não responde. O café esfriou.\nOs olhos dele seguem você. Ele ouve.", names().coworkers[1])
                 }
@@ -308,7 +343,7 @@ impl Office {
         };
         match target {
             Target::Door(i) => {
-                if self.doors[i].is_held() {
+                if self.doors[i].is_held() && !self.doors[i].is_slammed {
                     "[E] Porta segura".to_string()
                 } else if self.doors[i].is_open {
                     "[E] Fechar porta".to_string()
@@ -317,7 +352,9 @@ impl Office {
                 }
             }
             Target::Place(i) => {
-                if self.hideouts[i].place.low {
+                if self.hideouts[i].place.open {
+                    "[E] Entrar embaixo da mesa".to_string()
+                } else if self.hideouts[i].place.low {
                     "[E] Esconder embaixo da mesa".to_string()
                 } else {
                     "[E] Esconder no armário".to_string()
@@ -344,6 +381,18 @@ impl Office {
                 }
             }
             Target::Coworker(who) => self.coworker_line(who),
+            Target::Loose(i) => match self.carried {
+                Some(thing) => format!("Mão ocupada: {}", thing.name()),
+                None => format!("[E] Pegar {}", self.loose[i].thing.name()),
+            },
+            Target::Breaker(i) => {
+                let b = self.breakers[i];
+                if b.dark_left + b.rest_left > 0.0 {
+                    "Disjuntor quente".to_string()
+                } else {
+                    format!("[E] Apagar as luzes: {}", SECTORS[i].name)
+                }
+            }
         }
     }
 
@@ -379,7 +428,7 @@ impl Office {
                 best = Some(Target::Door(i));
             }
         }
-        for i in 0..self.hideouts.len() {
+        for i in 0..self.closed_hideouts {
             let h = self.hideouts[i].place;
             let case = if h.low {
                 (v3(0.0, 0.34, 0.14), v3(DESK_WIDTH - 0.1, 0.62, 0.8))
@@ -419,6 +468,36 @@ impl Office {
             {
                 nearest = t;
                 best = Some(f.0);
+            }
+        }
+        for (i, l) in self.loose.iter().enumerate() {
+            if l.at.distance(from) < self.player.tuning.use_reach + 0.5
+                && let Some(t) = Solid::centered(l.at.add(v3(0.0, 0.08, 0.0)), v3(0.3, 0.26, 0.3), 0).hit(from, to)
+                && t < nearest
+            {
+                nearest = t;
+                best = Some(Target::Loose(i));
+            }
+        }
+        for (i, s) in SECTORS.iter().enumerate() {
+            if let Some(t) = s.breaker.case(v3(0.5, 0.75, 0.25), v3(0.0, 1.45, 0.1)).hit(from, to)
+                && t < nearest
+            {
+                nearest = t;
+                best = Some(Target::Breaker(i));
+            }
+        }
+        // Any desk will do, but only for whoever is already low; the chair is part of it.
+        if best.is_none() && self.player.crouching {
+            for i in self.closed_hideouts..self.hideouts.len() {
+                let h = self.hideouts[i].place;
+                if h.at.distance(self.player.at) < 3.0
+                    && Solid::turned(h.at, radians(h.yaw), v3(0.0, 0.42, 0.35), v3(DESK_WIDTH - 0.1, 0.84, 1.36), 0)
+                        .hit(from, to)
+                        .is_some_and(|t| t < nearest)
+                {
+                    return Some(Target::Place(i));
+                }
             }
         }
         best
@@ -491,6 +570,8 @@ impl Office {
             Target::Door(i) => self.use_door(i),
             Target::Place(i) => self.enter_hiding(i),
             Target::Item(i) => self.take(i),
+            Target::Loose(i) => self.pick_up(i),
+            Target::Breaker(i) => self.use_breaker(i),
             Target::Reader => self.use_reader(),
             Target::Switch(i) => self.use_switch(i),
             Target::Phone(i) => self.use_phone(i),
@@ -541,6 +622,14 @@ impl Office {
 
     pub fn enter_hiding(&mut self, i: usize) {
         let place = self.hideouts[i].place;
+        if place.open {
+            let taken = self.companion.active && flat_distance(self.companion.body.at, place.at) < 1.0;
+            if taken {
+                self.notice(&format!("{} já está aí embaixo.", names().coworkers[3]));
+                return;
+            }
+            self.notice(&format!("Mesa aberta: se {} passar bem na frente, ele vê você.", names().manager))
+        }
         self.player.spot = Some(i);
         self.player.at = v3(place.view.x, 0.0, place.view.z);
         self.player.yaw = radians(place.yaw + 180.0);

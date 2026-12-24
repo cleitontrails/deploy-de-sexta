@@ -59,7 +59,7 @@ impl Shots<'_> {
         self.save("03-corredor-saida");
         self.pose(v3(-4.6, 0.0, -18.3), v3(2.0, 1.0, -22.0), true);
         self.save("04-mesas-lanterna");
-        self.pose(v3(0.6, 0.0, -7.2), v3(0.6, 1.4, 0.0), false);
+        self.pose(WALL_SCREEN.point(v3(0.0, 0.0, 6.6)), WALL_SCREEN.point(v3(0.0, 1.4, 0.0)), false);
         self.save("05-telao");
         self.pose(v3(-7.6, 0.0, -4.4), v3(-9.4, 0.7, -4.2), false);
         self.save("06-cracha");
@@ -144,6 +144,88 @@ impl Shots<'_> {
         self.save("24-saida-com-todos");
     }
 
+    /// The same places with the flashlight off and on.
+    fn lights(&mut self) {
+        let places: [(&str, Vec3, Vec3); 14] = [
+            ("mesas", v3(-4.6, 0.0, -18.3), v3(2.0, 1.0, -22.0)),
+            ("corredor", v3(7.4, 0.0, -30.0), v3(7.4, 1.4, -48.0)),
+            ("mesa-do-brian", v3(-2.4, 0.0, -24.0), v3(0.0, 1.0, -20.8)),
+            ("sala-da-arvore", v3(10.4, 0.0, -18.2), v3(14.5, 1.0, -21.5)),
+            ("copa", v3(10.2, 0.0, -33.8), v3(15.0, 1.0, -39.0)),
+            ("passagem-norte", v3(7.6, 0.0, -42.2), v3(16.0, 1.4, -42.3)),
+            ("corredor-oeste", v3(17.8, 0.0, -45.0), v3(18.0, 1.3, -30.0)),
+            ("reuniao-grande", v3(29.0, 0.0, -34.6), v3(22.0, 1.0, -44.0)),
+            ("deposito", v3(34.4, 0.0, -34.6), v3(34.5, 1.2, -44.0)),
+            ("financeiro", v3(20.0, 0.0, -29.4), v3(29.0, 1.0, -20.0)),
+            ("descompressao", v3(33.6, 0.0, -22.4), v3(39.5, 0.9, -26.5)),
+            ("atendimento", v3(22.0, 0.0, -12.2), v3(27.0, 0.9, -5.0)),
+            ("arquivo", v3(39.6, 0.0, -12.0), v3(35.0, 0.9, -5.0)),
+            ("corredor-janelas", v3(42.6, 0.0, -2.0), v3(42.6, 1.3, -20.0)),
+        ];
+        for (name, at, look) in places {
+            for on in [false, true] {
+                self.pose(at, look, on);
+                // Without the objective across the picture.
+                self.session().hud = Hud::default();
+                self.save(&format!("40-{name}-{}", if on { "acesa" } else { "apagada" }));
+            }
+        }
+    }
+
+    /// One picture of each way to shake Daniel off.
+    fn tricks(&mut self) {
+        let clear = |s: &mut Self| s.session().hud = Hud::default();
+        // A mug in the hand, with his attention elsewhere.
+        self.pose(v3(17.9, 0.0, -20.0), v3(17.9, 1.3, -30.0), false);
+        clear(self);
+        self.office().carried = Some(Thing::Mug);
+        self.office().summon(v3(17.9, 0.0, -31.0), PI);
+        self.save("50-arremesso");
+        // The door of the finance between the two of them.
+        self.pose(v3(20.2, 0.0, -28.5), v3(19.2, 1.4, -28.5), true);
+        clear(self);
+        self.office().summon(v3(17.4, 0.0, -28.5), -PI * 0.5);
+        self.save("51-porta-aberta");
+        self.office().slam_door();
+        for _ in 0..12 {
+            let o = self.office();
+            o.tick_doors(TICK);
+        }
+        self.pass_cues();
+        self.save("51-porta-batida");
+        for (name, off) in [("52-disjuntor-antes", false), ("52-disjuntor-depois", true)] {
+            self.pose(SECTORS[0].breaker.point(v3(0.7, 0.0, 1.0)), SECTORS[0].breaker.point(v3(0.0, 1.5, 0.0)), false);
+            clear(self);
+            self.office().summon(v3(-9.0, 0.0, -36.0), 0.0);
+            if off {
+                self.office().use_breaker(0);
+                self.wait(6);
+                self.pass_cues();
+            }
+            self.save(name);
+        }
+        let i = self.office().closed_hideouts + 4;
+        let place = self.office().hideouts[i].place;
+        self.pose(place.entrance, place.at.add(v3(0.0, 0.4, 0.0)), true);
+        clear(self);
+        for _ in 0..40 {
+            self.office().tick(TICK, Controls { crouch: true, ..Controls::default() });
+        }
+        let look = Bot::look_at(self.office(), place.at.add(v3(0.0, 0.4, 0.0)));
+        self.office().tick(TICK, Controls { crouch: true, ..look });
+        self.save("53-mesa-antes");
+        self.office().enter_hiding(i);
+        let him = place.entrance.add(v3(1.6, 0.0, 0.0));
+        self.office().summon(him, PI);
+        self.pass_cues();
+        self.save("53-mesa-embaixo");
+    }
+
+    /// Puts on the screen what the simulation has just told.
+    fn pass_cues(&mut self) {
+        self.session().take_cues();
+    }
+
     fn menus(&mut self) {
         self.session().screen = Screen::Paused;
         self.save("30-pausa");
@@ -185,6 +267,10 @@ enum Scenario {
 }
 
 const ROUND: [Vec3; 4] = [v3(1.5, 0.0, -45.6), v3(7.4, 0.0, -40.0), v3(7.4, 0.0, -13.0), v3(-6.4, 0.0, -9.6)];
+
+/// The same in the east wing: the aisle by the windows, the finance and the storage.
+const WING_ROUND: [Vec3; 5] =
+    [v3(42.6, 0.0, -14.5), v3(42.6, 0.0, -32.3), v3(24.0, 0.0, -32.3), v3(20.2, 0.0, -28.5), v3(17.8, 0.0, -14.5)];
 
 /// A new attempt with the flashlight on and Daniel already on the floor.
 fn begin_round(s: &mut Session) {
@@ -230,6 +316,8 @@ impl Game {
         shots.floor();
         shots.daniel();
         shots.colleagues();
+        shots.lights();
+        shots.tricks();
         shots.menus();
         shots.all_saved
     }
@@ -272,15 +360,24 @@ impl Game {
         true
     }
 
-    /// Walks through the floor with the simulation running, as fast as the machine can.
+    /// Walks through both halves of the floor with the simulation running, as fast as the machine can.
     pub fn bench(&mut self) {
+        self.bench_round("mesas", &ROUND);
+        self.bench_round("ala leste", &WING_ROUND)
+    }
+
+    fn bench_round(&mut self, name: &str, round: &[Vec3]) {
         begin_round(&mut self.session);
+        if name != "mesas" {
+            self.session.office.player.at = round[round.len() - 1];
+            self.session.office.summon(v3(17.9, 0.0, -44.0), PI);
+        }
         let mut bot = Bot::default();
         let mut slowest = Duration::ZERO;
         let mut thinking = Duration::ZERO;
         let (mut frames, mut meshes) = (0, 0);
         let began = Instant::now();
-        for goal in ROUND {
+        for &goal in round {
             for _ in 0..1500 {
                 let o = &mut self.session.office;
                 if Bot::is_at(o, goal) || !o.running {
@@ -300,7 +397,7 @@ impl Game {
         }
         let seconds = began.elapsed().as_secs_f64();
         eprintln!(
-            "{frames} quadros em {seconds:.2} s: média {:.1} FPS, pior quadro {:.1} ms, {} malhas por quadro, simulação {:.0} µs por passo",
+            "{name}: {frames} quadros em {seconds:.2} s: média {:.1} FPS, pior quadro {:.1} ms, {} malhas por quadro, simulação {:.0} µs por passo",
             f64::from(frames) / seconds,
             milliseconds(slowest),
             meshes / frames.max(1) as usize,

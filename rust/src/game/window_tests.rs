@@ -29,3 +29,11 @@ fn window_shift_and_ctrl_count_on_both_sides() {
         assert!(with(ctrl).crouch && !with(ctrl).run);
     }
 }
+
+#[test]
+fn window_r_or_a_click_throws_and_q_slams() {
+    let with = |key: u8, click| read_controls((0.0, 0.0), Presses::of(i32::from(key), click), |_| false);
+    assert!(with(b'R', false).throw_pressed && !with(b'R', false).slam_pressed);
+    assert!(with(b'Q', false).slam_pressed && !with(b'Q', false).throw_pressed);
+    assert!(with(0, true).throw_pressed && !with(b'E', false).throw_pressed);
+}

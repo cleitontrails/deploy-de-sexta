@@ -86,6 +86,11 @@ struct Shadow {
     depth: u32,
 }
 
+/// The lamps of the ceiling are on their emergency power: a pool of light under each one.
+const LAMP_GAIN: f32 = 0.42;
+/// The lights that never go out by themselves: vending machine, desk lamp, exit.
+const FIXED_GAIN: f32 = 0.6;
+
 const SHADOW_SIZE: i32 = 512;
 
 #[derive(Clone, Copy)]
@@ -95,6 +100,10 @@ struct Movers {
     elevator: GpuMesh,
     locker_front: GpuMesh,
     badge: GpuMesh,
+    mug: GpuMesh,
+    stapler: GpuMesh,
+    breaker_on: GpuMesh,
+    breaker_off: GpuMesh,
     batteries: GpuMesh,
     panel_tube: GpuMesh,
     strip_tube: GpuMesh,
@@ -124,6 +133,9 @@ pub struct Renderer {
     scene: RenderTexture,
     chunks: Vec<GpuChunk>,
     fixed_lights: Vec<Light>,
+    barriers: Vec<Barrier>,
+    /// The doors that hide what is behind them in this picture.
+    shut: Vec<bool>,
     movers: Movers,
     shadow: Shadow,
     /// Drawing for the flashlight and not for the player.
@@ -195,6 +207,10 @@ fn build_movers() -> Movers {
         elevator: made(|m| m.elevator_leaf(origin)),
         locker_front: made(|m| m.locker_front(origin)),
         badge: made(|m| m.badge(origin)),
+        mug: made(|m| m.mug(origin)),
+        stapler: made(|m| m.stapler(origin)),
+        breaker_on: made(|m| m.pilot_light(origin, v3(0.35, 1.0, 0.45))),
+        breaker_off: made(|m| m.pilot_light(origin, v3(1.0, 0.25, 0.15))),
         batteries: made(|m| m.batteries(origin)),
         panel_tube: made(|m| m.lamp_tube(origin, false)),
         strip_tube: made(|m| m.lamp_tube(origin, true)),
@@ -259,7 +275,9 @@ impl Renderer {
             scene: rl::render_texture(VIEW_WIDTH, VIEW_HEIGHT),
             screen: rl::render_texture(VIEW_WIDTH, VIEW_HEIGHT),
             chunks,
-            fixed_lights: plan.lights.clone(),
+            fixed_lights: plan.lights.iter().map(|l| Light { color: l.color.scale(FIXED_GAIN), ..*l }).collect(),
+            barriers: plan.barriers.clone(),
+            shut: Vec::new(),
             movers: build_movers(),
             shadow: build_shadow()?,
             casting: false,
@@ -283,6 +301,8 @@ impl Renderer {
         let torch = camera.eye.add(right.scale(0.18)).sub(right.cross(ahead).scale(0.16));
         let view = Mat4::perspective(radians(72.0), 4.0 / 3.0, 0.04, 60.0).mul(Mat4::look_to(camera.eye, ahead, Vec3::Y));
         let from = View::of_player(camera.eye, ahead);
+        self.shut.clear();
+        self.shut.extend(o.doors.iter().map(|d| d.angle.abs() < 0.5));
         self.set_lights(o);
         self.scenery.view = Some(from);
         o.set_scene(&mut self.scenery);
@@ -368,12 +388,12 @@ impl Renderer {
     fn set_lights(&mut self, o: &Office) {
         let lights = &mut self.lights;
         lights.clear();
-        lights.extend_from_slice(&self.fixed_lights);
+        lights.extend(self.fixed_lights.iter().filter(|l| !o.is_light_out(l)));
         o.scenery_lights(lights);
         for lamp in o.lamps.iter().filter(|lamp| lamp.level >= 0.01) {
             lights.push(Light {
                 at: lamp.spot.at.sub(v3(0.0, 0.45, 0.0)),
-                color: to_linear(v3(0.78, 0.92, 0.9)).scale(lamp.spot.energy * lamp.level),
+                color: to_linear(v3(0.78, 0.92, 0.9)).scale(lamp.spot.energy * lamp.level * LAMP_GAIN),
                 reach: if lamp.spot.strip { 6.0 } else { 5.5 },
                 layers: lamp.spot.layers,
                 decay: 1.1,
@@ -491,10 +511,14 @@ impl Renderer {
                 Reach::Near => !glass && gap < 5.0 && !self.casting,
                 Reach::Far => !glass && (gap >= 5.0 || self.casting) && gap < 17.0,
                 Reach::Guide => !glass && !self.casting,
-                Reach::Always => !glass && gap < 21.0,
-                Reach::Glass => glass && gap < 21.0,
+                Reach::Always => !glass && gap < 18.0,
+                Reach::Glass => glass && gap < 18.0,
             };
-            if shown && gap < from.reach && from.holds(lo.add(hi).scale(0.5), hi.sub(lo).length() * 0.5) {
+            if shown
+                && gap < from.reach
+                && from.holds(lo.add(hi).scale(0.5), hi.sub(lo).length() * 0.5)
+                && !self.is_behind_wall(eye, lo, hi)
+            {
                 visible.push((if glass { -gap } else { gap }, i));
             }
         }
@@ -541,7 +565,7 @@ impl Renderer {
         for lamp in &o.lamps {
             if self.reaches(from, lamp.spot.at, 3.2, 40.0) {
                 let tube = if lamp.spot.strip { m.strip_tube } else { m.panel_tube };
-                self.mover(tube, placed_yaw(lamp.spot.at, 0.0), lamp.level);
+                self.mover(tube, placed_yaw(lamp.spot.at, 0.0), lamp.level * (0.25 + lamp.spot.energy * 0.6));
             }
         }
         for p in &o.pickups {
@@ -555,9 +579,31 @@ impl Renderer {
             };
             self.mover(mesh, placed_yaw(p.spot.at, p.spot.yaw), 1.0);
         }
+        for l in &o.loose {
+            if self.reaches(from, l.at, 0.2, 10.0) {
+                self.mover(if l.thing == Thing::Mug { m.mug } else { m.stapler }, placed_yaw(l.at, l.yaw), 1.0);
+            }
+        }
+        if let Some(f) = o.flight
+            && self.reaches(from, f.at, 0.2, 18.0)
+        {
+            let spin = o.elapsed * 700.0;
+            self.mover(if f.thing == Thing::Mug { m.mug } else { m.stapler }, placed(f.at, v3(spin, spin * 0.3, 0.0)), 1.0);
+        }
+        for (s, b) in SECTORS.iter().zip(&o.breakers) {
+            if self.reaches(from, s.breaker.at.add(middle), 1.0, 18.0) {
+                let ready = b.dark_left + b.rest_left <= 0.0;
+                self.mover(if ready { m.breaker_on } else { m.breaker_off }, s.breaker.place(), 1.0);
+            }
+        }
         if o.arrived && self.reaches(from, o.daniel.pose.at.add(middle), 1.5, 30.0) {
             self.draw_daniel(o.daniel.pose);
         }
+    }
+
+    /// Whether one of the long walls hides the whole box.
+    fn is_behind_wall(&self, eye: Vec3, lo: Vec3, hi: Vec3) -> bool {
+        self.barriers.iter().any(|b| b.hides(eye, lo, hi, |door| self.shut[door]))
     }
 
     /// Prepares the lights for an object, or tells that it does not show.
@@ -565,7 +611,11 @@ impl Renderer {
         if from.eye.distance(center) > reach || !from.holds(center, radius) {
             return false;
         }
-        let half = v3(radius, radius, radius).scale(0.5);
+        let ball = v3(radius, radius, radius);
+        if self.is_behind_wall(from.eye, center.sub(ball), center.add(ball)) {
+            return false;
+        }
+        let half = ball.scale(0.5);
         self.light_up(center.sub(half), center.add(half), L_MOVING);
         true
     }

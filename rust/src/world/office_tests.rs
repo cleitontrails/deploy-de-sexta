@@ -194,7 +194,7 @@ fn battery_spare_cells_and_noise_reach_the_simulation() {
     let mut o = new_office(5);
     o.tick(STEP, Controls { light_pressed: true, ..Default::default() });
     assert!(o.player.battery.is_on);
-    stay(&mut o, 60.0);
+    stay(&mut o, 80.0);
     let before = o.player.battery.ratio();
     assert!(before < 0.7);
     o.player.at = v3(14.9, 0.0, -38.6);

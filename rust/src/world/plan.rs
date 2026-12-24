@@ -92,6 +92,8 @@ pub struct HidingPlace {
     pub yaw: f32,
     /// A desk: there is nothing to open.
     pub low: bool,
+    /// Any desk: there is no panel in front, so he sees who is there when he passes close by.
+    pub open: bool,
     pub view: Vec3,
     pub entrance: Vec3,
 }
@@ -123,6 +125,9 @@ pub struct Plan {
     pub balloons: Vec<Balloons>,
     /// Lying under the desks nobody uses, where the rescued coworker hides.
     pub covers: Vec<Stand>,
+    pub barriers: Vec<Barrier>,
+    /// Mugs and staplers to throw.
+    pub loose: Vec<LooseSpot>,
 }
 
 #[derive(Clone, Copy)]
@@ -145,7 +150,7 @@ pub const CABIN: Area = Area { x: 6.4, z: 0.2, width: 2.0, depth: 2.0 };
 /// Double rows of shared desks: z, then the two banks as (x of the west end, number of desks, slot
 /// of the plants). The gaps alternate, so that crossing the floor means zigzagging.
 #[allow(clippy::type_complexity)]
-pub const ROWS: [(f32, (f32, usize, usize), (f32, usize, usize)); 8] = [
+pub const ROWS: [(f32, (f32, usize, usize), (f32, usize, usize)); 13] = [
     (-12.0, (-10.6, 5, 2), (-2.0, 5, 99)),
     (-16.2, (-11.9, 6, 3), (-1.6, 4, 99)),
     (-20.4, (-10.4, 3, 99), (-4.2, 6, 4)),
@@ -154,6 +159,12 @@ pub const ROWS: [(f32, (f32, usize, usize), (f32, usize, usize)); 8] = [
     (-33.0, (-10.4, 5, 1), (-1.6, 4, 99)),
     (-37.2, (-10.6, 4, 99), (-3.0, 5, 1)),
     (-41.4, (-11.9, 5, 3), (-2.8, 5, 2)),
+    // From here on, the east wing: the finance and the support.
+    (-27.4, (20.6, 3, 99), (26.4, 3, 99)),
+    (-23.2, (21.2, 2, 99), (25.6, 3, 99)),
+    (-19.0, (20.6, 3, 1), (26.4, 3, 99)),
+    (-10.0, (20.6, 3, 99), (26.4, 3, 99)),
+    (-5.9, (20.6, 3, 99), (26.4, 3, 1)),
 ];
 
 /// A place at a desk; side 1 has the chair to the south, side -1 to the north.
@@ -167,10 +178,12 @@ pub struct Slot {
 
 pub const OWN_SLOT: Slot = Slot { row: 7, bank: 0, desk: 1, side: 1 };
 
-pub const HIDING_SLOTS: [Slot; 3] = [
+pub const HIDING_SLOTS: [Slot; 5] = [
     Slot { row: 0, bank: 1, desk: 1, side: 1 },
     Slot { row: 3, bank: 0, desk: 4, side: -1 },
     Slot { row: 5, bank: 0, desk: 3, side: 1 },
+    Slot { row: 8, bank: 1, desk: 1, side: -1 },
+    Slot { row: 12, bank: 0, desk: 1, side: 1 },
 ];
 
 /// Where the Manager walks when nothing calls him.
@@ -211,7 +224,7 @@ pub const ELEVATOR_AT: Vec3 = Vec3 { x: 7.4, y: 0.0, z: 0.1 };
 pub const MANAGER_ENTRY: Vec3 = Vec3 { x: 7.4, y: 0.0, z: 1.2 };
 
 pub fn patrol_points() -> Vec<Vec3> {
-    PATROL.iter().map(|p| v3(p.0, 0.0, p.1)).collect::<Vec<_>>()
+    PATROL.iter().chain(&WING_PATROL).map(|p| v3(p.0, 0.0, p.1)).collect::<Vec<_>>()
 }
 
 /// In the aisle behind the player's own chair.
@@ -242,10 +255,12 @@ impl Plan {
             items: Vec::new(),
             balloons: Vec::new(),
             covers: Vec::new(),
+            barriers: Vec::new(),
+            loose: Vec::new(),
         };
         p.open_floor();
         p.rooms();
-        p.desk_rows();
+        p.desk_rows(0..WING_ROWS, 1312);
         p.open_floor_props();
         p.corridor_props();
         p.pantry_props();
@@ -256,13 +271,16 @@ impl Plan {
         p.office_props();
         p.fixtures();
         p.place_doors();
+        p.wing();
+        p.breakers();
+        p.loose_things();
         p.texts();
         p
     }
 
     /// The navigation covers the rooms, the corridor and the elevator, not the stairs.
     pub fn navigation(&self) -> NavGrid {
-        NavGrid::bake(&self.solids, v3(-12.4, 0.0, -48.4), v3(16.6, 0.0, 2.4))
+        NavGrid::bake(&self.solids, v3(-12.4, 0.0, -48.4), v3(44.4, 0.0, 2.4))
     }
 
     // --- Helpers
@@ -401,20 +419,24 @@ impl Plan {
             L_OPEN,
         );
         self.case(v3(7.6, HEIGHT, 0.06), v3(-5.2, HEIGHT * 0.5, -47.97), PANELLING, L_OPEN);
-        // South: the big screen and the elevator.
+        // South: the elevator.
         self.wall(WallRun { vertical: false, line: 0.05, from: -4.6, to: 6.7, bottom: 0.0, top: 2.7 }, WALL_WHITE, L_OPEN);
         self.wall(WallRun { vertical: false, line: 0.05, from: 8.1, to: 9.0, bottom: 0.0, top: 2.7 }, WALL_WHITE, L_OPEN);
         self.wall(WallRun { vertical: false, line: 0.05, from: 6.7, to: 8.1, bottom: DOOR_HEIGHT, top: 2.7 }, WALL_WHITE, L_OPEN);
         // East: solid where the rooms are closed; the glass belongs to the rooms.
-        let east: [(f32, f32, f32); 8] = [
-            (-48.0, -37.9, 0.0),
+        let east: [(f32, f32, f32); 12] = [
+            (-48.0, -43.05, 0.0),
+            (-43.05, -41.35, DOOR_HEIGHT),
+            (-41.35, -37.9, 0.0),
             (-37.9, -36.7, DOOR_HEIGHT),
             (-36.7, -33.4, 0.0),
             (-24.42, -24.18, 0.0),
             (-16.22, -15.98, 0.0),
             (-9.0, -4.2, 0.0),
             (-4.2, -3.0, DOOR_HEIGHT),
-            (-3.0, 0.0, 0.0),
+            (-3.0, -2.2, 0.0),
+            (-2.2, -0.5, DOOR_HEIGHT),
+            (-0.5, 0.0, 0.0),
         ];
         for e in east {
             self.wall(WallRun { vertical: true, line: 9.05, from: e.0, to: e.1, bottom: e.2, top: 2.7 }, WALL_WHITE, L_OPEN)
@@ -445,7 +467,11 @@ impl Plan {
             TILE_WALL,
             TILES,
             None,
-            &[Hole { side: Side::West, middle: -37.3, width: 1.2 }, Hole { side: Side::South, middle: 13.5, width: 1.2 }],
+            &[
+                Hole { side: Side::West, middle: -37.3, width: 1.2 },
+                Hole { side: Side::South, middle: 13.5, width: 1.2 },
+                Hole { side: Side::East, middle: -35.6, width: 1.2 },
+            ],
         );
         self.room(
             MEETING,
@@ -465,7 +491,11 @@ impl Plan {
             WALL_MEETING,
             CARPET,
             Some(Side::West),
-            &[Hole { side: Side::West, middle: -17.8, width: 1.2 }, Hole { side: Side::North, middle: 14.6, width: 1.2 }],
+            &[
+                Hole { side: Side::West, middle: -17.8, width: 1.2 },
+                Hole { side: Side::North, middle: 14.6, width: 1.2 },
+                Hole { side: Side::East, middle: -20.2, width: 1.2 },
+            ],
         );
         self.room(
             SMALL,
@@ -473,7 +503,7 @@ impl Plan {
             WALL_MEETING,
             CARPET,
             Some(Side::West),
-            &[Hole { side: Side::West, middle: -14.4, width: 1.2 }],
+            &[Hole { side: Side::West, middle: -14.4, width: 1.2 }, Hole { side: Side::East, middle: -15.1, width: 1.2 }],
         );
         self.room(SERVERS, L_SERVERS, CONCRETE, TILES, None, &[Hole { side: Side::West, middle: -3.6, width: 1.2 }]);
         self.room(
@@ -532,9 +562,9 @@ impl Plan {
     }
 
     // --- Desks
-    pub fn desk_rows(&mut self) {
-        let mut rng = Rng::seeded(1312);
-        for row in 0..8 {
+    pub fn desk_rows(&mut self, rows: std::ops::Range<usize>, seed: u64) {
+        let mut rng = Rng::seeded(seed);
+        for row in rows {
             for bank in 0..2 {
                 let spec = if bank == 0 { ROWS[row].1 } else { ROWS[row].2 };
                 let z = ROWS[row].0;
@@ -544,7 +574,7 @@ impl Plan {
                 self.solids.push(Solid::centered(middle.add(v3(0.0, 0.625, 0.0)), v3(length, 1.25, 0.12), ON_COVER));
                 for desk in 0..spec.1 {
                     if desk == spec.2 {
-                        self.planter(v3(spec.0 + DESK_WIDTH * ((desk as f32) + 0.5), 0.0, z));
+                        self.planter(v3(spec.0 + DESK_WIDTH * ((desk as f32) + 0.5), 0.0, z), row_layer(row));
                         continue;
                     }
                     for side in [1_i32, -1] {
@@ -555,8 +585,8 @@ impl Plan {
         }
     }
 
-    pub fn planter(&mut self, at: Vec3) {
-        let i = self.chunk(L_OPEN, at, Reach::Always);
+    pub fn planter(&mut self, at: Vec3, layers: u32) {
+        let i = self.chunk(layers, at, Reach::Always);
         self.chunks[i].mesh.paint(placed_yaw(at, 0.0), v3(DESK_WIDTH - 0.1, 0.5, 0.7), v3(0.0, 0.25, 0.0), v3(0.86, 0.85, 0.82));
         for x in [-0.42_f32, 0.02, 0.45] {
             self.chunks[i].mesh.plant(placed_yaw(at.add(v3(x, 0.5, 0.0)), 0.0), 0.0, 1.0, (x * 100.0 + 200.0) as usize)
@@ -567,15 +597,16 @@ impl Plan {
     pub fn desk_slot(&mut self, slot: Slot, rng: &mut Rng) {
         let place = slot_place(slot);
         let at = place.translation;
+        let layers = row_layer(slot.row);
         for hiding in HIDING_SLOTS {
             if hiding == slot {
-                self.hiding_desk(at, if slot.side > 0 { 0.0 } else { 180.0 }, L_OPEN);
+                self.hiding_desk(at, if slot.side > 0 { 0.0 } else { 180.0 }, layers);
                 return;
             }
         }
-        let near = self.chunk(L_OPEN, at, Reach::Near);
+        let near = self.chunk(layers, at, Reach::Near);
         self.chunks[near].mesh.desk(place, true);
-        let far = self.chunk(L_OPEN, at, Reach::Far);
+        let far = self.chunk(layers, at, Reach::Far);
         self.chunks[far].mesh.simple_desk(place);
         if rng.unit_f32() < 0.16 {
             self.chunks[near].mesh.poinsettia(place.mul(placed_yaw(v3(-0.5, 0.76, -0.05), rng.range_f32(0.0, 360.0))))
@@ -614,6 +645,7 @@ impl Plan {
             at,
             yaw,
             low: true,
+            open: false,
             view: place.transform_point3(v3(0.0, 0.5, -0.12)),
             entrance: place.transform_point3(v3(0.0, 0.0, 0.95)),
         })
@@ -634,6 +666,7 @@ impl Plan {
             at,
             yaw,
             low: false,
+            open: false,
             view: place.transform_point3(v3(0.0, 1.48, -0.08)),
             entrance: place.transform_point3(v3(0.0, 0.0, LOCKER_DEPTH * 0.5 + 0.55)),
         })
@@ -663,10 +696,10 @@ impl Plan {
         let special: [(usize, usize, Condition, f32); 9] = [
             (1, 0, Condition::Steady, 0.55),
             (2, 2, Condition::Dead, 0.8),
-            (0, 3, Condition::Faulty, 0.8),
-            (3, 4, Condition::Steady, 0.5),
+            (0, 3, Condition::Dead, 0.8),
+            (3, 4, Condition::Faulty, 0.5),
             (1, 5, Condition::Dead, 0.8),
-            (2, 6, Condition::Faulty, 0.9),
+            (2, 6, Condition::Dead, 0.9),
             (0, 7, Condition::Dead, 0.8),
             (1, 8, Condition::Steady, 0.45),
             (3, 9, Condition::Faulty, 0.8),
@@ -754,22 +787,13 @@ impl Plan {
                 PAINT,
             )
         }
-        // The frame of the big screen, its two projectors and the chairs somebody left facing it.
-        self.painted(v3(5.8, 2.2, 0.05), v3(0.6, 1.45, -0.03), CHAIR_BLACK, L_OPEN);
-        for x in [-0.9_f32, 2.1] {
-            self.painted(v3(0.05, 0.3, 0.05), v3(x, HEIGHT - 0.15, -4.2), DARK_METAL, L_OPEN);
-            self.painted(v3(0.42, 0.15, 0.32), v3(x, HEIGHT - 0.36, -4.2), v3(0.9, 0.9, 0.88), L_OPEN)
-        }
-        for x in [-3.0_f32, -2.3, 0.9, 1.6, 2.3, 3.0] {
-            self.chair(v3(x, 0.0, -3.4), 180.0 + x * 9.0, L_OPEN)
-        }
     }
 
     pub fn corridor_props(&mut self) {
         let stretches: [(Condition, f32); 8] = [
-            (Condition::Steady, 0.6),
+            (Condition::Faulty, 0.6),
             (Condition::Dead, 0.8),
-            (Condition::Faulty, 0.9),
+            (Condition::Dead, 0.9),
             (Condition::Dead, 0.8),
             (Condition::Steady, 0.5),
             (Condition::Dead, 0.8),
@@ -1069,15 +1093,19 @@ impl Plan {
             },
         );
         // Lit monitors; an empty text is a screen of code, and only some give light.
-        let monitors: [(Slot, String, bool); 8] = [
+        let monitors: [(Slot, String, bool); 12] = [
             (OWN_SLOT, format!("{}\nERRO 500", names().deploy_system), true),
-            (Slot { row: 6, bank: 0, desk: 3, side: -1 }, format!("{}\nREJEITADO\nsem nota", names().expenses), true),
+            (EXPENSE_SLOT, format!("{}\nREJEITADO\nsem nota", names().expenses), true),
             (Slot { row: 2, bank: 1, desk: 2, side: -1 }, "rolling".to_string(), true),
             (Slot { row: 4, bank: 1, desk: 4, side: 1 }, format!("{}\n1 pendência", names().expenses), false),
             (Slot { row: 1, bank: 0, desk: 1, side: 1 }, "".to_string(), true),
             (Slot { row: 5, bank: 1, desk: 1, side: -1 }, format!("{}\natrasado", names().projects), false),
             (Slot { row: 3, bank: 1, desk: 1, side: 1 }, "".to_string(), false),
             (Slot { row: 0, bank: 0, desk: 0, side: -1 }, format!("{}\n9 não lidas", names().meetings), false),
+            (Slot { row: 8, bank: 0, desk: 1, side: 1 }, format!("{}\nvencido", names().expenses), false),
+            (Slot { row: 10, bank: 1, desk: 0, side: -1 }, "".to_string(), true),
+            (Slot { row: 11, bank: 0, desk: 2, side: 1 }, "Atendimento\n212 na fila".to_string(), true),
+            (Slot { row: 12, bank: 1, desk: 2, side: -1 }, "".to_string(), false),
         ];
         for m in monitors {
             let place = slot_place(m.0);
@@ -1088,10 +1116,10 @@ impl Plan {
                 place.transform_point3(v3(0.0, 1.07, -0.112)),
                 if m.1.is_empty() { SCREEN } else { SCREEN_BLANK },
                 yaw,
-                L_OPEN,
+                row_layer(m.0.row),
             );
             if m.2 {
-                self.light(place.transform_point3(v3(0.0, 1.1, 0.3)), v3(0.45, 0.8, 0.75), 0.9, 2.8, L_OPEN)
+                self.light(place.transform_point3(v3(0.0, 1.1, 0.3)), v3(0.45, 0.8, 0.75), 0.9, 2.8, row_layer(m.0.row))
             }
             // The one of the endless invitations rolls: see `Office.boards`.
             if m.0 == LOOP_SLOT {
@@ -1107,7 +1135,7 @@ impl Plan {
                     color: if own { red } else { pale },
                     centered: true,
                     limit: 0.52,
-                    layers: 2,
+                    layers: row_layer(m.0.row),
                 },
             )
         }

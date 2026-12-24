@@ -289,6 +289,11 @@ pub struct Presses {
 }
 
 impl Presses {
+    #[cfg(test)]
+    pub fn of(key: i32, click: bool) -> Presses {
+        Presses { keys: std::array::from_fn(|i| if i == 0 { key } else { 0 }), click }
+    }
+
     pub fn has(&self, keys: &[i32]) -> bool {
         keys.iter().any(|key| self.keys.contains(key))
     }

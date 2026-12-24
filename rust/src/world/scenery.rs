@@ -200,14 +200,14 @@ impl Office {
     /// The big screen, the projectors and the switches that turn them off.
     fn set_screens(&self, all: &mut Scene) {
         let off = self.colleagues.meeting.off;
-        let screen = v3(0.6, 1.45, -0.065);
+        let screen = WALL_SCREEN.point(v3(0.0, 1.45, 0.065));
         if !off[2] && all.open(screen, 3.1, 40.0) {
-            all.put(P_BIG_SCREEN, placed_yaw(screen, 180.0));
+            all.put(P_BIG_SCREEN, placed_yaw(screen, WALL_SCREEN.yaw));
         }
-        for (i, x) in [-0.82, 2.18].into_iter().enumerate() {
-            let at = v3(x, HEIGHT - 0.36, -4.03);
+        for (i, x) in [1.42, -1.58].into_iter().enumerate() {
+            let at = WALL_SCREEN.point(v3(x, HEIGHT - 0.36, 4.03));
             if !off[i] && all.open(at, 0.2, 21.0) {
-                all.put(P_LENS, placed_yaw(at, 0.0));
+                all.put(P_LENS, placed_yaw(at, WALL_SCREEN.yaw + 180.0));
             }
         }
         if !self.colleagues.meeting.is_over() && all.open(PANEL.point(v3(0.0, 1.6, 0.08)), 0.5, 21.0) {
@@ -256,12 +256,22 @@ pub fn hinged(at: Vec3, yaw: f32, x: f32, z: f32, angle: f32) -> Transform {
 impl Office {
     /// The lights that change with the game. The lamps on the ceiling and the exit are apart.
     pub fn scenery_lights(&self, all: &mut Vec<Light>) {
+        let first = all.len();
+        self.lights_of_things(all);
+        for light in &mut all[first..] {
+            if self.is_light_out(light) {
+                light.color = Vec3::ZERO;
+            }
+        }
+    }
+
+    fn lights_of_things(&self, all: &mut Vec<Light>) {
         let left = (self.colleagues.meeting.remaining() as f32) / 3.0;
         if left > 0.0 {
-            all.push(glow_at(v3(0.6, 1.5, -1.8), v3(0.4, 0.62, 1.0), 1.5 * left, 7.5, L_OPEN))
+            all.push(glow_at(WALL_SCREEN.point(v3(0.0, 1.5, 1.8)), v3(0.4, 0.62, 1.0), 1.5 * left, 7.5, L_BOARD))
         }
         let tree: f32 = if is_first_string(self.elapsed, TREE_SWAP) { 1.3 } else { 1.066 };
-        all.push(glow_at(TREE_AT.add(v3(-0.9, 1.5, 0.5)), v3(1.0, 0.62, 0.28), tree, 7.5, L_TREE | L_OPEN));
+        all.push(glow_at(TREE_AT.add(v3(-0.9, 1.5, 0.5)), v3(1.0, 0.62, 0.28), tree * 0.4, 6.5, L_TREE | L_OPEN));
         let racks: f32 = if is_first_string(self.elapsed, RACK_SWAP) { 0.8 } else { 0.656 };
         for rack in RACKS {
             all.push(glow_at(
@@ -338,8 +348,8 @@ impl Office {
         vec![
             Board {
                 how: Lettering {
-                    at: v3(3.25, 2.5, -0.09),
-                    yaw: 180.0,
+                    at: WALL_SCREEN.point(v3(-2.65, 2.5, 0.09)),
+                    yaw: WALL_SCREEN.yaw,
                     pixel: 0.085,
                     color: red,
                     centered: false,
@@ -350,8 +360,8 @@ impl Office {
             },
             Board {
                 how: Lettering {
-                    at: v3(3.25, 1.5, -0.09),
-                    yaw: 180.0,
+                    at: WALL_SCREEN.point(v3(-2.65, 1.5, 0.09)),
+                    yaw: WALL_SCREEN.yaw,
                     pixel: 0.042,
                     color: green,
                     centered: false,

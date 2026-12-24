@@ -42,7 +42,7 @@ impl Mission {
     pub fn objective(&self) -> String {
         match self.step() {
             Goal::Find => format!("Ache {} na mesa dele, no meio do andar.", names().coworkers[3]),
-            Goal::Badge => format!("Pegue seu crachá na sala do {}, ao lado do telão.", names().manager),
+            Goal::Badge => format!("Pegue seu crachá na sala do {}, no canto perto do elevador.", names().manager),
             Goal::Servers => format!("Faça o rollback do {} na sala de servidores, perto do elevador.", names().deploy_system),
             Goal::Fetch => format!("Volte à mesa de {}.", names().coworkers[3]),
             Goal::Exit => format!("Leve {} até a saída, na outra ponta do corredor.", names().coworkers[3]),

@@ -108,6 +108,14 @@ impl Interface {
             self.fill(130.0 + sway, 230.0, 60.0 * s.ratio(), 2.0, color);
         }
         self.draw_belongings(o, sway);
+        self.draw_exposure(o, sway);
+        if let Some(thing) = o.carried {
+            let text = format!("{}: [R] arremessa", capital(thing.name()));
+            self.text(&text, 312.0 - self.font.layout(&text, 0.0, false).width + sway, 222.0, 0.0, Anchor::Left, 1.0, pale);
+        }
+        if o.can_slam_now() {
+            self.line("[Q] Bater a porta", 160.0 + sway, 150.0, 280.0, ink(1.0, 0.8, 0.4, 1.0));
+        }
         self.line(&o.prompt(), 160.0 + sway, 136.0, 280.0, pale);
         if h.subtitle_left > 0.0 && !paused {
             self.text_above(&h.subtitle, 160.0 + sway, 214.0, 300.0, ink(0.95, 0.72, 0.6, 1.0));
@@ -126,6 +134,29 @@ impl Interface {
             let cold = ink(0.55, 0.85, 0.95, 1.0);
             self.text(&h.sender, 194.0 + sway, y + 7.0, 110.0, Anchor::Left, 1.0, cold);
             self.text(&h.message, 194.0 + sway, y + 20.0, 110.0, Anchor::Left, 1.0, pale);
+        }
+    }
+
+    /// From how far he would see the player, over the battery; and how long a dark sector still lasts.
+    fn draw_exposure(&self, o: &Office, sway: f32) {
+        if !o.daniel.active && !o.player.battery.is_on {
+            return;
+        }
+        let reach = o.seen_from();
+        let color = if reach > 9.0 {
+            ink(1.0, 0.7, 0.25, 1.0)
+        } else if reach > 5.0 {
+            ink(0.7, 0.7, 0.66, 0.9)
+        } else {
+            ink(0.45, 0.75, 0.55, 1.0)
+        };
+        let text = if reach <= 0.0 { "Escondido".to_string() } else { format!("Visto a {reach:.0} m") };
+        self.text(&text, 8.0 + sway, 207.0, 0.0, Anchor::Left, 1.0, color);
+        if let Some(i) = sector_of(o.player.at)
+            && o.breakers[i].dark_left > 0.0
+        {
+            let text = format!("Setor sem luz: {:.0} s", o.breakers[i].dark_left.ceil());
+            self.text(&text, 8.0 + sway, 195.0, 0.0, Anchor::Left, 1.0, ink(0.55, 0.7, 1.0, 1.0));
         }
     }
 

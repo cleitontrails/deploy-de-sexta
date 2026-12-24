@@ -254,7 +254,7 @@ impl Robot {
     }
 
     pub fn end_meeting(&mut self, o: &mut Office) {
-        if !self.travel(o, PANEL.at.add(v3(0.0, 0.0, -1.1)), 0.35) {
+        if !self.travel(o, PANEL.point(v3(0.0, 0.0, 1.1)), 0.35) {
             return;
         }
         for i in 0..3 {
@@ -603,7 +603,7 @@ impl Robot {
     pub fn best_spot(&self, o: &Office, reach: f32) -> Option<usize> {
         let mut best: Option<usize> = None;
         let mut best_cost = reach;
-        for i in 0..o.hideouts.len() {
+        for i in 0..o.closed_hideouts {
             let entrance = o.hideouts[i].place.entrance;
             let his = o.daniel.at.distance(entrance);
             if his < 3.0 || o.player.at.distance(entrance) >= best_cost {
@@ -622,7 +622,7 @@ impl Robot {
     pub fn reachable_spot(&self, o: &Office) -> Option<usize> {
         let mut best: Option<usize> = None;
         let mut best_length: f32 = 32.0;
-        for i in 0..o.hideouts.len() {
+        for i in 0..o.closed_hideouts {
             let entrance = o.hideouts[i].place.entrance;
             if o.player.at.distance(entrance) >= best_length {
                 continue;

@@ -419,3 +419,14 @@ fn people_there_is_only_one_of_each_whatever_happens_to_them() {
     s.choose(Action::Retry);
     check_nobody_is_doubled(&s.office, "depois de tentar de novo");
 }
+
+#[test]
+fn frames_a_thrown_mug_leaves_the_hand_only_once() {
+    let mut s = playing_session();
+    s.office.pick_up(0);
+    let controls = Controls { throw_pressed: true, ..Default::default() };
+    s.advance(TICK * 0.4, Input { controls, ..Default::default() });
+    assert!(s.office.flight.is_none() && s.office.carried.is_some());
+    s.advance(TICK * 0.7, Input::default());
+    assert!(s.office.flight.is_some() && s.office.carried.is_none() && !s.pending.throw_pressed);
+}

@@ -52,7 +52,7 @@ fn meetings(o: &Office) -> Vec<Meeting> {
 }
 
 fn is_dead_end(at: Vec3) -> bool {
-    OFFICE.holds(at) || SERVERS.holds(at) || SMALL.holds(at)
+    OFFICE.holds(at) || SERVERS.holds(at)
 }
 
 struct Runaway {
@@ -72,6 +72,10 @@ impl Runaway {
         let mut best = f32::MAX;
         let mut chosen = None;
         let mut consider = |goal: Vec3, spot: Option<usize>| {
+            // No way is shorter than the straight line.
+            if flat_distance(o.player.at, goal) > 40.0 {
+                return;
+            }
             let way = forward_way(o, o.player.at, goal);
             let length = length_of(&way);
             let least = if spot.is_some() { 3.0 } else { 8.0 };
@@ -95,6 +99,11 @@ impl Runaway {
                 }
                 walked += leg;
             }
+            let bonus = if spot.is_some() { 8.0 } else { 0.0 };
+            // Not even the best possible head start would make this the choice.
+            if in_sight * 0.5 + risk.max(0.0) * 6.0 - 15.0 - bonus >= best {
+                return;
+            }
             // Seconds between getting there and him getting there.
             let running = length.min(o.player.stamina.amount * o.player.tuning.run_speed);
             let mine = running / o.player.tuning.run_speed + (length - running) / o.player.tuning.walk_speed;
@@ -103,7 +112,7 @@ impl Runaway {
             if (spare < 3.0 && spot.is_some()) || (is_dead_end(goal) && (spare < 4.0 || o.daniel.sees_player)) {
                 return;
             }
-            let cost = in_sight * 0.5 + risk.max(0.0) * 6.0 - spare.min(5.0) * 3.0 - if spot.is_some() { 8.0 } else { 0.0 };
+            let cost = in_sight * 0.5 + risk.max(0.0) * 6.0 - spare.min(5.0) * 3.0 - bonus;
             if cost < best {
                 best = cost;
                 self.way = way;
@@ -111,7 +120,7 @@ impl Runaway {
             }
         };
         if self.plan == Conduct::Flees {
-            for (i, h) in o.hideouts.iter().enumerate() {
+            for (i, h) in o.hideouts.iter().take(o.closed_hideouts).enumerate() {
                 if self.spot != Some(i) {
                     consider(h.place.entrance, Some(i))
                 }

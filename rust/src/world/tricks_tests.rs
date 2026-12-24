@@ -1,0 +1,339 @@
+//! What is new to shake Daniel off, and that none of it makes the player impossible to catch.
+
+use crate::game::session_tests::playing_session;
+use crate::prelude::*;
+
+/// In the west aisle of the wing, with nothing on either side.
+const AISLE: Vec3 = Vec3 { x: 17.75, y: 0.0, z: -20.0 };
+
+fn throw(o: &mut Office, towards: Vec3) {
+    o.tick(STEP, Bot::look_at(o, towards));
+    o.tick(STEP, Controls { throw_pressed: true, ..Controls::default() });
+}
+
+fn crouch_for(o: &mut Office, seconds: f32) {
+    for _ in 0..(seconds / STEP) as usize {
+        o.tick(STEP, Controls { crouch: true, ..Controls::default() })
+    }
+}
+
+/// Everything that can be thrown rests on something and can be picked up by whoever stands near it.
+#[test]
+fn thrown_every_loose_thing_can_be_picked_up() {
+    let mut o = quiet_office(3);
+    assert!(o.loose.len() >= 20);
+    for i in 0..o.loose.len() {
+        let at = o.loose[i].at;
+        let held = !line_clear(&o.solids, at.add(v3(0.0, 0.05, 0.0)), at.sub(v3(0.0, 0.12, 0.0)), BLOCKS_BODY);
+        assert!(held, "nada segura {i} em {}, {}, {}", at.x, at.y, at.z);
+        let mut found = false;
+        for k in 0..32 {
+            let near = o.grid.nearest_point(at.add(turn_y(v3(0.0, 0.0, 0.7 + 0.3 * (k / 16) as f32), k as f32 * TAU / 16.0)));
+            put(&mut o, near);
+            o.tick(STEP, Bot::look_at(&o, at.add(v3(0.0, 0.07, 0.0))));
+            if matches!(o.target(), Some(Target::Loose(j)) if j == i) {
+                found = true;
+                break;
+            }
+        }
+        assert!(found, "ninguém alcança {i} em {}, {}", at.x, at.z);
+    }
+}
+
+#[test]
+fn thrown_a_mug_is_one_at_a_time_and_calls_him_to_where_it_broke() {
+    let mut o = quiet_office(3);
+    let left = o.loose.len();
+    o.pick_up(0);
+    assert!(o.carried == Some(Thing::Mug) && o.loose.len() == left - 1);
+    o.pick_up(0);
+    assert!(o.loose.len() == left - 1, "duas na mão");
+    put(&mut o, AISLE);
+    // Ahead, with his back to the player.
+    o.summon(v3(17.75, 0.0, -4.0), PI);
+    throw(&mut o, v3(17.75, 1.2, -5.0));
+    assert!(o.carried.is_none() && o.flight.is_some());
+    assert!(wait_for(&mut o, 3.0, |x| x.flight.is_none()));
+    let noise = o.daniel.brain.target;
+    // It went far, and he goes there instead of to whoever threw it.
+    assert!(o.daniel.brain.mood == Mood::Investigate && flat_distance(noise, AISLE) > 5.0 && noise.z > AISLE.z);
+    // It broke: there is nothing to pick up.
+    assert!(o.loose.len() == left - 1);
+}
+
+#[test]
+fn thrown_a_stapler_can_be_used_again_until_he_finds_it() {
+    let mut o = quiet_office(3);
+    let left = o.loose.len();
+    put(&mut o, AISLE);
+    o.carried = Some(Thing::Stapler);
+    throw(&mut o, v3(17.75, 1.2, -5.0));
+    assert!(wait_for(&mut o, 5.0, |x| x.flight.is_none()));
+    assert!(o.loose.len() == left + 1);
+    let fell = o.loose[left].at;
+    assert!(fell.y < 0.1 && flat_distance(fell, AISLE) > 4.0);
+    // He comes and looks: it is gone.
+    put(&mut o, v3(42.6, 0.0, -44.0));
+    o.summon(v3(17.75, 0.0, -4.0), 0.0);
+    o.make_noise(fell, 12.0);
+    assert!(wait_for(&mut o, 15.0, |x| x.loose.len() == left));
+}
+
+/// Neither through walls nor out of the floor, from many places and in every direction.
+#[test]
+fn thrown_things_stay_on_the_floor_and_out_of_the_walls() {
+    let mut o = quiet_office(3);
+    for (n, p) in patrol_points().into_iter().enumerate() {
+        let from = o.grid.nearest_point(p);
+        put(&mut o, from);
+        o.loose.clear();
+        for k in 0..6 {
+            o.carried = Some(Thing::Stapler);
+            let way = turn_y(v3(0.0, 0.0, 5.0), (n + k) as f32 * 1.1).add(v3(0.0, 1.5 + (k as f32) * 0.6, 0.0));
+            throw(&mut o, from.add(way));
+            let stopped = wait_for(&mut o, 6.0, |x| x.flight.is_none());
+            let last = o.flight.map(|f| (f.at.x, f.at.y, f.at.z, f.velocity.y));
+            assert!(stopped, "não parou, do ponto {n}: {last:?}");
+        }
+        for l in &o.loose {
+            let on_the_floor =
+                (-12.2..44.2).contains(&l.at.x) && (-48.2..0.2).contains(&l.at.z) && (-0.01..3.0).contains(&l.at.y);
+            assert!(on_the_floor, "do ponto {n} foi parar em {}, {}, {}", l.at.x, l.at.y, l.at.z);
+        }
+        assert!(o.loose.len() == 6);
+    }
+}
+
+#[test]
+fn thrown_at_him_it_tells_him_where_the_player_is() {
+    let mut o = quiet_office(3);
+    put(&mut o, AISLE);
+    o.carried = Some(Thing::Mug);
+    // With his back to the player.
+    o.summon(AISLE.add(v3(0.0, 0.0, -5.0)), 0.0);
+    throw(&mut o, AISLE.add(v3(0.0, 1.3, -5.0)));
+    assert!(wait_for(&mut o, 2.0, |x| x.flight.is_none()));
+    stay(&mut o, 0.1);
+    assert!(o.daniel.brain.is_hunting() || flat_distance(o.daniel.brain.target, AISLE) < 1.0);
+}
+
+/// The player inside the finance, him in the aisle, and the open door between the two.
+fn at_the_finance_door() -> (Office, usize) {
+    let mut o = quiet_office(3);
+    let i = 16;
+    o.set_door(i, true);
+    let at = o.doors[i].spot.at;
+    put(&mut o, at.add(v3(1.7, 0.0, 0.0)));
+    o.summon(at.add(v3(-1.6, 0.0, 2.6)), PI);
+    o.daniel.brain.start_chase(Reason::Sight);
+    (o, i)
+}
+
+#[test]
+fn slammed_the_door_holds_him_for_seconds_and_he_still_catches_whoever_stays() {
+    let (mut o, i) = at_the_finance_door();
+    o.tick(STEP, Controls { slam_pressed: true, ..Controls::default() });
+    assert!(o.doors[i].is_held() && !o.doors[i].is_open && o.doors[i].is_slammed);
+    let from = o.elapsed;
+    assert!(wait_for(&mut o, 5.0, |x| x.is_at_slammed_door()));
+    assert!(wait_for(&mut o, 5.0, |x| x.doors[16].is_open));
+    assert!(o.running && o.elapsed - from >= o.tuning.slam_seconds - 0.1 && o.elapsed - from < 5.0);
+    assert!(o.daniel.brain.mood == Mood::Chase);
+    // The same door does not hold him twice in a row.
+    o.doors[i].latch_left = o.tuning.latch_rest;
+    assert!(wait_for(&mut o, 8.0, |x| !x.running) && caught_by(&o).is_some());
+}
+
+#[test]
+fn slammed_again_at_once_it_only_closes() {
+    let mut o = quiet_office(3);
+    let i = 16;
+    let at = o.doors[i].spot.at;
+    put(&mut o, at.add(v3(1.7, 0.0, 0.0)));
+    for holds in [true, false] {
+        o.doors[i].held_left = 0.0;
+        o.set_door(i, true);
+        stay(&mut o, 0.5);
+        o.slam_door();
+        assert!(!o.doors[i].is_open && o.doors[i].is_held() == holds);
+    }
+    // The player opens it as any other.
+    o.doors[i].latch_left = 0.0;
+    o.set_door(i, true);
+    stay(&mut o, 0.5);
+    o.slam_door();
+    o.use_door(i);
+    assert!(o.doors[i].is_open && !o.doors[i].is_held());
+}
+
+#[test]
+fn breakers_every_one_can_be_reached_and_darkens_its_own_sector() {
+    for (i, s) in SECTORS.iter().enumerate() {
+        let mut o = quiet_office(3);
+        let near = o.grid.nearest_point(s.breaker.point(v3(0.0, 0.0, 0.9)));
+        put(&mut o, near);
+        o.tick(STEP, Bot::look_at(&o, s.breaker.point(v3(0.0, 1.45, 0.1))));
+        assert!(matches!(o.target(), Some(Target::Breaker(j)) if j == i), "{}", s.name);
+        o.tick(STEP, Controls { use_pressed: true, ..Controls::default() });
+        stay(&mut o, 0.2);
+        assert!(o.breakers[i].dark_left > 0.0);
+        for lamp in &o.lamps {
+            assert!(sector_of(lamp.spot.at) != Some(i) || lamp.level == 0.0);
+        }
+        assert!(o.breakers.iter().filter(|b| b.dark_left > 0.0).count() == 1);
+        // Comes back by itself, and takes a rest before it can be used again.
+        let seconds = o.tuning.breaker_seconds + 0.5;
+        stay(&mut o, seconds);
+        assert!(o.breakers[i].dark_left == 0.0 && o.breakers[i].rest_left > 10.0);
+        o.use_breaker(i);
+        assert!(o.breakers[i].dark_left == 0.0);
+    }
+}
+
+#[test]
+fn breakers_every_place_of_the_floor_belongs_to_one() {
+    for p in patrol_points() {
+        assert!(sector_of(p).is_some(), "{}, {}", p.x, p.z);
+    }
+}
+
+#[test]
+fn breakers_in_the_dark_he_sees_half_as_far_and_the_flashlight_undoes_it() {
+    let tuning = ManagerTuning::default();
+    let range = |dark, flashlight_on| sight_range(tuning, Exposure { dark, flashlight_on, ..Default::default() });
+    assert!(range(true, false) <= range(false, false) * 0.55);
+    assert!(range(true, true) == range(false, true) && range(false, true) > range(false, false) * 1.5);
+    // On the floor: six metres in front of his eyes.
+    for dark in [false, true] {
+        let mut o = quiet_office(3);
+        put(&mut o, AISLE);
+        if dark {
+            o.breakers[4].dark_left = 20.0;
+            stay(&mut o, 0.1);
+        }
+        o.summon(AISLE.add(v3(0.0, 0.0, -6.0)), PI);
+        stay(&mut o, 0.2);
+        assert!(o.daniel.sees_player == !dark);
+    }
+}
+
+/// The number on the screen is the one he goes by.
+#[test]
+fn light_the_screen_tells_how_far_the_player_is_seen() {
+    let mut o = quiet_office(3);
+    put(&mut o, AISLE);
+    let off = o.seen_from();
+    o.tick(STEP, Controls { light_pressed: true, ..Controls::default() });
+    let on = o.seen_from();
+    assert!(off == o.daniel.tuning.vision_range && on > off * 1.5);
+    assert!(o.player.light_announced);
+    for (gap, seen) in [(on - 0.6, true), (on + 0.6, false)] {
+        o.summon(AISLE.add(v3(0.0, 0.0, -gap)), PI);
+        o.daniel.sees_player = false;
+        o.tick(STEP, Controls::default());
+        assert!(o.daniel.sees_player == seen, "a {gap} m");
+    }
+}
+
+fn an_open_desk(o: &Office) -> usize {
+    // Of the finance, with the aisle in front.
+    (o.closed_hideouts..o.hideouts.len())
+        .find(|&i| {
+            let at = o.hideouts[i].place.at;
+            FINANCE.holds(at) && flat_distance(at, o.hideouts[i].place.entrance) < 1.6
+        })
+        .unwrap()
+}
+
+#[test]
+fn desks_any_of_them_takes_whoever_crouches_and_nobody_standing() {
+    let mut o = quiet_office(3);
+    let mut entered = 0;
+    let all = o.closed_hideouts..o.hideouts.len();
+    assert!(all.len() > 100);
+    for i in all.clone() {
+        let place = o.hideouts[i].place;
+        put(&mut o, place.entrance);
+        o.tick(STEP, Bot::look_at(&o, place.at.add(v3(0.0, 0.4, 0.0))));
+        assert!(!matches!(o.target(), Some(Target::Place(j)) if j >= o.closed_hideouts), "de pé, na mesa {i}");
+        crouch_for(&mut o, 0.5);
+        o.tick(STEP, Controls { crouch: true, ..Bot::look_at(&o, place.at.add(v3(0.0, 0.4, 0.0))) });
+        o.tick(STEP, Controls { crouch: true, use_pressed: true, ..Controls::default() });
+        if o.player.spot.is_some_and(|j| j >= o.closed_hideouts) {
+            entered += 1;
+            crouch_for(&mut o, 0.1);
+            o.tick(STEP, Controls { use_pressed: true, ..Controls::default() });
+            assert!(o.player.spot.is_none(), "não saiu da mesa {i}");
+        }
+        crouch_for(&mut o, 0.05);
+        o.player.crouching = false;
+        stay(&mut o, 0.6);
+    }
+    // The rest have something else in front that is used first: a colleague, a mug, a monitor.
+    assert!(entered * 10 >= all.len() * 9, "só {entered} de {}", all.len());
+}
+
+#[test]
+fn desks_he_sees_who_is_there_from_the_front_and_near_but_not_from_behind_nor_far() {
+    let mut o = quiet_office(3);
+    let i = an_open_desk(&o);
+    o.enter_hiding(i);
+    let place = o.hideouts[i].place;
+    let front = turn_y(v3(0.0, 0.0, 1.0), radians(place.yaw));
+    for (gap, seen) in [(1.6, true), (3.4, false), (-2.0, false)] {
+        o.summon(place.at.add(front.scale(gap)), yaw_of(front.scale(-gap)));
+        assert!(o.is_seen_under_desk(i) == seen, "a {gap} m");
+    }
+}
+
+#[test]
+fn desks_unseen_he_goes_by_and_seen_he_pulls_the_player_out() {
+    // Enters with him far, who then looks for the player nearby but does not come to the front.
+    let mut o = quiet_office(3);
+    let i = an_open_desk(&o);
+    let entrance = o.hideouts[i].place.entrance;
+    put(&mut o, entrance);
+    o.enter_hiding(i);
+    o.summon(MANAGER_ENTRY, 0.0);
+    stay(&mut o, 40.0);
+    assert!(o.running);
+    // In front of him.
+    let front = turn_y(v3(0.0, 0.0, 1.0), radians(o.hideouts[i].place.yaw));
+    o.summon(o.hideouts[i].place.at.add(front.scale(1.7)), yaw_of(front.scale(-1.0)));
+    assert!(wait_for(&mut o, 12.0, |x| !x.running));
+    assert!(caught_by(&o).is_some());
+}
+
+#[test]
+fn restart_nothing_of_the_previous_attempt_is_left() {
+    let mut s = playing_session();
+    let whole = s.office.loose.len();
+    s.office.pick_up(0);
+    s.office.use_breaker(2);
+    s.office.doors[16].latch_left = 9.0;
+    s.start_attempt();
+    let o = &s.office;
+    assert!(o.loose.len() == whole && o.carried.is_none() && o.flight.is_none());
+    assert!(o.breakers.iter().all(|b| b.dark_left == 0.0 && b.rest_left == 0.0));
+    assert!(o.doors.iter().all(|d| d.latch_left == 0.0 && !d.is_slammed));
+}
+
+/// Nothing visible is left out of the picture: with a clear line from the eye to a point, no wall may
+/// claim to hide a box around it.
+#[test]
+fn walls_that_hide_never_hide_what_is_in_sight() {
+    let plan = empty_plan();
+    let o = quiet_office(3);
+    let points = patrol_points();
+    let mut hidden = 0;
+    for a in &points {
+        for b in &points {
+            let (eye, there) = (a.add(v3(0.0, 1.58, 0.0)), b.add(v3(0.0, 1.2, 0.0)));
+            let half = v3(0.3, 0.3, 0.3);
+            let hides = plan.barriers.iter().any(|w| w.hides(eye, there.sub(half), there.add(half), |i| !o.doors[i].is_open));
+            hidden += usize::from(hides);
+            assert!(!(hides && line_clear(&o.solids, eye, there, BLOCKS_SIGHT)), "de {}, {} a {}, {}", a.x, a.z, b.x, b.z);
+        }
+    }
+    assert!(hidden > points.len() * points.len() / 4, "só {hidden}");
+}

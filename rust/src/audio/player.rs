@@ -274,7 +274,7 @@ fn share(side: f32) -> f32 {
 /// The three lamps nearest to the ear, dead ones aside.
 fn nearest_lamps(o: &Office, ear: Vec3) -> [Option<Vec3>; 3] {
     let mut near: [Option<Vec3>; 3] = [None; 3];
-    for lamp in o.lamps.iter().filter(|lamp| lamp.spot.condition != Condition::Dead) {
+    for lamp in o.lamps.iter().filter(|lamp| lamp.spot.condition != Condition::Dead && !o.is_dark_at(lamp.spot.at)) {
         let mut at = Some(lamp.spot.at);
         for slot in &mut near {
             let closer = |a: Vec3, b: Vec3| a.distance(ear) < b.distance(ear);

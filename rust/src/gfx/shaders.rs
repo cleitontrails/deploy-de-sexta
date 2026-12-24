@@ -82,7 +82,8 @@ uniform vec2 u_torch_shape;
 uniform vec4 u_shadow_view[4];
 uniform sampler2D u_shadow;
 const vec3 FOG = vec3(0.000627, 0.001088, 0.002049);
-const vec3 AMBIENT = vec3(0.03263, 0.05220, 0.10680);
+// Enough for shapes against each other, not to find anything: that takes the flashlight.
+const vec3 AMBIENT = vec3(0.0060, 0.0092, 0.0175);
 const vec3 TORCH = vec3(1.0, 0.8127, 0.4855);
 float falloff(float d, float reach, float decay) {
     float n = d / reach;

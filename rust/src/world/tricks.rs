@@ -1,0 +1,316 @@
+//! What the player can do against Daniel with empty hands: throw something so that he goes and looks,
+//! slam a door in his face and get under any desk.
+
+use crate::prelude::*;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Thing {
+    /// Loud, and gone once it breaks.
+    Mug,
+    /// Not as loud, but it can be picked up and thrown again.
+    Stapler,
+}
+
+impl Thing {
+    pub fn name(self) -> &'static str {
+        match self {
+            Thing::Mug => "caneca",
+            Thing::Stapler => "grampeador",
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct LooseSpot {
+    pub thing: Thing,
+    pub at: Vec3,
+    pub yaw: f32,
+}
+
+/// Something in the air.
+#[derive(Clone, Copy)]
+pub struct Flight {
+    pub thing: Thing,
+    pub at: Vec3,
+    pub velocity: Vec3,
+    /// Where it was thrown from: whoever is hit looks there.
+    pub from: Vec3,
+    pub has_landed: bool,
+}
+
+const GRAVITY: f32 = 9.8;
+
+impl Plan {
+    /// On desks and tables all over the floor. The first one is beside the player's keyboard.
+    pub fn loose_things(&mut self) {
+        let slots: [(usize, usize, usize, i32); 14] = [
+            (OWN_SLOT.row, OWN_SLOT.bank, OWN_SLOT.desk, OWN_SLOT.side),
+            (0, 1, 3, 1),
+            (1, 0, 4, -1),
+            (2, 0, 1, 1),
+            (3, 1, 1, -1),
+            (4, 0, 2, 1),
+            (5, 1, 2, 1),
+            (6, 1, 3, -1),
+            (7, 1, 3, 1),
+            (8, 0, 2, -1),
+            (9, 0, 1, 1),
+            (10, 1, 1, 1),
+            (11, 0, 1, -1),
+            (12, 1, 0, -1),
+        ];
+        for (i, (row, bank, desk, side)) in slots.into_iter().enumerate() {
+            let place = slot_place(Slot { row, bank, desk, side });
+            let thing = if i % 3 == 1 { Thing::Stapler } else { Thing::Mug };
+            self.loose.push(LooseSpot { thing, at: place.transform_point3(v3(0.5, 0.765, 0.2)), yaw: i as f32 * 50.0 })
+        }
+        let tables: [(Thing, f32, f32, f32); 7] = [
+            (Thing::Mug, 15.7, 0.965, -39.3),
+            (Thing::Mug, 12.95, 0.77, -29.8),
+            (Thing::Stapler, 12.9, 0.77, -13.2),
+            (Thing::Mug, 23.6, 0.77, -36.9),
+            (Thing::Mug, 27.0, 0.77, -36.9),
+            (Thing::Mug, 36.3, 0.405, -26.7),
+            (Thing::Stapler, 33.8, 1.285, -7.6),
+        ];
+        for (thing, x, y, z) in tables {
+            self.loose.push(LooseSpot { thing, at: v3(x, y, z), yaw: x * 40.0 })
+        }
+    }
+}
+
+impl Office {
+    // --- Throwing
+    pub fn pick_up(&mut self, i: usize) {
+        if let Some(thing) = self.carried {
+            self.notice(&format!("Uma coisa de cada vez: arremesse {} antes.", thing.name()));
+            return;
+        }
+        let thing = self.loose.remove(i).thing;
+        self.carried = Some(thing);
+        self.sting(S_PICKUP, -4.0);
+        self.notice(&format!("{} na mão. [R] arremessa: o barulho atrai {}.", capital(thing.name()), names().manager))
+    }
+
+    pub fn throw_carried(&mut self) {
+        let Some(thing) = self.carried.take() else {
+            return;
+        };
+        let gaze = self.player.gaze();
+        self.flight = Some(Flight {
+            thing,
+            at: self.eye().add(gaze.scale(0.2)),
+            velocity: gaze.scale(self.tuning.throw_speed).add(v3(0.0, 1.6, 0.0)),
+            from: self.player.at,
+            has_landed: false,
+        });
+        self.sting(S_STEP_PLAYER, -14.0)
+    }
+
+    pub fn tick_flight(&mut self, delta: f32) {
+        let Some(mut f) = self.flight else {
+            return;
+        };
+        f.velocity.y -= GRAVITY * delta;
+        let mut to = f.at.add(f.velocity.scale(delta));
+        // The ceiling is not among the solids.
+        if to.y > HEIGHT - 0.08 {
+            to.y = HEIGHT - 0.08;
+            f.velocity.y = 0.0;
+        }
+        // It hits him: he knows where it came from.
+        if self.daniel.active && !f.has_landed {
+            let gap = closest_on_segment(self.daniel.at.add(v3(0.0, f.at.y.min(1.9), 0.0)), f.at, to)
+                .distance(self.daniel.at.add(v3(0.0, f.at.y.min(1.9), 0.0)));
+            if gap < 0.35 {
+                self.flight = None;
+                self.land(Flight { at: self.daniel.at.add(v3(0.0, 0.3, 0.0)), ..f });
+                self.daniel.noise = Some(f.from);
+                self.notice(&format!("Acertou {}. Agora ele sabe de onde veio.", names().manager));
+                return;
+            }
+        }
+        let mut nearest = 1.0;
+        let mut blocked = false;
+        for s in &self.solids {
+            if s.layer & (BLOCKS_BODY | ON_COVER) != 0
+                && let Some(t) = s.hit(f.at, to)
+                && t <= nearest
+            {
+                nearest = t;
+                blocked = true;
+            }
+        }
+        if !blocked && to.y > 0.02 {
+            f.at = to;
+            self.flight = Some(f);
+            return;
+        }
+        // Just short of what it touched, so that it does not get inside.
+        let stop = (nearest - 0.02 / f.velocity.scale(delta).length().max(0.02)).clamp(0.0, 1.0);
+        f.at = f.at.lerp(to, stop);
+        f.at.y = f.at.y.max(0.02);
+        if !f.has_landed {
+            f.has_landed = true;
+            self.crash(f);
+            if f.thing == Thing::Mug {
+                self.flight = None;
+                return;
+            }
+        }
+        // Falls straight down from there until something holds it.
+        let below = f.at.sub(v3(0.0, 0.06, 0.0));
+        let rests = f.at.y <= 0.04 || !line_clear(&self.solids, f.at, below, BLOCKS_BODY | ON_COVER);
+        if rests {
+            self.flight = None;
+            self.land(f)
+        } else {
+            f.velocity = v3(0.0, -0.5, 0.0);
+            self.flight = Some(f)
+        }
+    }
+
+    /// What everybody hears.
+    fn crash(&mut self, f: Flight) {
+        let (id, radius) = match f.thing {
+            Thing::Mug => (S_MUG, self.tuning.mug_noise),
+            Thing::Stapler => (S_STAPLER, self.tuning.stapler_noise),
+        };
+        self.sound(id, f.at, 2.0);
+        self.make_noise(v3(f.at.x, 0.0, f.at.z), radius)
+    }
+
+    /// Only what does not break stays on the floor.
+    fn land(&mut self, f: Flight) {
+        if !f.has_landed {
+            self.crash(f)
+        }
+        if f.thing == Thing::Stapler {
+            self.loose.push(LooseSpot { thing: f.thing, at: f.at.sub(v3(0.0, 0.02, 0.0)), yaw: f.at.x * 90.0 })
+        }
+    }
+
+    /// He puts away the stapler he came to look at: the same trick does not work for ever.
+    pub fn tidy_up(&mut self) {
+        if self.daniel.brain.mood != Mood::Investigate || !self.daniel.arrived {
+            return;
+        }
+        let him = self.daniel.at;
+        self.loose.retain(|l| l.at.y > 0.3 || flat_distance(l.at, him) > 1.2)
+    }
+
+    // --- Slamming doors
+    /// The open door beside the player, whichever way they look.
+    pub fn door_to_slam(&self) -> Option<usize> {
+        if self.player.spot.is_some() {
+            return None;
+        }
+        let mut best = None;
+        let mut nearest = self.tuning.slam_reach;
+        for (i, d) in self.doors.iter().enumerate() {
+            let gap = flat_distance(d.spot.at, self.player.at);
+            if d.is_open && !d.locked && gap < nearest {
+                nearest = gap;
+                best = Some(i);
+            }
+        }
+        best
+    }
+
+    /// Worth telling on the screen: he is after the player, or near.
+    pub fn can_slam_now(&self) -> bool {
+        self.daniel.active
+            && (self.daniel.brain.is_hunting() || self.daniel.at.distance(self.player.at) < 10.0)
+            && self.door_to_slam().is_some_and(|i| self.doors[i].latch_left <= 0.0)
+    }
+
+    pub fn slam_door(&mut self) {
+        let Some(i) = self.door_to_slam() else {
+            return;
+        };
+        if !self.is_doorway_clear(i) {
+            self.notice("Tem alguém no vão da porta.");
+            return;
+        }
+        let at = self.doors[i].spot.at;
+        // The latch does not take two of those in a row: then it only closes.
+        if self.doors[i].latch_left > 0.0 {
+            self.swing_door(i, false);
+            self.make_noise(at, self.tuning.slam_noise);
+            self.notice("O trinco soltou: essa porta fechou, mas não segura.");
+            return;
+        }
+        let seconds = self.tuning.slam_seconds;
+        if self.hold_door(i, seconds) {
+            self.doors[i].is_slammed = true;
+            self.doors[i].latch_left = self.tuning.latch_rest;
+            self.make_noise(at, self.tuning.slam_noise);
+            self.notice(&format!("Porta batida: segura {} por {} segundos.", names().manager, seconds as usize))
+        }
+    }
+
+    /// He is pushing the door that was slammed on him, and knows who is behind it.
+    pub fn is_at_slammed_door(&self) -> bool {
+        self.daniel.door.is_some_and(|i| self.doors[i].is_slammed && self.doors[i].is_held())
+    }
+
+    // --- Under the desks
+    /// Whether he looks straight at whoever is under an open desk: near, from the side of the chair and
+    /// with nothing in between.
+    pub fn is_seen_under_desk(&self, i: usize) -> bool {
+        let place = self.hideouts[i].place;
+        if !place.open {
+            return false;
+        }
+        let him = self.daniel.at;
+        let front = turn_y(v3(0.0, 0.0, 1.0), radians(place.yaw));
+        let to_him = v3(him.x - place.at.x, 0.0, him.z - place.at.z);
+        let near = to_him.length() <= self.tuning.open_desk_sight;
+        near && to_him.normalize_or_zero().dot(front) > 0.35
+            && in_cone(him, forward_of(self.daniel.yaw), place.at, self.daniel.tuning.vision_angle)
+            && line_clear(&self.solids, self.daniel.eye(), place.entrance.add(v3(0.0, 0.4, 0.0)), BLOCKS_BODY)
+    }
+}
+
+pub fn capital(text: &str) -> String {
+    let mut letters = text.chars();
+    letters.next().map_or(String::new(), |first| first.to_uppercase().chain(letters).collect())
+}
+
+/// The desks nobody uses, as places to get under: open at the front, so he sees who is there when he
+/// passes close by.
+pub fn open_desks(covers: &[Stand], grid: &NavGrid) -> Vec<HidingPlace> {
+    covers
+        .iter()
+        .map(|c| {
+            // `covers` lie along the desk, 16 cm to the side of its middle.
+            let yaw = c.yaw - 90.0;
+            let at = placed_yaw(c.at, yaw).transform_point3(v3(-0.16, 0.0, 0.05));
+            let place = placed_yaw(at, yaw);
+            HidingPlace {
+                at,
+                yaw,
+                low: true,
+                open: true,
+                view: place.transform_point3(v3(-0.14, 0.5, 0.0)),
+                entrance: grid.nearest_point(place.transform_point3(v3(0.0, 0.0, 1.35))),
+            }
+        })
+        .collect()
+}
+
+impl Mesh {
+    pub fn mug(&mut self, at: Transform) {
+        self.block(at, v3(0.1, 0.12, 0.1), v3(0.0, 0.06, 0.0), v3(0.95, 0.93, 0.88), PALE, Vec3::ZERO);
+        self.paint(at, v3(0.08, 0.005, 0.08), v3(0.0, 0.122, 0.0), v3(0.15, 0.08, 0.04));
+        self.paint(at, v3(0.04, 0.07, 0.02), v3(0.07, 0.06, 0.0), v3(0.95, 0.93, 0.88))
+    }
+
+    pub fn stapler(&mut self, at: Transform) {
+        self.block(at, v3(0.07, 0.03, 0.22), v3(0.0, 0.015, 0.0), v3(0.7, 0.12, 0.1), PALE, Vec3::ZERO);
+        self.block(at, v3(0.06, 0.04, 0.2), v3(0.0, 0.06, 0.01), v3(0.8, 0.14, 0.1), PALE, v3(-7.0, 0.0, 0.0))
+    }
+}
+
+/// A trace of its own light, so that it can be found.
+const PALE: Look = Look { glow: WHITE, energy: 0.03, ..PAINT };

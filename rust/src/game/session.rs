@@ -387,6 +387,8 @@ impl Session {
         let mut c = Controls {
             use_pressed: controls.use_pressed || self.pending.use_pressed,
             light_pressed: controls.light_pressed || self.pending.light_pressed,
+            throw_pressed: controls.throw_pressed || self.pending.throw_pressed,
+            slam_pressed: controls.slam_pressed || self.pending.slam_pressed,
             turn: controls.turn * self.settings.mouse_sensitivity + self.pending.turn,
             tilt: controls.tilt * self.settings.mouse_sensitivity + self.pending.tilt,
             ..controls
@@ -398,7 +400,15 @@ impl Session {
             self.left_over -= TICK;
             self.office.tick(TICK, c);
             // The presses and the turn count only once.
-            c = Controls { use_pressed: false, light_pressed: false, turn: 0.0, tilt: 0.0, ..c };
+            c = Controls {
+                use_pressed: false,
+                light_pressed: false,
+                throw_pressed: false,
+                slam_pressed: false,
+                turn: 0.0,
+                tilt: 0.0,
+                ..c
+            };
         }
         self.pending = c;
         self.hud.update(delta);

@@ -3,7 +3,7 @@
 mod preferences;
 mod session;
 #[cfg(test)]
-mod session_tests;
+pub mod session_tests;
 mod tools;
 mod window;
 #[cfg(test)]

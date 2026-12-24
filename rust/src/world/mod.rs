@@ -2,6 +2,7 @@
 
 mod balloons;
 mod bot;
+mod breakers;
 mod colleagues;
 #[cfg(test)]
 mod colleagues_floor_tests;
@@ -52,9 +53,14 @@ mod scenery;
 #[cfg(test)]
 mod scenery_tests;
 mod sounds;
+mod tricks;
+#[cfg(test)]
+mod tricks_tests;
+mod wing;
 
 pub use balloons::*;
 pub use bot::*;
+pub use breakers::*;
 pub use colleagues::*;
 pub use collision::*;
 pub use crew::*;
@@ -71,6 +77,8 @@ pub use plan::*;
 pub use player::*;
 pub use scenery::*;
 pub use sounds::*;
+pub use tricks::*;
+pub use wing::*;
 
 /// The tests share their helpers.
 #[cfg(test)]

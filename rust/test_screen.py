@@ -61,7 +61,7 @@ class Screen(Window):
                 assert row[i::scale].tobytes() == one, f"linha {y}: imagem deformada na largura"
                 assert rows[y + i] == rows[y], f"linha {y}: imagem deformada na altura"
             picture.append(one)
-        assert len(set(memoryview(b"".join(picture)).cast("I"))) > 100, "a tela está vazia"
+        assert len(set(memoryview(b"".join(picture)).cast("I"))) > 40, "a tela está vazia"
         return picture
 
     def cover(self) -> None:

@@ -39,7 +39,7 @@ pub fn place_at(cell: usize, columns: usize) -> Vec3 {
 /// Every place where a standing body fits and can be walked to from the start, 10 cm apart, with
 /// the inner doors open.
 pub fn places_for_the_player(o: &Office) -> Vec<Vec3> {
-    let columns: usize = 290;
+    let columns: usize = 570;
     let rows: usize = 484;
     let mut free: Vec<bool> = vec![true; columns * rows];
     for s in &o.solids {
@@ -140,6 +140,7 @@ fn reach_wherever_the_player_fits_his_way_ends_within_arm_s_length_with_nothing_
         doubts += 1;
         if doubts > 20 || !is_caught_at(p, end) {
             missed += 1;
+            eprintln!("doubt at {}, {}; his way ends at {}, {}", p.x, p.z, end.x, end.z)
         }
     }
     let count = places.len();

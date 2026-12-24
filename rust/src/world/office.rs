@@ -56,6 +56,10 @@ pub struct Door {
     pub inside: f32,
     /// While Ben Hur holds it shut.
     pub held_left: f32,
+    /// Shut in his face by the player, who can still open it.
+    pub is_slammed: bool,
+    /// Until its latch takes another slam.
+    pub latch_left: f32,
     /// Degrees per second of the leaf.
     pub speed: f32,
     /// The side by which the player entered the doorway.
@@ -137,6 +141,8 @@ pub enum Target {
     Switch(usize),
     Phone(usize),
     Coworker(Who),
+    Loose(usize),
+    Breaker(usize),
 }
 
 pub struct Office {
@@ -145,8 +151,17 @@ pub struct Office {
     pub grid: NavGrid,
     pub doors: Vec<Door>,
     pub lamps: Vec<Lamp>,
+    /// First the lockers and the closed desks, then every other desk.
     pub hideouts: Vec<Hideout>,
+    /// How many of them are lockers or closed desks: the ones he looks into.
+    pub closed_hideouts: usize,
     pub pickups: Vec<Pickup>,
+    /// What can be thrown, what is in the hand and what is in the air.
+    pub loose: Vec<LooseSpot>,
+    pub carried: Option<Thing>,
+    pub flight: Option<Flight>,
+    /// One for each of the `SECTORS`.
+    pub breakers: [Breaker; SECTORS.len()],
     pub exit: Exit,
     pub elevator: Elevator,
     pub player: Player,
@@ -209,6 +224,8 @@ impl Office {
                 locked: false,
                 inside: 0.0,
                 held_left: 0.0,
+                is_slammed: false,
+                latch_left: 0.0,
                 speed: 213.0,
                 entered: None,
             });
@@ -239,9 +256,11 @@ impl Office {
             solids.push(who.body_box(0.5, 0.44, ON_WORLD))
         }
         let tuning = SliceTuning::default();
+        let grid = plan.navigation();
+        let desks = open_desks(&plan.covers, &grid);
+        let places = plan.places.iter().chain(&desks);
         let mut o = Office {
             solids,
-            grid: plan.navigation(),
             doors,
             lamps: plan
                 .lamps
@@ -253,7 +272,13 @@ impl Office {
                     interference: 0.0,
                 })
                 .collect::<Vec<_>>(),
-            hideouts: plan.places.iter().map(|place| Hideout { place: *place, front: 0.0, open_left: 0.0 }).collect::<Vec<_>>(),
+            hideouts: places.map(|place| Hideout { place: *place, front: 0.0, open_left: 0.0 }).collect::<Vec<_>>(),
+            closed_hideouts: plan.places.len(),
+            grid,
+            loose: plan.loose.clone(),
+            carried: None,
+            flight: None,
+            breakers: Default::default(),
             pickups: plan.items.iter().map(|spot| Pickup { spot: *spot, taken: false }).collect::<Vec<_>>(),
             exit,
             elevator,
@@ -333,6 +358,8 @@ impl Office {
         self.tick_arrival();
         self.tick_later();
         self.tick_doors(delta);
+        self.tick_flight(delta);
+        self.tick_breakers(delta);
         self.tick_hideouts(delta);
         self.tick_elevator(delta);
         self.tick_colleagues(delta);
@@ -384,7 +411,7 @@ impl Office {
             self.intro_sent = 2;
             self.send(
                 "Portaria",
-                &format!("Saída e servidores: só com crachá. O seu ficou na sala do {}, junto ao telão.", names().manager),
+                &format!("Saída e servidores: só com crachá. O seu ficou na sala do {}, perto do elevador.", names().manager),
             )
         }
     }
@@ -508,6 +535,7 @@ impl Office {
         }
         self.doors[i].held_left = seconds;
         self.doors[i].close_left = 0.0;
+        self.doors[i].is_slammed = false;
         self.doors[i].is_open = false;
         self.doors[i].speed = 96.0 / 0.12;
         // Solid at once: he must not slip through while the leaf still moves.
@@ -521,6 +549,7 @@ impl Office {
             let wanted: f32 = if self.doors[i].is_open { self.doors[i].spot.open_degrees } else { 0.0 };
             self.doors[i].angle = move_toward(self.doors[i].angle, wanted, delta * self.doors[i].speed);
             self.doors[i].held_left = (self.doors[i].held_left - delta).max(0.0);
+            self.doors[i].latch_left = (self.doors[i].latch_left - delta).max(0.0);
             self.watch_doorway(i);
             // Only the closed leaf collides, so that nobody gets stuck on a moving one.
             let solid = self.doors[i].solid;
@@ -575,7 +604,7 @@ impl Office {
     pub fn use_door(&mut self, i: usize) {
         let side = self.doors[i].side_of(self.player.at);
         let is_open = self.doors[i].is_open;
-        if self.doors[i].is_held() {
+        if self.doors[i].is_held() && !self.doors[i].is_slammed {
             self.refuse_door(i, &format!("{} ainda está segurando a porta.", names().coworkers[2]));
             return;
         }
@@ -592,6 +621,7 @@ impl Office {
         if is_open && !self.is_doorway_clear(i) {
             return;
         }
+        self.doors[i].held_left = 0.0;
         self.swing_door(i, !is_open);
         self.make_noise(self.doors[i].spot.at, 4.5)
     }
@@ -777,7 +807,8 @@ impl Office {
 
     /// Only once the systems are back: before that, its lamp is failing like all the others.
     pub fn tick_bright_room(&mut self) {
-        self.player.lit = self.colleagues.roster.is_online() && self.player.spot.is_none() && PANTRY.holds(self.player.at);
+        self.player.lit =
+            self.colleagues.roster.is_online() && self.player.spot.is_none() && PANTRY.holds(self.player.at) && !self.player.dark;
         if self.player.lit && !self.bright_noticed {
             self.bright_noticed = true;
             self.notice("Claro demais aqui. Dá para ver você de longe.")
@@ -824,6 +855,10 @@ impl Office {
         for i in 0..self.lamps.len() {
             let near = self.lamps[i].interference;
             let at = self.lamps[i].spot.at;
+            if self.is_dark_at(at) {
+                self.lamps[i].level = 0.0;
+                continue;
+            }
             if self.lamps[i].spot.condition == Condition::Dead {
                 // Even dead tubes spark when he walks under them.
                 let spark = near > 0.55 && self.rng.unit_f32() < near * 0.22;

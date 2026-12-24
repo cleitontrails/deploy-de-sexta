@@ -7,6 +7,7 @@ Nenhum asset de terceiros. Texturas, fonte e sons são gerados pelos scripts do 
 | `assets/textures/*.png` | `tools/generate_textures.py` |
 | `assets/fonts/deploy_pixel.*` | `tools/generate_font.py` |
 | `assets/sounds/*.wav` | `tools/generate_sounds.py` |
+| `rust/sounds/*.wav` | `rust/sounds/generate.py` |
 
 As falas do Gerente e dos colegas são síntese por formantes feita no mesmo script de sons, sem gravação de voz. Elas são genéricas ("é sobre o sistema"): trocar um nome em `resources/names.tres` muda a legenda, mas não o áudio.
 

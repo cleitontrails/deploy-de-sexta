@@ -10,6 +10,8 @@ pub struct Exposure {
     pub crouching: bool,
     /// The player stands in the one bright room.
     pub lit: bool,
+    /// Where a breaker put the lights out. The flashlight undoes it.
+    pub dark: bool,
 }
 
 pub fn sight_range(tuning: ManagerTuning, how: Exposure) -> f32 {
@@ -22,6 +24,9 @@ pub fn sight_range(tuning: ManagerTuning, how: Exposure) -> f32 {
     }
     if how.lit {
         reach *= tuning.lit_range_factor;
+    }
+    if how.dark && !how.flashlight_on {
+        reach *= tuning.dark_range_factor;
     }
     reach
 }

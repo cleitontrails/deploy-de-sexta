@@ -235,7 +235,8 @@ pub fn check_visits(obstacles: &[Vec3]) {
         let near = o.end_of_walk(at);
         o.make_noise(at, 100.0);
         let mut there = false;
-        for _ in 0..1800 {
+        // The floor is 56 m long.
+        for _ in 0..3600 {
             o.tick(STEP, Controls::default());
             if o.daniel.at.distance(origin) > 0.3 {
                 origin = o.daniel.at;

@@ -72,8 +72,14 @@ impl Solid {
 }
 
 pub fn line_clear(solids: &[Solid], a: Vec3, b: Vec3, mask: u32) -> bool {
+    let (lo_x, hi_x) = (a.x.min(b.x), a.x.max(b.x));
+    let (lo_z, hi_z) = (a.z.min(b.z), a.z.max(b.z));
     for s in solids {
-        if s.layer & mask != 0 && s.hit(a, b).is_some() {
+        // Most of the floor is nowhere near the line.
+        if s.layer & mask == 0 || s.lo.x > hi_x || s.hi.x < lo_x || s.lo.z > hi_z || s.hi.z < lo_z {
+            continue;
+        }
+        if s.hit(a, b).is_some() {
             return false;
         }
     }

@@ -406,12 +406,12 @@ impl Office {
             return match who {
                 Who::Expenses => {
                     if c.report.has_receipt {
-                        format!("{name}: anexe a nota no monitor dele.")
+                        format!("{name}: anexe a nota no monitor dele, no financeiro.")
                     } else {
                         format!("{name}: falta a nota fiscal, na copa.")
                     }
                 }
-                Who::Meeting => format!("{name}: desligue o painel do telão ({} de 3).", 3 - c.meeting.remaining()),
+                Who::Meeting => format!("{name}: desligue o telão na reunião grande ({} de 3).", 3 - c.meeting.remaining()),
                 Who::Contract => format!("{name}: renove no totem, junto ao vidro."),
                 Who::Deploy => "".to_string(),
             };
