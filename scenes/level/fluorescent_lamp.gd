@@ -37,6 +37,14 @@ func _ready() -> void:
 	_apply(0.0 if condition == Condition.DEAD else 1.0)
 
 
+## Steady from now on.
+func repair(new_energy: float) -> void:
+	condition = Condition.STEADY
+	energy = new_energy
+	_burst = 0
+	_apply(1.0)
+
+
 func _process(delta: float) -> void:
 	_clock += delta
 	if _clock < 1.0 / STEPS_PER_SECOND:

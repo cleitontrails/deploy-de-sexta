@@ -6,6 +6,7 @@ extends Node3D
 signal message_requested(text: String)
 signal noise_made(position: Vector3, radius: float)
 signal player_escaped
+signal opened
 
 enum State { LOCKED, UNLOCKING, OPEN }
 
@@ -88,6 +89,7 @@ func _on_reader_interacted(player: Player) -> void:
 
 func _open() -> void:
 	state = State.OPEN
+	opened.emit()
 	_alarm.stop()
 	_opened.play()
 	_reader_light.visible = true

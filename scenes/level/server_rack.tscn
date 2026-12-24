@@ -49,31 +49,31 @@ _surfaces = [{
 [sub_resource type="BoxShape3D" id="BoxShape3D_45etj"]
 size = Vector3(0.7, 2, 0.7)
 
-[node name="ServerRack" type="Node3D" unique_id=1491814489]
+[node name="ServerRack" type="Node3D" unique_id=760412206]
 script = ExtResource("1_71reh")
 swap_seconds = 0.37
 energy = 0.8
 
-[node name="Case" type="MeshInstance3D" parent="." unique_id=732477411]
+[node name="Case" type="MeshInstance3D" parent="." unique_id=935685312]
 visibility_range_end = 16.118172
 mesh = SubResource("ArrayMesh_gbdl4")
 
-[node name="StringA" type="MeshInstance3D" parent="." unique_id=1079390921]
+[node name="StringA" type="MeshInstance3D" parent="." unique_id=448613461]
 visibility_range_end = 15.863452
 mesh = SubResource("ArrayMesh_t1fpr")
 
-[node name="StringB" type="MeshInstance3D" parent="." unique_id=269182718]
+[node name="StringB" type="MeshInstance3D" parent="." unique_id=102251122]
 visibility_range_end = 15.863452
 mesh = SubResource("ArrayMesh_yl0fi")
 
-[node name="Body" type="StaticBody3D" parent="." unique_id=1310294481]
+[node name="Body" type="StaticBody3D" parent="." unique_id=1805313653]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="Body" unique_id=1456265111]
+[node name="Shape" type="CollisionShape3D" parent="Body" unique_id=1452415198]
 shape = SubResource("BoxShape3D_45etj")
 
-[node name="Light" type="OmniLight3D" parent="." unique_id=1060778693]
+[node name="Light" type="OmniLight3D" parent="." unique_id=488302947]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0.8)
 light_color = Color(0.35, 0.75, 1, 1)
 light_energy = 0.8
