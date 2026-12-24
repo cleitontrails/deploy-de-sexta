@@ -1,6 +1,6 @@
 /// Daniel's senses, the doors, the elevator, the inspection, the rhythm and the furniture, on the
-/// real floor. Same checks as `tests/verify_level.gd`, `verify_inspection.gd`, `verify_pacing.gd`
-/// and `verify_obstacles.gd`.
+/// real floor. Ported from `tests/verify_level.gd`, `verify_inspection.gd`, `verify_pacing.gd` and
+/// `verify_obstacles.gd`; the noises are in `noise_tests.blood`.
 namespace deploy
 
 /// Player here, Daniel there, already looking.
@@ -176,12 +176,85 @@ test "inspection: hidden far from where he lost the player, or unseen, one is sa
 test "rhythm: a minute alone, the announcement, and Daniel by a minute and a half" {
     let o = new_office(6)
     stay(mut o, 60.0)
-    assert !o.daniel.active && !messages(o).contains("elevador") && !o.exit.reader_online
-    assert wait_for(mut o, 30.0, |x| x.daniel.active)
+    // The two messages that explain the goal, and nothing from him.
+    let first = messages(o)
+    assert first.contains("CI/CD: ") && first.contains("Portaria: ") && !first.contains("convocou")
+    assert !o.daniel.active && !o.exit.reader_online
+    assert wait_for(mut o, 30.0, |x| messages(x).contains("convocou você. Agora."))
+    assert !o.daniel.active
+    assert wait_for(mut o, 15.0, |x| x.daniel.active)
     assert o.elapsed <= 90.0 && o.exit.reader_online
     let again = Office.new(empty_plan(), false, 6)
     again.begin()
     assert wait_for(mut again, 40.0, |x| x.daniel.active)
+}
+
+/// Calls him with a noise beside each obstacle, one after the other, on alternating sides, and
+/// follows him until he is as near as the floor allows.
+fn check_visits(obstacles: Vec<math.Vec3>) {
+    let o = quiet_office(8)
+    o.enter_hiding(4)
+    o.summon(MANAGER_ENTRY, 0.0)
+    let origin = o.daniel.at
+    let still: f32 = 0.0
+    let longest: f32 = 0.0
+    for i in 0..obstacles.len() {
+        let side = v3(0.3, 0.0, if i % 2 == 0 { 0.9 } else { -0.9 })
+        let at = v3(obstacles[i].x, 0.0, obstacles[i].z).add(side)
+        // Behind a wall: the other side.
+        if flat_distance(at, o.end_of_walk(at)) > 0.8 { at = at.sub(side.scale(2.0)) }
+        let near = o.end_of_walk(at)
+        o.make_noise(at, 100.0)
+        let there = false
+        for _ in 0..1800 {
+            o.tick(STEP, Controls {})
+            if o.daniel.at.distance(origin) > 0.3 {
+                origin = o.daniel.at
+                still = 0.0
+            } else {
+                still += STEP
+                longest = longest.max(still)
+            }
+            there = flat_distance(o.daniel.at, near) < 0.8
+            if there { break }
+        }
+        if !there { dbg("never got to ${at.x}, ${at.z}") }
+        assert there
+        o.cues.clear()
+    }
+    assert o.running && longest <= 6.0
+}
+
+/// As near to the point as he can get.
+fn Office.end_of_walk(o: Office, at: math.Vec3) -> math.Vec3 { o.grid.path(o.daniel.at, at)[0] }
+
+/// The middle of everything solid with this footprint.
+fn solids_of(wide: f32, deep: f32) -> Vec<math.Vec3> {
+    let found: Vec<math.Vec3> = []
+    for s in empty_plan().solids {
+        let size = s.hi.sub(s.lo)
+        if (wide <= 0.0 || (size.x - wide).abs() < 0.001) && (size.z - deep).abs() < 0.001 { found.push(s.lo.add(size.scale(0.5))) }
+    }
+    found
+}
+
+test "obstacles: he gets to every desk" {
+    let desks = solids_of(0.0, DESK_DEPTH * 2.0)
+    assert desks.len() >= 16
+    check_visits(desks)
+}
+
+test "obstacles: he gets to every plant" {
+    let plants = solids_of(0.42, 0.42)
+    assert plants.len() >= 11
+    check_visits(plants)
+}
+
+test "obstacles: he gets to every pillar and every coworker" {
+    let stops = solids_of(0.56, 0.56)
+    assert stops.len() >= 8
+    for who in EVERYBODY { stops.push(coworker_stand(who).at) }
+    check_visits(stops)
 }
 
 /// Pressed against the corner of a desk, one body radius away, he slides around it.

@@ -1,6 +1,6 @@
-/// The three missions, the exit and the last stretch on the floor. Same checks as
+/// The three missions, the exit and the last stretch on the floor. Ported from
 /// `tests/verify_colleagues.gd`, `verify_exit_relock.gd`, `verify_last_rescue.gd` and
-/// `verify_exit.gd`.
+/// `verify_exit.gd`; the noises are in `noise_tests.blood`.
 namespace deploy
 
 /// The systems back and the first coworker walking with the player.

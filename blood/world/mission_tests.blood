@@ -1,5 +1,5 @@
-/// The rescue on the floor. Same checks as `tests/verify_mission.gd`, `verify_colleagues.gd`,
-/// `verify_exit_relock.gd` and `verify_last_rescue.gd`.
+/// The rescue on the floor. Ported from `tests/verify_mission.gd`; the masking is in
+/// `masking_tests.blood` and the vibration of the phone in `noise_tests.blood`.
 namespace deploy
 
 fn quiet_office(seed: u64) -> Office {

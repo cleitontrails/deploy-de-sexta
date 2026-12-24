@@ -17,7 +17,8 @@ fn is_caught_at(player: math.Vec3, from: math.Vec3) -> bool {
 
 test "reach: he catches the player in the niche between the racks and the wall" {
     for at in [v3(13.2, 0.0, -6.85), v3(13.5, 0.0, -7.1), v3(13.5, 0.0, -7.4), v3(13.5, 0.0, -7.7)] {
-        assert is_caught_at(at, v3(11.0, 0.0, -4.0))
+        // From some places he used to get there only by the momentum of the run.
+        for from in [v3(11.0, 0.0, -4.0), v3(10.0, 0.0, -6.0), v3(12.4, 0.0, -4.0)] { assert is_caught_at(at, from) }
     }
 }
 
@@ -103,9 +104,10 @@ test "reach: wherever the player fits, his way ends within arm's length, with no
         // He stops up to 15 cm short of the end.
         let near = flat_distance(end, p) <= ManagerTuning {}.catch_distance - 0.15
         if near && line_clear(o.solids, end.add(v3(0.0, 1.9, 0.0)), p.add(v3(0.0, 1.58, 0.0)), BLOCKS_BODY) { continue }
-        // Too near the limit to tell from here: plays the chase, unless there are too many.
+        // Too near the limit to tell from here: plays the chase from the end of the way, without any
+        // momentum, unless there are too many.
         doubts += 1
-        if doubts > 20 || !is_caught_at(p, o.grid.nearest_point(end.add(v3(-1.0, 0.0, 0.0)))) { missed += 1 }
+        if doubts > 20 || !is_caught_at(p, end) { missed += 1 }
     }
     let count = places.len()
     dbg("$count places, $doubts in doubt, $missed out of reach")
