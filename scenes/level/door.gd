@@ -9,7 +9,6 @@ extends Node3D
 signal noise_made(position: Vector3, radius: float)
 signal message_requested(text: String)
 signal player_crossed
-signal released ## Nobody holds it any more.
 
 @export var starts_open: bool = false
 @export var open_degrees: float = 96.0 ## The sign chooses the side it opens to.
@@ -59,7 +58,7 @@ func _physics_process(delta: float) -> void:
 	if is_held():
 		_held_left -= delta
 		if not is_held():
-			released.emit()
+			_update_prompt()
 	if is_open and _close_left > 0.0:
 		_close_left -= delta
 		if _close_left <= 0.0 and not close():
@@ -192,4 +191,5 @@ func _swing(to_open: bool) -> void:
 
 
 func _update_prompt() -> void:
-	_handle.prompt = "Fechar porta" if is_open else "Abrir porta"
+	_handle.prompt = "Porta segura" if is_held() \
+			else "Fechar porta" if is_open else "Abrir porta"

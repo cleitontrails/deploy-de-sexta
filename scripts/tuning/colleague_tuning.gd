@@ -36,6 +36,8 @@ extends Resource
 @export var pose_fps: float = 11.0
 @export var greet_distance: float = 4.0 ## By the exit, whoever waits speaks once.
 
+@export var message_delay: float = 2.5 ## Of the message with the help, after getting up.
+
 @export_group("Last stretch")
 @export var guard_radius: float = 14.5 ## Around the exit: the patrol points he keeps to.
 @export var lure_distance: float = 12.0 ## A noise farther than this from the exit pulls him away.

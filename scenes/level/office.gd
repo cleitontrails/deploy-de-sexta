@@ -99,7 +99,9 @@ func _ready() -> void:
 	rescue.noise_made.connect(_on_rollback_noise)
 	rescue.checkpoint_reached.connect(_on_first_rescue)
 	colleagues.noise_made.connect(manager.hear)
-	colleagues.message_requested.connect(_send)
+	# After what he says on getting up: the phone would cover the subtitle.
+	colleagues.message_requested.connect(func(sender: String, text: String) -> void:
+			_after(colleagues.tuning.message_delay, _send.bind(sender, text)))
 	colleagues.notice_requested.connect(
 			func(text: String) -> void: notice_requested.emit(_names.fill(text)))
 	colleagues.subtitle_requested.connect(subtitle_requested.emit)
@@ -336,7 +338,7 @@ func _on_colleague_saved(_who: Roster.Who) -> void:
 	_escalate()
 	_after(escalation.vent_delay, manager.vent)
 	if colleagues.roster.is_complete():
-		_begin_last_stretch(tuning.message_seconds + 1.0)
+		_begin_last_stretch(colleagues.tuning.message_delay + tuning.message_seconds + 1.0)
 		_after(escalation.vent_delay, _send_to_exit)
 	checkpoint_reached.emit()
 

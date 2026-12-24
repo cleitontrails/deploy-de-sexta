@@ -3,9 +3,6 @@ extends RefCounted
 ## Who has already been saved and what each one left behind. The order is free: any colleague may
 ## come first, and the player may leave with only the first one.
 
-signal saved(who: Who)
-signal help_changed(who: Who, help: Help)
-
 ## Same order as GameNames.coworkers.
 enum Who { EXPENSES, MEETING, CONTRACT, DEPLOY }
 ## Each help is good for one use.
@@ -31,7 +28,6 @@ func save(who: Who) -> bool:
 	order.append(who)
 	if who != Who.DEPLOY:
 		_set_help(who, Help.READY)
-	saved.emit(who)
 	return true
 
 
@@ -83,7 +79,7 @@ func copy() -> Roster:
 	return other
 
 
-## Takes the facts of the other one without announcing them again.
+## Takes the facts of the other one.
 func restore(from: Roster) -> void:
 	order = from.order.duplicate()
 	_help = from._help.duplicate()
@@ -91,4 +87,3 @@ func restore(from: Roster) -> void:
 
 func _set_help(who: Who, value: Help) -> void:
 	_help[who] = value
-	help_changed.emit(who, value)
