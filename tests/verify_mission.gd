@@ -12,12 +12,15 @@ var _bot: PlayerBot
 
 func _run() -> void:
 	await _test_server_room()
+	await _test_servers_without_badge()
 	await _test_rollback()
 	await _test_rollback_calls_manager()
 	await _test_early_rollback_brings_him()
 	await _test_masking()
 	await _test_exit_wants_both()
 	await _test_checkpoint()
+	await _test_real_capture()
+	await _test_manager_only_knows_the_region()
 	await _test_no_checkpoint_before()
 	await _test_omens()
 	await _test_after_a_hunt_he_leaves()
@@ -81,6 +84,29 @@ func _test_server_room() -> void:
 	await _bot.use(Vector3(9.1, 1.1, -3.6))
 	check(door.is_open, "servers: the badge opens it")
 	check(await _bot.go_to(_terminal_front(), 0.35, 10.0), "servers: walks up to the terminal")
+	await _close()
+
+
+## Slipping in behind the Manager, before having the badge: refused, but nothing is lost.
+func _test_servers_without_badge() -> void:
+	await _open(false)
+	var door: Door = _level.get_node("Doors/Servers") as Door
+	var handle: Vector3 = Vector3(9.1, 1.1, -3.6)
+	var use_point: HoldInteractable = _level.rescue.terminal.use_point
+	await _place(_terminal_front())
+	await _bot.hold(_terminal_screen(), _is_rolled_back, _level.tuning.rollback_seconds + 1.0)
+	check(use_point.progress == 0.0 and use_point.enabled and _notices.size() == 1,
+			"no badge: the terminal refuses, says why and is not used up %s" % [_notices])
+	await _place(Vector3(10.4, 0, -3.6))
+	await _bot.use(handle)
+	check(door.is_open, "no badge: from the inside the door opens")
+	check(await _bot.go_to(Vector3(8.0, 0, -3.6), 0.3, 10.0), "no badge: and the player leaves")
+	await _place(_level.badge.global_position + Vector3(0, -_level.badge.global_position.y, 1.0))
+	await _bot.use(_level.badge.global_position)
+	check(_level.player.has_badge, "no badge: gets the badge afterwards")
+	await _place(_terminal_front())
+	await _bot.hold(_terminal_screen(), _is_rolled_back, _level.tuning.rollback_seconds + 1.0)
+	check(_is_rolled_back(), "no badge: and then the same terminal works")
 	await _close()
 
 
@@ -241,6 +267,61 @@ func _test_checkpoint() -> void:
 	_game.start_attempt()
 	await frames(3)
 	check(_game.level.rescue.mission.step() == Mission.Step.FIND, "checkpoint: a new game forgets it")
+	await _close()
+
+
+## The Manager himself catches the player, the level stops and the attempt starts over.
+func _test_real_capture() -> void:
+	await _open(true)
+	_level.rescue.take_badge()
+	_level.player.has_badge = true
+	_level.rescue.terminal.use_point.hold(999.0)
+	await _place(Vector3(7.4, 0, -29.5))
+	# On his way to the noise of the rollback, with the player between.
+	_level.summon_manager(Vector3(7.4, 0.02, -31.8), PI)
+	var caught: bool = await wait_until(
+			func() -> bool: return _game.state == Game.State.CAUGHT, 20.0)
+	check(caught and not _level._running and not _level.player.controls_enabled,
+			"real capture: he gets there and everything stops")
+	var played: float = _game.play_time
+	await frames(int(_game.tuning.capture_look_seconds * 60.0) + 5)
+	(_game.get_node("Menus/Caught/Box/Retry") as Button).pressed.emit()
+	await frames(5)
+	_level = _game.level
+	check(_game.state == Game.State.PLAYING and _level.rescue.mission.step() == Mission.Step.EXIT
+			and _level.rescue.companion.active and _level.player.controls_enabled,
+			"real capture: back beside the coworker")
+	await frames(60)
+	check(_game.play_time > played + 0.9 and _level.elapsed < _game.play_time - 0.5,
+			"real capture: the final time keeps what was lost (%.1f s, level clock %.1f s)"
+			% [_game.play_time, _level.elapsed])
+	_game.level.player_escaped.emit()
+	var seconds: int = int(_game.play_time)
+	check((_game.get_node("Menus/Escaped/Time") as Label).text
+			== "Tempo: %d:%02d" % [seconds / 60, seconds % 60], "real capture: and shows it at the end")
+	await _close()
+
+
+## What the level hands to him, not only what the director computes.
+func _test_manager_only_knows_the_region() -> void:
+	await _open(true)
+	var manager: Manager = _level.manager
+	manager.tuning = manager.tuning.duplicate() as ManagerTuning
+	manager.tuning.vision_range = 0.0
+	manager.tuning.proximity_range = 0.0
+	var centers: Array[Vector3] = []
+	var on_arrival: Array[Vector3] = []
+	for at: Vector3 in [Vector3(1.0, 0, -30.9), Vector3(7.4, 0, -25.5), Vector3(7.4, 0, -34.5)]:
+		await _place(at)
+		_level.summon_manager(Vector3(-9.0, 0.02, -10.0), 0.0)
+		on_arrival.append(manager.region_center)
+		await frames(3)
+		centers.append(manager.region_center)
+	check(on_arrival.count(on_arrival[0]) == 3, "region: on arrival he cannot tell where in it %s"
+			% [on_arrival])
+	check(centers.count(centers[0]) == 3, "region: nor while he patrols %s" % [centers])
+	await _place(Vector3(7.4, 0, -8.0))
+	check(manager.region_center != centers[0], "region: another part of the floor is another region")
 	await _close()
 
 
