@@ -1,0 +1,212 @@
+//! Ways through the floor: a grid of 20 cm cells where a body fits, A* over it and a pass that
+//! straightens the result.
+
+use crate::prelude::*;
+use std::cmp::Ordering;
+
+pub const CELL: f32 = 0.2;
+
+/// His body has 0.28. With 0.36 the way into the niche between the racks of the server room, 80 cm
+/// wide, was closed to him and open to the player.
+pub const CLEARANCE: f32 = 0.34;
+pub const DIAGONAL: f32 = std::f32::consts::SQRT_2;
+
+pub struct NavGrid {
+    pub west: f32,
+    pub north: f32,
+    pub columns: usize,
+    pub rows: usize,
+    pub open: Vec<bool>,
+}
+
+pub struct Step {
+    pub total: f32,
+    pub cell: usize,
+}
+
+impl PartialEq for Step {
+    fn eq(&self, other: &Step) -> bool {
+        self.total == other.total
+    }
+}
+
+impl Eq for Step {}
+
+impl PartialOrd for Step {
+    fn partial_cmp(&self, other: &Step) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// The lowest total comes out of the heap first.
+impl Ord for Step {
+    fn cmp(&self, other: &Step) -> Ordering {
+        other.total.total_cmp(&self.total)
+    }
+}
+
+impl NavGrid {
+    /// Doors do not count: whoever walks here opens them. What is lower than a step or higher than a
+    /// head does not count either.
+    pub fn bake(solids: &[Solid], lo: Vec3, hi: Vec3) -> NavGrid {
+        let columns = ((hi.x - lo.x) / CELL).ceil() as usize;
+        let rows = ((hi.z - lo.z) / CELL).ceil() as usize;
+        let mut g = NavGrid { west: lo.x, north: lo.z, columns, rows, open: vec![true; columns * rows] };
+        for s in solids {
+            if s.layer & BLOCKS_WALKER == 0 || s.hi.y < 0.2 || s.lo.y > 2.0 {
+                continue;
+            }
+            for row in g.row_of(s.lo.z - CLEARANCE)..=g.row_of(s.hi.z + CLEARANCE) {
+                for column in g.column_of(s.lo.x - CLEARANCE)..=g.column_of(s.hi.x + CLEARANCE) {
+                    let c = g.center(row * columns + column);
+                    let gap = (c.x - c.x.clamp(s.lo.x, s.hi.x)).hypot(c.z - c.z.clamp(s.lo.z, s.hi.z));
+                    if gap < CLEARANCE {
+                        g.open[row * columns + column] = false;
+                    }
+                }
+            }
+        }
+        g
+    }
+
+    pub fn column_of(&self, x: f32) -> usize {
+        (((x - self.west) / CELL) as usize).min(self.columns - 1)
+    }
+
+    pub fn row_of(&self, z: f32) -> usize {
+        (((z - self.north) / CELL) as usize).min(self.rows - 1)
+    }
+
+    pub fn cell_of(&self, p: Vec3) -> usize {
+        self.row_of(p.z) * self.columns + self.column_of(p.x)
+    }
+
+    pub fn center(&self, cell: usize) -> Vec3 {
+        v3(
+            self.west + (((cell % self.columns) as f32) + 0.5) * CELL,
+            0.0,
+            self.north + (((cell / self.columns) as f32) + 0.5) * CELL,
+        )
+    }
+
+    /// The open cell nearest to the point, up to 1.6 m away.
+    pub fn nearest_open(&self, p: Vec3) -> Option<usize> {
+        let home = self.cell_of(p);
+        if self.open[home] {
+            return Some(home);
+        }
+        let mut best: Option<usize> = None;
+        let mut best_gap: f32 = 1.6;
+        for row in self.row_of(p.z - 1.6)..=self.row_of(p.z + 1.6) {
+            for column in self.column_of(p.x - 1.6)..=self.column_of(p.x + 1.6) {
+                let cell = row * self.columns + column;
+                let gap = flat_distance(self.center(cell), p);
+                if self.open[cell] && gap < best_gap {
+                    best_gap = gap;
+                    best = Some(cell);
+                }
+            }
+        }
+        best
+    }
+
+    /// Where a body can stand, nearest to the point; the point itself when nothing is open around it.
+    pub fn nearest_point(&self, p: Vec3) -> Vec3 {
+        if self.open[self.cell_of(p)] {
+            return v3(p.x, 0.0, p.z);
+        }
+        let Some(cell) = self.nearest_open(p) else {
+            return p;
+        };
+        self.center(cell)
+    }
+
+    /// Corners to walk through, the last one first (pop them from the end). When there is no way, they
+    /// lead to the reachable place nearest to the target. Empty only when the start itself is closed in.
+    pub fn path(&self, from: Vec3, to: Vec3) -> Vec<Vec3> {
+        let Some(start) = self.nearest_open(from) else {
+            return Vec::new();
+        };
+        let goal = self.nearest_open(to);
+        let end = if let Some(cell) = goal { self.center(cell) } else { to };
+        let mut nearest = start;
+        let mut nearest_gap = flat_distance(self.center(start), to);
+        let mut cost: Vec<f32> = vec![1000000.0; self.open.len()];
+        let mut came: Vec<usize> = vec![start; self.open.len()];
+        let mut queue: BinaryHeap<Step> = BinaryHeap::new();
+        cost[start] = 0.0;
+        queue.push(Step { total: 0.0, cell: start });
+        while let Some(step) = queue.pop() {
+            let cell = step.cell;
+            if goal == Some(cell) {
+                return self.straighten(&came, start, cell, to);
+            }
+            let here = self.center(cell);
+            let gap = flat_distance(here, to);
+            if gap < nearest_gap {
+                nearest = cell;
+                nearest_gap = gap;
+            }
+            // An older entry for a cell that already got cheaper.
+            if step.total > cost[cell] + flat_distance(here, end) + 0.001 {
+                continue;
+            }
+            let row = cell / self.columns;
+            let column = cell % self.columns;
+            if row == 0 || column == 0 || row + 1 == self.rows || column + 1 == self.columns {
+                continue;
+            }
+            for side in 0..9 {
+                if side == 4 {
+                    continue;
+                }
+                let next = (row + side / 3 - 1) * self.columns + column + side % 3 - 1;
+                if !self.open[next] {
+                    continue;
+                }
+                let straight = side % 2 == 1;
+                // A diagonal needs both of its sides free, or he would cut the corner.
+                if !straight
+                    && !(self.open[(row + side / 3 - 1) * self.columns + column]
+                        && self.open[row * self.columns + column + side % 3 - 1])
+                {
+                    continue;
+                }
+                let total = cost[cell] + (if straight { CELL } else { CELL * DIAGONAL });
+                if total < cost[next] {
+                    cost[next] = total;
+                    came[next] = cell;
+                    queue.push(Step { total: total + flat_distance(self.center(next), end), cell: next })
+                }
+            }
+        }
+        self.straighten(&came, start, nearest, to)
+    }
+
+    pub fn straighten(&self, came: &[usize], start: usize, goal: usize, to: Vec3) -> Vec<Vec3> {
+        let last = if self.cell_of(to) == goal { v3(to.x, 0.0, to.z) } else { self.center(goal) };
+        let mut corners: Vec<Vec3> = vec![last];
+        let mut anchor = last;
+        let mut cell = goal;
+        while cell != start {
+            let previous = came[cell];
+            if !self.is_straight(anchor, self.center(previous)) {
+                anchor = self.center(cell);
+                corners.push(anchor)
+            }
+            cell = previous;
+        }
+        corners
+    }
+
+    /// Whether a body fits all along the straight line.
+    pub fn is_straight(&self, a: Vec3, b: Vec3) -> bool {
+        let steps = (flat_distance(a, b) / (CELL * 0.4)).ceil().max(1.0);
+        for i in 0..=(steps as usize) {
+            if !self.open[self.cell_of(a.lerp(b, (i as f32) / steps))] {
+                return false;
+            }
+        }
+        true
+    }
+}

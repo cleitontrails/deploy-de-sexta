@@ -1,0 +1,75 @@
+//! The floor: its geometry, who walks on it and what happens there. Nothing here draws or plays.
+
+mod balloons;
+mod bot;
+mod colleagues;
+#[cfg(test)]
+mod colleagues_floor_tests;
+mod collision;
+#[cfg(test)]
+mod collision_tests;
+#[cfg(test)]
+mod companion_tests;
+mod crew;
+mod daniel;
+mod errands;
+mod fixtures;
+#[cfg(test)]
+mod floor_tests;
+#[cfg(test)]
+mod helps_tests;
+mod look;
+#[cfg(test)]
+mod masking_tests;
+mod mesh;
+#[cfg(test)]
+mod mesh_tests;
+#[cfg(test)]
+mod mission_tests;
+mod navigation;
+#[cfg(test)]
+mod noise_tests;
+mod office;
+#[cfg(test)]
+mod office_tests;
+#[cfg(test)]
+mod orders_tests;
+mod people;
+mod pieces;
+mod plan;
+#[cfg(test)]
+mod plan_tests;
+mod player;
+#[cfg(test)]
+mod reach_tests;
+#[cfg(test)]
+mod robot;
+#[cfg(test)]
+mod robot_tests;
+mod scenery;
+#[cfg(test)]
+mod scenery_tests;
+mod sounds;
+
+pub use balloons::*;
+pub use bot::*;
+pub use colleagues::*;
+pub use collision::*;
+pub use crew::*;
+pub use daniel::*;
+pub use errands::*;
+pub use fixtures::*;
+pub use look::*;
+pub use mesh::*;
+pub use navigation::*;
+pub use office::*;
+pub use people::*;
+pub use pieces::*;
+pub use plan::*;
+pub use player::*;
+pub use scenery::*;
+pub use sounds::*;
+
+/// The tests share their helpers.
+#[cfg(test)]
+pub use {colleagues_floor_tests::*, mission_tests::*, office_tests::*, plan_tests::*, robot::*, scenery_tests::*};

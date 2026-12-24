@@ -1,0 +1,506 @@
+//! Daniel's body: collects senses, asks the brain and walks. The decisions are in the brain.
+
+use crate::prelude::*;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Stance {
+    Walk,
+    Chase,
+    Reach,
+    Stoop,
+}
+
+/// What is drawn: few poses per second, detached from the smooth body.
+#[derive(Clone, Copy)]
+pub struct Pose {
+    pub at: Vec3,
+    pub yaw: f32,
+    pub stance: Stance,
+    pub stride: f32,
+    pub moving: bool,
+}
+
+impl Default for Pose {
+    fn default() -> Pose {
+        Pose { at: Vec3::ZERO, yaw: 0.0, stance: Stance::Walk, stride: 0.0, moving: false }
+    }
+}
+
+pub struct Daniel {
+    pub tuning: ManagerTuning,
+    pub brain: ManagerBrain,
+    pub active: bool,
+    pub at: Vec3,
+    pub yaw: f32,
+    pub velocity: Vec3,
+    pub pose: Pose,
+    pub is_occluded: bool,
+    pub pull: Pull,
+    pub region_center: Vec3,
+    /// Heard since the last step.
+    pub noise: Option<Vec3>,
+    pub sees_player: bool,
+    /// How many colleagues he has already lost after the first one.
+    pub anger: usize,
+    /// While the complaint about a rescue is still being heard.
+    pub venting_left: f32,
+    pub companion_seen: f32,
+    pub companion_rest: f32,
+    pub arrived: bool,
+    /// The next corner is the last one.
+    pub path: Vec<Vec3>,
+    pub path_target: Option<Vec3>,
+    pub repath_left: f32,
+    pub door: Option<usize>,
+    pub stuck_origin: Vec3,
+    pub stuck_time: f32,
+    pub step_left: f32,
+    pub stride: f32,
+    pub voice_left: f32,
+    pub occlusion_left: f32,
+    pub look_time: f32,
+    pub look_yaw: f32,
+    pub glide_clock: f32,
+    pub pose_clock: f32,
+}
+
+impl Daniel {
+    pub fn new(seed: usize, entrances: Vec<Vec3>) -> Daniel {
+        let tuning = ManagerTuning::default();
+        let mut brain = ManagerBrain::new(
+            tuning,
+            PatrolPlanner::new(tuning, DirectorTuning::default(), patrol_points(), seed),
+            MANAGER_ENTRY,
+        );
+        brain.entrances = entrances;
+        Daniel {
+            brain,
+            tuning: ManagerTuning::default(),
+            active: false,
+            at: Vec3::ZERO,
+            yaw: 0.0,
+            velocity: Vec3::ZERO,
+            pose: Pose::default(),
+            is_occluded: true,
+            pull: Pull::Free,
+            region_center: Vec3::ZERO,
+            noise: None,
+            sees_player: false,
+            anger: 0,
+            venting_left: 0.0,
+            companion_seen: 0.0,
+            companion_rest: 0.0,
+            arrived: false,
+            path: Vec::new(),
+            path_target: None,
+            repath_left: 0.0,
+            door: None,
+            stuck_origin: Vec3::ZERO,
+            stuck_time: 0.0,
+            step_left: 0.0,
+            stride: 0.0,
+            voice_left: 1.5,
+            occlusion_left: 0.0,
+            look_time: 0.0,
+            look_yaw: 0.0,
+            glide_clock: 0.0,
+            pose_clock: 0.0,
+        }
+    }
+
+    pub fn appear(&mut self, at: Vec3, yaw: f32) {
+        self.active = true;
+        self.at = at;
+        self.yaw = yaw;
+        self.look_yaw = yaw;
+        self.stuck_origin = at;
+        self.brain.target = at;
+        self.pose = Pose { at, yaw, ..Default::default() };
+    }
+
+    pub fn eye(&self) -> Vec3 {
+        self.at.add(v3(0.0, 1.9, 0.0))
+    }
+
+    /// The director changed its mind: he takes another direction now, not at the next stop.
+    pub fn replan(&mut self) {
+        self.brain.replan(Senses {
+            own_position: Some(self.at),
+            region_center: self.region_center,
+            pull: self.pull,
+            ..Default::default()
+        })
+    }
+}
+
+impl Office {
+    pub fn tick_daniel(&mut self, delta: f32) {
+        if !self.daniel.active {
+            return;
+        }
+        let mut senses = self.sense();
+        self.sense_companion(delta, &mut senses);
+        self.daniel.brain.tick(delta, senses);
+        self.follow_brain();
+        self.walk_daniel(delta);
+        self.daniel.occlusion_left -= delta;
+        if self.daniel.occlusion_left <= 0.0 {
+            self.daniel.occlusion_left = 0.15;
+            self.daniel.is_occluded = !line_clear(&self.solids, self.daniel.eye(), self.eye(), BLOCKS_BODY);
+        }
+        self.daniel.voice_left -= delta;
+        self.daniel.venting_left -= delta;
+        // While inspecting he spoke when he stopped; now he listens.
+        if self.daniel.voice_left <= 0.0 && self.daniel.brain.mood != Mood::Inspect {
+            self.say(self.daniel.brain.mood)
+        }
+        self.daniel.animate(delta, self.stance());
+        if self.can_catch() {
+            self.daniel.active = false;
+            self.running = false;
+            self.face_each_other();
+            self.cues.push(Cue::Caught(self.daniel.brain.reason))
+        }
+    }
+
+    /// How the player is seen from Daniel's eyes.
+    pub fn sense(&mut self) -> Senses {
+        let tuning = self.daniel.tuning;
+        let eye = self.daniel.eye();
+        let player_eye = self.eye();
+        let how = Exposure {
+            chasing: self.daniel.brain.mood == Mood::Chase,
+            flashlight_on: self.player.battery.is_on,
+            crouching: self.player.crouching,
+            lit: self.player.lit,
+        };
+        // Noticing somebody by proximity is a matter of touch and breath: glass stops it.
+        let reachable = line_clear(&self.solids, eye, player_eye, BLOCKS_BODY);
+        let distance = eye.distance(player_eye);
+        let mut seen = false;
+        if self.player.spot.is_none() {
+            let waist = self.player.at.add(v3(0.0, self.player.height * 0.55, 0.0));
+            for point in [player_eye, waist] {
+                let clear = line_clear(&self.solids, eye, point, BLOCKS_SIGHT);
+                seen = seen || can_see(tuning, eye, forward_of(self.daniel.yaw), point, clear, reachable, how);
+            }
+        }
+        let blocked = self.daniel.stuck_time >= tuning.stuck_seconds;
+        if blocked {
+            self.daniel.stuck_time = 0.0;
+            self.daniel.path_target = None;
+        }
+        let target = self.daniel.brain.target;
+        let path_done = self.daniel.path.is_empty() && self.daniel.path_target == Some(target);
+        let heard = self.daniel.noise;
+        self.daniel.noise = None;
+        self.daniel.sees_player = seen;
+        self.daniel.arrived = flat_distance(self.daniel.at, target) <= tuning.arrive_distance || path_done;
+        Senses {
+            can_see_player: seen,
+            player_position: self.player.at,
+            player_distance: distance,
+            sight_range: sight_range(tuning, how),
+            too_close: reachable && is_too_close(tuning, eye, self.player.at),
+            flashlight_gave_away: seen && distance > sight_range(tuning, Exposure { flashlight_on: false, ..how }),
+            region_center: self.daniel.region_center,
+            own_position: Some(self.daniel.at),
+            pull: self.daniel.pull,
+            player_in_inspected_spot: self.player.spot.is_some() && self.player.spot == self.daniel.brain.inspected_spot,
+            heard_noise: heard.is_some(),
+            noise_position: heard.unwrap_or(Vec3::ZERO),
+            arrived: self.daniel.arrived,
+            blocked,
+            ..Default::default()
+        }
+    }
+
+    /// The rescued coworker in plain sight for long enough makes him go and look.
+    pub fn sense_companion(&mut self, delta: f32, senses: &mut Senses) {
+        self.daniel.companion_rest -= delta;
+        if !self.companion.active || self.is_companion_low() {
+            self.daniel.companion_seen = 0.0;
+            return;
+        }
+        if self.daniel.companion_rest > 0.0 {
+            return;
+        }
+        let tuning = self.daniel.tuning;
+        let eye = self.daniel.eye();
+        let point = self.companion_eye();
+        // Always as if he were not chasing anybody: he is only after the player.
+        let how = Exposure::default();
+        let clear = line_clear(&self.solids, eye, point, BLOCKS_SIGHT);
+        if !can_see(tuning, eye, forward_of(self.daniel.yaw), point, clear, clear, how) {
+            self.daniel.companion_seen = 0.0;
+            return;
+        }
+        self.daniel.companion_seen += delta;
+        if self.daniel.companion_seen < tuning.companion_notice_time {
+            return;
+        }
+        self.daniel.companion_seen = 0.0;
+        self.daniel.companion_rest = tuning.companion_interval;
+        senses.saw_companion = true;
+        senses.companion_position = self.companion.body.at;
+    }
+
+    /// Turns what changed in the brain into voice, sounds and doors of lockers.
+    pub fn follow_brain(&mut self) {
+        let events = std::mem::take(&mut self.daniel.brain.events);
+        for e in events {
+            match e {
+                BrainEvent::Mood { from, to } => {
+                    // The chase and the warnings do cut his complaint: they matter more.
+                    if to != Mood::Patrol && !(to == Mood::Investigate && self.daniel.venting_left > 0.0) {
+                        self.say(to)
+                    }
+                    if to == Mood::Chase {
+                        self.sting(S_SPOTTED, -5.0)
+                    }
+                    if to == Mood::Search && from == Mood::Chase {
+                        self.sting(S_VIBRATE, -4.0);
+                        self.cues.push(Cue::Vibrate)
+                    }
+                }
+                BrainEvent::Step(to) => {
+                    if to == InspectStep::Open
+                        && let Some(i) = self.daniel.brain.inspected_spot
+                    {
+                        let place = self.hideouts[i].place;
+                        self.sound(S_LOCKER, place.view, -4.0);
+                        if !place.low {
+                            self.hideouts[i].open_left = 3.7;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn say(&mut self, mood: Mood) {
+        self.daniel.voice_left = self.rng.range_f32(self.daniel.tuning.voice_interval_min, self.daniel.tuning.voice_interval_max);
+        let mut lines = voice_lines(mood);
+        if mood == Mood::Patrol {
+            for i in 0..self.daniel.anger {
+                lines.push(V_ANGRY + i)
+            }
+        }
+        let subtitle = self.daniel.at.distance(self.player.at) <= self.daniel.tuning.subtitle_distance;
+        self.cues.push(Cue::Voice { line: lines[self.rng.below(lines.len())], subtitle });
+        self.give_sign(self.director.tuning.voice_sign_distance)
+    }
+
+    /// Complains about the last rescue, for the whole floor to hear.
+    pub fn vent(&mut self) {
+        if !self.daniel.active || self.daniel.anger == 0 || self.daniel.brain.mood == Mood::Chase {
+            return;
+        }
+        self.daniel.voice_left = self.rng.range_f32(self.daniel.tuning.voice_interval_min, self.daniel.tuning.voice_interval_max);
+        // As long as the longest of the three recordings.
+        self.daniel.venting_left = 3.0;
+        self.cues.push(Cue::Voice { line: V_ANGRY + self.daniel.anger - 1, subtitle: true });
+        self.give_sign(self.director.tuning.voice_sign_distance)
+    }
+
+    pub fn stance(&self) -> Stance {
+        if self.daniel.brain.mood == Mood::Chase {
+            return Stance::Chase;
+        }
+        if self.daniel.brain.mood == Mood::Inspect
+            && let InspectStep::Open | InspectStep::Look = self.daniel.brain.inspect_step
+            && let Some(i) = self.daniel.brain.inspected_spot
+        {
+            return if self.hideouts[i].place.low { Stance::Stoop } else { Stance::Reach };
+        }
+        Stance::Walk
+    }
+
+    pub fn can_catch(&self) -> bool {
+        let tuning = self.daniel.tuning;
+        if self.daniel.brain.found_in_hiding {
+            return true;
+        }
+        if self.daniel.brain.mood != Mood::Chase {
+            return false;
+        }
+        if self.player.spot.is_some() {
+            return self.daniel.brain.hiding_place_known
+                && self.daniel.arrived
+                && flat_distance(self.daniel.at, self.daniel.brain.target) <= tuning.catch_distance;
+        }
+        flat_distance(self.daniel.at, self.player.at) <= tuning.catch_distance
+            && line_clear(&self.solids, self.daniel.eye(), self.eye(), BLOCKS_BODY)
+    }
+
+    /// The last thing the player sees.
+    pub fn face_each_other(&mut self) {
+        self.daniel.yaw = yaw_of(self.player.at.sub(self.daniel.at));
+        self.daniel.pose.at = self.daniel.at;
+        self.daniel.pose.yaw = self.daniel.yaw;
+        let to_him = self.daniel.eye().sub(self.eye());
+        self.player.yaw = yaw_of(to_him);
+        self.player.pitch = to_him.y.atan2(to_him.x.hypot(to_him.z));
+        self.player.battery.turn_off()
+    }
+}
+
+// --- Walking
+pub fn speed_for(tuning: ManagerTuning, mood: Mood) -> f32 {
+    match mood {
+        Mood::Patrol => tuning.patrol_speed,
+        Mood::Investigate => tuning.investigate_speed,
+        Mood::Chase => tuning.chase_speed,
+        Mood::Search => tuning.search_speed,
+        Mood::Inspect => tuning.inspect_speed,
+    }
+}
+
+impl Office {
+    /// Keeps the way to the target up to date. A chase moves the target at every step, so then he
+    /// walks straight when he can and thinks again a few times per second when he cannot.
+    pub fn update_path(&mut self, delta: f32) {
+        let target = self.daniel.brain.target;
+        self.daniel.repath_left -= delta;
+        if self.daniel.path_target == Some(target) {
+            return;
+        }
+        if self.daniel.brain.mood == Mood::Chase {
+            if self.grid.is_straight(self.daniel.at, target) {
+                self.daniel.path = [target].to_vec();
+                self.daniel.path_target = Some(target);
+                return;
+            }
+            if self.daniel.repath_left > 0.0 && !self.daniel.path.is_empty() {
+                return;
+            }
+        }
+        self.daniel.repath_left = 0.25;
+        self.daniel.path = self.grid.path(self.daniel.at, target);
+        self.daniel.path_target = Some(target);
+    }
+
+    pub fn walk_daniel(&mut self, delta: f32) {
+        let tuning = self.daniel.tuning;
+        self.update_path(delta);
+        while !self.daniel.path.is_empty() && flat_distance(self.daniel.at, self.daniel.path[self.daniel.path.len() - 1]) < 0.15 {
+            let _ = self.daniel.path.pop();
+        }
+        let mut direction = Vec3::ZERO;
+        if !self.daniel.brain.is_standing()
+            && !self.daniel.path.is_empty()
+            && flat_distance(self.daniel.at, self.daniel.brain.target) > tuning.arrive_distance
+        {
+            let gap = self.daniel.path[self.daniel.path.len() - 1].sub(self.daniel.at);
+            direction = v3(gap.x, 0.0, gap.z).normalize_or_zero();
+        }
+        let wants_to_move = direction != Vec3::ZERO;
+        if wants_to_move && self.is_door_in_the_way(direction) {
+            direction = Vec3::ZERO;
+        }
+        let speed = speed_for(tuning, self.daniel.brain.mood);
+        self.daniel.velocity = move_toward_flat(self.daniel.velocity, direction.scale(speed), tuning.acceleration * delta);
+        let before = self.daniel.at;
+        self.daniel.at = slide(&self.solids, before, self.daniel.velocity.scale(delta), 0.28, 2.0, BLOCKS_WALKER);
+        self.turn_daniel(delta, direction);
+        self.daniel_steps(flat_distance(before, self.daniel.at));
+        if direction == Vec3::ZERO || self.daniel.at.distance(self.daniel.stuck_origin) > tuning.stuck_distance {
+            self.daniel.stuck_origin = self.daniel.at;
+            self.daniel.stuck_time = 0.0;
+        } else {
+            self.daniel.stuck_time += delta;
+        }
+    }
+
+    /// Opens the door ahead and waits for it to get out of the way.
+    pub fn is_door_in_the_way(&mut self, direction: Vec3) -> bool {
+        if let Some(i) = self.daniel.door {
+            let clear = self.doors[i].is_open && self.doors[i].angle == self.doors[i].spot.open_degrees;
+            if !clear {
+                // Somebody may have closed it meanwhile.
+                if !self.doors[i].is_open {
+                    self.open_by_itself(i)
+                }
+                return true;
+            }
+            self.daniel.door = None;
+        }
+        let from = self.daniel.at.add(Vec3::Y);
+        let to = from.add(direction.scale(self.daniel.tuning.door_reach));
+        for i in 0..self.doors.len() {
+            let leaf = self.solids[self.doors[i].solid];
+            if leaf.layer != 0 && leaf.hit(from, to).is_some() {
+                self.open_by_itself(i);
+                self.daniel.door = Some(i);
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn turn_daniel(&mut self, delta: f32, direction: Vec3) {
+        let brain_mood = self.daniel.brain.mood;
+        let wanted;
+        if self.daniel.sees_player && (brain_mood == Mood::Chase || self.daniel.brain.is_suspicious()) {
+            wanted = yaw_of(self.player.at.sub(self.daniel.at));
+            self.daniel.look_yaw = wanted;
+        } else if brain_mood == Mood::Inspect
+            && self.daniel.brain.inspect_step != InspectStep::Warn
+            && let Some(spot_at) = self.is_beside_inspected()
+        {
+            wanted = yaw_of(spot_at.sub(self.daniel.at));
+            self.daniel.look_yaw = wanted;
+        } else if direction != Vec3::ZERO {
+            wanted = yaw_of(direction);
+            self.daniel.look_yaw = wanted;
+            self.daniel.look_time = 0.0;
+        } else {
+            // Standing still, he looks around.
+            self.daniel.look_time += delta;
+            wanted = self.daniel.look_yaw + (self.daniel.look_time * 1.6).sin() * 1.1;
+        }
+        self.daniel.yaw += angle_difference(self.daniel.yaw, wanted) * (1.0 - (-self.daniel.tuning.turn_speed * delta).exp());
+    }
+
+    pub fn is_beside_inspected(&self) -> Option<Vec3> {
+        let place = self.hideouts[self.daniel.brain.inspected_spot?].place;
+        if flat_distance(self.daniel.at, place.entrance) < 0.8 { Some(place.at) } else { None }
+    }
+
+    pub fn daniel_steps(&mut self, distance: f32) {
+        let length = if self.daniel.brain.mood == Mood::Chase {
+            self.daniel.tuning.chase_step_distance
+        } else {
+            self.daniel.tuning.step_distance
+        };
+        self.daniel.stride += distance / length;
+        self.daniel.step_left -= distance;
+        if self.daniel.step_left > 0.0 {
+            return;
+        }
+        self.daniel.step_left = length;
+        let at = self.daniel.at;
+        let pitch = self.rng.range_f32(0.94, 1.04);
+        // The walls are in `daniel_volume_db`, which follows him while it plays.
+        self.cues.push(Cue::Sound { id: S_STEP_MANAGER + self.rng.below(3), at: Some(at), db: 0.0, pitch });
+        self.on_daniel_step()
+    }
+}
+
+impl Daniel {
+    pub fn animate(&mut self, delta: f32, stance: Stance) {
+        self.glide_clock += delta;
+        if self.glide_clock >= 1.0 / 14.0 {
+            self.glide_clock = 0.0;
+            self.pose.at = self.at;
+            self.pose.yaw = self.yaw;
+        }
+        self.pose_clock += delta;
+        if self.pose_clock >= 1.0 / self.tuning.pose_fps {
+            self.pose_clock = 0.0;
+            self.pose.stance = stance;
+            self.pose.stride = self.stride;
+            self.pose.moving = self.velocity.length() > 0.2;
+        }
+    }
+}
