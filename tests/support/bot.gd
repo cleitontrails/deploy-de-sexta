@@ -50,6 +50,20 @@ func use(point: Vector3) -> void:
 	await get_tree().physics_frame
 
 
+## Keeps E pressed on the point until the condition holds.
+func hold(point: Vector3, done: Callable, seconds: float) -> bool:
+	player.look_at_point(point)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_press(&"interact")
+	for i: int in int(seconds * Engine.physics_ticks_per_second):
+		await get_tree().physics_frame
+		if done.call() or not player.controls_enabled:
+			break
+	Input.action_release(&"interact")
+	return done.call()
+
+
 func _steer(target: Vector3) -> void:
 	while _cursor < path.size() and _flat(player.global_position, path[_cursor]) < 0.25:
 		_cursor += 1

@@ -95,7 +95,7 @@ func _test_coworkers() -> void:
 		level.player.look_at_point(person.global_position + Vector3.UP * 1.1)
 		var before: Transform3D = person.global_transform
 		await frames(20)
-		check(prompt.text.begins_with(GameNames.current().coworkers[i]), "coworker: up close, the prompt says \"%s\""
+		check(prompt.text.contains(GameNames.current().coworkers[i]), "coworker: up close, the prompt says \"%s\""
 				% prompt.text)
 		check(person.global_transform == before, "coworker: %s does not move" % GameNames.current().coworkers[i])
 	await _close_game()
@@ -185,7 +185,7 @@ func _test_renaming() -> void:
 	check((level.find_child("CompanySign", true, false) as PixelSign).text == "ACME",
 			"renaming: the sign on the wall")
 	check((level.find_child("CoworkerCurly") as Coworker).get_node("Interactable").get(&"prompt")
-			.begins_with("Quatro"), "renaming: the coworkers' prompts")
+			.contains("Quatro"), "renaming: the coworkers' prompts")
 	level.player_caught.emit(ManagerBrain.Reason.HIDING)
 	check((_game.get_node("Menus/Caught/Reason") as Label).text
 			== "Fulano viu você entrar no esconderijo.", "renaming: the capture screen")

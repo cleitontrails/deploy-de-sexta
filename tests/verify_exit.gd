@@ -23,8 +23,8 @@ func _test_standing_still(delay: float, seed_value: int, light: bool) -> void:
 	await frames(3)
 	var level: Office = game.level
 	var exit: Vector3 = level.exit_door.global_position
-	level.player.has_badge = true
 	level.player.global_position = exit + Vector3(0, 0.02, 1.0)
+	await free_companion(level)
 	if light:
 		level.player.battery.toggle()
 	level.summon_manager()

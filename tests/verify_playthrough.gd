@@ -31,16 +31,31 @@ func _finish(game: Game) -> void:
 	await frames(3)
 
 
-## Badge, reader, exit. Stops early if the Manager interrupts.
-func _play(game: Game, bot: PlayerBot) -> void:
+## Badge, terminal and the freed coworker.
+func _rescue(game: Game, bot: PlayerBot) -> bool:
 	var level: Office = game.level
 	var badge: Vector3 = level.badge.global_position
-	var exit: Vector3 = level.exit_door.global_position
 	if not await bot.go_to(badge, 1.35, 60.0):
-		return
+		return false
 	await bot.use(badge)
+	var terminal: RollbackTerminal = level.rescue.terminal
+	if not await bot.go_to(terminal.to_global(Vector3(0, 0, 0.85)), 0.35, 60.0):
+		return false
+	var done: Callable = func() -> bool: return level.rescue.mission.rolled_back
+	if not await bot.hold(terminal.to_global(Vector3(0, 1.25, 0.1)), done, 30.0):
+		return false
+	return await bot.go_to(level.rescue.companion.global_position, 1.8, 60.0)
+
+
+## The rescue, reader, exit. Stops early if the Manager interrupts.
+func _play(game: Game, bot: PlayerBot) -> void:
+	var level: Office = game.level
+	var exit: Vector3 = level.exit_door.global_position
+	if not await _rescue(game, bot):
+		return
 	if not await bot.go_to(exit + Vector3(0, 0, 1.0), 0.4, 60.0):
 		return
+	await wait_until(func() -> bool: return level.rescue.companion.is_near(exit, 3.0), 10.0)
 	await bot.use(exit + Vector3(0.6, 1.2, 0.1))
 	var settled: Callable = func() -> bool:
 		return level.exit_door.state == ExitDoor.State.OPEN or game.state != Game.State.PLAYING
@@ -126,8 +141,8 @@ func _test_bot_wins_with_manager() -> void:
 	var bot: PlayerBot = PlayerBot.new()
 	add_child(bot)
 	bot.setup(level.player)
-	await bot.go_to(level.badge.global_position, 1.35, 60.0)
-	await bot.use(level.badge.global_position)
+	# As if the rescue had gone well, up to the last leg.
+	await free_companion(level)
 	var exit: Vector3 = level.exit_door.global_position
 	await bot.go_to(exit + Vector3(0, 0, 1.0), 0.4, 60.0)
 	await wait_until(func() -> bool: return level.manager.active, 90.0)

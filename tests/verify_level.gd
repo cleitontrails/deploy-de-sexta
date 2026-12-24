@@ -207,7 +207,8 @@ func _test_hears_running() -> void:
 func _test_hidden_unseen() -> void:
 	await _open_level()
 	var player: Player = _level.player
-	var spot: HidingSpot = _level.find_child("CorridorLocker") as HidingSpot
+	# Far from where he loses the player: near it, he might look inside (verify_inspection).
+	var spot: HidingSpot = _level.find_child("MeetingLocker") as HidingSpot
 	_place_player(Vector3(7.4, 0, -16.8))
 	_level.summon_manager(Vector3(7.4, 0.02, -12.0), 0.0)
 	await wait_until(func() -> bool: return _state() == ManagerBrain.State.CHASE, 3.0)

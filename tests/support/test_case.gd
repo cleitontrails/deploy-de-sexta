@@ -33,6 +33,14 @@ func frames(count: int) -> void:
 		await get_tree().physics_frame
 
 
+## Skips to the last leg of the rescue: badge taken, coworker free and beside the player.
+func free_companion(level: Office) -> void:
+	level.player.has_badge = true
+	level.rescue.restore()
+	level.rescue.companion.global_position = level.player.global_position + Vector3(-0.9, 0, 0.6)
+	await frames(2)
+
+
 ## Steps physics until the condition holds or the simulated time runs out.
 func wait_until(condition: Callable, seconds: float) -> bool:
 	for i: int in int(seconds * Engine.physics_ticks_per_second):
