@@ -1,0 +1,11 @@
+/// The names in the texts, as in `resources/names.tres`.
+namespace deploy
+
+pub const COMPANY: str = "KOCH"
+pub const MANAGER: str = "Daniel"
+pub const COWORKER: str = "Brian"
+pub const DEPLOY_SYSTEM: str = "SGL"
+pub const EXPENSES: str = "Gestão de Despesas"
+pub const PROJECTS: str = "Gestão de Projetos"
+pub const MEETINGS: str = "Convocações"
+pub const ACCESS: str = "Kontrata"
