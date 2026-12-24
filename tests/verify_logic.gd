@@ -271,3 +271,10 @@ func _test_brain_hiding() -> void:
 	_advance(brain, _tuning.chase_grace + 0.1, _senses())
 	brain.player_hid(entrance)
 	check(not brain.hiding_place_known, "hiding: works after breaking the line of sight")
+	var last_known: Vector3 = brain.target
+	var elsewhere: ManagerSenses = _senses()
+	elsewhere.player_position = Vector3(20, 0, 20)
+	brain.player_left_hiding()
+	brain.tick(STEP, elsewhere)
+	check(brain.state == ManagerBrain.State.CHASE and brain.target == last_known,
+			"hiding: leaving unseen does not reveal where the player is")

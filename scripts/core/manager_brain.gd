@@ -71,6 +71,9 @@ func player_hid(entrance: Vector3) -> void:
 
 
 func player_left_hiding() -> void:
+	# If he did not know the hiding place, he does not learn that the player left it either.
+	if not hiding_place_known:
+		return
 	hiding_place_known = false
 	_unseen_time = 0.0
 
