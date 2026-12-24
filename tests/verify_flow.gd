@@ -7,6 +7,7 @@ var _game: Game
 
 
 func _run() -> void:
+	await _test_pause_holds_the_phone()
 	await _test_caught_on_the_threshold()
 
 
@@ -20,6 +21,36 @@ func _open_game() -> void:
 func _close_game() -> void:
 	_game.queue_free()
 	await frames(3)
+
+
+func _test_pause_holds_the_phone() -> void:
+	await _open_game()
+	_game.start_attempt()
+	await frames(2)
+	# Without the level's own messages, which would replace this one.
+	_game.level.stop()
+	var hud: Hud = _game.get_node("Hud") as Hud
+	var phone: Control = hud.get_node("Phone") as Control
+	var notice: Label = hud.get_node("Notice") as Label
+	var subtitle: Label = hud.get_node("Subtitle") as Label
+	var hidden_y: float = phone.position.y
+	hud.show_message("Portaria", "Teste", 3.0)
+	hud.show_notice("Teste")
+	hud.show_subtitle("Teste")
+	await frames(60)
+	var shown_y: float = phone.position.y
+	check(shown_y < hidden_y, "pause: the phone is up")
+	_game.pause()
+	await frames(600)
+	check(phone.position.y == shown_y, "pause: the phone message waits")
+	check(notice.visible and subtitle.visible, "pause: notices and subtitles wait")
+	_game.resume()
+	await frames(60)
+	check(phone.position.y == shown_y and notice.visible, "pause: there is time left to read")
+	var gone: bool = await wait_until(
+			func() -> bool: return is_equal_approx(phone.position.y, hidden_y), 4.0)
+	check(gone and not notice.visible, "pause: afterwards the messages go away")
+	await _close_game()
 
 
 func _test_caught_on_the_threshold() -> void:

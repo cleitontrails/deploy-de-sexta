@@ -137,6 +137,7 @@ func _change_state(next: State) -> void:
 	_pause.visible = next == State.PAUSED
 	_caught.visible = next == State.CAUGHT
 	_escaped.visible = next == State.ESCAPED
+	_hud.process_mode = _world.process_mode
 	_hud.visible = next == State.PLAYING or next == State.PAUSED
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if next == State.PLAYING \
 			else Input.MOUSE_MODE_VISIBLE
