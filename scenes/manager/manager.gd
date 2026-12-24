@@ -6,8 +6,11 @@ signal caught_player
 signal spoke(text: String)
 signal state_changed(previous: ManagerBrain.State, current: ManagerBrain.State)
 
-const WORLD_AND_DOORS: int = 1 | 8
 const DOORS: int = 8
+## Sight goes through glass, but not through monitors and leaves above the desks.
+const BLOCKS_SIGHT: int = 1 | DOORS | 64
+## Sound and hands stop at the glass; low cover does not matter to them.
+const BLOCKS_BODY: int = 1 | DOORS | 32
 const OCCLUSION_INTERVAL: float = 0.15
 
 @export var tuning: ManagerTuning
@@ -83,7 +86,7 @@ func eye_position() -> Vector3:
 func hear(noise_position: Vector3, radius: float) -> void:
 	if not active:
 		return
-	var occluded: bool = not _line_clear(eye_position(), noise_position + Vector3.UP)
+	var occluded: bool = not _line_clear(eye_position(), noise_position + Vector3.UP, BLOCKS_BODY)
 	if DetectionRules.can_hear(tuning, global_position, noise_position, radius, occluded):
 		_noise_pending = true
 		_noise_position = noise_position
@@ -128,7 +131,8 @@ func _update_senses() -> void:
 	_senses.flashlight_gave_away = false
 	if not _player.is_hidden():
 		for point: Vector3 in _player.sight_points():
-			if DetectionRules.can_see(tuning, eye, -global_basis.z, point, _line_clear(eye, point),
+			if DetectionRules.can_see(tuning, eye, -global_basis.z, point,
+					_line_clear(eye, point, BLOCKS_SIGHT),
 					chasing, _player.battery.is_on, _player.is_crouching):
 				_senses.can_see_player = true
 				_senses.flashlight_gave_away = _senses.player_distance > DetectionRules.sight_range(
@@ -240,13 +244,13 @@ func _advance_steps(distance: float) -> void:
 	_step_sound.play()
 
 
-## Walls muffle his steps and voice.
+## Walls and glass muffle his steps and voice.
 func _update_occlusion(delta: float) -> void:
 	_occlusion_left -= delta
 	if _occlusion_left > 0.0:
 		return
 	_occlusion_left = OCCLUSION_INTERVAL
-	is_occluded = not _line_clear(eye_position(), _player.eye_position())
+	is_occluded = not _line_clear(eye_position(), _player.eye_position(), BLOCKS_BODY)
 	for source: AudioStreamPlayer3D in [_step_sound, _voice]:
 		source.volume_db = tuning.occluded_volume_db if is_occluded else 0.0
 		source.attenuation_filter_cutoff_hz = tuning.occluded_cutoff_hz if is_occluded else 5000.0
@@ -275,7 +279,7 @@ func _say(lines: Array[VoiceLine]) -> void:
 	_voice.stream = line.stream
 	_voice.play()
 	if _senses.player_distance <= tuning.subtitle_distance:
-		spoke.emit(line.text)
+		spoke.emit(GameNames.current().fill(line.text))
 
 
 func _can_catch() -> bool:
@@ -285,7 +289,7 @@ func _can_catch() -> bool:
 		return brain.hiding_place_known and _senses.arrived \
 				and _flat_distance(brain.target) <= tuning.catch_distance
 	return _flat_distance(_player.global_position) <= tuning.catch_distance \
-			and _line_clear(eye_position(), _player.eye_position())
+			and _line_clear(eye_position(), _player.eye_position(), BLOCKS_BODY)
 
 
 func _speed() -> float:
@@ -296,8 +300,8 @@ func _flat_distance(point: Vector3) -> float:
 	return Vector2(point.x - global_position.x, point.z - global_position.z).length()
 
 
-func _line_clear(from: Vector3, to: Vector3) -> bool:
-	return _raycast(from, to, WORLD_AND_DOORS).is_empty()
+func _line_clear(from: Vector3, to: Vector3, mask: int) -> bool:
+	return _raycast(from, to, mask).is_empty()
 
 
 func _raycast(from: Vector3, to: Vector3, mask: int) -> Dictionary:

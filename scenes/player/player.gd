@@ -158,6 +158,12 @@ func interaction_prompt() -> String:
 	return target.prompt if target != null and target.enabled else ""
 
 
+## False when the prompt is only something to read.
+func prompt_needs_key() -> bool:
+	var target: Interactable = _ray.get_collider() as Interactable
+	return is_hidden() or target == null or target.needs_key
+
+
 func eye_position() -> Vector3:
 	return _head.global_position
 
