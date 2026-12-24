@@ -1,0 +1,25 @@
+class_name SliceTuning
+extends Resource
+## Pacing of the slice as a whole. Edit resources/tuning/slice.tres.
+
+@export_group("Pacing")
+@export var arrival_delay: float = 75.0 ## Seconds without the Manager on the first attempt.
+@export var arrival_after_badge: float = 60.0 ## With the badge in hand he can arrive this early.
+@export var retry_arrival_delay: float = 20.0
+@export var elevator_lead: float = 4.0 ## From the phone message until he steps out.
+@export var intro_message_delay: float = 2.0
+@export var message_seconds: float = 7.0
+
+@export_group("Exit")
+@export var exit_unlock_seconds: float = 7.0
+@export var exit_noise_radius: float = 40.0
+@export var exit_noise_interval: float = 2.0
+
+@export_group("Tension")
+@export var flicker_distance: float = 8.0
+@export var tension_distance: float = 13.0
+@export var heartbeat_slow: float = 1.25
+@export var heartbeat_fast: float = 0.42
+
+@export_group("Capture")
+@export var capture_look_seconds: float = 0.9

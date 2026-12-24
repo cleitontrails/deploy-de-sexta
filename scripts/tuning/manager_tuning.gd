@@ -1,0 +1,57 @@
+class_name ManagerTuning
+extends Resource
+## Every number of the Manager's behaviour. Edit resources/tuning/manager.tres.
+
+@export_group("Speed")
+@export var patrol_speed: float = 1.45
+@export var investigate_speed: float = 2.1
+@export var search_speed: float = 1.7
+@export var chase_speed: float = 3.7
+@export var acceleration: float = 9.0
+@export var turn_speed: float = 7.0
+
+@export_group("Vision")
+@export var vision_range: float = 7.5
+@export var chase_vision_range: float = 15.0
+@export_range(0.0, 360.0) var vision_angle: float = 100.0
+@export_range(0.0, 360.0) var chase_vision_angle: float = 200.0
+@export var flashlight_range_factor: float = 1.6
+@export var crouch_range_factor: float = 0.5
+@export var proximity_range: float = 1.4 ## Notices the player even from behind.
+@export var notice_time_near: float = 0.25
+@export var notice_time_far: float = 1.3
+@export var awareness_decay: float = 0.4
+
+@export_group("Hearing")
+@export_range(0.0, 1.0) var wall_noise_factor: float = 0.75
+
+@export_group("Timing")
+@export var patrol_wait_min: float = 0.6
+@export var patrol_wait_max: float = 2.6
+@export var investigate_wait: float = 2.2
+@export var chase_grace: float = 0.9 ## Still knows where the player is after losing sight.
+@export var chase_timeout: float = 7.0
+@export var search_duration: float = 13.0
+@export var search_wait: float = 1.3
+@export var search_radius: float = 9.0
+
+@export_group("Patrol")
+@export_range(0.0, 1.0) var player_bias: float = 0.45 ## Chance of preferring the point nearer the player.
+@export var patrol_memory: int = 2 ## How many recent points are not repeated.
+
+@export_group("Body")
+@export var catch_distance: float = 1.0
+@export var arrive_distance: float = 0.6
+@export var stuck_seconds: float = 1.2
+@export var stuck_distance: float = 0.15
+@export var door_reach: float = 1.3
+@export var step_distance: float = 1.05
+@export var chase_step_distance: float = 1.45
+@export var pose_fps: float = 9.0 ## Low on purpose: stiff, stop-motion movement.
+
+@export_group("Voice")
+@export var voice_interval_min: float = 7.0
+@export var voice_interval_max: float = 15.0
+@export var subtitle_distance: float = 14.0
+@export var occluded_volume_db: float = -9.0
+@export var occluded_cutoff_hz: float = 900.0
