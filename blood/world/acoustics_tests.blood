@@ -67,6 +67,7 @@ test "acoustics: a loop has no seam" {
 
 test "acoustics: the second players point to the right files" {
     let specs = sound_specs()
-    assert specs.len() == 73 && specs[S_VOICE + V_SHOUT].file == "voice_m_grito"
+    assert specs.len() == 75 && specs[S_VOICE + V_SHOUT].file == "voice_m_grito"
     assert specs[S_SERVER_EAST].file == "server_hum" && specs[S_VENDING].file == "lamp_hum" && specs[S_DENIED_NEAR].file == "reader_denied" && specs[S_LAMP_HUM_3].file == "lamp_hum"
+    for id in CRACKLES { assert specs[id].file == "lamp_flicker" && specs[id].reach == specs[S_CRACKLE].reach }
 }
