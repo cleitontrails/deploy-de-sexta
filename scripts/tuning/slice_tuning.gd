@@ -16,6 +16,18 @@ extends Resource
 @export var exit_noise_radius: float = 90.0 ## The whole floor, even through walls.
 @export var exit_noise_interval: float = 2.0
 
+@export var exit_companion_distance: float = 5.0 ## The reader wants both of them there.
+
+@export_group("Rescue")
+@export var rollback_seconds: float = 20.0 ## Holding the key, with the back to the door.
+@export var rollback_noise_radius: float = 60.0
+@export var server_mask_db: float = -14.0 ## How much the racks drown his steps and voice.
+@export_range(0.0, 1.0) var server_tension_factor: float = 0.45 ## And the heartbeat's warning.
+@export var checkpoint_min_distance: float = 22.0 ## From the Manager when starting over.
+
+@export_group("Omens")
+@export var balloon_distance: float = 6.5 ## His footsteps swing the balloons this near.
+
 @export_group("Tension")
 @export var flicker_distance: float = 8.0
 @export var tension_distance: float = 13.0

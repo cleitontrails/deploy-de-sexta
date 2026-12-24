@@ -40,8 +40,23 @@ extends Resource
 @export var search_wait: float = 1.3
 @export var search_radius: float = 9.0
 
+@export_group("Inspection")
+## Chance of looking inside a hiding place after losing the player near it.
+@export_range(0.0, 1.0) var inspect_chance: float = 0.65
+@export var inspect_radius: float = 6.0 ## Around the last place where he knew the player was.
+@export var inspect_warning: float = 2.4 ## Stops and speaks before walking to it.
+@export var inspect_speed: float = 1.3
+@export var inspect_open_time: float = 1.2 ## Hand on the door, or bending down.
+@export var inspect_look_time: float = 1.0 ## Looking into the empty place.
+@export var inspect_timeout: float = 14.0
+
+@export_group("Companion")
+@export var companion_notice_time: float = 0.8 ## Of seeing somebody standing until he goes there.
+@export var companion_interval: float = 4.0
+
 @export_group("Patrol")
-@export_range(0.0, 1.0) var player_bias: float = 0.45 ## Chance of preferring the point nearer the player.
+## Chance of preferring the point nearer the region the player is in.
+@export_range(0.0, 1.0) var player_bias: float = 0.45
 @export var patrol_memory: int = 2 ## How many recent points are not repeated.
 
 @export_group("Body")

@@ -32,6 +32,7 @@ extends Resource
 @export var run_noise: float = 9.5
 @export var crouch_noise: float = 0.0
 @export var hide_noise: float = 2.0
+@export var leave_noise: float = 7.0 ## Getting out of a hiding place without crouching.
 
 @export_group("Steps")
 @export var step_distance: float = 1.35 ## Metres between two footsteps.

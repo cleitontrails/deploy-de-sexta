@@ -18,6 +18,10 @@ func _init(tuning: PlayerTuning) -> void:
 	_charge = tuning.battery_seconds
 
 
+func restore(ratio_: float) -> void:
+	_charge = clampf(ratio_, 0.0, 1.0) * _tuning.battery_seconds
+
+
 func toggle() -> void:
 	is_on = not is_on and _charge > 0.0
 
