@@ -1,0 +1,170 @@
+//! Text and rectangles over the picture, in its own 320x240 pixels.
+
+use super::rl::{self, Color, Image, Rect, Texture};
+use crate::prelude::*;
+use std::cell::RefCell;
+
+pub struct Interface {
+    font: Font,
+    letters: Texture,
+    icons: [Texture; 5],
+    /// The letters of the last text, used again for the next.
+    layout: RefCell<Layout>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Anchor {
+    Left,
+    Middle,
+}
+
+/// A colour from 0 to 1.
+pub fn ink(r: f32, g: f32, b: f32, a: f32) -> Color {
+    let byte = |level: f32| (level * 255.0) as u8;
+    Color { r: byte(r), g: byte(g), b: byte(b), a: byte(a) }
+}
+
+fn texture_of(file: &[u8]) -> Option<Texture> {
+    Some(Image::from_png(file)?.texture())
+}
+
+impl Interface {
+    /// None when a picture cannot be read.
+    pub fn new(font: Font) -> Option<Interface> {
+        macro_rules! texture {
+            ($path:literal) => {
+                texture_of(include_bytes!(concat!("../../../assets/", $path, ".png")))?
+            };
+        }
+        Some(Interface {
+            font,
+            letters: texture!("fonts/deploy_pixel"),
+            icons: [
+                texture!("textures/badge"),
+                texture!("textures/icon_receipt"),
+                texture!("textures/icon_light"),
+                texture!("textures/icon_phone"),
+                texture!("textures/icon_door"),
+            ],
+            layout: RefCell::default(),
+        })
+    }
+
+    pub fn fill(&self, x: f32, y: f32, width: f32, height: f32, color: Color) {
+        rl::rectangle(x as i32, y as i32, width as i32, height as i32, color);
+    }
+
+    /// `x` is the left side or the middle of the text. Returns the height it took.
+    #[allow(clippy::too_many_arguments)]
+    pub fn text(&self, text: &str, x: f32, y: f32, limit: f32, anchor: Anchor, scale: f32, color: Color) -> f32 {
+        let mut layout = self.layout.borrow_mut();
+        self.font.layout_into(text, limit / scale, anchor == Anchor::Middle, &mut layout);
+        let left = if anchor == Anchor::Middle { (x - layout.width * scale * 0.5).floor() } else { x };
+        // A shadow keeps it readable over anything.
+        for (shift, color) in [(scale, ink(0.0, 0.0, 0.0, 0.8)), (0.0, color)] {
+            for l in &layout.letters {
+                let g = l.glyph;
+                let to = Rect {
+                    x: left + l.x * scale + shift,
+                    y: y + l.y * scale + shift,
+                    width: g.width * scale,
+                    height: g.height * scale,
+                };
+                rl::draw_texture(self.letters, Rect { x: g.x, y: g.y, width: g.width, height: g.height }, to, color);
+            }
+        }
+        layout.height * scale
+    }
+
+    /// A centred text of the usual size.
+    fn line(&self, text: &str, x: f32, y: f32, limit: f32, color: Color) {
+        self.text(text, x, y, limit, Anchor::Middle, 1.0, color);
+    }
+
+    /// One of the things carried, in the row at the bottom.
+    fn icon(&self, which: usize, x: f32, alpha: f32) {
+        let t = self.icons[which];
+        let whole = Rect { x: 0.0, y: 0.0, width: t.width as f32, height: t.height as f32 };
+        rl::draw_texture(t, whole, Rect { x, y: 218.0, width: 16.0, height: 16.0 }, ink(1.0, 1.0, 1.0, alpha));
+    }
+
+    /// Centred, with its last line ending at `bottom`.
+    fn text_above(&self, text: &str, x: f32, bottom: f32, limit: f32, color: Color) {
+        self.line(text, x, bottom - self.font.layout(text, limit, true).height, limit, color);
+    }
+
+    /// The pause shows the objective by itself, where the subtitles would be.
+    pub fn draw_hud(&self, h: &Hud, o: &Office, paused: bool) {
+        let sway = if h.shake_left > 0.0 { (h.shake_left * 62.8).sin().round() * (h.shake_left * 1.6).ceil() } else { 0.0 };
+        let pale = ink(0.86, 0.86, 0.8, 1.0);
+        if o.player.spot.is_none() {
+            self.fill(159.0 + sway, 119.0, 2.0, 2.0, ink(0.8, 0.8, 0.75, 0.45));
+        }
+        self.draw_battery(&o.player.battery, sway);
+        let s = o.player.stamina;
+        if s.ratio() < 0.99 {
+            let color = if s.exhausted { ink(0.7, 0.2, 0.15, 1.0) } else { ink(0.7, 0.72, 0.68, 1.0) };
+            self.fill(130.0 + sway, 230.0, 60.0, 2.0, ink(0.1, 0.1, 0.1, 0.7));
+            self.fill(130.0 + sway, 230.0, 60.0 * s.ratio(), 2.0, color);
+        }
+        self.draw_belongings(o, sway);
+        self.line(&o.prompt(), 160.0 + sway, 136.0, 280.0, pale);
+        if h.subtitle_left > 0.0 && !paused {
+            self.text_above(&h.subtitle, 160.0 + sway, 214.0, 300.0, ink(0.95, 0.72, 0.6, 1.0));
+        }
+        if h.objective_left > 0.0 && !paused {
+            self.line(&h.objective, 160.0 + sway, 46.0, 280.0, ink(0.6, 0.85, 0.65, 1.0));
+        }
+        if h.notice_left > 0.0 {
+            self.line(&h.notice, 160.0 + sway, 16.0, 280.0, pale);
+        }
+        if h.phone > 0.0 {
+            let y = 244.0 - 94.0 * h.phone;
+            self.fill(186.0 + sway, y, 126.0, 96.0, ink(0.25, 0.26, 0.28, 1.0));
+            self.fill(187.0 + sway, y + 1.0, 124.0, 95.0, ink(0.07, 0.07, 0.08, 1.0));
+            self.fill(190.0 + sway, y + 5.0, 118.0, 91.0, ink(0.13, 0.19, 0.24, 1.0));
+            let cold = ink(0.55, 0.85, 0.95, 1.0);
+            self.text(&h.sender, 194.0 + sway, y + 7.0, 110.0, Anchor::Left, 1.0, cold);
+            self.text(&h.message, 194.0 + sway, y + 20.0, 110.0, Anchor::Left, 1.0, pale);
+        }
+    }
+
+    fn draw_battery(&self, b: &Battery, sway: f32) {
+        let alpha = if b.is_on || b.is_low() { 0.9 } else { 0.45 };
+        self.fill(8.0 + sway, 224.0, 24.0, 9.0, ink(0.05, 0.05, 0.05, 0.8 * alpha));
+        self.fill(32.0 + sway, 227.0, 2.0, 3.0, ink(0.4, 0.4, 0.38, alpha));
+        let lit = (b.ratio() * 4.0).ceil() as usize;
+        for i in 0..4 {
+            let color = if i >= lit {
+                ink(0.2, 0.2, 0.2, alpha)
+            } else if b.is_low() {
+                ink(0.8, 0.2, 0.15, alpha)
+            } else {
+                ink(0.75, 0.74, 0.6, alpha)
+            };
+            self.fill(10.0 + 5.0 * i as f32 + sway, 226.0, 4.0, 5.0, color);
+        }
+    }
+
+    fn draw_belongings(&self, o: &Office, sway: f32) {
+        let c = &o.colleagues;
+        if o.player.has_badge {
+            self.icon(0, 40.0 + sway, 1.0);
+        }
+        if c.report.has_receipt && !c.report.attached {
+            self.icon(1, 60.0 + sway, 1.0);
+        }
+        if o.player.spare_light > 0.0 {
+            let strength = if o.player.is_spare_light_on() { 1.0 } else { 0.6 };
+            let left = (16.0 * o.player.spare_light / c.tuning.spare_light_seconds).ceil();
+            self.icon(2, 79.0 + sway, strength);
+            self.fill(79.0 + sway, 235.0, left, 2.0, ink(1.0, 0.88, 0.5, strength));
+        }
+        if c.roster.help(Who::Meeting) == Help::Ready {
+            self.icon(3, 98.0 + sway, 1.0);
+        }
+        if c.roster.help(Who::Contract) == Help::Ready {
+            self.icon(4, 117.0 + sway, 1.0);
+        }
+    }
+}

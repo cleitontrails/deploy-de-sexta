@@ -1,0 +1,433 @@
+//! The part of raylib 6.2 that the game uses, behind safe functions. Every declaration mirrors
+//! `raylib.h` or `rlgl.h`.
+//!
+//! All of them run on the thread that opened the window, which is the only one the game has;
+//! raylib checks the names and sizes it receives.
+
+use std::ffi::{CStr, CString, c_char, c_int, c_uchar, c_uint, c_void};
+use std::path::Path;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Color {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+    pub a: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Vector2 {
+    x: f32,
+    y: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct RawImage {
+    data: *mut c_void,
+    width: c_int,
+    height: c_int,
+    mipmaps: c_int,
+    format: c_int,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Texture {
+    pub id: u32,
+    pub width: i32,
+    pub height: i32,
+    mipmaps: c_int,
+    format: c_int,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct RenderTexture {
+    pub id: u32,
+    pub texture: Texture,
+    depth: Texture,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Shader {
+    id: u32,
+    locs: *mut c_int,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct AudioStream {
+    buffer: *mut c_void,
+    processor: *mut c_void,
+    sample_rate: c_uint,
+    sample_size: c_uint,
+    channels: c_uint,
+}
+
+type AudioCallback = extern "C" fn(*mut c_void, c_uint);
+
+const LOG_WARNING: c_int = 4;
+const PIXELS_RGBA8: c_int = 7;
+const FLOAT: c_int = 0x1406;
+
+#[allow(non_snake_case)]
+unsafe extern "C" {
+    fn InitWindow(width: c_int, height: c_int, title: *const c_char);
+    fn CloseWindow();
+    fn WindowShouldClose() -> bool;
+    fn IsWindowFocused() -> bool;
+    fn IsWindowMinimized() -> bool;
+    fn SetTraceLogLevel(level: c_int);
+    fn SetExitKey(key: c_int);
+    fn PollInputEvents();
+    fn BeginDrawing();
+    fn SwapScreenBuffer();
+    fn EnableCursor();
+    fn DisableCursor();
+    fn ToggleBorderlessWindowed();
+    fn IsKeyPressed(key: c_int) -> bool;
+    fn IsKeyDown(key: c_int) -> bool;
+    fn GetMousePosition() -> Vector2;
+    fn GetMouseDelta() -> Vector2;
+    fn IsMouseButtonPressed(button: c_int) -> bool;
+    fn IsMouseButtonDown(button: c_int) -> bool;
+    fn GetScreenWidth() -> c_int;
+    fn GetScreenHeight() -> c_int;
+    fn ClearBackground(color: Color);
+    fn DrawRectangle(x: c_int, y: c_int, width: c_int, height: c_int, color: Color);
+    fn DrawTexturePro(texture: Texture, source: Rect, dest: Rect, origin: Vector2, rotation: f32, tint: Color);
+    fn BeginTextureMode(target: RenderTexture);
+    fn EndTextureMode();
+    fn LoadRenderTexture(width: c_int, height: c_int) -> RenderTexture;
+    fn LoadImageFromMemory(kind: *const c_char, data: *const c_uchar, size: c_int) -> RawImage;
+    fn LoadImageFromTexture(texture: Texture) -> RawImage;
+    fn ImageFormat(image: *mut RawImage, format: c_int);
+    fn ImageFlipVertical(image: *mut RawImage);
+    fn ExportImage(image: RawImage, path: *const c_char) -> bool;
+    fn UnloadImage(image: RawImage);
+    fn LoadTextureFromImage(image: RawImage) -> Texture;
+    fn LoadShaderFromMemory(vertex: *const c_char, fragment: *const c_char) -> Shader;
+    fn IsShaderValid(shader: Shader) -> bool;
+
+    fn InitAudioDevice();
+    fn IsAudioDeviceReady() -> bool;
+    fn CloseAudioDevice();
+    fn LoadAudioStream(rate: c_uint, size: c_uint, channels: c_uint) -> AudioStream;
+    fn SetAudioStreamCallback(stream: AudioStream, callback: AudioCallback);
+    fn PlayAudioStream(stream: AudioStream);
+
+    fn rlDrawRenderBatchActive();
+    fn rlEnableDepthTest();
+    fn rlDisableDepthTest();
+    fn rlEnableDepthMask();
+    fn rlDisableDepthMask();
+    fn rlEnableColorBlend();
+    fn rlDisableColorBlend();
+    fn rlEnableShader(id: c_uint);
+    fn rlDisableShader();
+    fn rlGetLocationUniform(id: c_uint, name: *const c_char) -> c_int;
+    fn rlSetUniform(slot: c_int, value: *const c_void, kind: c_int, count: c_int);
+    fn rlActiveTextureSlot(slot: c_int);
+    fn rlEnableTexture(id: c_uint);
+    fn rlDisableTexture();
+    fn rlLoadVertexArray() -> c_uint;
+    fn rlEnableVertexArray(id: c_uint) -> bool;
+    fn rlDisableVertexArray();
+    fn rlLoadVertexBuffer(data: *const c_void, size: c_int, dynamic: bool) -> c_uint;
+    fn rlLoadVertexBufferElement(data: *const c_void, size: c_int, dynamic: bool) -> c_uint;
+    fn rlSetVertexAttribute(i: c_uint, size: c_int, kind: c_int, normalized: bool, stride: c_int, offset: c_int);
+    fn rlEnableVertexAttribute(i: c_uint);
+    fn rlDrawVertexArray(offset: c_int, count: c_int);
+    fn rlDrawVertexArrayElements(offset: c_int, count: c_int, data: *const c_void);
+    fn rlLoadFramebuffer() -> c_uint;
+    fn rlLoadTextureDepth(width: c_int, height: c_int, renderbuffer: bool) -> c_uint;
+    fn rlFramebufferAttach(buffer: c_uint, texture: c_uint, attachment: c_int, kind: c_int, mip: c_int);
+    fn rlFramebufferComplete(buffer: c_uint) -> bool;
+    fn rlEnableFramebuffer(id: c_uint);
+    fn rlDisableFramebuffer();
+    fn rlViewport(x: c_int, y: c_int, width: c_int, height: c_int);
+    fn rlClearScreenBuffers();
+}
+
+/// The plain calls, under Rust names.
+macro_rules! calls {
+    ($($(#[$note:meta])* $name:ident($($arg:ident: $kind:ty),*) $(-> $out:ty)? = $raw:ident;)*) => {
+        $($(#[$note])* pub fn $name($($arg: $kind),*) $(-> $out)? {
+            // SAFETY: no pointers go in, and raylib was opened by this same thread.
+            unsafe { $raw($($arg),*) }
+        })*
+    };
+}
+
+calls! {
+    close_window() = CloseWindow;
+    should_close() -> bool = WindowShouldClose;
+    is_focused() -> bool = IsWindowFocused;
+    is_minimized() -> bool = IsWindowMinimized;
+    poll_input() = PollInputEvents;
+    begin_drawing() = BeginDrawing;
+    enable_cursor() = EnableCursor;
+    disable_cursor() = DisableCursor;
+    toggle_borderless() = ToggleBorderlessWindowed;
+    is_key_pressed(key: i32) -> bool = IsKeyPressed;
+    is_key_down(key: i32) -> bool = IsKeyDown;
+    is_button_pressed(button: i32) -> bool = IsMouseButtonPressed;
+    is_button_down(button: i32) -> bool = IsMouseButtonDown;
+    screen_width() -> i32 = GetScreenWidth;
+    screen_height() -> i32 = GetScreenHeight;
+    clear(color: Color) = ClearBackground;
+    rectangle(x: i32, y: i32, width: i32, height: i32, color: Color) = DrawRectangle;
+    begin_texture(target: RenderTexture) = BeginTextureMode;
+    end_texture() = EndTextureMode;
+    render_texture(width: i32, height: i32) -> RenderTexture = LoadRenderTexture;
+    flush() = rlDrawRenderBatchActive;
+    enable_depth_test() = rlEnableDepthTest;
+    disable_depth_test() = rlDisableDepthTest;
+    enable_depth_mask() = rlEnableDepthMask;
+    disable_depth_mask() = rlDisableDepthMask;
+    enable_blend() = rlEnableColorBlend;
+    disable_blend() = rlDisableColorBlend;
+    enable_program(id: u32) = rlEnableShader;
+    disable_program() = rlDisableShader;
+    texture_slot(slot: i32) = rlActiveTextureSlot;
+    enable_texture(id: u32) = rlEnableTexture;
+    disable_texture() = rlDisableTexture;
+    disable_vertex_array() = rlDisableVertexArray;
+    enable_framebuffer(id: u32) = rlEnableFramebuffer;
+    disable_framebuffer() = rlDisableFramebuffer;
+    is_framebuffer_complete(id: u32) -> bool = rlFramebufferComplete;
+    viewport(x: i32, y: i32, width: i32, height: i32) = rlViewport;
+    clear_buffers() = rlClearScreenBuffers;
+}
+
+pub fn open_window(width: i32, height: i32, title: &CStr) {
+    // SAFETY: the title ends in zero and is only read.
+    unsafe {
+        SetTraceLogLevel(LOG_WARNING);
+        InitWindow(width, height, title.as_ptr());
+        // Escape belongs to the menus.
+        SetExitKey(0);
+    }
+}
+
+/// Shows what was drawn. Unlike `EndDrawing`, neither waits nor reads the keys: the game does both.
+pub fn show() {
+    // SAFETY: no pointers go in.
+    unsafe {
+        rlDrawRenderBatchActive();
+        SwapScreenBuffer();
+    }
+}
+
+/// Where the mouse is, and how much it moved since the last poll.
+pub fn mouse() -> ((f32, f32), (f32, f32)) {
+    // SAFETY: plain values come back.
+    let (at, moved) = unsafe { (GetMousePosition(), GetMouseDelta()) };
+    ((at.x, at.y), (moved.x, moved.y))
+}
+
+pub fn draw_texture(texture: Texture, from: Rect, to: Rect, tint: Color) {
+    // SAFETY: everything goes by value.
+    unsafe { DrawTexturePro(texture, from, to, Vector2 { x: 0.0, y: 0.0 }, 0.0, tint) }
+}
+
+/// A picture in memory, four bytes for each pixel.
+pub struct Image(RawImage);
+
+impl Image {
+    /// None when it is not a PNG.
+    pub fn from_png(file: &[u8]) -> Option<Image> {
+        // SAFETY: raylib reads `file.len()` bytes and gives back memory of its own, checked below.
+        unsafe {
+            let mut raw = LoadImageFromMemory(c".png".as_ptr(), file.as_ptr(), file.len() as c_int);
+            if raw.data.is_null() {
+                return None;
+            }
+            ImageFormat(&mut raw, PIXELS_RGBA8);
+            Some(Image(raw))
+        }
+    }
+
+    /// What a render texture shows, the right way up.
+    pub fn from_render(target: RenderTexture) -> Option<Image> {
+        // SAFETY: as above.
+        unsafe {
+            let mut raw = LoadImageFromTexture(target.texture);
+            if raw.data.is_null() {
+                return None;
+            }
+            ImageFormat(&mut raw, PIXELS_RGBA8);
+            ImageFlipVertical(&mut raw);
+            Some(Image(raw))
+        }
+    }
+
+    pub fn width(&self) -> usize {
+        self.0.width as usize
+    }
+
+    pub fn height(&self) -> usize {
+        self.0.height as usize
+    }
+
+    pub fn pixels(&self) -> &[[u8; 4]] {
+        // SAFETY: the format was made RGBA8, so there are exactly width * height groups of four.
+        unsafe { std::slice::from_raw_parts(self.0.data.cast(), self.width() * self.height()) }
+    }
+
+    pub fn texture(&self) -> Texture {
+        // SAFETY: the picture is only read, and copied to the video memory.
+        unsafe { LoadTextureFromImage(self.0) }
+    }
+
+    pub fn save(&self, path: &Path) -> bool {
+        let Ok(path) = CString::new(path.as_os_str().as_encoded_bytes()) else {
+            return false;
+        };
+        // SAFETY: the picture and the path are only read.
+        unsafe { ExportImage(self.0, path.as_ptr()) }
+    }
+}
+
+impl Drop for Image {
+    fn drop(&mut self) {
+        // SAFETY: nobody else holds this memory.
+        unsafe { UnloadImage(self.0) }
+    }
+}
+
+/// A texture from pixels made by the game.
+pub fn texture_from(pixels: &mut [[u8; 4]], width: usize) -> Texture {
+    let height = pixels.len() / width;
+    assert_eq!(width * height, pixels.len());
+    let raw = RawImage {
+        data: pixels.as_mut_ptr().cast(),
+        width: width as c_int,
+        height: height as c_int,
+        mipmaps: 1,
+        format: PIXELS_RGBA8,
+    };
+    // SAFETY: the size was checked, and raylib copies the pixels to the video memory.
+    unsafe { LoadTextureFromImage(raw) }
+}
+
+/// None when the video card refuses it. The programs live as long as the window.
+pub fn program(vertex: &CStr, fragment: &CStr) -> Option<u32> {
+    // SAFETY: both texts end in zero and are only read.
+    unsafe {
+        let shader = LoadShaderFromMemory(vertex.as_ptr(), fragment.as_ptr());
+        IsShaderValid(shader).then_some(shader.id)
+    }
+}
+
+/// Where a uniform is in a program.
+pub fn uniform(program: u32, name: &CStr) -> i32 {
+    // SAFETY: the name ends in zero and is only read.
+    unsafe { rlGetLocationUniform(program, name.as_ptr()) }
+}
+
+/// Sends as many vectors of `N` numbers as there are.
+pub fn set_uniform<const N: usize>(slot: i32, values: &[[f32; N]]) {
+    const { assert!(N >= 1 && N <= 4) };
+    // SAFETY: raylib reads `values.len()` groups of N floats; its kinds 0 to 3 are 1 to 4 floats.
+    unsafe { rlSetUniform(slot, values.as_ptr().cast(), N as c_int - 1, values.len() as c_int) }
+}
+
+pub fn set_uniform_int(slot: i32, value: i32) {
+    // SAFETY: raylib reads one number.
+    unsafe { rlSetUniform(slot, (&raw const value).cast(), 4, 1) }
+}
+
+/// A mesh in the video memory. It lives as long as the window.
+#[derive(Clone, Copy)]
+pub struct GpuMesh {
+    array: u32,
+    count: i32,
+}
+
+/// `sizes` are the floats of each attribute, one after the other in each vertex.
+pub fn upload(vertices: &[f32], indices: &[u16], sizes: &[i32]) -> GpuMesh {
+    let stride = sizes.iter().sum::<i32>() * 4;
+    // SAFETY: the sizes in bytes are those of the slices, and OpenGL copies them.
+    unsafe {
+        let array = rlLoadVertexArray();
+        rlEnableVertexArray(array);
+        rlLoadVertexBuffer(vertices.as_ptr().cast(), size_of_val(vertices) as c_int, false);
+        let mut offset = 0;
+        for (i, size) in sizes.iter().enumerate() {
+            rlSetVertexAttribute(i as c_uint, *size, FLOAT, false, stride, offset);
+            rlEnableVertexAttribute(i as c_uint);
+            offset += size * 4;
+        }
+        rlLoadVertexBufferElement(indices.as_ptr().cast(), size_of_val(indices) as c_int, false);
+        rlDisableVertexArray();
+        GpuMesh { array, count: indices.len() as c_int }
+    }
+}
+
+pub fn draw_mesh(mesh: GpuMesh) {
+    // SAFETY: the array was made by `upload` with that many indices.
+    unsafe {
+        rlEnableVertexArray(mesh.array);
+        rlDrawVertexArrayElements(0, mesh.count, std::ptr::null());
+    }
+}
+
+/// Three vertices that the program places by itself.
+pub fn draw_triangle() {
+    // SAFETY: the array has no attributes, so nothing is read from memory.
+    unsafe {
+        static EMPTY: std::sync::OnceLock<c_uint> = std::sync::OnceLock::new();
+        rlEnableVertexArray(*EMPTY.get_or_init(|| rlLoadVertexArray()));
+        rlDrawVertexArray(0, 3);
+        rlDisableVertexArray();
+    }
+}
+
+/// A framebuffer that only keeps the depth: itself and its texture.
+pub fn depth_target(size: i32) -> (u32, u32) {
+    const DEPTH: c_int = 100;
+    const TEXTURE: c_int = 100;
+    // SAFETY: only numbers go in and out.
+    unsafe {
+        let buffer = rlLoadFramebuffer();
+        let depth = rlLoadTextureDepth(size, size, false);
+        rlEnableFramebuffer(buffer);
+        rlFramebufferAttach(buffer, depth, DEPTH, TEXTURE, 0);
+        rlDisableFramebuffer();
+        (buffer, depth)
+    }
+}
+
+/// Opens the sound card with one stream of 16-bit pairs, that `feed` fills from another thread.
+pub fn open_sound(rate: u32, feed: AudioCallback) -> bool {
+    // SAFETY: `feed` stays valid, being a function; the stream is only closed with the card.
+    unsafe {
+        InitAudioDevice();
+        if !IsAudioDeviceReady() {
+            return false;
+        }
+        let stream = LoadAudioStream(rate, 16, 2);
+        SetAudioStreamCallback(stream, feed);
+        PlayAudioStream(stream);
+        true
+    }
+}
+
+pub fn close_sound() {
+    // SAFETY: closes what `open_sound` opened.
+    unsafe { CloseAudioDevice() }
+}
