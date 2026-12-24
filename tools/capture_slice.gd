@@ -246,7 +246,7 @@ func _stage_pausa() -> void:
 
 func _stage_fim() -> void:
 	await _play(Vector3(7.4, 0, -46), Vector3(7.4, 1, -48), false)
-	_game.level.elapsed = 201.0
+	_game.play_time = 201.0
 	_game.level.player_escaped.emit()
 	await _frames(5)
 
@@ -287,6 +287,7 @@ func _stage_terminal_rollback() -> void:
 	await _play(terminal.to_global(Vector3(0.15, 0, 1.05)) * Vector3(1, 0, 1),
 			terminal.to_global(Vector3(0, 1.3, -0.1)), false)
 	terminal = _game.level.rescue.terminal
+	terminal.unlock()
 	terminal.use_point.hold(_game.tuning.rollback_seconds * 0.47)
 	await _frames(10)
 

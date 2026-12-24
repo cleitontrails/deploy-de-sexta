@@ -26,6 +26,8 @@ const REASONS: Dictionary[ManagerBrain.Reason, String] = {
 var state: State = State.TITLE
 var level: Office
 var settings: UserSettings = UserSettings.new()
+## Seconds played since the title, captures included. The level's clock goes back with each one.
+var play_time: float = 0.0
 
 var _attempts: int = 0
 var _checkpoint: Checkpoint
@@ -78,6 +80,11 @@ func _process(delta: float) -> void:
 	_post.set_shader_parameter(&"danger", danger)
 
 
+func _physics_process(delta: float) -> void:
+	if state == State.PLAYING:
+		play_time += delta
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.PLAYING:
 		pause()
@@ -98,6 +105,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func show_title() -> void:
 	_attempts = 0
+	play_time = 0.0
 	_checkpoint = null
 	_load_level()
 	_title_camera.global_transform = level.title_view()
@@ -191,7 +199,7 @@ func _on_retry_pressed() -> void:
 
 
 func _on_player_escaped() -> void:
-	var seconds: int = int(level.elapsed)
+	var seconds: int = int(play_time)
 	@warning_ignore("integer_division")
 	_escaped_time.text = "Tempo: %d:%02d" % [seconds / 60, seconds % 60]
 	_change_state(State.ESCAPED)
