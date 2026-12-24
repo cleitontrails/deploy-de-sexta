@@ -26,6 +26,18 @@ impl Default for Pose {
     }
 }
 
+/// What was between his eyes and the others the last time he checked. Nothing yet: nobody is seen.
+#[derive(Clone, Copy, Default)]
+pub struct Sight {
+    /// Until the next check.
+    pub left: f32,
+    /// To the player without any glass, to their eyes and to their waist.
+    pub reachable: bool,
+    pub eyes: bool,
+    pub waist: bool,
+    pub companion: bool,
+}
+
 pub struct Daniel {
     pub tuning: ManagerTuning,
     pub brain: ManagerBrain,
@@ -39,6 +51,7 @@ pub struct Daniel {
     pub region_center: Vec3,
     /// Heard since the last step.
     pub noise: Option<Vec3>,
+    pub sight: Sight,
     pub sees_player: bool,
     /// How many colleagues he has already lost after the first one.
     pub anger: usize,
@@ -85,6 +98,7 @@ impl Daniel {
             pull: Pull::Free,
             region_center: Vec3::ZERO,
             noise: None,
+            sight: Sight::default(),
             sees_player: false,
             anger: 0,
             venting_left: 0.0,
@@ -138,6 +152,7 @@ impl Office {
         if !self.daniel.active {
             return;
         }
+        self.check_sight(delta);
         let mut senses = self.sense();
         self.sense_companion(delta, &mut senses);
         self.daniel.brain.tick(delta, senses);
@@ -163,6 +178,30 @@ impl Office {
         }
     }
 
+    /// Follows the lines of sight, a few times per second: there are hundreds of things in the way.
+    pub fn check_sight(&mut self, delta: f32) {
+        self.daniel.sight.left -= delta;
+        // Half a step of tolerance, so that rounding does not put it off to the next one.
+        if self.daniel.sight.left > delta * 0.5 {
+            return;
+        }
+        let eye = self.daniel.eye();
+        let clear = |to: Vec3, mask: u32| line_clear(&self.solids, eye, to, mask);
+        let player = self.eye();
+        self.daniel.sight = Sight {
+            left: self.daniel.tuning.sight_interval,
+            // Noticing somebody by proximity is a matter of touch and breath: glass stops it.
+            reachable: clear(player, BLOCKS_BODY),
+            eyes: clear(player, BLOCKS_SIGHT),
+            waist: clear(self.player_waist(), BLOCKS_SIGHT),
+            companion: self.companion.active && clear(self.companion_eye(), BLOCKS_SIGHT),
+        };
+    }
+
+    fn player_waist(&self) -> Vec3 {
+        self.player.at.add(v3(0.0, self.player.height * 0.55, 0.0))
+    }
+
     /// How the player is seen from Daniel's eyes.
     pub fn sense(&mut self) -> Senses {
         let tuning = self.daniel.tuning;
@@ -174,14 +213,11 @@ impl Office {
             crouching: self.player.crouching,
             lit: self.player.lit,
         };
-        // Noticing somebody by proximity is a matter of touch and breath: glass stops it.
-        let reachable = line_clear(&self.solids, eye, player_eye, BLOCKS_BODY);
+        let Sight { reachable, eyes, waist, .. } = self.daniel.sight;
         let distance = eye.distance(player_eye);
         let mut seen = false;
         if self.player.spot.is_none() {
-            let waist = self.player.at.add(v3(0.0, self.player.height * 0.55, 0.0));
-            for point in [player_eye, waist] {
-                let clear = line_clear(&self.solids, eye, point, BLOCKS_SIGHT);
+            for (point, clear) in [(player_eye, eyes), (self.player_waist(), waist)] {
                 seen = seen || can_see(tuning, eye, forward_of(self.daniel.yaw), point, clear, reachable, how);
             }
         }
@@ -230,7 +266,7 @@ impl Office {
         let point = self.companion_eye();
         // Always as if he were not chasing anybody: he is only after the player.
         let how = Exposure::default();
-        let clear = line_clear(&self.solids, eye, point, BLOCKS_SIGHT);
+        let clear = self.daniel.sight.companion;
         if !can_see(tuning, eye, forward_of(self.daniel.yaw), point, clear, clear, how) {
             self.daniel.companion_seen = 0.0;
             return;

@@ -43,6 +43,7 @@ fn glass_with_his_back_turned_it_protects_who_is_right_behind_it() {
     for glass in [true, false] {
         let yaw = if glass { PI * 0.5 } else { -PI * 0.5 };
         let mut o = face_off(v3(if glass { 9.6 } else { 7.65 }, 0.0, -21.4), v3(8.6, 0.0, -21.4), yaw);
+        o.check_sight(STEP);
         let senses = o.sense();
         assert!(senses.can_see_player != glass && senses.too_close != glass);
     }
@@ -417,10 +418,54 @@ fn coworker_a_chase_does_not_let_him_see_brian_from_farther_away() {
         assert!(!o.is_companion_low());
         let mut saw = false;
         for _ in 0..90 {
+            o.check_sight(STEP);
             let mut senses = o.sense();
             o.sense_companion(STEP, &mut senses);
             saw = saw || senses.saw_companion;
         }
         assert!(saw == (gap < 7.5));
     }
+}
+
+/// Seconds until he is sure of somebody who comes out from behind something, looking as often as
+/// the interval says.
+fn seconds_to_notice(interval: f32, player: Vec3, daniel: Vec3, yaw: f32, goal: Vec3, how: Controls) -> Option<f32> {
+    let mut o = face_off(player, daniel, yaw);
+    o.daniel.tuning.sight_interval = interval;
+    let mut bot = Bot::default();
+    for step in 0..900 {
+        let walk = bot.walk_to(&o, goal, how.run, STEP);
+        o.tick(STEP, Controls { crouch: how.crouch, ..walk });
+        if o.daniel.brain.mood == Mood::Chase {
+            return Some(step as f32 * STEP);
+        }
+    }
+    None
+}
+
+/// What he sees is checked 15 times per second, not at every step: nobody can tell.
+#[test]
+fn senses_looking_less_often_changes_when_he_notices_by_less_than_a_glance() {
+    let interval = ManagerTuning::default().sight_interval;
+    assert!(interval > STEP * 3.5 && interval < STEP * 4.5);
+    let run = Controls { run: true, ..Controls::default() };
+    let crouch = Controls { crouch: true, ..Controls::default() };
+    let mut noticed = 0;
+    for how in [Controls::default(), run, crouch] {
+        for (player, daniel, yaw, goal) in [
+            // Down the corridor, out of the pantry and from the open office.
+            (v3(7.4, 0.0, -26.0), v3(7.4, 0.0, -14.0), 0.0, v3(7.4, 0.0, -16.5)),
+            (v3(11.0, 0.0, -38.5), v3(7.4, 0.0, -30.0), 0.0, v3(7.4, 0.0, -40.0)),
+            (v3(-4.6, 0.0, -18.3), v3(7.4, 0.0, -24.0), PI / 2.0, v3(7.4, 0.0, -18.3)),
+        ] {
+            let always = seconds_to_notice(0.0, player, daniel, yaw, goal, how);
+            let normal = seconds_to_notice(interval, player, daniel, yaw, goal, how);
+            assert!(always.is_some() == normal.is_some());
+            if let (Some(always), Some(normal)) = (always, normal) {
+                noticed += 1;
+                assert!((always - normal).abs() <= interval + STEP * 1.5, "{always} {normal}");
+            }
+        }
+    }
+    assert!(noticed >= 5, "{noticed}");
 }

@@ -269,6 +269,7 @@ impl Game {
         begin_round(&mut self.session);
         let mut bot = Bot::default();
         let mut slowest = Duration::ZERO;
+        let mut thinking = Duration::ZERO;
         let (mut frames, mut meshes) = (0, 0);
         let began = Instant::now();
         for goal in ROUND {
@@ -280,6 +281,7 @@ impl Game {
                 let start = Instant::now();
                 let controls = bot.walk_to(o, goal, false, TICK);
                 o.tick(TICK, controls);
+                thinking += start.elapsed();
                 o.cues.clear();
                 self.draw();
                 self.present();
@@ -290,10 +292,11 @@ impl Game {
         }
         let seconds = began.elapsed().as_secs_f64();
         eprintln!(
-            "{frames} quadros em {seconds:.2} s: média {:.1} FPS, pior quadro {:.1} ms, {} malhas por quadro",
+            "{frames} quadros em {seconds:.2} s: média {:.1} FPS, pior quadro {:.1} ms, {} malhas por quadro, simulação {:.0} µs por passo",
             f64::from(frames) / seconds,
             milliseconds(slowest),
-            meshes / frames.max(1) as usize
+            meshes / frames.max(1) as usize,
+            milliseconds(thinking) * 1000.0 / f64::from(frames.max(1))
         );
     }
 }

@@ -52,6 +52,9 @@ pub struct ManagerTuning {
     pub patrol_memory: usize,
     pub catch_distance: f32,
     pub arrive_distance: f32,
+    /// How often he checks what is between his eyes and somebody. Everything else about his senses
+    /// counts at every step.
+    pub sight_interval: f32,
     pub stuck_seconds: f32,
     pub stuck_distance: f32,
     pub door_reach: f32,
@@ -114,6 +117,7 @@ impl Default for ManagerTuning {
             patrol_memory: 2,
             catch_distance: 1.0,
             arrive_distance: 0.6,
+            sight_interval: 1.0 / 15.0,
             stuck_seconds: 1.2,
             stuck_distance: 0.15,
             door_reach: 1.3,

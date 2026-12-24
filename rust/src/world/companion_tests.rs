@@ -173,6 +173,7 @@ fn companion_standing_in_daniel_s_sight_he_gives_himself_away_not_the_player() {
         o.summon(v3(7.4, 0.0, -23.0), 0.0);
         let mut came = false;
         for _ in 0..240 {
+            o.check_sight(STEP);
             let mut senses = o.sense();
             o.sense_companion(STEP, &mut senses);
             o.daniel.brain.tick(STEP, senses);
