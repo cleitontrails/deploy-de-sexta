@@ -43,6 +43,7 @@ struct Slots {
     shadow_view: i32,
     glow: i32,
     smoke: i32,
+    lit: i32,
     him: i32,
 }
 
@@ -98,6 +99,8 @@ pub struct Renderer {
     post: u32,
     danger: i32,
     time: i32,
+    /// Of the full-screen pass.
+    post_lit: i32,
     slots: Slots,
     atlas: Texture,
     /// The finished picture, where the interface is also drawn.
@@ -147,6 +150,8 @@ pub struct Camera {
     pub torch_reach: f32,
     /// Half of the cone, in degrees.
     pub torch_angle: f32,
+    /// 1 with the flashlight on, less while it flickers; neither the phone nor a dead battery count.
+    pub lit: f32,
 }
 
 /// A mesh of one unit, with this size.
@@ -224,6 +229,7 @@ impl Renderer {
             shadow_view: slot(c"u_shadow_view"),
             glow: slot(c"u_glow"),
             smoke: slot(c"u_smoke"),
+            lit: slot(c"u_lit"),
             him: slot(c"u_him"),
         };
         rl::enable_program(surface);
@@ -252,6 +258,7 @@ impl Renderer {
             post,
             danger: rl::uniform(post, c"u_danger"),
             time: rl::uniform(post, c"u_time"),
+            post_lit: rl::uniform(post, c"u_lit"),
             slots,
             atlas,
             scene: rl::render_texture(VIEW_WIDTH, VIEW_HEIGHT),
@@ -309,6 +316,7 @@ impl Renderer {
         rl::enable_program(self.surface);
         rl::set_uniform(self.slots.view, &view.0);
         rl::set_uniform(self.slots.smoke, &[[o.fire.as_ref().map_or(0.0, Fire::smoke)]]);
+        rl::set_uniform(self.slots.lit, &[[camera.lit]]);
         rl::set_uniform(self.slots.eye, &[[camera.eye.x, camera.eye.y, camera.eye.z]]);
         rl::set_uniform(self.slots.torch_at, &[[torch.x, torch.y, torch.z, camera.torch]]);
         rl::set_uniform(self.slots.torch_axis, &[[ahead.x, ahead.y, ahead.z]]);
@@ -337,15 +345,16 @@ impl Renderer {
         rl::disable_program();
         rl::disable_depth_test();
         rl::end_texture();
-        self.finish(danger, o.elapsed);
+        self.finish(danger, camera.lit, o.elapsed);
     }
 
     /// The full-screen pass, from the scene to the screen.
-    fn finish(&mut self, danger: f32, elapsed: f32) {
+    fn finish(&mut self, danger: f32, lit: f32, elapsed: f32) {
         rl::begin_texture(self.screen);
         rl::disable_blend();
         rl::enable_program(self.post);
         rl::set_uniform(self.danger, &[[danger]]);
+        rl::set_uniform(self.post_lit, &[[lit]]);
         rl::set_uniform(self.time, &[[(elapsed * 24.0).floor().rem_euclid(997.0)]]);
         rl::enable_texture(self.scene.texture.id);
         rl::draw_triangle();
@@ -666,6 +675,10 @@ impl Renderer {
             if self.reaches(from, c.center, c.radius, f32::MAX) {
                 let level = usize::from(self.casting || from.eye.distance(c.center) > DETAIL_REACH[0]);
                 for p in props {
+                    // Flames give light: they cast no shadow.
+                    if self.casting && (P_FLAMES..P_BALLOONS).contains(&p.mesh) {
+                        continue;
+                    }
                     self.mover(self.catalogue[level][p.mesh], p.at, 1.0);
                 }
             }

@@ -32,7 +32,7 @@ void main() {
         w = mix(1.0, clip.w, 0.7);
         // Snapping moves a wall and what is drawn on it apart in depth: letters count as 8 cm nearer,
         // and screens as 4.
-        if (a_albedo.w > 199.5) {
+        if (a_albedo.w > 199.5 && a_albedo.w < 399.5) {
             float gap = a_albedo.w > 299.5 ? 0.08 : 0.04;
             vec4 nearer = mat4(u_view[0], u_view[1], u_view[2], u_view[3]) * vec4(world.xyz + normalize(u_eye - world.xyz) * gap, 1.0);
             if (nearer.w > 0.05) clip.z = nearer.z / nearer.w * clip.w;
@@ -80,6 +80,7 @@ uniform vec4 u_torch_at;
 uniform vec3 u_torch_axis;
 uniform float u_glow;
 uniform float u_smoke;
+uniform float u_lit;       // 1 with the flashlight on, and not the phone.
 uniform vec4 u_him;        // Where his feet are; 1 when he is there and the surface is not his.
 uniform vec2 u_torch_shape;
 uniform vec4 u_shadow_view[4];
@@ -88,6 +89,8 @@ const vec3 FOG = vec3(0.0009, 0.0014, 0.0016);
 // Next to nothing: a wall an arm away is a little less black than the rest.
 const vec3 AMBIENT = vec3(0.0007, 0.0011, 0.0021);
 const vec3 TORCH = vec3(1.0, 0.80, 0.50);
+// With the flashlight on, where the fog begins and ends.
+const vec2 FOG_LIT = vec2(2.0, 17.0);
 float falloff(float d, float reach, float decay) {
     float n = d / reach;
     n *= n;
@@ -103,6 +106,15 @@ vec3 to_screen(vec3 c) {
     vec3 root = sqrt(c);
     return 1.038 * root + 0.0587 * sqrt(root) - 0.0967 * c;
 }
+// The smoke of the fire comes down from the ceiling, lit from below. With the flashlight on, the dark
+// begins farther away.
+vec3 in_fog(vec3 color, float distance_) {
+    float smoke = u_smoke * smoothstep(0.6, 3.0, v_pos.y);
+    float near = mix(1.2, FOG_LIT.x, u_lit) - smoke * 0.6;
+    float far = mix(13.0, FOG_LIT.y, u_lit) - smoke * 5.0;
+    float fog = pow(smoothstep(near, far, distance_), 0.8) * 0.94;
+    return mix(color, mix(FOG, vec3(0.030, 0.011, 0.005), u_smoke), fog);
+}
 // Hard edges, as in the original.
 float torch_reaches(vec3 normal, vec3 to) {
     vec4 clip = mat4(u_shadow_view[0], u_shadow_view[1], u_shadow_view[2], u_shadow_view[3]) * vec4(v_pos + normal * 0.02 + to * 0.03, 1.0);
@@ -113,10 +125,17 @@ void main() {
     int finish = v_kind / 100;
     int tile = v_kind - finish * 100;
     vec2 uv = fract(v_uvw.xy / v_uvw.z);
-    vec4 pixel = texelFetch(u_atlas, ivec2(tile % 8, tile / 8) * 128 + ivec2(uv * 128.0), 0);
+    // `fract` of next to nothing below zero is 1.0: without the limit, that is the next texture.
+    vec4 pixel = texelFetch(u_atlas, ivec2(tile % 8, tile / 8) * 128 + min(ivec2(uv * 128.0), 127), 0);
     if (finish == 3 && pixel.a < 0.5) discard;
     vec3 texel = to_light(pixel.rgb);
     float distance_ = length(v_pos - u_eye);
+    // Flames: black is where there is none, and no light falls on them.
+    if (finish == 4) {
+        if (pixel.r < 0.2) discard;
+        o_color = vec4(to_screen(in_fog(texel * v_glow, distance_)), 1.0);
+        return;
+    }
     if (finish == 2) {
         float fade = clamp(1.0 - distance_ / 60.0, 0.12, 1.0);
         o_color = vec4(to_screen(texel * v_glow * fade * fade), 1.0);
@@ -147,10 +166,12 @@ void main() {
         float edge = dot(-to, u_torch_axis);
         if (d < u_torch_shape.x && edge > u_torch_shape.y) {
             float rim = (1.0 - edge) / (1.0 - u_torch_shape.y);
-            // A hot middle, a dark ring and a weak edge.
-            float cone = 0.75 * exp(-rim * 6.0) + 0.42 * (1.0 - smoothstep(0.35, 1.0, rim)) - 0.1 * exp(-pow((rim - 0.4) * 9.0, 2.0));
-            float fall = pow(max(1.0 - d / u_torch_shape.x, 0.0), 1.4) / (0.62 + d * 0.3);
-            vec3 beam = TORCH * 1.5 * u_torch_at.w * cone * fall * torch_reaches(normal, to);
+            // A hot middle, a dark ring and a weak edge. Never `pow` of what may be negative: some cards give NaN.
+            float ring = (rim - 0.4) * 9.0;
+            float cone = 0.75 * exp(-rim * 6.0) + 0.42 * (1.0 - smoothstep(mix(0.35, 0.5, u_lit), 1.0, rim)) - 0.1 * exp(-ring * ring);
+            // The flashlight reaches farther than the phone and than what is left of a dead battery.
+            float fall = pow(max(1.0 - d / u_torch_shape.x, 0.0), 1.4) * mix(1.5 / (0.62 + d * 0.3), 3.0 / (1.0 + d * 0.2), u_lit);
+            vec3 beam = TORCH * u_torch_at.w * cone * fall * torch_reaches(normal, to);
             light += beam * (max(dot(normal, to), 0.0) * 0.96 + 0.015);
             float s2 = max(dot(normal, normalize(to + view)), 0.0);
             s2 *= s2;
@@ -160,12 +181,8 @@ void main() {
     }
     vec3 surface = finish == 1 ? v_albedo : texel * v_albedo;
     vec3 color = surface * light + texel * v_glow * u_glow + shine * (0.3 + texel) * smoothstep(0.0, 0.2, v_albedo.g);
-    // The smoke of the fire comes down from the ceiling, lit from below.
-    float smoke = u_smoke * smoothstep(0.6, 3.0, v_pos.y);
-    float fog = pow(smoothstep(1.2 - smoke * 0.6, 13.0 - smoke * 5.0, distance_), 0.8) * 0.94;
-    color = mix(color, mix(FOG, vec3(0.030, 0.011, 0.005), u_smoke), fog);
     float alpha = finish == 1 ? pixel.r * 0.8 : 1.0;
-    o_color = vec4(to_screen(color), alpha);
+    o_color = vec4(to_screen(in_fog(color, distance_)), alpha);
 }
 ";
 
@@ -186,6 +203,7 @@ out vec4 o_color;
 uniform sampler2D texture0;
 uniform float u_danger;
 uniform float u_time;
+uniform float u_lit;
 const float LEVELS = 31.0;
 const float BAYER[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 float hash(vec3 p) {
@@ -201,7 +219,7 @@ void main() {
     float dust = hash(vec3(gl_FragCoord.xy, u_time)) - 0.5;
     color += dust * mix(0.035, 0.07, smoothstep(0.0, 0.35, grey));
     float edge = smoothstep(0.28, 0.82, distance(fragTexCoord, vec2(0.5)));
-    color *= 1.0 - edge * 0.6;
+    color *= 1.0 - edge * mix(0.6, 0.35, u_lit);
     color = mix(color, vec3(grey * 1.15, grey * 0.8, grey * 0.8), u_danger * (0.35 + 0.65 * edge));
     ivec2 cell = ivec2(gl_FragCoord.xy) % 4;
     float threshold = (BAYER[cell.y * 4 + cell.x] + 0.5) / 16.0 - 0.5;

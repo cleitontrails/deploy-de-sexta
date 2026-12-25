@@ -408,35 +408,39 @@ impl Office {
 }
 
 impl Mesh {
-    /// Tongues of flame around the origin, up to 2.1 m. Each of the three is another moment of them.
+    /// A fire around the origin, up to 2.1 m: sheets that cross, with the tongues painted on them. Each
+    /// of the three is another moment of it.
     pub fn flames(&mut self, moment: u64) {
         let mut rng = Rng::seeded(700 + moment);
-        for i in 0..9 {
-            let turn = i as f32 * TAU / 4.0 + rng.range_f32(-0.4, 0.4);
-            let away = if i == 0 { 0.0 } else { 0.35 + 0.095 * i as f32 };
-            let at = v3(turn.cos() * away, 0.0, turn.sin() * away);
-            let tall = if i == 0 { 2.1 } else { rng.range_f32(0.8, 1.8) };
-            // Yellow where it burns and red at the tip.
-            let bend = v3(rng.range_f32(-0.2, 0.2), 0.0, rng.range_f32(-0.2, 0.2));
-            let first = self.vertices.len();
-            for (size, wide) in [(1.0_f32, 1.0), (0.62, 1.12), (0.36, 1.2)] {
-                let points = [(0.0, 0.12), (0.14, 0.2), (0.36, 0.2), (0.62, 0.13), (0.84, 0.06), (1.0, 0.006)].map(
-                    |(up, half): (f32, f32)| {
-                        let sway = bend.scale((up * 5.0 + size * 9.0).sin() * up);
-                        (at.add(sway).add(v3(0.0, tall * up * size, 0.0)), half * wide * 1.1, half * wide)
-                    },
-                );
-                self.limb(&points, Vec3::X, round(7), 2.0, FLAME)
-            }
-            for c in &mut self.vertices[first..] {
-                let up = (c.at.y / tall).clamp(0.0, 1.0);
-                let color = v3(1.0, 0.82, 0.32)
-                    .lerp(v3(1.0, 0.36, 0.05), (up * 2.4).min(1.0))
-                    .lerp(v3(0.75, 0.07, 0.02), (up * 1.7 - 0.7).max(0.0));
-                c.glow = to_linear(color).scale(FLAME.energy)
+        let look = Look {
+            tile: [T_FLAME, T_FLAME_2, T_FLAME_3][moment as usize],
+            glow: WHITE,
+            energy: 2.2,
+            finish: Finish::Flame,
+            ..PAINT
+        };
+        // Two through the middle, and lower ones around it.
+        let sheets = [(0.0, 2.3, 2.1), (0.0, 2.0, 1.8), (0.55, 1.6, 1.4), (0.6, 1.5, 1.1), (0.55, 1.4, 1.25)];
+        for (i, (away, wide, tall)) in sheets.into_iter().enumerate() {
+            let turn = i as f32 * 100.0 + rng.range_f32(-12.0, 12.0);
+            let lean = rng.range_f32(-5.0, 5.0);
+            for side in [0.0, 180.0] {
+                // The two faces of a sheet are the same picture seen from each side.
+                let place =
+                    placed_yaw(NO_TURN, turn).mul(placed(v3(0.0, 0.0, away), v3(lean, 0.0, 0.0))).mul(placed_yaw(NO_TURN, side));
+                let corner = place.transform_point3(v3(-wide * 0.5, 0.0, 0.0));
+                let (left, right) = if side == 0.0 { (0.0, 0.999) } else { (0.999, 0.0) };
+                let cuts = if self.is_fine() { (2, 3) } else { (1, 1) };
+                self.sheet(
+                    corner,
+                    place.x.scale(wide),
+                    place.y.scale(tall),
+                    cuts,
+                    Vec2::new(left, 0.999),
+                    Vec2::new(right, 0.0),
+                    look,
+                )
             }
         }
     }
 }
-
-const FLAME: Look = Look { glow: WHITE, energy: 1.9, ..PAINT };

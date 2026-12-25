@@ -12,6 +12,8 @@ pub enum Finish {
     Beacon,
     /// Letters: only where the texture is opaque.
     Cutout,
+    /// Gives light and takes none; black is a hole.
+    Flame,
 }
 
 #[derive(Clone, Copy)]

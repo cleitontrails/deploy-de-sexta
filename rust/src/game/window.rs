@@ -249,8 +249,15 @@ impl Game {
     }
 
     pub fn camera(&self) -> Camera {
-        let camera =
-            Camera { eye: v3(4.6, 1.5, -8.9), yaw: radians(60.0), pitch: 0.0, torch: 0.0, torch_reach: 13.0, torch_angle: 27.0 };
+        let camera = Camera {
+            eye: v3(4.6, 1.5, -8.9),
+            yaw: radians(60.0),
+            pitch: 0.0,
+            torch: 0.0,
+            torch_reach: 13.0,
+            torch_angle: 27.0,
+            lit: 0.0,
+        };
         if self.session.screen == Screen::Title {
             return camera;
         }
@@ -270,6 +277,7 @@ impl Game {
             torch: p.light_level() * p.tuning.flashlight_energy,
             torch_reach,
             torch_angle,
+            lit: if p.is_spare_light_on() || p.battery.is_empty() || !p.battery.is_on { 0.0 } else { p.flicker.clamp(0.0, 1.0) },
         }
     }
 

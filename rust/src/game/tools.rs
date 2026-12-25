@@ -619,15 +619,19 @@ impl Game {
         true
     }
 
-    /// Walks through both halves of the floor with the simulation running, as fast as the machine can.
+    /// Walks through both halves of the floor and through the fire with the simulation running, as fast as the machine can.
     pub fn bench(&mut self) {
         self.bench_round("mesas", &ROUND);
-        self.bench_round("norte", &NORTH_ROUND)
+        self.bench_round("norte", &NORTH_ROUND);
+        self.bench_round("fogo", &ROUND)
     }
 
     fn bench_round(&mut self, name: &str, round: &[Vec3]) {
-        begin_round(&mut self.session);
-        if name != "mesas" {
+        match name {
+            "fogo" => begin_fire(&mut self.session),
+            _ => begin_round(&mut self.session),
+        }
+        if name == "norte" {
             self.session.office.player.at = round[round.len() - 1];
             self.session.office.summon(v3(-22.0, 0.0, -66.5), PI);
         }
@@ -645,6 +649,9 @@ impl Game {
                 let start = Instant::now();
                 let controls = bot.walk_to(o, goal, false, TICK);
                 o.tick(TICK, controls);
+                if let Some(fire) = &mut o.fire {
+                    fire.heat = 0.0;
+                }
                 thinking += start.elapsed();
                 o.cues.clear();
                 self.draw();

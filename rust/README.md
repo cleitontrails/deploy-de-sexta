@@ -102,7 +102,7 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta bench
 xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure daniel 30 20
 ```
 
-`shots` salva uma imagem de cada situação. `plan planta.png` desenha o andar construído, visto de cima. `bench` percorre as mesas e as salas do norte o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado`, `daniel`, `confronto` ou `fogo`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
+`shots` salva uma imagem de cada situação. `plan planta.png` desenha o andar construído, visto de cima. `bench` percorre as mesas, as salas do norte e o incêndio o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado`, `daniel`, `confronto` ou `fogo`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
 
 ## Controles
 
