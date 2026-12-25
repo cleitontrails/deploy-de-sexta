@@ -1,0 +1,442 @@
+//! The other way to end the night: with the exit open, a toy of a staple gun waits beside it. Whoever
+//! takes it has Daniel after them for good, until he falls, until he catches them or until they leave.
+
+use crate::prelude::*;
+
+/// The red box on the wall, on the left of the exit.
+pub const GUN_CASE: Stand = Stand { at: Vec3 { x: 6.33, y: 0.0, z: -48.0 }, yaw: 0.0 };
+
+/// Where the boxes of staples are, all around the exit so that there is always another way to run.
+pub const STAPLE_BOXES: [Vec3; 5] = [
+    Vec3 { x: 6.3, y: 0.0, z: -38.6 },
+    Vec3 { x: 0.6, y: 0.0, z: -45.6 },
+    Vec3 { x: 13.2, y: 0.0, z: -42.2 },
+    Vec3 { x: -9.0, y: 0.0, z: -30.9 },
+    Vec3 { x: 7.6, y: 0.0, z: -26.0 },
+];
+
+/// The whole fight never has more than this on the floor and in the air.
+pub const MAX_SPECKS: usize = 44;
+
+const GRAVITY: f32 = 9.8;
+/// What can be hit of him, a little more than what is drawn.
+const BODY: Vec3 = Vec3 { x: 0.72, y: 2.05, z: 0.72 };
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Stage {
+    /// Nobody took the gun; it only shows with the exit open.
+    Peace,
+    Fight,
+    /// He is down, for so many seconds.
+    Fallen(f32),
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Stuff {
+    Blood,
+    /// A shot that missed, stuck where it hit.
+    Staple,
+}
+
+/// A square of blood or a staple, in the air or where it stopped.
+#[derive(Clone, Copy)]
+pub struct Speck {
+    pub stuff: Stuff,
+    pub at: Vec3,
+    pub velocity: Vec3,
+    pub size: f32,
+    pub rests: bool,
+}
+
+pub struct Showdown {
+    pub tuning: ShowdownTuning,
+    pub stage: Stage,
+    pub staples: usize,
+    pub hits: usize,
+    pub shots: usize,
+    /// Until the next shot.
+    pub cooldown: f32,
+    /// He is reeling from a hit, or still taking in that the player is armed.
+    pub stun_left: f32,
+    /// On his knees while that lasts.
+    pub kneels: bool,
+    /// Until each box is there again.
+    pub boxes: [f32; STAPLE_BOXES.len()],
+    pub specks: Vec<Speck>,
+}
+
+impl Default for Showdown {
+    fn default() -> Showdown {
+        Showdown {
+            tuning: ShowdownTuning::default(),
+            stage: Stage::Peace,
+            staples: 0,
+            hits: 0,
+            shots: 0,
+            cooldown: 0.0,
+            stun_left: 0.0,
+            kneels: false,
+            boxes: [0.0; STAPLE_BOXES.len()],
+            specks: Vec::new(),
+        }
+    }
+}
+
+impl Showdown {
+    pub fn is_on(&self) -> bool {
+        self.stage == Stage::Fight
+    }
+
+    pub fn has_fallen(&self) -> bool {
+        matches!(self.stage, Stage::Fallen(_))
+    }
+
+    pub fn hits_left(&self) -> usize {
+        self.tuning.hits_to_fell.saturating_sub(self.hits)
+    }
+
+    fn is_kneeling_hit(&self) -> bool {
+        self.hits.is_multiple_of(self.tuning.hits_to_kneel)
+    }
+
+    /// 1 right after a shot, then 0: the kick of the gun and its flash.
+    pub fn recoil(&self) -> f32 {
+        if self.shots == 0 { 0.0 } else { (self.cooldown / self.tuning.shot_interval).clamp(0.0, 1.0) }
+    }
+
+    /// Each hit makes him angrier.
+    pub fn rush(&self) -> f32 {
+        if self.is_on() { self.hits as f32 * self.tuning.rush_per_hit } else { 0.0 }
+    }
+
+    fn drop(&mut self, speck: Speck) {
+        if self.specks.len() >= MAX_SPECKS {
+            self.specks.remove(0);
+        }
+        self.specks.push(speck)
+    }
+}
+
+impl Office {
+    /// The gun is there to be taken.
+    pub fn is_gun_offered(&self) -> bool {
+        self.showdown.stage == Stage::Peace && self.exit.lock == Lock::Open
+    }
+
+    pub fn take_gun(&mut self) {
+        let t = self.showdown.tuning;
+        self.showdown.stage = Stage::Fight;
+        self.showdown.staples = t.magazine;
+        self.sting(S_PICKUP, 0.0);
+        self.sting(S_SWITCH, -4.0);
+        if !self.daniel.active {
+            self.summon(MANAGER_ENTRY, 0.0)
+        }
+        // A head start, wherever he is.
+        self.showdown.stun_left = t.head_start;
+        self.daniel.brain.start_chase(Reason::Showdown);
+        self.daniel.brain.events.clear();
+        self.daniel.voice_left = 6.0;
+        self.cues.push(Cue::Voice { line: V_ANGRY + 2, subtitle: true });
+        self.sting(S_SPOTTED, -5.0);
+        self.notice(&format!(
+            "Pistola de grampos! Clique atira: {} acertos derrubam {}. A saída continua aberta.",
+            t.hits_to_fell,
+            names().manager
+        ))
+    }
+
+    /// Runs before Daniel's own step.
+    pub fn tick_showdown(&mut self, delta: f32) {
+        self.tick_specks(delta);
+        self.showdown.cooldown = (self.showdown.cooldown - delta).max(0.0);
+        match self.showdown.stage {
+            Stage::Peace => {}
+            Stage::Fight => {
+                self.showdown.stun_left = (self.showdown.stun_left - delta).max(0.0);
+                self.keep_after_player();
+                self.tick_staple_boxes(delta)
+            }
+            Stage::Fallen(time) => {
+                let time = time + delta;
+                self.showdown.stage = Stage::Fallen(time);
+                self.daniel.pose.stride = (time / self.showdown.tuning.fall_seconds).min(1.0);
+                if time >= self.showdown.tuning.victory_delay && self.mission.win() {
+                    self.running = false;
+                    self.cues.push(Cue::Won)
+                }
+            }
+        }
+    }
+
+    /// From here on he always knows where the player is, also inside a hiding place.
+    fn keep_after_player(&mut self) {
+        let brain = &mut self.daniel.brain;
+        if brain.mood != Mood::Chase {
+            brain.start_chase(Reason::Showdown)
+        }
+        brain.unseen_time = 0.0;
+        if let Some(i) = self.player.spot {
+            brain.player_hid(self.hideouts[i].place.entrance)
+        } else {
+            brain.hiding_place_known = false;
+            brain.reason = Reason::Showdown;
+        }
+    }
+
+    // --- Shooting
+    /// Where a shot fired now would end, and whether it would be in him.
+    pub fn aim(&self) -> (Vec3, bool) {
+        let from = self.eye();
+        let to = from.add(self.player.gaze().scale(self.showdown.tuning.range));
+        let mut nearest: f32 = 1.0;
+        for s in &self.solids {
+            if s.layer & BLOCKS_BODY != 0
+                && let Some(t) = s.hit(from, to)
+            {
+                nearest = nearest.min(t);
+            }
+        }
+        // The body, or its picture, which moves a few times per second only.
+        let him = [self.daniel.at, self.daniel.pose.at].into_iter().filter_map(|at| {
+            let body = Solid::centered(at.add(v3(0.0, BODY.y * 0.5, 0.0)), BODY, 0);
+            let inside = (at.x - from.x).abs() < BODY.x * 0.5 && (at.z - from.z).abs() < BODY.z * 0.5;
+            if inside { Some(0.0) } else { body.hit(from, to) }
+        });
+        let hit = him.reduce(f32::min).filter(|t| self.daniel.active && *t < nearest);
+        (from.lerp(to, hit.unwrap_or(nearest)), hit.is_some())
+    }
+
+    pub fn shoot(&mut self) {
+        if !self.showdown.is_on() || self.showdown.cooldown > 0.0 {
+            return;
+        }
+        if self.showdown.staples == 0 {
+            self.sting(S_SWITCH, -8.0);
+            self.notice("Sem grampos! Corra até uma caixa amarela.");
+            return;
+        }
+        self.showdown.staples -= 1;
+        self.showdown.shots += 1;
+        self.showdown.cooldown = self.showdown.tuning.shot_interval;
+        let pitch = self.rng.range_f32(0.95, 1.06);
+        self.cues.push(Cue::Sound { id: S_SHOT, at: None, db: -2.0, pitch });
+        let (end, is_hit) = self.aim();
+        if is_hit {
+            self.hit_daniel(end)
+        } else {
+            let end = end.sub(self.player.gaze().scale(0.02));
+            self.showdown.drop(Speck { stuff: Stuff::Staple, at: end, velocity: Vec3::ZERO, size: 0.03, rests: true })
+        }
+    }
+
+    pub fn hit_daniel(&mut self, at: Vec3) {
+        let t = self.showdown.tuning;
+        self.showdown.hits += 1;
+        self.sound(S_SHOT_HIT, at, 3.0);
+        let away = v3(at.x - self.player.at.x, 0.0, at.z - self.player.at.z).normalize_or_zero();
+        self.bleed(at, away);
+        if self.showdown.hits_left() == 0 {
+            self.fell_daniel(away);
+            return;
+        }
+        let kneels = self.showdown.is_kneeling_hit();
+        self.showdown.kneels = kneels || (self.showdown.kneels && self.showdown.stun_left > 0.0);
+        let still = if kneels { t.kneel_seconds } else { t.stun_seconds };
+        self.showdown.stun_left = self.showdown.stun_left.max(still);
+        self.daniel.velocity = Vec3::ZERO;
+        // In short stretches: `slide` wants them shorter than his radius.
+        for _ in 0..2 {
+            self.daniel.at = slide(&self.solids, self.daniel.at, away.scale(t.knockback * 0.5), 0.28, 2.0, BLOCKS_WALKER);
+        }
+        self.daniel.path_target = None;
+        if kneels {
+            self.sound(S_BODY_FALL, self.daniel.at, -6.0);
+            self.notice(&format!("{} caiu de joelhos! Recarregue numa caixa amarela.", names().manager))
+        } else if self.showdown.staples == 0 {
+            self.notice("Acabaram os grampos! Pegue uma caixa amarela.")
+        }
+    }
+
+    // --- Blood: few big squares, as in the consoles of the time
+    fn bleed(&mut self, at: Vec3, away: Vec3) {
+        for _ in 0..self.showdown.tuning.drops_per_hit {
+            let mut spread = |reach: f32| self.rng.range_f32(-reach, reach);
+            let velocity = away.scale(1.3).add(v3(spread(1.5), 1.5 + spread(1.2), spread(1.5)));
+            let size = 0.085 + spread(0.03);
+            self.showdown.drop(Speck { stuff: Stuff::Blood, at, velocity, size, rests: false })
+        }
+    }
+
+    fn tick_specks(&mut self, delta: f32) {
+        for s in &mut self.showdown.specks {
+            if s.rests {
+                continue;
+            }
+            s.velocity.y -= GRAVITY * delta;
+            let to = s.at.add(s.velocity.scale(delta));
+            if to.y <= 0.012 {
+                s.at = v3(to.x, 0.012, to.z);
+                s.rests = true;
+            } else if line_clear(&self.solids, s.at, to, BLOCKS_WALKER) {
+                s.at = to;
+            } else {
+                // Stays on the wall or on the desk.
+                s.rests = true;
+            }
+        }
+    }
+
+    // --- His end
+    fn fell_daniel(&mut self, away: Vec3) {
+        self.showdown.stage = Stage::Fallen(0.0);
+        self.showdown.stun_left = 0.0;
+        self.daniel.active = false;
+        self.daniel.velocity = Vec3::ZERO;
+        // On his back, away from the shot, or to the nearest side with room for all of him.
+        let straight = yaw_of(away.scale(-1.0));
+        let from = self.daniel.at.add(v3(0.0, 0.3, 0.0));
+        let turns = [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.2, -2.2, PI];
+        let has_room = |yaw: &f32| {
+            [-0.25, 0.25].into_iter().all(|side| {
+                let back = forward_of(*yaw).scale(-2.1);
+                let across = forward_of(*yaw + PI * 0.5).scale(side);
+                line_clear(&self.solids, from.add(across), from.add(back).add(across), BLOCKS_BODY)
+            })
+        };
+        let yaw = turns.map(|turn| straight + turn).into_iter().find(has_room).unwrap_or(straight);
+        self.daniel.yaw = yaw;
+        self.daniel.pose = Pose { at: self.daniel.at, yaw, stance: Stance::Fallen, stride: 0.0, moving: false };
+        self.cues.push(Cue::Stop(S_VOICE + V_ANGRY + 2));
+        self.cues.push(Cue::Voice { line: 0, subtitle: true });
+        self.sound(S_BODY_FALL, self.daniel.at, 4.0);
+        self.notice(&format!("{} caiu!", names().manager))
+    }
+
+    /// Under his chest once he is on the floor, and how much it has spread, from 0 to 1.
+    pub fn blood_pool(&self) -> Option<(Vec3, f32)> {
+        let Stage::Fallen(time) = self.showdown.stage else {
+            return None;
+        };
+        let t = self.showdown.tuning;
+        let spread = ((time - t.fall_seconds) / t.pool_seconds).clamp(0.0, 1.0);
+        let pose = self.daniel.pose;
+        (spread > 0.0).then(|| (pose.at.sub(forward_of(pose.yaw).scale(1.25)), spread))
+    }
+
+    // --- Staples
+    /// Whoever passes over a box takes it: there is no time for keys.
+    fn tick_staple_boxes(&mut self, delta: f32) {
+        let t = self.showdown.tuning;
+        for (i, at) in STAPLE_BOXES.into_iter().enumerate() {
+            self.showdown.boxes[i] = (self.showdown.boxes[i] - delta).max(0.0);
+            let near = self.player.spot.is_none() && flat_distance(at, self.player.at) < t.box_reach;
+            if near && self.showdown.boxes[i] == 0.0 && self.showdown.staples < t.magazine {
+                self.showdown.boxes[i] = t.box_rest;
+                self.showdown.staples = t.magazine;
+                self.sting(S_PICKUP, 0.0);
+                // With a coffee: out of breath there is no fight, only a capture.
+                self.player.stamina = Stamina::new(self.player.tuning);
+                self.notice("Pistola recarregada, e um café: fôlego cheio.")
+            }
+        }
+    }
+
+    pub fn is_box_there(&self, i: usize) -> bool {
+        self.showdown.is_on() && self.showdown.boxes[i] == 0.0
+    }
+
+    /// Which way the nearest box is, for whoever has nothing left to shoot.
+    pub fn staples_hint(&self) -> String {
+        if !self.showdown.is_on() || self.showdown.staples > 0 {
+            return String::new();
+        }
+        let here = self.player.at;
+        let there = (0..STAPLE_BOXES.len()).filter(|i| self.is_box_there(*i)).map(|i| STAPLE_BOXES[i]);
+        let Some(at) = there.min_by(|a, b| flat_distance(*a, here).total_cmp(&flat_distance(*b, here))) else {
+            return "Sem grampos: as caixas já voltam.".to_string();
+        };
+        let turn = angle_difference(self.player.yaw, yaw_of(at.sub(here)));
+        let side = if turn.abs() < 0.6 {
+            "à frente"
+        } else if turn.abs() > 2.4 {
+            "atrás"
+        } else if turn > 0.0 {
+            "à esquerda"
+        } else {
+            "à direita"
+        };
+        format!("Caixa de grampos: {:.0} m {side}", flat_distance(at, here))
+    }
+
+    /// None while the end is not in the player's hands.
+    pub fn showdown_objective(&self) -> Option<String> {
+        let him = &names().manager;
+        match self.showdown.stage {
+            Stage::Peace if self.is_gun_offered() => {
+                let friend = &names().coworkers[3];
+                Some(format!("Fuja com {friend} pela porta, ou pegue a arma na caixa vermelha ao lado dela e acabe com {him}."))
+            }
+            Stage::Peace => None,
+            Stage::Fight => Some(format!("Derrube {him}. Caixas amarelas têm grampos. Passar pela saída é fugir.")),
+            Stage::Fallen(_) => Some("Vá para casa.".to_string()),
+        }
+    }
+}
+
+const TOY_ORANGE: Vec3 = Vec3 { x: 1.0, y: 0.45, z: 0.08 };
+const TOY_BLUE: Vec3 = Vec3 { x: 0.12, y: 0.5, z: 0.85 };
+const STAPLE_YELLOW: Vec3 = Vec3 { x: 1.0, y: 0.8, z: 0.12 };
+/// A trace of their own light: the office is dark.
+const TOY: Look = Look { glow: WHITE, energy: 0.12, ..PAINT };
+const BLOOD: Look = Look { glow: WHITE, energy: 0.22, finish: Finish::Cutout, ..PAINT };
+
+impl Mesh {
+    /// A stapler with a grip: orange and blue plastic, pointing to -Z. Origin at the hand.
+    pub fn staple_gun(&mut self, at: Transform) {
+        self.block(at, v3(0.05, 0.12, 0.055), v3(0.0, -0.05, 0.03), TOY_BLUE, TOY, v3(-14.0, 0.0, 0.0));
+        self.block(at, v3(0.055, 0.035, 0.27), v3(0.0, 0.02, -0.07), TOY_BLUE, TOY, Vec3::ZERO);
+        self.block(at, v3(0.06, 0.05, 0.25), v3(0.0, 0.068, -0.06), TOY_ORANGE, TOY, v3(-5.0, 0.0, 0.0));
+        self.block(at, v3(0.03, 0.03, 0.04), v3(0.0, 0.03, -0.22), v3(0.75, 0.78, 0.8), TOY, Vec3::ZERO);
+        self.block(at, v3(0.012, 0.04, 0.012), v3(0.0, -0.015, -0.025), STAPLE_YELLOW, TOY, Vec3::ZERO)
+    }
+
+    /// The frame on the wall, open at the front.
+    pub fn gun_case(&mut self, at: Transform) {
+        let red = v3(0.8, 0.1, 0.08);
+        self.block(at, v3(0.5, 0.42, 0.03), v3(0.0, 1.35, 0.045), v3(0.12, 0.12, 0.14), PAINT, Vec3::ZERO);
+        for side in [-1.0, 1.0] {
+            self.block(at, v3(0.04, 0.5, 0.16), v3(0.25 * side, 1.35, 0.1), red, TOY, Vec3::ZERO);
+            self.block(at, v3(0.54, 0.04, 0.16), v3(0.0, 1.35 + 0.23 * side, 0.1), red, TOY, Vec3::ZERO)
+        }
+    }
+
+    /// Hides what is inside until the exit opens.
+    pub fn gun_shutter(&mut self, at: Transform) {
+        self.block(at, v3(0.46, 0.42, 0.02), v3(0.0, 1.35, 0.15), v3(0.42, 0.43, 0.46), METAL, Vec3::ZERO)
+    }
+
+    pub fn staple_box(&mut self, at: Transform) {
+        let look = Look { energy: 0.5, ..TOY };
+        self.block(at, v3(0.34, 0.2, 0.24), v3(0.0, 0.1, 0.0), STAPLE_YELLOW, look, Vec3::ZERO);
+        self.block(at, v3(0.35, 0.05, 0.25), v3(0.0, 0.1, 0.0), v3(0.75, 0.1, 0.08), TOY, Vec3::ZERO)
+    }
+
+    /// One unit of side, to be shrunk into each drop.
+    pub fn blood_drop(&mut self, at: Transform) {
+        self.block(at, v3(1.0, 1.0, 1.0), Vec3::ZERO, v3(0.75, 0.02, 0.03), BLOOD, Vec3::ZERO)
+    }
+
+    pub fn stuck_staple(&mut self, at: Transform) {
+        self.block(at, v3(1.0, 1.0, 1.0), Vec3::ZERO, v3(0.8, 0.82, 0.85), TOY, Vec3::ZERO)
+    }
+
+    /// Big square pixels around the middle, a metre and a half across.
+    pub fn blood_pool(&mut self, at: Transform) {
+        let rows: [(f32, f32); 7] = [(-0.1, 0.3), (0.05, 0.8), (-0.05, 1.2), (0.0, 1.5), (0.1, 1.2), (-0.1, 0.9), (0.15, 0.4)];
+        for (i, (x, wide)) in rows.into_iter().enumerate() {
+            let shade = if i % 2 == 0 { v3(0.62, 0.015, 0.02) } else { v3(0.69, 0.02, 0.025) };
+            self.block(at, v3(wide, 0.01, 0.2), v3(x, 0.006, (i as f32 - 3.0) * 0.2), shade, BLOOD, Vec3::ZERO)
+        }
+    }
+}

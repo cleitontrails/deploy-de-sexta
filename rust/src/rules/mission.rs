@@ -20,11 +20,13 @@ pub struct Mission {
     pub rolled_back: bool,
     pub joined: bool,
     pub escaped: bool,
+    /// Daniel fell: the real victory.
+    pub won: bool,
 }
 
 impl Mission {
     pub fn step(&self) -> Goal {
-        if self.escaped {
+        if self.escaped || self.won {
             return Goal::Done;
         }
         if self.joined {
@@ -75,8 +77,14 @@ impl Mission {
         first
     }
 
+    pub fn win(&mut self) -> bool {
+        let first = !self.won && !self.escaped;
+        self.won = true;
+        first
+    }
+
     pub fn escape(&mut self) -> bool {
-        let first = self.joined && !self.escaped;
+        let first = self.joined && !self.escaped && !self.won;
         self.escaped = self.escaped || first;
         first
     }

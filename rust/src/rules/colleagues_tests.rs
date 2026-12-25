@@ -153,7 +153,7 @@ fn endings_one_for_each_number_of_saved_and_each_line_tells_who_left() {
         }
     }
     assert!(headings.len() == 4 && summaries.len() == 4);
-    assert!(roster_with(&[Who::Expenses, Who::Meeting, Who::Contract]).summary().starts_with("Final completo"));
+    assert!(roster_with(&[Who::Expenses, Who::Meeting, Who::Contract]).summary().starts_with("Fuga completa"));
     assert!(roster_with(&Vec::new()).ending_line(Who::Contract).contains("trancado"));
     assert!(roster_with(&[Who::Contract]).ending_line(Who::Contract).contains("renovado"));
 }

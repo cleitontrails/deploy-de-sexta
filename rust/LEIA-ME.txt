@@ -18,6 +18,11 @@ Para despistar o Daniel:
 - Q bate a porta aberta ao seu lado e segura o Daniel por 3 segundos;
 - E num disjuntor apaga as luzes do setor por 25 segundos;
 - agachado, E entra embaixo de qualquer mesa.
+No final, com a porta de saída aberta, você escolhe:
+- passar pela porta é fugir, o final menor;
+- E na caixa vermelha ao lado dela pega a pistola de grampos, e o Daniel vem atrás de você. O botão
+  esquerdo do mouse atira. São 4 grampos por vez e 6 acertos para derrubá-lo; passe por cima de uma
+  caixa amarela para recarregar. Derrubar o Daniel é a vitória. Tem sangue, em quadradinhos.
 Quase tudo está escuro: a lanterna acha os itens, mas o Daniel vê você de mais longe com ela acesa.
 A distância aparece em cima da bateria.
 

@@ -256,6 +256,82 @@ impl Shots<'_> {
         self.save("55-visto-entrando");
     }
 
+    /// The choice beside the open exit, the fight and his end, played by the real shots.
+    fn showdown(&mut self) {
+        let front = GUN_CASE.point(v3(0.7, 0.0, 2.3));
+        self.pose(front, GUN_CASE.point(v3(0.5, 1.4, 0.0)), true);
+        self.session().hud = Hud::default();
+        self.save("60-caixa-fechada");
+        let o = self.office();
+        o.without_daniel();
+        o.examine(Who::Deploy);
+        o.take(2);
+        o.hold_terminal(999.0);
+        o.mission.join();
+        o.companion.brain.state = Company::Follow;
+        o.companion.body.at = v3(8.3, 0.0, -45.4);
+        o.exit.lock = Lock::Open;
+        o.player.at = front;
+        self.wait(50);
+        self.look(GUN_CASE.point(v3(0.5, 1.4, 0.0)));
+        self.pass_cues();
+        self.session().hud.message_left = 0.0;
+        self.session().hud.phone = 0.0;
+        self.session().hud.notice_left = 0.0;
+        self.save("60-escolha");
+        self.office().player.at = GUN_CASE.point(v3(0.1, 0.0, 1.0));
+        self.look(GUN_CASE.point(v3(0.0, 1.35, 0.1)));
+        self.session().hud = Hud::default();
+        self.save("60-pegar-a-arma");
+        self.office().take_gun();
+        self.office().summon(v3(7.4, 0.0, -40.4), PI);
+        self.office().player.at = v3(7.4, 0.0, -44.0);
+        self.look(v3(7.4, 1.3, -40.4));
+        self.pass_cues();
+        self.save("61-confronto");
+        for hit in 1..=6 {
+            self.office().showdown.staples = 4 - (hit - 1) % 4;
+            self.office().showdown.stun_left = 9.0;
+            let chest = self.office().daniel.at.add(v3(0.0, 1.25, 0.0));
+            self.look(chest);
+            self.office().tick(TICK, Controls { fire_pressed: true, ..Controls::default() });
+            self.wait(if hit == 1 { 9 } else { 24 });
+            self.session().hud = Hud::default();
+            self.pass_cues();
+            match hit {
+                1 => self.save("62-acerto"),
+                3 => {
+                    self.wait(24);
+                    self.save("63-de-joelhos")
+                }
+                6 => self.save("65-caindo"),
+                _ => {}
+            }
+            if hit < 6 {
+                self.wait(40);
+            }
+        }
+        self.all_saved &= self.office().showdown.has_fallen();
+        self.wait(200);
+        self.office().player.at = v3(6.7, 0.0, -41.6);
+        let him = self.office().daniel.at;
+        self.look(him.add(v3(0.0, 0.1, 0.9)));
+        self.save("65-caido");
+        self.wait(80);
+        self.pass_cues();
+        self.all_saved &= self.session().screen == Screen::Won;
+        self.session().play_time = 611.0;
+        self.save("66-vitoria");
+        // Out of staples, with a box in sight.
+        self.pose(v3(7.2, 0.0, -43.0), STAPLE_BOXES[0], true);
+        self.office().take_gun();
+        self.office().summon(v3(7.8, 0.0, -36.0), PI);
+        self.office().showdown.staples = 0;
+        self.wait(10);
+        self.session().hud = Hud::default();
+        self.save("64-sem-grampos");
+    }
+
     /// Puts on the screen what the simulation has just told.
     fn pass_cues(&mut self) {
         self.session().take_cues();
@@ -299,6 +375,8 @@ enum Scenario {
     Still,
     /// Around the floor with the flashlight on and Daniel after them.
     Chased,
+    /// The same with the gun in the hand and all the blood there can be.
+    Fight,
 }
 
 const ROUND: [Vec3; 4] = [v3(1.5, 0.0, -45.6), v3(7.4, 0.0, -40.0), v3(7.4, 0.0, -13.0), v3(-6.4, 0.0, -9.6)];
@@ -314,6 +392,17 @@ fn begin_round(s: &mut Session) {
     s.office.summon(v3(-9.0, 0.0, -14.1), 0.0);
 }
 
+fn begin_fight(s: &mut Session) {
+    begin_round(s);
+    let o = &mut s.office;
+    o.take_gun();
+    let near = o.player.at.add(v3(0.0, 1.2, 0.0));
+    while o.showdown.specks.len() < MAX_SPECKS {
+        o.showdown.hits = 0;
+        o.hit_daniel(near);
+    }
+}
+
 impl Pilot {
     /// None when the time is over.
     pub fn input(&mut self, s: &mut Session, delta: f32) -> Option<Input> {
@@ -321,9 +410,13 @@ impl Pilot {
         if self.left <= 0.0 {
             return None;
         }
-        if self.scene == Scenario::Chased {
+        if matches!(self.scene, Scenario::Chased | Scenario::Fight) {
             if s.screen != Screen::Playing {
-                begin_round(s);
+                if self.scene == Scenario::Fight {
+                    begin_fight(s)
+                } else {
+                    begin_round(s)
+                }
                 self.goal = 0;
             }
             if Bot::is_at(&s.office, ROUND[self.goal]) {
@@ -354,6 +447,7 @@ impl Game {
         shots.lights();
         shots.tricks();
         shots.warnings();
+        shots.showdown();
         shots.menus();
         shots.all_saved
     }
@@ -365,8 +459,9 @@ impl Game {
             "pausa" => Scenario::Pause,
             "parado" => Scenario::Still,
             "daniel" => Scenario::Chased,
+            "confronto" => Scenario::Fight,
             _ => {
-                eprintln!("deploy: as cenas são titulo, pausa, parado e daniel");
+                eprintln!("deploy: as cenas são titulo, pausa, parado, daniel e confronto");
                 return false;
             }
         };
@@ -379,6 +474,7 @@ impl Game {
             Scenario::Title => {}
             Scenario::Pause | Scenario::Still => self.session.start_attempt(),
             Scenario::Chased => begin_round(&mut self.session),
+            Scenario::Fight => begin_fight(&mut self.session),
         }
         if scene == Scenario::Pause {
             self.session.go(Screen::Paused);

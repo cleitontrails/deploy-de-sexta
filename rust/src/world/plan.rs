@@ -827,6 +827,8 @@ impl Plan {
         self.panel(1.16, 0.46, v3(CORRIDOR_X, 2.45, -47.985), EXIT_SIGN, 0.0, L_OPEN);
         self.light(v3(CORRIDOR_X, 2.2, -47.5), v3(1.0, 0.2, 0.14), 0.9, 4.5, L_OPEN);
         self.case(v3(0.16, 0.24, 0.06), v3(CORRIDOR_X + 0.9, 1.2, -47.97), READER, L_OPEN);
+        let i = self.chunk(L_OPEN, GUN_CASE.at, Reach::Always);
+        self.chunks[i].mesh.gun_case(GUN_CASE.place());
         self.light(v3(CORRIDOR_X, 2.2, -49.8), v3(0.6, 1.0, 0.75), 1.4, 5.0, L_STAIRS)
     }
 
@@ -1075,6 +1077,18 @@ impl Plan {
                 yaw: 0.0,
                 pixel: 0.011,
                 color: v3(0.9, 0.9, 0.85),
+                centered: true,
+                limit: 0.0,
+                layers: 2,
+            },
+        );
+        self.write(
+            "EM CASO DE\nREUNIÃO",
+            Lettering {
+                at: GUN_CASE.point(v3(0.0, 1.84, 0.04)),
+                yaw: 0.0,
+                pixel: 0.01,
+                color: v3(0.95, 0.35, 0.3),
                 centered: true,
                 limit: 0.0,
                 layers: 2,

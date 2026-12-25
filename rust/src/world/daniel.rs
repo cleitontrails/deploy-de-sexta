@@ -8,6 +8,11 @@ pub enum Stance {
     Chase,
     Reach,
     Stoop,
+    /// Hit by a staple.
+    Hurt,
+    Kneel,
+    /// On his back; `stride` goes from 0, standing, to 1.
+    Fallen,
 }
 
 /// What is drawn: few poses per second, detached from the smooth body.
@@ -150,6 +155,16 @@ impl Daniel {
 impl Office {
     pub fn tick_daniel(&mut self, delta: f32) {
         if !self.daniel.active {
+            return;
+        }
+        if self.showdown.stun_left > 0.0 {
+            self.daniel.velocity = Vec3::ZERO;
+            let stance = match self.showdown.hits {
+                0 => Stance::Walk,
+                _ if self.showdown.kneels => Stance::Kneel,
+                _ => Stance::Hurt,
+            };
+            self.daniel.animate(delta, stance);
             return;
         }
         self.check_sight(delta);
@@ -448,7 +463,7 @@ impl Office {
         if wants_to_move && self.is_door_in_the_way(direction) {
             direction = Vec3::ZERO;
         }
-        let speed = speed_for(tuning, self.daniel.brain.mood);
+        let speed = speed_for(tuning, self.daniel.brain.mood) + self.showdown.rush();
         self.daniel.velocity = move_toward_flat(self.daniel.velocity, direction.scale(speed), tuning.acceleration * delta);
         let before = self.daniel.at;
         self.daniel.at = slide(&self.solids, before, self.daniel.velocity.scale(delta), 0.28, 2.0, BLOCKS_WALKER);

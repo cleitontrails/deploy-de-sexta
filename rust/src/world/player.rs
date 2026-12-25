@@ -14,6 +14,8 @@ pub struct Controls {
     pub use_held: bool,
     pub light_pressed: bool,
     pub throw_pressed: bool,
+    /// Shoots with the gun; without it, throws.
+    pub fire_pressed: bool,
     pub slam_pressed: bool,
     pub turn: f32,
     pub tilt: f32,
@@ -30,6 +32,7 @@ impl Default for Controls {
             use_held: false,
             light_pressed: false,
             throw_pressed: false,
+            fire_pressed: false,
             slam_pressed: false,
             turn: 0.0,
             tilt: 0.0,
@@ -202,7 +205,10 @@ impl Office {
             if c.light_pressed {
                 self.press_flashlight()
             }
-            if c.throw_pressed {
+            if c.fire_pressed && self.showdown.is_on() {
+                self.shoot()
+            }
+            if c.throw_pressed || (c.fire_pressed && !self.showdown.is_on()) {
                 self.throw_carried()
             }
             if c.slam_pressed {
@@ -415,6 +421,7 @@ impl Office {
                 }
             }
             Target::Coworker(who) => self.coworker_line(who),
+            Target::Gun => format!("[E] Pegar a arma e enfrentar {}", names().manager),
             Target::Loose(i) => match self.carried {
                 Some(thing) => format!("Mão ocupada: {}", thing.name()),
                 None => format!("[E] Pegar {}", self.loose[i].thing.name()),
@@ -559,6 +566,9 @@ impl Office {
                 boxes.push((Target::Phone(i), PHONES[i].case(v3(0.45, 0.6, 0.3), v3(0.0, 1.4, 0.1))))
             }
         }
+        if self.is_gun_offered() {
+            boxes.push((Target::Gun, GUN_CASE.case(v3(0.6, 0.8, 0.3), v3(0.0, 1.35, 0.12))))
+        }
         // With the systems back, Gabriel's monitor covers him too.
         let offered = self.colleagues.roster.is_online() && !self.colleagues.report.attached;
         if offered {
@@ -607,6 +617,7 @@ impl Office {
             Target::Loose(i) => self.pick_up(i),
             Target::Breaker(i) => self.use_breaker(i),
             Target::Reader => self.use_reader(),
+            Target::Gun => self.take_gun(),
             Target::Switch(i) => self.use_switch(i),
             Target::Phone(i) => self.use_phone(i),
             Target::Coworker(who) => self.examine(who),

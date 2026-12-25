@@ -383,6 +383,9 @@ impl Office {
     // --- What the screen tells
     /// What to do now.
     pub fn objective(&self) -> String {
+        if let Some(text) = self.showdown_objective() {
+            return text;
+        }
         if self.mission.step() != Goal::Exit {
             return self.mission.objective();
         }

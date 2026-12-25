@@ -146,6 +146,9 @@ impl Game {
         if self.session.screen == Screen::Caught && before == Screen::Playing {
             self.audio.sting(S_CAUGHT, 0.0);
         }
+        if self.session.screen == Screen::Won && before == Screen::Playing {
+            self.audio.sting(S_VICTORY, -3.0);
+        }
         self.apply_settings();
         if self.session.must_save {
             self.session.must_save = false;
@@ -304,7 +307,7 @@ impl Game {
                 title("DEPLOY DE SEXTA", 38.0, red);
                 let n = names();
                 line(&format!("{}. Sexta, 22h47. O {} caiu.", n.company_long, n.deploy_system), 68.0, 300.0, pale);
-                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Q bate a porta\nR ou clique arremessa   Esc pausa\nAgachado + E: embaixo das mesas";
+                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Q bate a porta\nR ou clique arremessa   Esc pausa\nCom a arma, no final: clique atira\nAgachado + E: embaixo das mesas";
                 line(keys, 176.0, 0.0, grey);
             }
             Screen::Playing => {}
@@ -326,7 +329,22 @@ impl Game {
                 for who in EVERYBODY {
                     y += line(&r.ending_line(who), y, 304.0, if r.is_saved(who) { pale } else { grey });
                 }
-                line(&format!("Tempo: {}", clock_text(s.play_time)), y.max(138.0) + 6.0, 0.0, grey);
+                line(&format!("Tempo: {}", clock_text(s.play_time)), y.max(134.0) + 4.0, 0.0, grey);
+                line(ESCAPE_HINT, 212.0, 304.0, ink(1.0, 0.7, 0.25, 1.0));
+            }
+            // What is left of him stays in sight behind the text.
+            Screen::Won => {
+                ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.05, 0.0, 0.0, 0.72));
+                let r = s.office.colleagues.roster;
+                title(VICTORY_HEADING, 22.0, ink(1.0, 0.82, 0.3, 1.0));
+                line(&r.victory_summary(), 52.0, 304.0, pale);
+                let mut y = 76.0;
+                for who in EVERYBODY {
+                    y += line(&r.ending_line(who), y, 304.0, if r.is_saved(who) { pale } else { grey });
+                }
+                let fight = &s.office.showdown;
+                let score = format!("Tempo: {}   Grampos: {} de {} no alvo", clock_text(s.play_time), fight.hits, fight.shots);
+                line(&score, y.max(138.0) + 6.0, 0.0, green);
             }
         }
         self.draw_rows();
@@ -377,7 +395,8 @@ pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i
         use_pressed: presses.has(&[KEY_E]),
         use_held: is_down(KEY_E),
         light_pressed: presses.has(&[KEY_F]),
-        throw_pressed: presses.has(&[KEY_R]) || presses.click,
+        throw_pressed: presses.has(&[KEY_R]),
+        fire_pressed: presses.click,
         slam_pressed: presses.has(&[KEY_Q]),
         turn: -moved.0 * slope,
         tilt: -moved.1 * slope,

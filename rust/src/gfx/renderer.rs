@@ -102,6 +102,12 @@ struct Movers {
     badge: GpuMesh,
     mug: GpuMesh,
     stapler: GpuMesh,
+    gun: GpuMesh,
+    gun_shutter: GpuMesh,
+    staple_box: GpuMesh,
+    blood_drop: GpuMesh,
+    blood_pool: GpuMesh,
+    stuck_staple: GpuMesh,
     breaker_on: GpuMesh,
     breaker_off: GpuMesh,
     batteries: GpuMesh,
@@ -170,6 +176,11 @@ pub struct Camera {
     pub torch_angle: f32,
 }
 
+/// A mesh of one unit, with this size.
+fn stretched(at: Vec3, size: Vec3) -> Transform {
+    Transform { x: Vec3::X.scale(size.x), y: Vec3::Y.scale(size.y), z: Vec3::Z.scale(size.z), translation: at }
+}
+
 /// Puts all the textures in one picture; tells where each one is.
 fn build_atlas() -> Option<(Texture, [[f32; 4]; 33])> {
     let mut sheet = vec![[0u8; 4]; ATLAS * ATLAS];
@@ -209,6 +220,12 @@ fn build_movers() -> Movers {
         badge: made(|m| m.badge(origin)),
         mug: made(|m| m.mug(origin)),
         stapler: made(|m| m.stapler(origin)),
+        gun: made(|m| m.staple_gun(origin)),
+        gun_shutter: made(|m| m.gun_shutter(origin)),
+        staple_box: made(|m| m.staple_box(origin)),
+        blood_drop: made(|m| m.blood_drop(origin)),
+        blood_pool: made(|m| m.blood_pool(origin)),
+        stuck_staple: made(|m| m.stuck_staple(origin)),
         breaker_on: made(|m| m.pilot_light(origin, v3(0.35, 1.0, 0.45))),
         breaker_off: made(|m| m.pilot_light(origin, v3(1.0, 0.25, 0.15))),
         batteries: made(|m| m.batteries(origin)),
@@ -334,6 +351,7 @@ impl Renderer {
         self.draw_movers(o, from);
         self.draw_clusters(from);
         self.draw_boards(from);
+        self.draw_gun(o, camera, ahead, right);
         self.place(Transform::IDENTITY, 1.0);
         rl::enable_blend();
         rl::disable_depth_mask();
@@ -419,6 +437,33 @@ impl Renderer {
                 color: to_linear(color).scale(0.9),
                 reach: 1.6,
                 layers: L_OPEN | L_MOVING,
+                decay: 1.0,
+            });
+        }
+        if o.is_gun_offered() {
+            lights.push(Light {
+                at: GUN_CASE.point(v3(0.0, 1.7, 0.6)),
+                color: to_linear(v3(1.0, 0.75, 0.3)).scale(1.6),
+                reach: 3.0,
+                layers: L_OPEN | L_MOVING,
+                decay: 1.0,
+            });
+        }
+        for (i, at) in STAPLE_BOXES.into_iter().enumerate().filter(|(i, _)| o.is_box_there(*i)) {
+            lights.push(Light {
+                at: at.add(v3(0.0, 0.7, 0.0)),
+                color: to_linear(v3(1.0, 0.8, 0.2)).scale(if i % 2 == 0 { 1.0 } else { 1.1 }),
+                reach: 2.5,
+                layers: L_ALL,
+                decay: 1.0,
+            });
+        }
+        if o.showdown.recoil() > 0.85 {
+            lights.push(Light {
+                at: o.eye().add(o.player.gaze().scale(0.7)),
+                color: to_linear(v3(1.0, 0.85, 0.5)).scale(2.0),
+                reach: 7.0,
+                layers: L_ALL,
                 decay: 1.0,
             });
         }
@@ -596,9 +641,73 @@ impl Renderer {
                 self.mover(if ready { m.breaker_on } else { m.breaker_off }, s.breaker.place(), 1.0);
             }
         }
+        self.draw_showdown(o, from);
         if o.arrived && self.reaches(from, o.daniel.pose.at.add(middle), 1.5, 30.0) {
-            self.draw_daniel(o.daniel.pose);
+            self.draw_daniel(o.daniel.pose, o.showdown.hits);
         }
+    }
+
+    /// The gun in its box, the staples to get, and the blood.
+    fn draw_showdown(&mut self, o: &Office, from: View) {
+        let m = self.movers;
+        let case = GUN_CASE.place();
+        if o.showdown.stage == Stage::Peace && self.reaches(from, GUN_CASE.point(v3(0.0, 1.35, 0.1)), 0.4, 18.0) {
+            if o.is_gun_offered() {
+                self.mover(m.gun, case.mul(placed(v3(0.05, 1.33, 0.13), v3(0.0, 90.0, 0.0))), 1.6);
+            } else {
+                self.mover(m.gun_shutter, case, 1.0);
+            }
+        }
+        for (i, at) in STAPLE_BOXES.into_iter().enumerate() {
+            if o.is_box_there(i) && self.reaches(from, at, 0.4, 21.0) {
+                self.mover(m.staple_box, placed_yaw(at, i as f32 * 35.0), 1.0);
+            }
+        }
+        // Too small for the flashlight to cast.
+        if self.casting {
+            return;
+        }
+        for s in &o.showdown.specks {
+            if !self.reaches(from, s.at, 0.1, 14.0) {
+                continue;
+            }
+            let on_floor = s.rests && s.at.y < 0.02;
+            let size = match s.stuff {
+                Stuff::Staple => v3(s.size, s.size * 0.5, s.size),
+                Stuff::Blood if on_floor => v3(s.size * 1.7, 0.01, s.size * 1.7),
+                Stuff::Blood => v3(s.size, s.size, s.size),
+            };
+            let mesh = if s.stuff == Stuff::Blood { m.blood_drop } else { m.stuck_staple };
+            self.mover(mesh, stretched(s.at, size), 1.0);
+        }
+        if let Some((at, spread)) = o.blood_pool()
+            && self.reaches(from, at, 0.8, 18.0)
+        {
+            self.mover(m.blood_pool, stretched(at, v3(spread * 1.25, 1.0, spread * 1.25)), 1.0);
+        }
+    }
+
+    /// In the player's hand. The flashlight is beside it and would only burn it white.
+    fn draw_gun(&mut self, o: &Office, camera: Camera, ahead: Vec3, right: Vec3) {
+        if !o.showdown.is_on() || o.player.spot.is_some() {
+            return;
+        }
+        let kick = o.showdown.recoil();
+        let up = right.cross(ahead);
+        let sway = o.player.bob.sin() * 0.006;
+        let at = camera.eye.add(right.scale(0.15 + sway)).sub(up.scale(0.16 - 0.02 * kick)).add(ahead.scale(0.47 - 0.07 * kick));
+        let held = Transform { x: right, y: up, z: ahead.scale(-1.0), translation: at };
+        let reach = v3(0.2, 0.2, 0.2);
+        let held = held.mul(stretched(Vec3::ZERO, v3(0.8, 0.8, 0.8)));
+        self.light_up(at.sub(reach), at.add(reach), L_MOVING);
+        rl::set_uniform(self.slots.torch_at, &[[0.0; 4]]);
+        self.mover(
+            self.movers.gun,
+            held.mul(placed(Vec3::ZERO, v3(14.0 * kick, 3.0, 0.0))),
+            if camera.torch > 0.0 { 2.0 } else { 1.0 },
+        );
+        let torch = camera.eye.add(right.scale(0.18)).sub(up.scale(0.16));
+        rl::set_uniform(self.slots.torch_at, &[[torch.x, torch.y, torch.z, camera.torch]]);
     }
 
     /// Whether one of the long walls hides the whole box.
@@ -670,27 +779,64 @@ impl Renderer {
 
     /// Few poses per second: a stiff walk, arms forward in a chase, one hand on a locker, or bent
     /// down to look under a desk.
-    fn draw_daniel(&mut self, pose: Pose) {
+    fn draw_daniel(&mut self, pose: Pose, wounds: usize) {
         let m = self.movers;
-        let root = placed_yaw(pose.at, pose.yaw * 180.0 / PI);
+        let mut root = placed_yaw(pose.at, pose.yaw * 180.0 / PI);
+        if pose.stance == Stance::Fallen {
+            // Slow at first, like a wardrobe.
+            let fall = pose.stride * pose.stride;
+            root = root.mul(placed(v3(0.0, 0.15 * fall, 0.0), v3(88.0 * fall, 0.0, 0.0)));
+        }
         let chasing = pose.stance == Stance::Chase;
         let stooping = pose.stance == Stance::Stoop;
         let swing = if pose.moving { (pose.stride * PI).sin() * 27.0 } else { 0.0 };
         let bounce = if pose.moving { (pose.stride * PI).cos().abs() * 0.04 } else { 0.0 };
-        let (hip, back, nod) = if stooping { (0.46, 0.42, 74.0) } else { (1.02, 0.0, 0.0) };
-        let legs = if stooping { (62.0, -64.0) } else { (swing, -swing) };
+        let (hip, back, nod) = match pose.stance {
+            Stance::Stoop => (0.46, 0.42, 74.0),
+            Stance::Kneel => (0.5, 0.1, -20.0),
+            _ => (1.02, 0.0, 0.0),
+        };
+        let legs = match pose.stance {
+            Stance::Stoop => (62.0, -64.0),
+            // One foot ahead and the other leg folded behind.
+            Stance::Kneel => (58.0, -72.0),
+            _ => (swing, -swing),
+        };
         let (lean, arms) = match pose.stance {
             Stance::Walk => (0.0, (-swing * 0.7, 58.0)),
             Stance::Chase => (-13.0, (72.0, 72.0)),
             Stance::Reach => (-9.0, (84.0, 58.0)),
             Stance::Stoop => (-84.0, (40.0, 100.0)),
+            Stance::Hurt => (16.0, (-28.0, 40.0)),
+            Stance::Kneel => (-24.0, (14.0, 34.0)),
+            Stance::Fallen => (0.0, (18.0 * pose.stride, -14.0 * pose.stride)),
         };
-        let tilt = if stooping { 14.0 } else { (pose.stride * PI * 0.5).sin() * if chasing { 9.0 } else { 5.0 } };
+        let tilt = if pose.stance == Stance::Fallen {
+            22.0 * pose.stride
+        } else if stooping {
+            14.0
+        } else {
+            (pose.stride * PI * 0.5).sin() * if chasing { 9.0 } else { 5.0 }
+        };
         let bent = |x, y, z, degrees| placed(v3(x, y, z), v3(degrees, 0.0, 0.0));
         self.mover(m.left_leg, root.mul(bent(-0.12, hip, back, legs.0)), 1.0);
         self.mover(m.right_leg, root.mul(bent(0.12, hip, back, legs.1)), 1.0);
         let torso = root.mul(bent(0.0, hip + bounce, back, lean));
         self.mover(m.torso, torso, 1.0);
+        // One stain on the shirt for each staple.
+        if !self.casting {
+            const STAINS: [(f32, f32, f32); 6] = [
+                (-0.08, 0.42, 0.1),
+                (0.1, 0.3, 0.12),
+                (0.02, 0.52, 0.09),
+                (-0.13, 0.2, 0.13),
+                (0.14, 0.48, 0.1),
+                (0.0, 0.34, 0.17),
+            ];
+            for (x, y, size) in STAINS.into_iter().take(wounds) {
+                self.mover(m.blood_drop, torso.mul(stretched(v3(x, y, -0.15), v3(size, size * 1.4, 0.02))), 1.0);
+            }
+        }
         self.mover(m.head, torso.mul(placed(v3(0.0, 0.8, 0.0), v3(nod, 0.0, tilt))), 1.0);
         self.mover(m.left_arm, torso.mul(bent(-0.33, 0.68, 0.0, arms.0)), 1.0);
         self.mover(m.right_arm, torso.mul(bent(0.33, 0.68, 0.0, arms.1)), 1.0);

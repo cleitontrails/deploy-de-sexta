@@ -35,6 +35,8 @@ pub enum Reason {
     Hiding,
     Companion,
     Inspection,
+    /// The player took the gun.
+    Showdown,
 }
 
 /// What changed since the body last looked.

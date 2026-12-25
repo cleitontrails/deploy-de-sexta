@@ -31,6 +31,7 @@ pub use brain::*;
 pub use companion::*;
 pub use detection::*;
 pub use director::*;
+pub use endings::*;
 pub use jobs::*;
 pub use mission::*;
 pub use patrol::*;

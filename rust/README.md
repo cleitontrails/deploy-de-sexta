@@ -102,7 +102,7 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta bench
 xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure daniel 30 20
 ```
 
-`shots` salva uma imagem de cada situação. `bench` percorre as mesas e a ala leste o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado` ou `daniel`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
+`shots` salva uma imagem de cada situação. `bench` percorre as mesas e a ala leste o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado`, `daniel` ou `confronto`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
 
 ## Controles
 
@@ -114,6 +114,7 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | E | usar portas, itens, esconderijos, terminal, totem, ramais e disjuntores; pegar canecas e grampeadores; confirmar nos menus |
 | Ctrl ou C + E | entrar embaixo de qualquer mesa |
 | R ou botão esquerdo do mouse | arremessar o que está na mão |
+| Botão esquerdo do mouse, com a arma do final | atirar; aí só R arremessa |
 | Q | bater a porta aberta ao lado, sem precisar olhar para ela |
 | F | lanterna |
 | Esc | pausa; fecha as opções |
@@ -127,6 +128,24 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | Bater a porta | Segura o Daniel por 3 s, se ele estiver do outro lado | a mesma porta só segura de novo depois de 30 s; quando ela abre, ele procura você como se tivesse acabado de perdê-lo de vista; faz barulho a 8 m |
 | Disjuntor | São 6, um por setor. Apaga as luzes por 25 s, e ele enxerga metade da distância | não vale com a lanterna acesa; descansa 45 s; faz barulho a 6 m |
 | Embaixo das mesas | Qualquer mesa serve, agachado | a frente é aberta: a até 2,6 m, de frente e olhando para lá, ele vê você e vai tirá-lo dali |
+
+## O final
+
+Quando a porta de saída abre, há duas escolhas:
+
+- **Fugir:** passar pela porta com o primeiro colega. São os quatro finais de antes, agora apresentados como finais menores.
+- **Lutar:** com E, pegar a pistola de grampos na caixa vermelha ao lado da porta. **Derrubar o Daniel é a vitória**, com tela própria.
+
+| No confronto | Como é |
+| --- | --- |
+| Daniel | espera 2 s e vem de onde estiver, sempre sabendo onde você está, também nos esconderijos. Cada acerto o para por 0,45 s e o deixa mais rápido |
+| Tiro | 4 grampos por carga, um a cada 0,7 s; paredes, vidros e portas param o grampo. A mira fica vermelha quando vai acertar |
+| Vida dele | 6 acertos, mostrados no alto da tela. No terceiro, ele cai de joelhos por 3 s: é a hora de recarregar |
+| Recarga | 5 caixas amarelas em volta da saída; basta passar por cima. Devolvem também o fôlego e voltam depois de 15 s |
+| Desistir | a saída continua aberta: passar por ela ainda é fugir |
+| Ser pego | recomeça do zero, como sempre |
+
+O sangue são no máximo 44 quadradinhos e uma poça. Os números ficam em `ShowdownTuning` (`src/rules/tuning.rs`). `cargo test --locked showdown_ -- --nocapture` mostra quantas lutas os robôs vencem.
 
 ## Onde está cada coisa
 
@@ -150,11 +169,12 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 ## Diferenças em relação ao Godot
 
 - **Captura:** não há ponto de controle. Ser pego recomeça a partida do zero: missão, itens, colegas, portas, ajudas e o tempo da tela final.
+- **Final:** a pistola de grampos, o confronto e a vitória sobre o Daniel só existem aqui.
 - **Fuga:** quem é visto, reage e corre consegue escapar na maioria das vezes. Na perseguição, o Daniel para 0,7 s antes de correr, corre a 3,2 m/s (eram 3,7), enxerga até 10 m (eram 15; a lanterna acesa e os lugares claros ainda aumentam isso) e desiste 3 s depois de perder você de vista (eram 7). O jogador corre a 4,6 m/s por 8 s (eram 4,5 e 4,5) e recupera o fôlego mais rápido. O barulho mostra a ele para onde ir, mas não prolonga a perseguição. Entrar num esconderijo 0,2 s depois de sumir da vista dele já basta, e a chance de ele revistar um caiu de 65% para 40%. Ficar parado ou andar em linha reta continua dando captura.
 - **Andar:** tem o dobro do tamanho. A leste do corredor há uma ala nova, com reunião grande, depósito, financeiro, descompressão, atendimento e arquivo, e corredores em volta de todos. O telão, o painel e o Michel ficam na reunião grande; o Gabriel, no financeiro. São 18 armários e mesas fechadas (eram 8) e 8 itens de luz (eram 4).
 - **Despistar:** arremesso, porta batida, disjuntores e qualquer mesa como esconderijo só existem aqui.
 - **Escuro:** sem a lanterna aparecem silhuetas, telas, placas e poucas lâmpadas. Com ela, o Daniel vê você a 12 m em vez de 7,5; a tela mostra a distância do momento. A bateria dura 240 s (eram 170).
-- **Som:** a caneca e o grampeador são gerados por `sounds/generate.py`. Zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.
+- **Som:** a caneca, o grampeador e os sons do confronto são gerados por `sounds/generate.py`. Zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.
 - **Perseguição:** o Daniel passa um pouco mais perto dos móveis e alcança todo lugar onde o jogador cabe. No Godot, o fundo do nicho entre os racks dos servidores às vezes escapa.
 - **Luz:** as contas são as de um shader próprio, parecidas com as do Godot. Só a lanterna faz sombra.
 - **Menus:** desenhados à mão, com uma opção a mais: os quadros por segundo.

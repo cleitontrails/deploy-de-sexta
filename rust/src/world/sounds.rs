@@ -59,6 +59,10 @@ pub const S_CRACKLE_3: usize = 74;
 // Only in the Rust version: `rust/sounds`.
 pub const S_MUG: usize = 75;
 pub const S_STAPLER: usize = 76;
+pub const S_SHOT: usize = 77;
+pub const S_SHOT_HIT: usize = 78;
+pub const S_BODY_FALL: usize = 79;
+pub const S_VICTORY: usize = 80;
 
 /// The players of the crackle, shared by all the lamps.
 pub const CRACKLES: [usize; 3] = [S_CRACKLE, S_CRACKLE_2, S_CRACKLE_3];
@@ -79,7 +83,7 @@ pub const V_HOLD: usize = 28;
 pub const V_SHOUT: usize = 29;
 
 /// Without a reach, it plays inside the player's head.
-pub const SOUNDS: [SoundSpec; 77] = [
+pub const SOUNDS: [SoundSpec; 81] = [
     spec("step_player_1", 10.0, 60.0),
     spec("step_player_2", 10.0, 60.0),
     spec("step_player_3", 10.0, 60.0),
@@ -157,6 +161,10 @@ pub const SOUNDS: [SoundSpec; 77] = [
     spec("lamp_flicker", 3.5, 18.0),
     spec("mug_break", 9.0, 40.0),
     spec("stapler_drop", 7.0, 34.0),
+    spec("staple_shot", 0.0, 0.0),
+    spec("staple_hit", 9.0, 40.0),
+    spec("body_fall", 9.0, 40.0),
+    spec("victory", 0.0, 0.0),
 ];
 
 /// Which of the `CRACKLES` plays for the lamp at `at`, given the lamps that they still play for.
@@ -229,6 +237,10 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
                 $($name => Some(include_bytes!(concat!("../../../assets/sounds/", $name, ".wav")).as_slice()),)*
                 "mug_break" => Some(include_bytes!("../../sounds/mug_break.wav")),
                 "stapler_drop" => Some(include_bytes!("../../sounds/stapler_drop.wav")),
+                "staple_shot" => Some(include_bytes!("../../sounds/staple_shot.wav")),
+                "staple_hit" => Some(include_bytes!("../../sounds/staple_hit.wav")),
+                "body_fall" => Some(include_bytes!("../../sounds/body_fall.wav")),
+                "victory" => Some(include_bytes!("../../sounds/victory.wav")),
                 _ => None,
             }
         };

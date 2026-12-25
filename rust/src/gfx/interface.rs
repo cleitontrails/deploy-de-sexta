@@ -106,7 +106,11 @@ impl Interface {
         let sway = if h.shake_left > 0.0 { (h.shake_left * 62.8).sin().round() * (h.shake_left * 1.6).ceil() } else { 0.0 };
         let pale = ink(0.86, 0.86, 0.8, 1.0);
         if o.player.spot.is_none() {
-            self.fill(159.0 + sway, 119.0, 2.0, 2.0, ink(0.8, 0.8, 0.75, 0.45));
+            if o.showdown.is_on() {
+                self.draw_sights(o, sway)
+            } else {
+                self.fill(159.0 + sway, 119.0, 2.0, 2.0, ink(0.8, 0.8, 0.75, 0.45));
+            }
         }
         self.draw_battery(&o.player.battery, sway);
         let s = o.player.stamina;
@@ -120,6 +124,9 @@ impl Interface {
         if let Some(thing) = o.carried {
             let text = format!("{}: [R] arremessa", capital(thing.name()));
             self.text(&text, 312.0 - self.font.layout(&text, 0.0, false).width + sway, 222.0, 0.0, Anchor::Left, 1.0, pale);
+        }
+        if o.showdown.is_on() {
+            self.draw_fight(o, sway)
         }
         let prompt = o.prompt();
         self.line(&prompt, 160.0 + sway, PROMPT_TOP, PROMPT_WIDTH, pale);
@@ -145,6 +152,40 @@ impl Interface {
             self.text(&h.sender, 194.0 + sway, y + 7.0, 110.0, Anchor::Left, 1.0, cold);
             self.text(&h.message, 194.0 + sway, y + 20.0, 110.0, Anchor::Left, 1.0, pale);
         }
+    }
+
+    /// Four bars around the middle, red when the shot would hit.
+    fn draw_sights(&self, o: &Office, sway: f32) {
+        let color = if o.aim().1 { ink(1.0, 0.25, 0.2, 1.0) } else { ink(0.9, 0.9, 0.85, 0.8) };
+        let gap = 3.0 + (o.showdown.recoil() * 5.0).round();
+        for (x, y, width, height) in
+            [(-gap - 4.0, -0.5, 4.0, 1.0), (gap, -0.5, 4.0, 1.0), (-0.5, -gap - 4.0, 1.0, 4.0), (-0.5, gap, 1.0, 4.0)]
+        {
+            self.fill((160.0 + x + sway).floor(), (120.0 + y).floor(), width, height, color);
+        }
+    }
+
+    /// How much he still takes, at the top, and what is left in the gun.
+    fn draw_fight(&self, o: &Office, sway: f32) {
+        let s = &o.showdown;
+        let row = |x: f32, y: f32, all: usize, left: usize, color: Color| {
+            for i in 0..all {
+                let shade = if i < left { color } else { ink(0.2, 0.2, 0.2, 0.9) };
+                self.fill(x + 9.0 * i as f32 + sway, y, 7.0, 5.0, shade);
+            }
+        };
+        let name = &names().manager;
+        let half = (self.font.layout(name, 0.0, false).width + 6.0 + 9.0 * s.tuning.hits_to_fell as f32) * 0.5;
+        self.text(name, 160.0 - half + sway, 3.0, 0.0, Anchor::Left, 1.0, ink(0.95, 0.72, 0.6, 1.0));
+        let bars = 160.0 + half - 9.0 * s.tuning.hits_to_fell as f32;
+        row(bars, 6.0, s.tuning.hits_to_fell, s.hits_left(), ink(0.85, 0.12, 0.1, 1.0));
+        let left = 312.0 - 9.0 * s.tuning.magazine as f32;
+        let yellow = ink(1.0, 0.8, 0.2, 1.0);
+        let label = "Grampos";
+        let width = self.font.layout(label, 0.0, false).width;
+        self.text(label, left - 5.0 - width + sway, 207.0, 0.0, Anchor::Left, 1.0, yellow);
+        row(left, 210.0, s.tuning.magazine, s.staples, yellow);
+        self.line(&o.staples_hint(), 160.0 + sway, 160.0, PROMPT_WIDTH, yellow);
     }
 
     /// From how far he would see the player, over the battery; and how long a dark sector still lasts.

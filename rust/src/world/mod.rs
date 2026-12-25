@@ -52,6 +52,9 @@ mod robot_tests;
 mod scenery;
 #[cfg(test)]
 mod scenery_tests;
+mod showdown;
+#[cfg(test)]
+mod showdown_tests;
 mod sounds;
 mod tricks;
 #[cfg(test)]
@@ -76,6 +79,7 @@ pub use pieces::*;
 pub use plan::*;
 pub use player::*;
 pub use scenery::*;
+pub use showdown::*;
 pub use sounds::*;
 pub use tricks::*;
 pub use wing::*;

@@ -572,3 +572,55 @@ impl EscalationTuning {
         }
     }
 }
+
+/// The fight for whoever takes the gun beside the open exit. Measured by the robots of
+/// `showdown_tests.rs`.
+#[derive(Clone, Copy)]
+pub struct ShowdownTuning {
+    /// Fewer than it takes to fell him: at least once, the player has to run for more.
+    pub magazine: usize,
+    pub hits_to_fell: usize,
+    pub shot_interval: f32,
+    pub range: f32,
+    /// He stands still after a hit, and is pushed back this far.
+    pub stun_seconds: f32,
+    pub knockback: f32,
+    /// Every so many hits he goes down on his knees for this long: the time to run for more staples.
+    pub hits_to_kneel: usize,
+    pub kneel_seconds: f32,
+    /// Added to his speed by each hit.
+    pub rush_per_hit: f32,
+    /// Before he starts, once the gun is taken.
+    pub head_start: f32,
+    pub box_reach: f32,
+    /// Before a box that was taken is back: there is always another chance.
+    pub box_rest: f32,
+    pub drops_per_hit: usize,
+    pub fall_seconds: f32,
+    pub pool_seconds: f32,
+    /// From the last hit to the last screen.
+    pub victory_delay: f32,
+}
+
+impl Default for ShowdownTuning {
+    fn default() -> ShowdownTuning {
+        ShowdownTuning {
+            magazine: 4,
+            hits_to_fell: 6,
+            shot_interval: 0.7,
+            range: 30.0,
+            stun_seconds: 0.45,
+            knockback: 0.35,
+            hits_to_kneel: 3,
+            kneel_seconds: 3.0,
+            rush_per_hit: 0.1,
+            head_start: 2.0,
+            box_reach: 0.8,
+            box_rest: 15.0,
+            drops_per_hit: 7,
+            fall_seconds: 0.7,
+            pool_seconds: 2.2,
+            victory_delay: 4.5,
+        }
+    }
+}

@@ -4,6 +4,12 @@ use crate::prelude::*;
 
 pub const HEADINGS: [&str; 4] = ["VOCÊS SAÍRAM", "MAIS UM A SALVO", "QUASE TODOS", "NINGUÉM FICOU"];
 
+/// Of the real victory; the ones above are of who only ran away.
+pub const VICTORY_HEADING: &str = "FIM DO MINUTINHO";
+
+/// Under the lesser endings.
+pub const ESCAPE_HINT: &str = "Final menor: a vitória está na caixa vermelha.";
+
 impl Roster {
     pub fn heading(&self) -> String {
         HEADINGS[self.escalation()].to_string()
@@ -11,10 +17,19 @@ impl Roster {
 
     pub fn summary(&self) -> String {
         match self.escalation() {
-            0 => "Final 1 de 4. Três ficaram lá em cima.".to_string(),
-            1 => "Final 2 de 4. Dois ficaram lá em cima.".to_string(),
-            2 => "Final 3 de 4. Um ficou lá em cima.".to_string(),
-            _ => format!("Final completo. Na segunda, ninguém deu bom dia ao {}.", names().manager),
+            0 => format!("Fuga 1 de 4. Três ficaram lá em cima, e {} também.", names().manager),
+            1 => format!("Fuga 2 de 4. Dois ficaram lá em cima, e {} também.", names().manager),
+            2 => format!("Fuga 3 de 4. Um ficou lá em cima, e {} também.", names().manager),
+            _ => format!("Fuga completa. Na segunda, {} vai estar lá.", names().manager),
+        }
+    }
+
+    /// With Daniel on the floor.
+    pub fn victory_summary(&self) -> String {
+        let him = &names().manager;
+        match self.escalation() {
+            3 => format!("Vitória completa: os quatro soltos e {him} no chão."),
+            _ => format!("Vitória! {him} caiu. Ninguém mais convoca ninguém."),
         }
     }
 

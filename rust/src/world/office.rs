@@ -41,6 +41,8 @@ pub enum Cue {
     Vibrate,
     Caught(Reason),
     Escaped,
+    /// Daniel fell.
+    Won,
 }
 
 pub struct Door {
@@ -143,6 +145,7 @@ pub enum Target {
     Coworker(Who),
     Loose(usize),
     Breaker(usize),
+    Gun,
 }
 
 pub struct Office {
@@ -162,6 +165,7 @@ pub struct Office {
     pub flight: Option<Flight>,
     /// One for each of the `SECTORS`.
     pub breakers: [Breaker; SECTORS.len()],
+    pub showdown: Showdown,
     pub exit: Exit,
     pub elevator: Elevator,
     pub player: Player,
@@ -279,6 +283,7 @@ impl Office {
             carried: None,
             flight: None,
             breakers: Default::default(),
+            showdown: Showdown::default(),
             pickups: plan.items.iter().map(|spot| Pickup { spot: *spot, taken: false }).collect::<Vec<_>>(),
             exit,
             elevator,
@@ -367,6 +372,9 @@ impl Office {
         self.tick_evacuees(delta);
         self.tick_exit(delta);
         self.tick_bright_room();
+        if self.running {
+            self.tick_showdown(delta)
+        }
         if self.running {
             self.tick_daniel(delta)
         }
@@ -684,7 +692,8 @@ impl Office {
     /// counts. The reader works from the first moment, so there is always a way out. False if it was
     /// locked.
     pub fn relock_exit(&mut self) -> bool {
-        if self.exit.lock == Lock::Locked {
+        // Nor with the gun already in the hand: the exit is the way out of that fight.
+        if self.exit.lock == Lock::Locked || self.showdown.stage != Stage::Peace {
             return false;
         }
         self.exit.lock = Lock::Locked;
@@ -703,7 +712,7 @@ impl Office {
         if self.exit.lock == Lock::Open {
             self.exit.angle = move_toward(self.exit.angle, 100.0, delta * 166.0);
             let out = (self.player.at.x - EXIT_AT.x).abs() < 0.9 && self.player.at.z < EXIT_AT.z - 0.4;
-            if out && self.is_companion_at_exit() && self.mission.escape() {
+            if out && !self.showdown.has_fallen() && self.is_companion_at_exit() && self.mission.escape() {
                 self.running = false;
                 self.cues.push(Cue::Escaped)
             }
@@ -735,7 +744,7 @@ impl Office {
             self.solids[self.exit.solid].layer = 0;
             self.evacuate();
             self.sound(S_EXIT_OPEN, EXIT_AT.add(v3(0.0, 1.2, 0.2)), 2.0);
-            self.notice(&format!("{}: acesso liberado. Corre.", names().access))
+            self.notice(&format!("{}: acesso liberado. Fugir... ou lutar?", names().access))
         }
     }
 
