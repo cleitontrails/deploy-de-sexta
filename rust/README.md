@@ -1,6 +1,6 @@
 # Deploy de Sexta em Rust
 
-Port do jogo para Rust, com a raylib para janela, vídeo, teclado, mouse e placa de som. Tem o jogo inteiro da versão Godot v0.4.1 e foi feito para gastar pouco: 30 quadros por segundo por padrão, menus que quase não usam o processador e um programa só, sem pasta de assets. A versão principal continua sendo a do Godot, na raiz do repositório; as diferenças estão no fim desta página.
+Port do jogo para Rust, com a raylib para janela, vídeo, teclado, mouse e placa de som. Partiu da versão Godot v0.4.1, mas o andar, a missão e o final já são outros, e foi feito para gastar pouco: 30 quadros por segundo por padrão, menus que quase não usam o processador e um programa só, sem pasta de assets. A versão principal continua sendo a do Godot, na raiz do repositório; as diferenças estão no fim desta página.
 
 ## Versões
 
@@ -102,7 +102,7 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta bench
 xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure daniel 30 20
 ```
 
-`shots` salva uma imagem de cada situação. `bench` percorre as mesas e a ala leste o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado`, `daniel` ou `confronto`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
+`shots` salva uma imagem de cada situação. `plan planta.png` desenha o andar construído, visto de cima. `bench` percorre as mesas e as salas do norte o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado`, `daniel`, `confronto` ou `fogo`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
 
 ## Controles
 
@@ -117,6 +117,7 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | Botão esquerdo do mouse, com a arma do final | atirar, fora do esconderijo; aí só R arremessa |
 | Q | bater a porta aberta ao lado, sem precisar olhar para ela |
 | F | lanterna |
+| Tab | abrir e fechar o mapa; o jogo continua |
 | Esc | pausa; fecha as opções |
 | Setas, WASD ou mouse | escolher nos menus e mover as barras das opções |
 
@@ -129,20 +130,33 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | Disjuntor | São 6, um por setor. Apaga as luzes por 25 s, e ele enxerga metade da distância | não vale com a lanterna acesa; descansa 45 s; faz barulho a 6 m |
 | Embaixo das mesas | Qualquer mesa serve, agachado | a frente é aberta: a até 2,6 m, de frente e olhando para lá, ele vê você e vai tirá-lo dali |
 
-## O final
+## O andar
 
-Quando a porta de saída abre, há duas escolhas:
+A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte para cima. Um teste compara o andar construído com ela, e outro confere que se chega a pé a todos os lugares. O Tab mostra só as áreas já visitadas, com os nomes, onde você está e para onde olha.
 
-- **Fugir:** passar pela porta com o primeiro colega. São os quatro finais de antes, agora apresentados como finais menores.
-- **Lutar:** com E, pegar a pistola de grampos na caixa vermelha ao lado da porta. **Derrubar o Daniel é a vitória**, com tela própria.
+## A missão
+
+1. Achar o Brian na mesa dele e soltá-lo.
+2. Fazer o rollback do SGL no seu computador, na sala da TI. Não precisa de crachá.
+3. Soltar os outros três, em qualquer ordem. Quem é solto sai do prédio sozinho.
+4. Com os quatro fora, a caixa vermelha ao lado da saída, na Recepção, abre: pegar a pistola de grampos e derrubar o Daniel.
+5. Pegar o crachá no bolso dele. O escritório começa a pegar fogo.
+6. Correr até a escada, ao lado da Recepção, e usar o crachá. É o único final.
+
+O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que dá tempo de percorrer. A tela conta os segundos até ele chegar à saída. Encostar nele por 1,5 s é o fim, e a partida recomeça do zero. O elevador não funciona. Os números ficam em `FireTuning` (`src/rules/tuning.rs`), e `cargo test --locked fire_ -- --nocapture` mostra quanto tempo sobra.
+
+## No escuro
+
+Sem a lanterna só aparecem telas, placas, o celular e poucas lâmpadas. Portas, itens e avisos só respondem com luz: a da lanterna, a de uma lâmpada por perto ou a do fogo. O que brilha sozinho, como telas e disjuntores, responde sempre. A pilha dura 300 s; quando acaba, sobra a luz do celular, fraca e curta, que ainda serve para tudo.
+
+## O confronto
 
 | No confronto | Como é |
 | --- | --- |
 | Daniel | espera 2 s e vem de onde estiver, sempre sabendo onde você está, também nos esconderijos e na escada. Cada acerto o para por 0,45 s e o deixa mais rápido |
 | Tiro | 4 grampos por carga, um a cada 0,7 s; paredes, vidros e portas param o grampo. A mira fica vermelha quando vai acertar |
 | Vida dele | 6 acertos, mostrados no alto da tela. No terceiro, ele cai de joelhos por 3 s: é a hora de recarregar |
-| Recarga | 5 caixas amarelas em volta da saída; basta passar por cima. Devolvem também o fôlego e voltam depois de 15 s |
-| Desistir | a saída continua aberta: passar por ela com o primeiro colega ainda é fugir. Quem for salvo durante o confronto sai direto por ela |
+| Recarga | 7 caixas amarelas pelo andar; basta passar por cima. Devolvem também o fôlego e voltam depois de 15 s |
 | Ser pego | recomeça do zero, como sempre |
 
 O sangue são no máximo 44 quadradinhos e uma poça. Os números ficam em `ShowdownTuning` (`src/rules/tuning.rs`). `cargo test --locked showdown_ -- --nocapture` mostra quantas lutas os robôs vencem.
@@ -169,12 +183,13 @@ O sangue são no máximo 44 quadradinhos e uma poça. Os números ficam em `Show
 ## Diferenças em relação ao Godot
 
 - **Captura:** não há ponto de controle. Ser pego recomeça a partida do zero: missão, itens, colegas, portas, ajudas e o tempo da tela final.
-- **Final:** a pistola de grampos, o confronto e a vitória sobre o Daniel só existem aqui.
+- **Missão e final:** o rollback não pede crachá, os colegas soltos saem sozinhos e só se sai depois de derrubar o Daniel e fugir do incêndio. No Godot há um final para cada número de salvos.
 - **Fuga:** quem é visto, reage e corre consegue escapar na maioria das vezes. Na perseguição, o Daniel para 0,7 s antes de correr, corre a 3,2 m/s (eram 3,7), enxerga até 10 m (eram 15; a lanterna acesa e os lugares claros ainda aumentam isso) e desiste 3 s depois de perder você de vista (eram 7). O jogador corre a 4,6 m/s por 8 s (eram 4,5 e 4,5) e recupera o fôlego mais rápido. O barulho mostra a ele para onde ir, mas não prolonga a perseguição. Entrar num esconderijo 0,2 s depois de sumir da vista dele já basta, e a chance de ele revistar um caiu de 65% para 40%. Ficar parado ou andar em linha reta continua dando captura.
-- **Andar:** tem o dobro do tamanho. A leste do corredor há uma ala nova, com reunião grande, depósito, financeiro, descompressão, atendimento e arquivo, e corredores em volta de todos. O telão, o painel e o Michel ficam na reunião grande; o Gabriel, no financeiro. São 18 armários e mesas fechadas (eram 8) e 8 itens de luz (eram 4).
+- **Andar:** é outro, feito a partir de uma planta aprovada, com 25 áreas em cerca de 110 m por 48 m.
+- **Mapa:** o do Tab só existe aqui.
 - **Despistar:** arremesso, porta batida, disjuntores e qualquer mesa como esconderijo só existem aqui.
-- **Escuro:** sem a lanterna aparecem silhuetas, telas, placas e poucas lâmpadas. Com ela, o Daniel vê você a 12 m em vez de 7,5; a tela mostra a distância do momento. A bateria dura 240 s (eram 170).
-- **Som:** a caneca, o grampeador e os sons do confronto são gerados por `sounds/generate.py`. Zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.
+- **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,5 m em vez de 7,5; a tela mostra a distância do momento. A bateria dura 300 s (eram 170).
+- **Som:** a caneca, o grampeador e os sons do confronto e do fogo são gerados por `sounds/generate.py`. Zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.
 - **Perseguição:** o Daniel passa um pouco mais perto dos móveis e alcança todo lugar onde o jogador cabe. No Godot, o fundo do nicho entre os racks dos servidores às vezes escapa.
 - **Luz:** as contas são as de um shader próprio, parecidas com as do Godot. Só a lanterna faz sombra.
 - **Menus:** desenhados à mão, com uma opção a mais: os quadros por segundo.
