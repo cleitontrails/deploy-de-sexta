@@ -56,11 +56,15 @@ pub fn message_over_pack(h: &Hud) -> Option<String> {
 impl Interface {
     /// Whoever speaks and the messages take the place of the description, and the notices that of the title.
     pub fn draw_pack(&self, o: &Office, h: &Hud, pictures: &[RenderTexture; PACK_SLOTS]) {
+        self.cover(ink(0.02, 0.03, 0.03, 0.8));
+        self.in_middle(|| self.draw_slots(o, h, pictures))
+    }
+
+    fn draw_slots(&self, o: &Office, h: &Hud, pictures: &[RenderTexture; PACK_SLOTS]) {
         let pack = &o.pack;
         let pale = ink(0.86, 0.86, 0.8, 1.0);
         let grey = ink(0.6, 0.6, 0.56, 1.0);
         let yellow = ink(1.0, 0.88, 0.5, 1.0);
-        self.fill(0.0, 0.0, 320.0, 240.0, ink(0.02, 0.03, 0.03, 0.8));
         if h.notice_left <= 0.0 {
             self.text("MOCHILA", 160.0, 18.0, 0.0, Anchor::Middle, 2.0, pale);
         }

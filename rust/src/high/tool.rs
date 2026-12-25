@@ -69,15 +69,74 @@ impl Game {
                 );
                 done
             }
+            "paredes" => self.check_hidden(rest.first().map(Path::new)),
             "andar" => {
                 self.bench();
                 true
             }
             other => {
-                eprintln!("deploy: amostra <fotos|video|medir|andar|abrir|trocar>, e não \"{other}\"");
+                eprintln!("deploy: amostra <fotos|video|medir|andar|abrir|trocar|paredes>, e não \"{other}\"");
                 false
             }
         }
+    }
+
+    /// Looks around from many places of the floor, in the shape of the window, and compares each picture with the
+    /// one where nothing was left out for being beside the picture or behind a wall.
+    /// The pairs that differ go to the folder, if there is one.
+    fn check_hidden(&mut self, folder: Option<&Path>) -> bool {
+        let frame = Frame::of_window();
+        self.renderer.fit(frame);
+        self.session.start_attempt();
+        self.session.office.player.battery.toggle();
+        self.session.office.player.flicker = 1.0;
+        let (mut worst, mut pictures, mut few, mut all) = (0, 0, 0, 0);
+        for (i, zone) in ZONES.iter().enumerate() {
+            let a = zone.area;
+            for (across, down) in [(0.5, 0.5), (0.12, 0.15), (0.88, 0.85)] {
+                let middle = v3(a.x + a.width * across, 0.0, a.z + a.depth * down);
+                let at = self.session.office.grid.nearest_point(middle);
+                self.session.office.player.at = at;
+                // Half of the doors open, for what shows through them.
+                for (k, door) in self.session.office.doors.iter_mut().enumerate() {
+                    door.angle = if (k + i) % 2 == 0 { 95.0 } else { 0.0 }
+                }
+                for turn in 0..8 {
+                    self.session.office.player.yaw = (turn as f32 + across) * TAU / 8.0;
+                    let camera = self.camera();
+                    let [usual, whole] = [false, true].map(|draws_all| {
+                        self.renderer.draws_all = draws_all;
+                        self.renderer.draw(&self.session.office, camera, 0.0);
+                        (Image::from_render(self.renderer.screen), self.renderer.drawn)
+                    });
+                    let (Some(one), Some(other)) = (usual.0, whole.0) else { return false };
+                    let is_other = |(a, b): &(&[u8; 4], &[u8; 4])| (0..3).any(|c| a[c].abs_diff(b[c]) > 24);
+                    let wrong = one.pixels().iter().zip(other.pixels()).filter(is_other).count();
+                    if wrong > 0 {
+                        eprintln!("{}, olhando para {turn}: {wrong} pixels diferentes", place_name(i));
+                        for (image, name) in [(&one, "com"), (&other, "sem")] {
+                            if let Some(folder) = folder {
+                                image.save(&folder.join(format!("{wrong:06}-{i}-{across}-{turn}-{name}.png")));
+                            }
+                        }
+                    }
+                    worst = worst.max(wrong);
+                    pictures += 1;
+                    few += usual.1;
+                    all += whole.1
+                }
+            }
+        }
+        self.renderer.draws_all = false;
+        eprintln!(
+            "{pictures} imagens de {}x{}: na pior, {worst} pixels mudam sem o descarte; {} malhas por imagem, e {} sem ele",
+            frame.width,
+            frame.height,
+            few / pictures,
+            all / pictures
+        );
+        // Between two corners that went to whole pixels, a crack may show what is behind.
+        worst * 2000 <= (frame.width * frame.height) as usize
     }
 
     /// A fresh attempt with the player somewhere, looking at a point, and nothing written over the picture.
@@ -250,7 +309,7 @@ impl Game {
     fn sample_window(&mut self) -> Option<Vec<[u8; 4]>> {
         // Only the room: what is written over it is the same in all the graphics.
         let camera = self.camera();
-        self.renderer.fit(WINDOW.0 / VIEW_WIDTH);
+        self.renderer.fit(Frame::of(WINDOW.0 as f32, WINDOW.1 as f32));
         self.renderer.draw(&self.session.office, camera, 0.0);
         let image = Image::from_render(self.renderer.screen)?;
         let (from, line) = (image.pixels(), image.width());

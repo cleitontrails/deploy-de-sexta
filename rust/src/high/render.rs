@@ -23,17 +23,27 @@ pub struct Styled {
     last: (f32, Vec3, Vec3),
 }
 
-/// The programs and what they draw on, which go when the quality changes.
+/// What the programs draw on, with the shape of the window.
 #[derive(Clone, Copy)]
-pub struct Pictures {
+struct Canvas {
+    size: (i32, i32),
+    mirror_size: (i32, i32),
     /// The scene, whose depth can be read.
     scene: RenderTexture,
     depth: u32,
     /// The same picture of the scene, to draw on what floats while the depth is read.
     flat: RenderTexture,
     mirror: RenderTexture,
-    mist: (u32, RenderTexture),
-    halo: (u32, [RenderTexture; 2]),
+    mist: RenderTexture,
+    halo: [RenderTexture; 2],
+}
+
+/// The programs, which go when the quality changes, and what they draw on.
+#[derive(Clone, Copy)]
+pub struct Pictures {
+    canvas: Canvas,
+    mist: u32,
+    halo: u32,
     post: u32,
     air: u32,
     lamp: Shadow,
@@ -49,8 +59,29 @@ fn smooth_picture((width, height): (i32, i32)) -> RenderTexture {
     picture
 }
 
+impl Canvas {
+    fn new(style: &Style, frame: Frame) -> Canvas {
+        rl::owned_by(Owner::Canvas, || {
+            let (size, mirror_size) = (frame.sized(style.size), frame.sized(style.mirror_size));
+            let (scene, depth, flat) = rl::render_texture_with_depth(size.0, size.1);
+            gl::filter(scene.texture.id, true);
+            let small = (size.0 / 4, size.1 / 4);
+            Canvas {
+                size,
+                mirror_size,
+                scene,
+                depth,
+                flat,
+                mirror: smooth_picture(mirror_size),
+                mist: smooth_picture(frame.sized(style.mist_size)),
+                halo: [smooth_picture(small), smooth_picture(small)],
+            }
+        })
+    }
+}
+
 impl Pictures {
-    pub fn new(style: &Style, surface: u32) -> Option<Pictures> {
+    pub fn new(style: &Style, surface: u32, frame: Frame) -> Option<Pictures> {
         let slot = |name| rl::uniform(surface, name);
         rl::enable_program(surface);
         for (name, place) in [(c"u_atlas", 0), (c"u_shadow", 1), (c"u_mirror", 2), (c"u_caster_depth", 3)] {
@@ -58,16 +89,10 @@ impl Pictures {
         }
         rl::disable_program();
         let program = |(vertex, fragment): (std::ffi::CString, std::ffi::CString)| rl::program(&vertex, &fragment);
-        let (scene, depth, flat) = rl::render_texture_with_depth(style.size.0, style.size.1);
-        gl::filter(scene.texture.id, true);
-        let small = (style.size.0 / 4, style.size.1 / 4);
         let made = Pictures {
-            scene,
-            depth,
-            flat,
-            mirror: smooth_picture(style.mirror_size),
-            mist: (program(shaders::mist(style))?, smooth_picture(style.mist_size)),
-            halo: (program(shaders::halo())?, [smooth_picture(small), smooth_picture(small)]),
+            canvas: Canvas::new(style, frame),
+            mist: program(shaders::mist(style))?,
+            halo: program(shaders::halo())?,
             post: program(shaders::post(style))?,
             air: program(shaders::air(style))?,
             lamp: build_shadow(style.lamp_shadow)?,
@@ -75,7 +100,7 @@ impl Pictures {
             caster: slot(c"u_caster"),
             caster_view: slot(c"u_caster_view"),
         };
-        rl::is_framebuffer_complete(scene.id).then_some(made)
+        rl::is_framebuffer_complete(made.canvas.scene.id).then_some(made)
     }
 }
 
@@ -95,6 +120,11 @@ impl Styled {
 
     pub fn change(&mut self, style: &'static Style, pictures: Pictures) {
         (self.style, self.pictures) = (style, pictures)
+    }
+
+    /// The picture has another shape. What it was drawn on must have been released with the canvas.
+    pub fn fit(&mut self, frame: Frame) {
+        self.pictures.canvas = Canvas::new(self.style, frame)
     }
 
     pub fn enable_sheet(&self) {
@@ -166,7 +196,7 @@ fn pass(
 }
 
 impl Renderer {
-    /// The interface counts in the 320 by 240 pixels of the game, whatever the size of the picture.
+    /// The interface counts in the pixels of the frame, whatever the size of the picture.
     pub fn fit_interface(&self) {
         rl::scale_drawing(self.scale as f32, self.scale as f32, 1.0)
     }
@@ -232,6 +262,14 @@ impl Renderer {
         s.last = (o.elapsed, player, him)
     }
 
+    /// Lets a second go by for what moves only here, until Daniel is in the stance he was put in.
+    pub fn settle(&mut self, o: &mut Office) {
+        for _ in 0..30 {
+            o.elapsed += 1.0 / 30.0;
+            self.live(o)
+        }
+    }
+
     /// Dust, smoke and embers, over the finished scene.
     fn draw_air(&self, o: &Office, camera: Camera, aim: &Aim) {
         let s = self.styled.as_deref().expect("only the high graphics come here");
@@ -239,11 +277,11 @@ impl Renderer {
         let slot = |name: &'static std::ffi::CStr| rl::uniform(p.air, name);
         let one = |name, value: f32| rl::set_uniform(slot(name), &[[value]]);
         let three = |name, v: Vec3| rl::set_uniform(slot(name), &[[v.x, v.y, v.z]]);
-        rl::begin_texture(p.flat);
+        rl::begin_texture(p.canvas.flat);
         rl::flush();
         rl::enable_blend();
         rl::enable_program(p.air);
-        for (i, (name, texture)) in [(c"u_depth", p.depth), (c"u_shadow", self.shadow.depth)].into_iter().enumerate() {
+        for (i, (name, texture)) in [(c"u_depth", p.canvas.depth), (c"u_shadow", self.shadow.depth)].into_iter().enumerate() {
             rl::set_uniform_int(slot(name), i as i32 + 1);
             rl::texture_slot(i as i32 + 1);
             rl::enable_texture(texture)
@@ -258,7 +296,7 @@ impl Renderer {
         rl::set_uniform(slot(c"u_torch_at"), &[[aim.torch.x, aim.torch.y, aim.torch.z, camera.torch]]);
         rl::set_uniform(slot(c"u_torch_shape"), &[[camera.torch_reach, radians(camera.torch_angle).cos()]]);
         rl::set_uniform(slot(c"u_shadow_view"), &aim.torch_view.0);
-        rl::set_uniform(slot(c"u_size"), &[[s.style.size.0 as f32, s.style.size.1 as f32, 0.0, 0.0]]);
+        rl::set_uniform(slot(c"u_size"), &[[p.canvas.size.0 as f32, p.canvas.size.1 as f32, 0.0, 0.0]]);
         one(c"u_lit", camera.lit);
         one(c"u_time", o.elapsed.rem_euclid(500.0));
         let mut near: Vec<&Light> = self.lights.iter().filter(|l| l.at.distance(camera.eye) < l.reach + 5.0).collect();
@@ -310,10 +348,10 @@ impl Renderer {
 
     /// What the programs of the surfaces need to know, for the picture or, with its own view, for its mirror.
     fn set_surface(&mut self, o: &Office, camera: Camera, aim: &Aim, mirrored: Option<&Mat4>) {
-        let style = self.styled.as_deref().expect("only the high graphics come here").style;
+        let canvas = self.styled.as_deref().expect("only the high graphics come here").pictures.canvas;
         let (view, eye, size) = match mirrored {
-            Some(view) => (view, v3(camera.eye.x, -camera.eye.y, camera.eye.z), style.mirror_size),
-            None => (&aim.view, camera.eye, style.size),
+            Some(view) => (view, v3(camera.eye.x, -camera.eye.y, camera.eye.z), canvas.mirror_size),
+            None => (&aim.view, camera.eye, canvas.size),
         };
         rl::enable_program(self.surface);
         rl::set_uniform(self.slots.view, &view.0);
@@ -333,7 +371,7 @@ impl Renderer {
         rl::enable_texture(self.shadow.depth);
         if mirrored.is_none() {
             rl::texture_slot(2);
-            rl::enable_texture(s.pictures.mirror.texture.id);
+            rl::enable_texture(s.pictures.canvas.mirror.texture.id);
         }
         rl::texture_slot(3);
         rl::enable_texture(s.pictures.lamp.depth);
@@ -381,7 +419,7 @@ impl Renderer {
         let aim = self.prepare(o, camera);
         let Aim { ahead, right, from, torch, .. } = aim;
         let p = self.styled.as_deref().expect("only the high graphics come here").pictures;
-        let scene = p.scene;
+        let scene = p.canvas.scene;
         if camera.torch > 0.0 {
             let light = View::of_light(torch, ahead, camera.torch_reach, radians(camera.torch_angle));
             self.cast_shadow(o, &aim.torch_view, light, self.shadow);
@@ -398,7 +436,7 @@ impl Renderer {
         rl::set_uniform(p.caster, &[[at.x, at.y, at.z, strong]]);
         rl::set_uniform(p.caster_view, &caster_view.0);
         rl::disable_program();
-        self.draw_mirror(o, camera, &aim, p.mirror);
+        self.draw_mirror(o, camera, &aim, p.canvas.mirror);
 
         rl::begin_texture(scene);
         rl::clear(Color { r: 10, g: 13, b: 14, a: 255 });
@@ -427,9 +465,9 @@ impl Renderer {
     fn develop(&self, o: &Office, camera: Camera, aim: &Aim, danger: f32, lamp: Option<(Light, f32)>, lamp_view: &Mat4) {
         let s = self.styled.as_deref().expect("only the high graphics come here");
         let p = s.pictures;
-        let (scene, depth) = (p.scene, p.depth);
+        let Canvas { scene, depth, mist, halo: [first, second], size, .. } = p.canvas;
         let one = |slot: i32, value: f32| rl::set_uniform(slot, &[[value]]);
-        let (program, mist) = p.mist;
+        let program = p.mist;
         let lamps = self.lamps_in_mist(o, camera, aim);
         rl::enable_program(program);
         rl::set_uniform_int(rl::uniform(program, c"u_clouds"), 0);
@@ -446,6 +484,8 @@ impl Renderer {
         let read = [(c"u_depth", depth), (c"u_shadow", self.shadow.depth), (c"u_caster_depth", p.lamp.depth)];
         pass(program, mist, &read, &axis, &torch, |slot| {
             gl::enable_layers(s.sheet);
+            let (across, high) = self.frame.lens();
+            rl::set_uniform(slot(c"u_lens"), &[[across, high]]);
             one(slot(c"u_time"), o.elapsed.rem_euclid(500.0));
             one(slot(c"u_lit"), camera.lit);
             rl::set_uniform(slot(c"u_torch_shape"), &[[camera.torch_reach, radians(camera.torch_angle).cos()]]);
@@ -465,8 +505,8 @@ impl Renderer {
                 rl::set_uniform(slot(c"u_lamp_color"), &colors)
             }
         });
-        let (program, [first, second]) = p.halo;
-        let (width, height) = (s.style.size.0 as f32, s.style.size.1 as f32);
+        let program = p.halo;
+        let (width, height) = (size.0 as f32, size.1 as f32);
         let steps = [
             (scene, first, [0.0, 0.0]),
             (first, second, [4.0 / width, 0.0]),

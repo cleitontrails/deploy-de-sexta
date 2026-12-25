@@ -3,6 +3,9 @@
 mod font;
 #[cfg(test)]
 mod font_tests;
+mod frame;
+#[cfg(test)]
+mod frame_tests;
 mod hud;
 mod icons;
 mod interface;
@@ -21,6 +24,9 @@ pub mod rl;
 pub mod shaders;
 
 pub use font::*;
+pub use frame::*;
+#[cfg(test)]
+pub use frame_tests::SHAPES;
 pub use hud::*;
 pub use interface::*;
 pub use letters::*;

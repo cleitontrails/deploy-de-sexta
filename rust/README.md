@@ -53,10 +53,18 @@ Em **Opções**, no título ou na pausa, a troca vale na hora, sem fechar o jogo
 | --- | --- |
 | Gráficos: automático (o padrão) | Alto quando há placa de vídeo, Leve quando o desenho é feito pelo processador. Se os quadros não se sustentarem, baixa a qualidade um degrau por vez; abaixo de 22 por segundo já na qualidade baixa, passa ao Leve. Um aviso conta o que mudou |
 | Gráficos: Alto | sempre o visual novo: texturas de 512 pixels com relevo, móveis com mais polígonos, sombras suaves, reflexo no piso, poeira na luz e letras nítidas |
-| Gráficos: Leve | sempre o visual antigo, de 320x240 |
-| Qualidade do Alto | baixa (640x480), média (960x720, o padrão) ou alta (1280x960). Os textos ficam nítidos em todas |
+| Gráficos: Leve | sempre o visual antigo, de pixels grandes: 320x240 em 4:3, e mais pixels dos lados nas telas largas |
+| Qualidade do Alto | baixa (640x480), média (960x720, o padrão) ou alta (1280x960), em 4:3; em 16:9, a média é 1280x720. Os textos ficam nítidos em todas |
 
-O Alto mostra uma barra enquanto se prepara. **Ele ainda não foi medido em nenhuma placa de vídeo de verdade**, só por software.
+O Alto mostra uma barra enquanto se prepara. Numa RX 6700 XT, a qualidade média passou de 1700 quadros por segundo sem limite, medida antes de a imagem preencher a tela inteira.
+
+## Tela
+
+O jogo abre na tela inteira e a imagem a preenche em qualquer proporção (4:3, 16:10, 16:9, 21:9), sem faixas e sem esticar: quanto mais larga a tela, mais se vê dos lados. O que se vê de cima a baixo é o mesmo em todas. Em **Opções**, "Tela" troca entre cheia e janela, e a janela pode ter o tamanho que você quiser.
+
+Menus, mochila e tela da senha ficam no meio; bateria, itens e grampos, no canto de baixo à esquerda; o que está na mão e as mensagens, no de baixo à direita; avisos e objetivo, em cima. A conta toda está em `src/gfx/frame.rs`. Só há faixas em janelas mais largas que 4:1 ou mais altas que 1:2.
+
+Quem já jogava volta a abrir na tela inteira uma vez, mesmo com uma opção antiga gravada: as versões anteriores gravavam "janela" também para quem nunca escolheu.
 
 ## Trocar os nomes
 
@@ -69,7 +77,7 @@ Os nomes da empresa, dos sistemas e das pessoas ficam em `src/names.cfg`. Para t
 ./test_package.sh   # extrai em outra pasta e joga no xvfb, com teclas e som falsos
 ```
 
-O teste também abre a tela cheia em 1920x1080 e 1366x768, compara a imagem com a da janela, dá toques de tecla e de mouse de 5 ms e troca os gráficos com o jogo aberto.
+O teste também abre a tela cheia em cinco proporções, muda o tamanho da janela, confere que a imagem enche tudo sem esticar e que o mouse acerta os menus, dá toques de tecla e de mouse de 5 ms, compara 1.800 imagens com e sem o descarte do que está atrás das paredes e troca os gráficos com o jogo aberto.
 
 O sistema precisa ter:
 
@@ -117,7 +125,7 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 
 `shots` salva uma imagem de cada situação, ou só das que tiverem no nome um dos pedaços dados depois da pasta. `plan planta.png` desenha o andar construído, visto de cima. `bench` percorre as mesas, as salas do norte e o incêndio o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado`, `celular`, `mochila`, `daniel`, `confronto` ou `fogo`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
 
-`--graficos <leve|baixa|media|alta>`, antes de qualquer um desses comandos ou sozinho, escolhe os gráficos sem mexer nas opções. Sem placa de vídeo, o padrão é o Leve. `amostra <fotos|video|medir|andar|abrir|trocar>` desenha sempre os mesmos lugares, para comparar: `fotos <pasta>`, `video <arquivo>` (quadros crus, para `ffmpeg -f rawvideo -pix_fmt rgba -s 960x720 -r 30 -i <arquivo> video.mp4`), `medir <cena> <quadros> <segundos>`; `abrir` e `trocar` mostram o tempo e a memória.
+`--graficos <leve|baixa|media|alta>`, antes de qualquer um desses comandos ou sozinho, escolhe os gráficos. `--janela <largura>x<altura>`, também antes, abre uma janela desse tamanho em vez da tela inteira; vale para as fotos e medições. Sem placa de vídeo, o padrão é o Leve. `amostra <fotos|video|medir|andar|abrir|trocar|paredes>` desenha sempre os mesmos lugares, para comparar: `fotos <pasta>`, `video <arquivo>` (quadros crus, para `ffmpeg -f rawvideo -pix_fmt rgba -s 960x720 -r 30 -i <arquivo> video.mp4`), `medir <cena> <quadros> <segundos>`; `abrir` e `trocar` mostram o tempo e a memória; `paredes [pasta]` compara cada lugar do andar com e sem o descarte do que não se vê.
 
 ## Controles
 
@@ -217,7 +225,7 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 
 - **Quadros:** 30 por segundo, ou 60 nas opções. Entre um e outro o programa dorme, e cada imagem espera o monitor (vsync) para não rasgar. A simulação dá sempre 60 passos por segundo, para o jogo ser o mesmo nos dois.
 - **Menus e pausa:** a cena só é desenhada de novo quando algo muda na tela.
-- **Desenho:** o andar é um conjunto de malhas prontas. Vai para a placa só o que está à vista, antes da neblina e fora do outro lado de uma parede comprida ou de uma porta fechada, do mais perto para o mais longe; a sombra da lanterna só considera o que ela alcança. No Leve, a imagem de 320x240 é copiada direto para a janela.
+- **Desenho:** o andar é um conjunto de malhas prontas. Vai para a placa só o que está à vista, antes da neblina e fora do outro lado de uma parede comprida ou de uma porta fechada, do mais perto para o mais longe; a sombra da lanterna só considera o que ela alcança. No Leve, a imagem pequena é copiada direto para a janela.
 - **Visual:** cada móvel é feito uma vez por tipo, em três níveis de detalhe (quatro no Alto), e desenhado onde aparecer; de longe vai o mais simples. As texturas são pintadas por código: no Leve, de 128x128 numa folha só; no Alto, de 512x512, enviadas para a placa uma a uma para não ocupar a memória. A sombra entre as peças é calculada ao abrir, por tipo de móvel e por postura do Daniel, com os processadores que houver: abrir leva cerca de meio segundo a mais que antes, sem placa de vídeo.
 - **Daniel:** o que há na frente dos olhos dele é conferido 15 vezes por segundo; distância, ângulo, luz e captura contam em todos os passos. Na perseguição, a rota é refeita 4 vezes por segundo.
 - **Sons:** as gravações são lidas de dentro do próprio programa enquanto tocam. Eco e abafamento são calculados na hora, só para o que está soando.

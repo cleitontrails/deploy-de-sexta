@@ -89,6 +89,8 @@ const PIXELS_RGBA8: c_int = 7;
 #[allow(non_snake_case)]
 unsafe extern "C" {
     fn InitWindow(width: c_int, height: c_int, title: *const c_char);
+    fn SetConfigFlags(flags: c_uint);
+    fn SetWindowMinSize(width: c_int, height: c_int);
     fn CloseWindow();
     fn WindowShouldClose() -> bool;
     fn IsWindowReady() -> bool;
@@ -268,8 +270,10 @@ pub enum Owner {
     Look,
     /// The programs and the pictures they draw on, which depend on the quality.
     Quality,
-    /// What has the size of the window.
+    /// What has the shape of the window.
     Canvas,
+    /// The letters and the icons, as large as the window shows them.
+    Letters,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -341,16 +345,20 @@ pub fn render_texture(width: i32, height: i32) -> RenderTexture {
     checked(unsafe { LoadRenderTexture(width, height) })
 }
 
+const RESIZABLE: c_uint = 4;
+
 /// False when there is no screen, or no OpenGL 3.3 to draw with.
 pub fn open_window(width: i32, height: i32, title: &CStr) -> bool {
     // SAFETY: the title ends in zero and is only read; the window is the one just opened, and the
     // functions it calls stay valid.
     unsafe {
         SetTraceLogLevel(LOG_WARNING);
+        SetConfigFlags(RESIZABLE);
         InitWindow(width, height, title.as_ptr());
         if !IsWindowReady() {
             return false;
         }
+        SetWindowMinSize(320, 240);
         // Escape belongs to the menus.
         SetExitKey(0);
         let window = glfwGetCurrentContext();

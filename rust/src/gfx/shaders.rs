@@ -20,7 +20,7 @@ out vec3 v_normal;
 out vec3 v_albedo;
 out vec3 v_glow;
 flat out int v_kind;
-const vec2 GRID = vec2(160.0, 120.0);
+uniform vec2 u_grid;       // Half of the pixels of the picture.
 void main() {
     mat4 model = mat4(u_model[0], u_model[1], u_model[2], u_model[3]);
     vec4 world = model * vec4(a_pos, 1.0);
@@ -28,7 +28,7 @@ void main() {
     float w = 1.0;
     // Vertices behind the camera cannot be snapped or mapped affinely.
     if (clip.w > 0.05) {
-        clip.xy = floor(clip.xy / clip.w * GRID + 0.5) / GRID * clip.w;
+        clip.xy = floor(clip.xy / clip.w * u_grid + 0.5) / u_grid * clip.w;
         w = mix(1.0, clip.w, 0.7);
         // Snapping moves a wall and what is drawn on it apart in depth: letters count as 8 cm nearer,
         // and screens as 4.

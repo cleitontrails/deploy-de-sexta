@@ -260,7 +260,7 @@ fn fire_shows_few_lights_and_only_the_flames_that_are_near() {
         o.fire_lights(&mut lights);
         assert!(lights.len() <= 3);
         let mut scene = Scene::default();
-        scene.view = Some(View::of_player(o.eye(), forward_of(0.0)));
+        scene.view = Some(View::of_player(o.eye(), forward_of(0.0), Frame::default()));
         o.set_flames(&mut scene);
         assert!(scene.clusters().count() < 90, "{}", scene.clusters().count());
     }

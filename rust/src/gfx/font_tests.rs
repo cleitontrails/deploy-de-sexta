@@ -19,11 +19,24 @@ fn the_font_table_is_read_accents_included() {
 #[test]
 fn the_phone_covers_neither_the_staples_nor_the_way_to_the_box() {
     let f = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
-    let phone = phone_panel(1.0);
+    for (width, height) in SHAPES {
+        let frame = Frame::of(width, height);
+        let phone = phone_panel(frame, 1.0);
+        assert!(phone.x + phone.width <= frame.width && phone.y + phone.height <= frame.height + 6.0);
+        for busy in [phone.x, phone_corner(frame).0 - 2.0] {
+            let (middle, limit) = text_column(frame, Some(busy), SUBTITLE_WIDTH);
+            assert!(middle - limit * 0.5 >= 0.0 && middle + limit * 0.5 < busy, "{frame:?}");
+            // Never narrower than beside the phone in the block.
+            assert!(limit >= 176.0, "{limit}");
+        }
+        assert!(text_column(frame, None, 280.0) == (frame.width * 0.5, 280.0));
+    }
+    let frame = Frame::default();
+    let phone = phone_panel(frame, 1.0);
     let boxes = ShowdownTuning::default().magazine as f32 * 9.0;
     let end = STAPLES_LEFT + f.layout("Grampos", 0.0, false).width + 5.0 + boxes;
     assert!(end < phone.x, "{end}");
-    let (middle, limit) = text_column(1.0, 280.0);
+    let (middle, limit) = text_column(frame, Some(phone.x), 280.0);
     assert!(middle - limit * 0.5 >= 0.0 && middle + limit * 0.5 < phone.x);
     // In one line, or it would run into the staples.
     let hint = f.layout("Caixa de grampos: 48 m à esquerda", limit, true);

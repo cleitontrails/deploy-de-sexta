@@ -203,7 +203,11 @@ vec3 halfway(vec3 a, vec3 b) {
 void main() {
     int finish = v_kind / 100;
     int tile = v_kind - finish * 100;
-    vec4 pixel = texture(u_atlas, vec3(v_uv, float(tile)));
+    // The bottom of a flame does not go on at its top: it is read only up to the edges.
+    vec2 uv_across = dFdx(v_uv);
+    vec2 uv_down = dFdy(v_uv);
+    vec2 uv = finish == 4 ? clamp(v_uv, 0.004, 0.996) : v_uv;
+    vec4 pixel = textureGrad(u_atlas, vec3(uv, float(tile)), uv_across, uv_down);
     float height = dot(pixel.rgb, vec3(0.3, 0.59, 0.11));
     vec3 across = dFdx(v_pos);
     vec3 down = dFdy(v_pos);
@@ -324,6 +328,7 @@ uniform vec4 u_caster;
 uniform vec3 u_caster_color;
 uniform vec4 u_caster_view[4];
 uniform sampler2D u_caster_depth;
+uniform vec2 u_lens;       // From the middle to the right and to the top of the picture, one metre away.
 float dust(vec3 p) {
     vec3 q = p * 0.21 + vec3(u_time * 0.013, -u_time * 0.006, u_time * 0.009);
     float a = textureLod(u_clouds, vec3(q.xz + q.y * 0.7, CLOUDS), 2.0).r;
@@ -331,7 +336,7 @@ float dust(vec3 p) {
     return 0.25 + a * b * 2.4;
 }
 void main() {
-    vec2 flat_ = (v_at * 2.0 - 1.0) * vec2(0.968723, 0.726542);
+    vec2 flat_ = (v_at * 2.0 - 1.0) * u_lens;
     vec3 ray = u_ahead + u_right * flat_.x + u_up * flat_.y;
     float long_ = length(ray);
     float z = textureLod(u_depth, v_at, 0.0).r * 2.0 - 1.0;
@@ -346,9 +351,9 @@ void main() {
     if (far < 14.0) {
         for (int i = 0; i < CORNER_TAPS; i++) {
             float a = spin + float(i) * 2.399963;
-            vec2 off = vec2(cos(a), sin(a) * 1.333) * sqrt((float(i) + 0.5) / float(CORNER_TAPS)) * min(0.32 / max(far, 0.04), 0.12);
+            vec2 off = vec2(cos(a), sin(a) * u_lens.x / u_lens.y) * sqrt((float(i) + 0.5) / float(CORNER_TAPS)) * min(0.32 / max(far, 0.04), 0.12);
             vec2 at = v_at + off;
-            vec2 f = (at * 2.0 - 1.0) * vec2(0.968723, 0.726542);
+            vec2 f = (at * 2.0 - 1.0) * u_lens;
             vec3 other = u_ahead + u_right * f.x + u_up * f.y;
             float zz = textureLod(u_depth, at, 0.0).r * 2.0 - 1.0;
             vec3 to = u_eye + other * (2.0 * 0.04 * 60.0 / (60.04 - zz * 59.96)) - here;
@@ -573,7 +578,14 @@ out vec2 v_uv;
 out vec3 v_pos;
 out float v_age;
 out float v_seed;
-float h(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+// Of whole numbers and their halves, without the sine, which is another in each card.
+float h(float n) {
+    uint x = uint(int(floor(n * 2.0 + 0.5)));
+    x = (x ^ (x >> 16)) * 0x45d9f3bu;
+    x = (x ^ (x >> 16)) * 0x45d9f3bu;
+    x ^= x >> 16;
+    return float(x >> 8) / 16777216.0;
+}
 void main() {
     float i = float(gl_VertexID / 6);
     int c = gl_VertexID % 6;
@@ -590,7 +602,7 @@ void main() {
         at = u_eye + mod(own - u_eye, box) - box * 0.5;
         size = 0.0022 + 0.004 * h(i + 41.0) * h(i + 43.0);
     } else {
-        vec4 fire = u_fires[min(int(mod(i, max(u_burning, 1.0))), 5)];
+        vec4 fire = u_fires[min(gl_VertexID / 6 % max(int(u_burning), 1), 5)];
         float speed = u_kind < 1.5 ? 0.16 + 0.1 * v_seed : 0.35 + 0.4 * v_seed;
         float turns = u_time * speed + h(i + 5.0);
         v_age = fract(turns);

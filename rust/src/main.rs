@@ -7,11 +7,13 @@
 //!   deploy-de-sexta bench           measures a walk through the floor, as fast as it goes
 //!   deploy-de-sexta measure <scene> <fps> <seconds>
 //!                                   plays a scene by itself at the pace of a real game
-//!   deploy-de-sexta amostra <fotos|video|medir|andar|abrir|trocar> ...
+//!   deploy-de-sexta amostra <fotos|video|medir|andar|abrir|trocar|paredes> ...
 //!                                   the same places in each graphics, and what they cost
 //!
 //! Before any of them, `--graficos <leve|baixa|media|alta>` says which graphics to use, whatever the
 //! options say.
+//!
+//! `--janela <width>x<height>`, also before them, opens a window of that size instead of the whole screen.
 //!
 //! A `nomes.cfg` beside the program changes the names of the company and of the people.
 
@@ -52,9 +54,15 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     let started = std::time::Instant::now();
     let mut args: Vec<String> = std::env::args().skip(1).collect();
-    let forced = if args.first().is_some_and(|first| first == "--graficos") {
-        let wanted = args.get(1).cloned().unwrap_or_default();
-        args.drain(..args.len().min(2));
+    let mut window = None;
+    if let Some(wanted) = taken(&mut args, "--janela") {
+        window = wanted.split_once('x').and_then(|(width, height)| Some((width.parse().ok()?, height.parse().ok()?)));
+        if !window.is_some_and(|(width, height)| (1..=8192).contains(&width) && (1..=8192).contains(&height)) {
+            eprintln!("deploy: --janela pede largura e altura, como 1280x720, e não \"{wanted}\"");
+            return ExitCode::FAILURE;
+        }
+    }
+    let forced = if let Some(wanted) = taken(&mut args, "--graficos") {
         let graphics = if wanted == "leve" { Graphics::Light } else { Graphics::High };
         let quality = Quality::from_key(&wanted);
         if quality.is_none() && wanted != "leve" {
@@ -76,8 +84,13 @@ fn main() -> ExitCode {
     if let Some((graphics, quality)) = forced {
         (settings.graphics, settings.quality) = (graphics, quality)
     }
+    // The pictures have the size of the window, whatever the screen.
+    if !playing || window.is_some() {
+        settings.fullscreen = false
+    }
     let seed = if playing { clock_seed() } else { 7 };
-    if !rl::open_window(960, 720, c"Deploy de Sexta") {
+    let (width, height) = window.unwrap_or((960, 720));
+    if !rl::open_window(width, height, c"Deploy de Sexta") {
         eprintln!("deploy: não consegui abrir a janela; precisa de uma tela (DISPLAY, no Linux) e de OpenGL 3.3");
         return ExitCode::FAILURE;
     }
@@ -109,6 +122,17 @@ fn main() -> ExitCode {
     game.audio.close();
     rl::close_window();
     if done { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+/// The value of an option, which goes away with it. The options come before everything else, in any order.
+fn taken(args: &mut Vec<String>, name: &str) -> Option<String> {
+    let at = args.iter().take(4).step_by(2).position(|arg| arg == name)? * 2;
+    if args[..at].iter().step_by(2).any(|arg| !arg.starts_with("--")) {
+        return None;
+    }
+    let value = args.get(at + 1).cloned().unwrap_or_default();
+    args.drain(at..(at + 2).min(args.len()));
+    Some(value)
 }
 
 /// The names that whoever has the game chose, if any.

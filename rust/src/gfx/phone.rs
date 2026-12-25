@@ -83,13 +83,15 @@ impl Interface {
             // Pixel for pixel. What is painted in a texture is upside down.
             let whole = painted.texture;
             let from = Rect { x: 0.0, y: 0.0, width: whole.width as f32, height: -whole.height as f32 };
-            let to = Rect { x: PHONE_CORNER.0 + sway.0, y: PHONE_CORNER.1 - sway.1, width: WIDTH, height: HEIGHT };
+            let corner = phone_corner(self.frame);
+            let to = Rect { x: corner.0 + sway.0, y: corner.1 - sway.1, width: WIDTH, height: HEIGHT };
             rl::draw_texture(painted.texture, from, to, tint);
             return;
         }
-        let pose = phone_pose(raise, sway);
+        let pose = phone_pose(self.frame, raise, sway);
         let corner = |u: f32, v: f32| {
-            on_picture(pose.transform_point3(v3((u - 0.5) * WIDTH * PHONE_PIXEL, (0.5 - v) * HEIGHT * PHONE_PIXEL, 0.0)))
+            let at = v3((u - 0.5) * WIDTH * PHONE_PIXEL, (0.5 - v) * HEIGHT * PHONE_PIXEL, 0.0);
+            on_picture(self.frame, pose.transform_point3(at))
         };
         // In small pieces, because each one is flat to the video card.
         let (columns, rows) = (6, 10);

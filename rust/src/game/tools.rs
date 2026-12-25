@@ -126,6 +126,7 @@ impl Shots<'_> {
                 let o = self.office();
                 o.arrived = true;
                 o.daniel.pose = Pose { at, yaw: radians(yaw), stance, stride, moving: stance != Stance::Reach };
+                self.game.renderer.settle(&mut self.game.session.office);
                 self.save(&format!("12-{name}-{side}"));
             }
         }

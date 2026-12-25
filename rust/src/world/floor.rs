@@ -373,7 +373,8 @@ impl Plan {
         self.pierced(false, -23.55, -33.0, -14.95, &[], WALL_WHITE, L_OPEN);
         self.pierced(false, -23.45, -33.0, -14.95, &[], WALL_MEETING, L_IT);
         self.hide(false, -23.5, -33.0, -15.0, vec![]);
-        self.hide(false, -48.0, -33.0, -15.0, vec![]);
+        // In the middle of the wall: along its face, it would hide the wall itself from who is in the room.
+        self.hide(false, -48.05, -33.0, -15.0, vec![]);
         self.pierced(true, -14.95, -14.5, -9.5, &[IT_OPENING], WALL_WHITE, L_OPEN);
         self.pierced(true, -15.05, -14.5, -9.5, &[IT_OPENING], WALL_MEETING, L_IT);
         self.pierced(true, -14.95, -3.0, 0.0, &[], WALL_WHITE, L_OPEN);

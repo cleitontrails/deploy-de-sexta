@@ -52,6 +52,9 @@ há placa de vídeo e baixa a qualidade sozinho se o jogo engasgar. Se o Alto fi
 "Qualidade do Alto" em baixa ou escolha o Leve. O Alto leva alguns segundos para abrir, com uma barra. Se
 algo der errado na tela, abra pelo terminal com: ./deploy-de-sexta --graficos leve
 
+O jogo abre na tela inteira e a preenche em qualquer proporção. Em Opções, "Tela" troca para janela, que pode ter
+qualquer tamanho.
+
 O jogo mostra 30 quadros por segundo; nas opções dá para escolher 60. As opções ficam em
 ~/.config/deploy-de-sexta-rust/settings.cfg.
 

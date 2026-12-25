@@ -31,9 +31,11 @@ pub struct View {
 }
 
 impl View {
-    /// What the player sees: half of the diagonal of the picture is 50.4 degrees.
-    pub fn of_player(eye: Vec3, ahead: Vec3) -> View {
-        View { eye, ahead, reach: 60.0, cone: (0.7705, 0.6374) }
+    /// What the player sees, out to the corners of a picture of this shape.
+    pub fn of_player(eye: Vec3, ahead: Vec3, frame: Frame) -> View {
+        let (across, up) = frame.lens();
+        // A little more than half of the diagonal: 50.4 degrees in the block of 320 by 240.
+        View { eye, ahead, reach: 60.0, cone: (across.hypot(up).atan() + 0.002).sin_cos() }
     }
 
     /// What a light sees, given half of its cone in radians.

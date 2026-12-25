@@ -68,7 +68,7 @@ impl Default for Settings {
         Settings {
             mouse_sensitivity: 1.0,
             volume: 1.0,
-            fullscreen: false,
+            fullscreen: true,
             frame_limit: 30,
             graphics: Graphics::Automatic,
             quality: Quality::Medium,
@@ -96,8 +96,9 @@ impl Settings {
                 s.mouse_sensitivity = number(stored, s.mouse_sensitivity, MIN_SENSITIVITY, MAX_SENSITIVITY);
             } else if section == "[audio]" && key == "volume" {
                 s.volume = number(stored, s.volume, 0.0, 1.0);
-            } else if section == "[video]" && key == "fullscreen" && (stored == "true" || stored == "false") {
-                s.fullscreen = stored == "true";
+            } else if section == "[video]" && key == "screen" && (stored == "cheia" || stored == "janela") {
+                // Older versions wrote `fullscreen=false` even for who never chose: it no longer counts.
+                s.fullscreen = stored == "cheia";
             } else if section == "[video]" && key == "fps" && (stored == "30" || stored == "60") {
                 s.frame_limit = if stored == "60" { 60 } else { 30 };
             } else if section == "[video]" && key == "graphics" {
@@ -113,11 +114,11 @@ impl Settings {
 
     pub fn format(&self) -> String {
         format!(
-            "[input]\nmouse_sensitivity={}\n[audio]\nvolume={}\n[video]\nfullscreen={}\nfps={}\n\
+            "[input]\nmouse_sensitivity={}\n[audio]\nvolume={}\n[video]\nscreen={}\nfps={}\n\
              graphics={}\nquality={}\nhigh_too_heavy={}\n",
             self.mouse_sensitivity,
             self.volume,
-            self.fullscreen,
+            if self.fullscreen { "cheia" } else { "janela" },
             self.frame_limit,
             GRAPHICS.into_iter().find(|(_, graphics)| *graphics == self.graphics).map_or("", |(name, _)| name),
             self.quality.key(),

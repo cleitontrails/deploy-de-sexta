@@ -70,9 +70,9 @@ fn options_open_in_place_of_the_menu_change_at_once_and_esc_closes_only_them() {
     assert!((s.settings.mouse_sensitivity - 1.7).abs() < 0.001 && s.rows()[1].label == "Sensibilidade do mouse: 1.7");
     s.advance(TICK, Input { down: true, ..Default::default() });
     s.advance(TICK, Input { confirm: true, ..Default::default() });
-    assert!(s.settings.fullscreen);
+    assert!(!s.settings.fullscreen, "the whole screen is where it begins");
     s.advance(TICK, Input { confirm: true, ..Default::default() });
-    assert!(!s.settings.fullscreen && !s.must_save);
+    assert!(s.settings.fullscreen && !s.must_save);
     s.advance(TICK, Input { escape: true, ..Default::default() });
     assert!(!s.in_options && s.screen == Screen::Title && s.must_save && chosen(&s) == Action::Options);
 }
@@ -114,7 +114,7 @@ fn options_the_file_is_written_read_back_and_nothing_breaks_without_it() {
     let folder = std::env::temp_dir().join(format!("deploy-settings-{}", std::process::id()));
     let path = folder.join("novo/settings.cfg");
     assert!(load_settings(&path) == Settings::default());
-    let wanted = Settings { mouse_sensitivity: 1.7, volume: 0.25, fullscreen: true, frame_limit: 60, ..Settings::default() };
+    let wanted = Settings { mouse_sensitivity: 1.7, volume: 0.25, fullscreen: false, frame_limit: 60, ..Settings::default() };
     write_settings(&path, &wanted).unwrap();
     assert!(load_settings(&path) == wanted);
     write_settings(&path, &Settings::default()).unwrap();
@@ -496,19 +496,28 @@ fn map_what_needs_the_hand_puts_the_phone_away() {
 /// From the pocket to the eyes without jumps, turned to the face at the end and pixel for pixel.
 #[test]
 fn map_the_phone_moves_smoothly_and_ends_where_the_screen_is() {
-    let mut last = phone_pose(0.0, (0.0, 0.0));
-    assert!(on_picture(last.translation).is_none_or(|(_, y)| y > 260.0), "it begins out of sight");
+    for (width, height) in SHAPES {
+        phone_comes_up(Frame::of(width, height))
+    }
+}
+
+fn phone_comes_up(frame: Frame) {
+    let mut last = phone_pose(frame, 0.0, (0.0, 0.0));
+    let below = on_picture(frame, last.translation).is_none_or(|(_, y)| y > frame.height + 20.0);
+    assert!(below || frame.aspect() < 1.0, "it begins out of sight");
     let steps = (TAKE_OUT_SECONDS / TICK) as usize;
     for i in 1..=steps {
-        let now = phone_pose(i as f32 / steps as f32, (0.0, 0.0));
+        let now = phone_pose(frame, i as f32 / steps as f32, (0.0, 0.0));
         assert!(now.translation.distance(last.translation) < 0.03 && now.x.dot(last.x) > 0.98 && now.z.dot(last.z) > 0.98);
         last = now;
     }
     let (width, height) = PHONE_SCREEN;
     let corner = |u: f32, v: f32| last.transform_point3(v3(u * width * PHONE_PIXEL * 0.5, v * height * PHONE_PIXEL * 0.5, 0.0));
     let near = |a: Option<(f32, f32)>, b: (f32, f32)| a.is_some_and(|a| (a.0 - b.0).abs() < 0.05 && (a.1 - b.1).abs() < 0.05);
-    assert!(near(on_picture(corner(-1.0, 1.0)), PHONE_CORNER));
-    assert!(near(on_picture(corner(1.0, -1.0)), (PHONE_CORNER.0 + width, PHONE_CORNER.1 + height)));
+    let (left, top) = phone_corner(frame);
+    assert!(near(on_picture(frame, corner(-1.0, 1.0)), (left, top)), "{frame:?}");
+    assert!(near(on_picture(frame, corner(1.0, -1.0)), (left + width, top + height)), "{frame:?}");
+    assert!(left + width <= frame.width && top + height <= frame.height);
 }
 
 #[test]

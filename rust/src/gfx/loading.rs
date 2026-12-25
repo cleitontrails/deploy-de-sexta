@@ -47,8 +47,7 @@ impl Loading<'_> {
 pub fn show_loading(ui: &Interface, what: &str, part: f32) {
     rl::begin_drawing();
     rl::clear(ink(0.012, 0.012, 0.016, 1.0));
-    let (left, top, scale) = picture_frame(rl::screen_width() as f32, rl::screen_height() as f32);
-    ui.on_window((left, top), scale, || {
+    ui.on_window(Frame::of_window(), || {
         ui.text("DEPLOY DE SEXTA", 160.0, 84.0, 0.0, Anchor::Middle, 2.0, ink(0.86, 0.22, 0.17, 1.0));
         ui.text(what, 160.0, 118.0, 300.0, Anchor::Middle, 1.0, ink(0.7, 0.7, 0.66, 1.0));
         ui.fill(90.0, 146.0, 140.0, 3.0, ink(0.16, 0.16, 0.17, 1.0));

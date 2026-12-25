@@ -1,11 +1,9 @@
-//! Draws the floor and what moves on it into a 320x240 picture.
+//! Draws the floor and what moves on it into a picture with the shape of the window.
 
 use super::rl::{self, Color, GpuMesh, Owner, RenderTexture, Texture};
 use super::shaders::*;
 use crate::prelude::*;
 
-pub const VIEW_WIDTH: i32 = 320;
-pub const VIEW_HEIGHT: i32 = 240;
 /// A piece of the floor in video memory, with the box that holds it.
 struct GpuChunk {
     mesh: GpuMesh,
@@ -49,6 +47,8 @@ pub struct Slots {
     smoke: i32,
     lit: i32,
     him: i32,
+    /// Only in the light graphics.
+    grid: i32,
 }
 
 /// The flashlight as a second camera, which only sees how far things are.
@@ -102,8 +102,17 @@ struct Written {
     mesh: GpuMesh,
 }
 
+fn coarse_scene(frame: Frame) -> RenderTexture {
+    rl::owned_by(Owner::Canvas, || rl::render_texture(frame.width as i32, frame.height as i32))
+}
+
+/// How many pixels of the finished picture there are for each one of the frame.
+fn sharpness(is_high: bool, frame: Frame) -> i32 {
+    if is_high { (frame.scale as i32).clamp(2, 6) } else { 1 }
+}
+
 /// The finished picture, the screen of the phone and the things of the open backpack.
-fn canvas(scale: i32) -> (RenderTexture, RenderTexture, [RenderTexture; PACK_SLOTS]) {
+fn canvas(frame: Frame, scale: i32) -> (RenderTexture, RenderTexture, [RenderTexture; PACK_SLOTS]) {
     rl::owned_by(Owner::Canvas, || {
         let sized = |width: i32, height: i32| {
             let picture = rl::render_texture(width, height);
@@ -114,16 +123,16 @@ fn canvas(scale: i32) -> (RenderTexture, RenderTexture, [RenderTexture; PACK_SLO
         // The things are drawn twice as large, for their edges to be smooth.
         let side = THING_PIXELS * if scale > 1 { scale * 2 } else { 1 };
         (
-            sized(VIEW_WIDTH * scale, VIEW_HEIGHT * scale),
+            sized(frame.width as i32 * scale, frame.height as i32 * scale),
             sized(PHONE_SCREEN.0 as i32 * scale, PHONE_SCREEN.1 as i32 * scale),
             [(); PACK_SLOTS].map(|_| sized(side, side)),
         )
     })
 }
 
-/// What only the light graphics have: one sheet of textures, and a picture of 320 by 240.
+/// What only the light graphics have: one sheet of textures, and a picture with a pixel for each one of the frame.
 #[derive(Clone, Copy)]
-struct Light320 {
+struct Coarse {
     atlas: Texture,
     scene: RenderTexture,
     post: u32,
@@ -133,8 +142,9 @@ pub struct Renderer {
     surface: u32,
     slots: Slots,
     /// The textures and the last pass of the light graphics.
-    light: Option<Light320>,
-    /// How many pixels of the finished picture there are for each one of the 320 by 240.
+    light: Option<Coarse>,
+    frame: Frame,
+    /// How many pixels of the finished picture there are for each one of the frame.
     pub scale: i32,
     /// The finished picture, where the interface is also drawn.
     pub screen: RenderTexture,
@@ -172,6 +182,8 @@ pub struct Renderer {
     sent: Vec<usize>,
     /// The chunks of this picture, then its pieces, and how far each one is.
     visible: Vec<(f32, usize)>,
+    /// Draws also what is hidden or out of the picture, to check that nothing else is missing.
+    pub draws_all: bool,
     /// How many meshes the last picture took.
     pub drawn: usize,
     detail_reach: [f32; 3],
@@ -298,6 +310,7 @@ fn surface_program(style: Option<&Style>) -> Option<(u32, Slots)> {
         smoke: slot(c"u_smoke"),
         lit: slot(c"u_lit"),
         him: slot(c"u_him"),
+        grid: slot(c"u_grid"),
     };
     rl::enable_program(surface);
     rl::set_uniform_int(slot(c"u_shadow"), 1);
@@ -312,11 +325,11 @@ impl Renderer {
     /// None when the video card refuses the programs. Takes the meshes of the floor out of the plan:
     /// from here on they are only in the video memory. `quality` is of the high graphics; None makes the
     /// light ones.
-    pub fn new(plan: &mut Plan, quality: Option<Quality>, loading: &mut Loading) -> Option<Renderer> {
-        rl::owned_by(Owner::Look, || Renderer::build(plan, quality, loading))
+    pub fn new(plan: &mut Plan, quality: Option<Quality>, frame: Frame, loading: &mut Loading) -> Option<Renderer> {
+        rl::owned_by(Owner::Look, || Renderer::build(plan, quality, frame, loading))
     }
 
-    fn build(plan: &mut Plan, quality: Option<Quality>, loading: &mut Loading) -> Option<Renderer> {
+    fn build(plan: &mut Plan, quality: Option<Quality>, frame: Frame, loading: &mut Loading) -> Option<Renderer> {
         let style = quality.map(Style::of);
         let is_high = style.is_some();
         // What the card may refuse comes first: nobody waits for a bar that ends in nothing.
@@ -324,16 +337,14 @@ impl Renderer {
             Some((surface_program(style)?, build_shadow(style.map_or(SHADOW_SIZE, |style| style.shadow))?))
         })?;
         let pictures = match style {
-            Some(style) => Some(rl::owned_by(Owner::Quality, || Pictures::new(style, surface))?),
+            Some(style) => Some(rl::owned_by(Owner::Quality, || Pictures::new(style, surface, frame))?),
             None => None,
         };
         let light = match style {
             Some(_) => None,
-            None => Some(Light320 {
-                atlas: paint_sheet()?,
-                scene: rl::render_texture(VIEW_WIDTH, VIEW_HEIGHT),
-                post: rl::program(POST_VERTEX, POST_FRAGMENT)?,
-            }),
+            None => {
+                Some(Coarse { atlas: paint_sheet()?, scene: coarse_scene(frame), post: rl::program(POST_VERTEX, POST_FRAGMENT)? })
+            }
         };
         let sheet = match style {
             Some(_) => fine_sheet(&plan.font, loading, 0.46)?,
@@ -399,12 +410,14 @@ impl Renderer {
         };
         // All of that went to the video memory: gives back what it took to build.
         rl::return_memory();
-        let (screen, phone, things) = canvas(1);
+        let scale = sharpness(is_high, frame);
+        let (screen, phone, things) = canvas(frame, scale);
         Some(Renderer {
             surface,
             slots,
             light,
-            scale: 1,
+            frame,
+            scale,
             screen,
             phone,
             things,
@@ -427,6 +440,7 @@ impl Renderer {
             scenery: Scene::default(),
             sent: Vec::new(),
             visible: Vec::new(),
+            draws_all: false,
             drawn: 0,
             detail_reach: style.map_or(DETAIL_REACH, |style| HIGH_REACH.map(|reach| reach * style.reach)),
             styled,
@@ -440,11 +454,14 @@ impl Renderer {
     /// Another quality of the high graphics, keeping the meshes and the textures. False when the video
     /// card refuses it: then nothing can be drawn any more.
     pub fn change_quality(&mut self, quality: Quality) -> bool {
-        let style = Style::of(quality);
+        let (style, frame) = (Style::of(quality), self.frame);
+        // The pictures of the room are as fine as the quality.
+        rl::release(Owner::Canvas);
+        (self.screen, self.phone, self.things) = canvas(frame, self.scale);
         rl::release(Owner::Quality);
         let made = rl::owned_by(Owner::Quality, || {
             let (surface, slots) = surface_program(Some(style))?;
-            Some((surface, slots, build_shadow(style.shadow)?, Pictures::new(style, surface)?))
+            Some((surface, slots, build_shadow(style.shadow)?, Pictures::new(style, surface, frame)?))
         });
         let (Some((surface, slots, shadow, pictures)), Some(styled)) = (made, &mut self.styled) else { return false };
         (self.surface, self.slots, self.shadow) = (surface, slots, shadow);
@@ -453,17 +470,23 @@ impl Renderer {
         true
     }
 
-    /// Makes the finished picture, and what is laid over it, with so many pixels for each one of the 320 by
-    /// 240. The light graphics have only one size. True when it changed.
-    pub fn fit(&mut self, scale: i32) -> bool {
-        let scale = if self.is_high() { scale.clamp(2, 6) } else { 1 };
-        if scale == self.scale {
-            return false;
+    /// Makes the picture, and what is laid over it, in the shape of the window.
+    pub fn fit(&mut self, frame: Frame) {
+        let scale = sharpness(self.is_high(), frame);
+        let is_same = (self.scale, self.frame.width, self.frame.height) == (scale, frame.width, frame.height);
+        self.frame = frame;
+        if is_same {
+            return;
         }
-        rl::release(Owner::Canvas);
         self.scale = scale;
-        (self.screen, self.phone, self.things) = canvas(scale);
-        true
+        rl::release(Owner::Canvas);
+        (self.screen, self.phone, self.things) = canvas(frame, scale);
+        if let Some(light) = &mut self.light {
+            light.scene = coarse_scene(frame)
+        }
+        if let Some(styled) = &mut self.styled {
+            styled.fit(frame)
+        }
     }
 
     /// The textures of the surfaces, in the first slot.
@@ -481,8 +504,13 @@ impl Renderer {
         let ahead = v3(flat.x * camera.pitch.cos(), camera.pitch.sin(), flat.z * camera.pitch.cos());
         let right = v3(-flat.z, 0.0, flat.x);
         let torch = camera.eye.add(right.scale(0.18)).sub(right.cross(ahead).scale(0.16));
-        let view = Mat4::perspective(radians(72.0), 4.0 / 3.0, 0.04, 60.0).mul(Mat4::look_to(camera.eye, ahead, Vec3::Y));
-        let from = View::of_player(camera.eye, ahead);
+        let tall = self.frame.lens().1.atan() * 2.0;
+        let view = Mat4::perspective(tall, self.frame.aspect(), 0.04, 60.0).mul(Mat4::look_to(camera.eye, ahead, Vec3::Y));
+        let mut from = View::of_player(camera.eye, ahead, self.frame);
+        if self.draws_all {
+            // Everything in front.
+            from.cone = (0.0, 0.0)
+        }
         self.eye = camera.eye;
         self.shut.clear();
         self.shut.extend(o.doors.iter().map(|d| d.angle.abs() < 0.5));
@@ -515,6 +543,7 @@ impl Renderer {
         rl::enable_depth_test();
         rl::disable_blend();
         rl::enable_program(self.surface);
+        rl::set_uniform(self.slots.grid, &[[self.frame.width * 0.5, self.frame.height * 0.5]]);
         rl::set_uniform(self.slots.view, &view.0);
         rl::set_uniform(self.slots.smoke, &[[o.fire.as_ref().map_or(0.0, Fire::smoke)]]);
         rl::set_uniform(self.slots.lit, &[[camera.lit]]);
@@ -553,7 +582,7 @@ impl Renderer {
 
     /// The full-screen pass, from the scene to the screen.
     fn finish(&mut self, danger: f32, lit: f32, elapsed: f32) {
-        let Some(Light320 { scene, post, .. }) = self.light else { return };
+        let Some(Coarse { scene, post, .. }) = self.light else { return };
         rl::begin_texture(self.screen);
         rl::disable_blend();
         rl::enable_program(post);
@@ -914,6 +943,7 @@ impl Renderer {
             let ahead = v3(0.0, -0.38, -0.925).normalize_or_zero();
             let eye = v3(0.0, middle, 0.0).sub(ahead.scale(away));
             let view = Mat4::perspective(radians(38.0), 1.0, 0.03, 5.0).mul(Mat4::look_to(eye, ahead, Vec3::Y));
+            rl::set_uniform(self.slots.grid, &[[BLOCK.0 * 0.5, BLOCK.1 * 0.5]]);
             rl::set_uniform(self.slots.view, &view.0);
             rl::set_uniform(self.slots.smoke, &[[0.0]]);
             rl::set_uniform(self.slots.lit, &[[0.0]]);
@@ -950,7 +980,7 @@ impl Renderer {
             return;
         }
         let eyes = Transform { x: right, y: right.cross(ahead), z: ahead.scale(-1.0), translation: camera.eye };
-        let at = eyes.mul(phone_pose(hand.raise, phone_sway(&o.player)));
+        let at = eyes.mul(phone_pose(self.frame, hand.raise, phone_sway(&o.player)));
         let reach = v3(0.2, 0.2, 0.2);
         self.light_up(at.translation.sub(reach), at.translation.add(reach), L_MOVING);
         self.mover(self.movers.phone_in_hand, at, 1.0);
@@ -958,7 +988,7 @@ impl Renderer {
 
     /// Whether one of the long walls hides the whole box.
     fn is_behind_wall(&self, eye: Vec3, lo: Vec3, hi: Vec3) -> bool {
-        self.barriers.iter().any(|b| b.hides(eye, lo, hi, |door| self.shut[door]))
+        !self.draws_all && self.barriers.iter().any(|b| b.hides(eye, lo, hi, |door| self.shut[door]))
     }
 
     /// Prepares the lights for an object, or tells that it does not show.
@@ -1023,6 +1053,9 @@ impl Renderer {
                 && from.eye.distance(at) <= 21.0
                 && from.holds(at, 6.0)
             {
+                // In the light of its own place, and not of whatever was drawn before.
+                let around = v3(0.5, 0.5, 0.5);
+                self.light_up(at.sub(around), at.add(around), L_MOVING);
                 self.submit(self.written[text].mesh);
             }
         }

@@ -21,7 +21,8 @@ use crate::rules::Quality;
 
 /// What changes from one quality to another. The look is the same in all of them.
 pub struct Style {
-    /// Of the picture of the room, before it is enlarged to the window.
+    /// Of the picture of the room, before it is enlarged to the window. Like the two sizes below, for a window of
+    /// 4:3: in the others there is more to the sides.
     pub size: (i32, i32),
     /// The pixels of each side of the shadow of the flashlight, and of the lamp that casts one.
     pub shadow: i32,
