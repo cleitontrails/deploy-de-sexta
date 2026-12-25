@@ -23,6 +23,8 @@ pub struct Piece {
     pub area: Area,
     /// When it burns, in seconds from the beginning of the fire.
     pub starts: f32,
+    /// 0..1: how much foam it has taken.
+    pub soaked: f32,
 }
 
 pub struct Fire {
@@ -236,7 +238,8 @@ impl FirePlan {
         };
         let deadline = head_start + way / tuning.front_speed;
         let pieces = self.pieces.iter().enumerate();
-        let pieces = pieces.map(|(i, (zone, area))| Piece { zone: *zone, area: *area, starts: time_of(i) }).collect();
+        let pieces =
+            pieces.map(|(i, (zone, area))| Piece { zone: *zone, area: *area, starts: time_of(i), soaked: 0.0 }).collect();
         Fire { age: 0.0, pieces, blocked, deadline, heat: 0.0, warned: false, entered: None }
     }
 }
@@ -249,7 +252,8 @@ impl Fire {
 
     /// 0 before the first flames, 1 with the piece all burning.
     pub fn strength(&self, i: usize) -> f32 {
-        ((self.age - self.pieces[i].starts + KINDLING) / (KINDLING + 1.0)).clamp(0.0, 1.0)
+        let p = &self.pieces[i];
+        ((self.age - p.starts + KINDLING) / (KINDLING + 1.0)).clamp(0.0, 1.0) * (1.0 - 0.75 * p.soaked)
     }
 
     pub fn is_burning(&self, i: usize) -> bool {

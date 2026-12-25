@@ -66,8 +66,10 @@ struct Movers {
     elevator: GpuMesh,
     locker_front: GpuMesh,
     badge: GpuMesh,
-    mug: GpuMesh,
-    stapler: GpuMesh,
+    /// In the order of `THINGS`.
+    things: [GpuMesh; THINGS.len()],
+    fist: GpuMesh,
+    puff: GpuMesh,
     gun: GpuMesh,
     phone_in_hand: GpuMesh,
     gun_shutter: GpuMesh,
@@ -109,6 +111,8 @@ pub struct Renderer {
     scene: RenderTexture,
     /// What the phone in the hand shows.
     pub phone: RenderTexture,
+    /// The things in the open backpack.
+    pub things: [RenderTexture; PACK_SLOTS],
     chunks: Vec<GpuChunk>,
     /// Each kind of furniture, with less and less detail.
     models: Vec<[GpuMesh; 3]>,
@@ -183,8 +187,9 @@ fn build_movers() -> Movers {
         elevator: made(|m| m.elevator_leaf(origin)),
         locker_front: made(|m| m.locker_front(origin)),
         badge: made(|m| m.badge(origin)),
-        mug: made(|m| m.mug(origin)),
-        stapler: made(|m| m.stapler(origin)),
+        things: THINGS.map(|thing| made(|m| m.thing_of(thing))),
+        fist: made(Mesh::hand_that_holds),
+        puff: made(Mesh::puff),
         gun: made(|m| m.staple_gun(origin)),
         phone_in_hand: made(Mesh::phone_in_hand),
         gun_shutter: made(|m| m.gun_shutter(origin)),
@@ -267,6 +272,7 @@ impl Renderer {
             atlas,
             scene: rl::render_texture(VIEW_WIDTH, VIEW_HEIGHT),
             screen: rl::render_texture(VIEW_WIDTH, VIEW_HEIGHT),
+            things: [(); PACK_SLOTS].map(|_| rl::render_texture(THING_PIXELS, THING_PIXELS)),
             phone: rl::render_texture(PHONE_SCREEN.0 as i32, PHONE_SCREEN.1 as i32),
             chunks,
             models,
@@ -341,6 +347,7 @@ impl Renderer {
         self.draw_clusters(from);
         self.draw_boards(from);
         self.draw_gun(o, camera, ahead, right);
+        self.draw_hand(o, camera, ahead, right);
         self.draw_phone(o, camera, ahead, right);
         rl::enable_blend();
         rl::disable_depth_mask();
@@ -566,19 +573,25 @@ impl Renderer {
         }
         for l in &o.loose {
             if self.reaches(from, l.at, 0.2, 10.0) {
-                self.mover(if l.thing == Thing::Mug { m.mug } else { m.stapler }, placed_yaw(l.at, l.yaw), 1.0);
+                self.mover(m.things[l.thing as usize], placed_yaw(l.at, l.yaw), 1.0);
             }
         }
         if let Some(f) = o.flight
             && self.reaches(from, f.at, 0.2, 18.0)
         {
             let spin = o.elapsed * 700.0;
-            self.mover(if f.thing == Thing::Mug { m.mug } else { m.stapler }, placed(f.at, v3(spin, spin * 0.3, 0.0)), 1.0);
+            self.mover(m.things[f.thing as usize], placed(f.at, v3(spin, spin * 0.3, 0.0)), 1.0);
         }
         for (s, b) in SECTORS.iter().zip(&o.breakers) {
             if self.reaches(from, s.breaker.at.add(middle), 1.0, 18.0) {
                 let ready = b.dark_left + b.rest_left <= 0.0;
                 self.mover(if ready { m.breaker_on } else { m.breaker_off }, s.breaker.place(), 1.0);
+            }
+        }
+        for p in &o.pack.foam {
+            if !self.casting && self.reaches(from, p.at, 0.3, 14.0) {
+                let size = (0.05 + 0.55 * p.age) * (1.0 - (p.age / 0.9).powi(4));
+                self.mover(m.puff, stretched(p.at, v3(size, size, size)), 1.0);
             }
         }
         self.draw_showdown(o, from);
@@ -653,6 +666,75 @@ impl Renderer {
         );
         let torch = camera.eye.add(right.scale(0.18)).sub(up.scale(0.16));
         rl::set_uniform(self.slots.torch_at, &[[torch.x, torch.y, torch.z, camera.torch]]);
+    }
+
+    /// The hand and what it holds. The flashlight is beside it and would only burn it white.
+    fn draw_hand(&mut self, o: &Office, camera: Camera, ahead: Vec3, right: Vec3) {
+        let Some(thing) = o.pack.shown.filter(|_| o.pack.raise > 0.0) else { return };
+        let up = right.cross(ahead);
+        let eyes = Transform { x: right, y: up, z: ahead.scale(-1.0), translation: camera.eye };
+        let at = eyes.mul(hand_pose(&o.pack, (o.player.bob.sin(), -o.player.bob.sin().abs())));
+        let reach = v3(0.2, 0.2, 0.2);
+        self.light_up(at.translation.sub(reach), at.translation.add(reach), L_MOVING);
+        rl::set_uniform(self.slots.torch_at, &[[0.0; 4]]);
+        let glow = if camera.torch > 0.0 { 2.0 } else { 1.0 };
+        // What the flashlight gives back from the walls, or what there is around: enough to see the hand by.
+        let strong = if camera.torch > 0.0 { 0.42 } else { (0.05 + o.light_at(camera.eye)).min(0.4) };
+        let lamp = camera.eye.add(up.scale(0.25)).sub(right.scale(0.2)).add(ahead.scale(0.05));
+        rl::set_uniform(self.slots.light_count, &[[1.0]]);
+        rl::set_uniform(self.slots.light_at, &[[lamp.x, lamp.y, lamp.z, 2.0]]);
+        rl::set_uniform(self.slots.light_color, &[[strong, strong * 0.94, strong * 0.84, 0.6]]);
+        self.sent = vec![usize::MAX];
+        self.mover(self.movers.fist, at, glow);
+        self.mover(self.movers.things[thing as usize], at.mul(grip_of(thing)), glow);
+        let torch = camera.eye.add(right.scale(0.18)).sub(up.scale(0.16));
+        rl::set_uniform(self.slots.torch_at, &[[torch.x, torch.y, torch.z, camera.torch]]);
+    }
+
+    /// Each thing of the open backpack, turning in front of a lamp of its own.
+    pub fn paint_things(&mut self, o: &Office) {
+        for (slot, carried) in o.pack.slots.iter().enumerate() {
+            let Some(carried) = carried else { continue };
+            let (middle, away) = match carried.thing {
+                Thing::Extinguisher => (0.25, 0.95),
+                Thing::Stapler => (0.04, 0.36),
+                Thing::Fuse => (0.05, 0.2),
+                Thing::Key => (0.0, 0.27),
+                Thing::Mug | Thing::Coffee => (0.06, 0.29),
+            };
+            rl::begin_texture(self.things[slot]);
+            rl::clear(Color { r: 0, g: 0, b: 0, a: 0 });
+            rl::flush();
+            rl::enable_depth_test();
+            rl::disable_blend();
+            rl::enable_program(self.surface);
+            let ahead = v3(0.0, -0.38, -0.925).normalize_or_zero();
+            let eye = v3(0.0, middle, 0.0).sub(ahead.scale(away));
+            let view = Mat4::perspective(radians(38.0), 1.0, 0.03, 5.0).mul(Mat4::look_to(eye, ahead, Vec3::Y));
+            rl::set_uniform(self.slots.view, &view.0);
+            rl::set_uniform(self.slots.smoke, &[[0.0]]);
+            rl::set_uniform(self.slots.lit, &[[0.0]]);
+            rl::set_uniform(self.slots.eye, &[[eye.x, eye.y, eye.z]]);
+            rl::set_uniform(self.slots.torch_at, &[[0.0; 4]]);
+            rl::set_uniform(self.slots.him, &[[0.0; 4]]);
+            rl::set_uniform(self.slots.light_count, &[[2.0]]);
+            rl::set_uniform(self.slots.light_at, &[[0.5, 0.9, 0.8, 4.0], [-0.8, 0.3, 0.4, 4.0]]);
+            rl::set_uniform(self.slots.light_color, &[[1.5, 1.4, 1.25, 1.0], [0.35, 0.45, 0.6, 1.0]]);
+            rl::texture_slot(1);
+            rl::enable_texture(self.shadow.depth);
+            rl::texture_slot(0);
+            rl::enable_texture(self.atlas.id);
+            // The key lies down: it is shown standing.
+            let lean = if carried.thing == Thing::Key { 60.0 } else { 0.0 };
+            let turn = placed_yaw(NO_TURN, o.elapsed * 50.0 + slot as f32 * 70.0).mul(placed(NO_TURN, v3(lean, 0.0, 0.0)));
+            self.mover(self.movers.things[carried.thing as usize], turn, 1.0);
+            rl::disable_vertex_array();
+            rl::disable_texture();
+            rl::disable_program();
+            rl::disable_depth_test();
+            rl::enable_blend();
+            rl::end_texture();
+        }
     }
 
     /// The hand and the phone, lit by its own screen.

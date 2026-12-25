@@ -95,3 +95,78 @@ impl Mesh {
         self.limb(&sleeve, Vec3::X, round(10), 1.0, SLEEVE)
     }
 }
+
+/// What is in the hand, from below the picture to its place, in the axes of the eyes. The origin is the
+/// middle of the fist.
+pub fn hand_pose(p: &Pack, sway: (f32, f32)) -> Transform {
+    let t = ease(p.raise);
+    let mut at = v3(0.1, -0.42, -0.3).lerp(v3(0.17, -0.165, -0.4), t).add(v3(sway.0 * 0.002, sway.1 * 0.002, 0.0));
+    let mut turn = v3(-50.0 * (1.0 - t), 14.0, 0.0);
+    if p.drinking > 0.0 {
+        // To the mouth, up, and back.
+        let done = 1.0 - p.drinking / DRINK_SECONDS;
+        let near = ease(done / 0.3) * (1.0 - ease((done - 0.8) / 0.2));
+        at = at.lerp(v3(0.085, -0.075, -0.2), near);
+        turn = turn.add(v3(62.0 * ease((done - 0.2) / 0.4) * near, 0.0, 0.0))
+    }
+    if p.is_spraying {
+        at = at.add(v3(-0.03, 0.03, 0.02));
+        turn.y += 4.0
+    }
+    placed(at, turn)
+}
+
+/// Where each thing goes in the fist.
+pub fn grip_of(thing: Thing) -> Transform {
+    match thing {
+        Thing::Mug | Thing::Coffee => placed(v3(-0.082, -0.062, 0.0), NO_TURN),
+        Thing::Stapler => placed(v3(0.0, -0.02, -0.075), v3(8.0, 0.0, 0.0)),
+        Thing::Extinguisher => placed(v3(0.0, -0.48, -0.06), v3(0.0, 0.0, 0.0)),
+        Thing::Fuse => placed(v3(-0.004, 0.015, -0.012), v3(-12.0, 0.0, 6.0)),
+        Thing::Key => placed(v3(-0.004, 0.04, -0.07), v3(14.0, 0.0, 0.0)),
+    }
+}
+
+impl Mesh {
+    /// The right hand closed around something upright at the origin, and its arm.
+    pub fn hand_that_holds(&mut self) {
+        let palm = [
+            (v3(0.052, -0.045, 0.045), 0.026, 0.022),
+            (v3(0.045, -0.02, 0.03), 0.034, 0.024),
+            (v3(0.036, 0.008, 0.018), 0.036, 0.02),
+            (v3(0.028, 0.032, 0.01), 0.026, 0.014),
+        ];
+        self.limb(&palm, v3(0.35, 0.0, -0.94).normalize_or_zero(), round(9), 1.0, SKIN);
+        for (i, y) in [0.032, 0.011, -0.01, -0.03].into_iter().enumerate() {
+            let thick = [0.0098, 0.0105, 0.0102, 0.0088][i];
+            let finger = [
+                (v3(0.044, y, 0.004), thick * 1.1, thick * 1.1),
+                (v3(0.03, y, -0.026), thick * 1.05, thick),
+                (v3(0.002, y - 0.001, -0.034), thick, thick * 0.95),
+                (v3(-0.022, y - 0.002, -0.02), thick * 0.95, thick * 0.9),
+                (v3(-0.021, y - 0.002, 0.002), thick * 0.7, thick * 0.65),
+            ];
+            self.limb(&finger, Vec3::Y, round(7), 1.0, SKIN);
+        }
+        let thumb = [
+            (v3(0.042, 0.0, 0.036), 0.014, 0.014),
+            (v3(0.022, 0.03, 0.036), 0.0125, 0.0125),
+            (v3(-0.002, 0.045, 0.022), 0.0108, 0.0105),
+            (v3(-0.018, 0.047, 0.004), 0.008, 0.0075),
+        ];
+        self.limb(&thumb, Vec3::Y, round(8), 1.0, SKIN);
+        let wrist = [
+            (v3(0.05, -0.04, 0.04), 0.024, 0.02),
+            (v3(0.062, -0.07, 0.075), 0.025, 0.021),
+            (v3(0.075, -0.1, 0.12), 0.027, 0.024),
+        ];
+        self.limb(&wrist, Vec3::X, round(9), 1.0, SKIN);
+        let sleeve = [
+            (v3(0.065, -0.082, 0.09), 0.034, 0.031),
+            (v3(0.074, -0.1, 0.115), 0.038, 0.035),
+            (v3(0.11, -0.18, 0.23), 0.046, 0.043),
+            (v3(0.16, -0.29, 0.38), 0.055, 0.052),
+        ];
+        self.limb(&sleeve, Vec3::X, round(10), 1.0, SLEEVE)
+    }
+}

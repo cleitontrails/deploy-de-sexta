@@ -6,6 +6,7 @@ mod font_tests;
 mod hud;
 mod interface;
 mod map;
+mod pack_screen;
 mod packed;
 #[cfg(test)]
 mod packed_tests;
@@ -20,6 +21,7 @@ pub use hud::*;
 pub use interface::*;
 #[cfg(test)]
 pub use map::*;
+pub use pack_screen::*;
 pub use packed::*;
 pub use paint::*;
 pub use phone::*;

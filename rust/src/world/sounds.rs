@@ -70,6 +70,9 @@ pub const S_SHOT_HIT: usize = 68;
 pub const S_BODY_FALL: usize = 69;
 pub const S_VICTORY: usize = 70;
 pub const S_FIRE: usize = 71;
+pub const S_SPRAY: usize = 72;
+pub const S_GULP: usize = 73;
+pub const S_KEY: usize = 74;
 
 /// The players of the crackle, shared by all the lamps.
 pub const CRACKLES: [usize; 3] = [S_CRACKLE, S_CRACKLE_2, S_CRACKLE_3];
@@ -92,7 +95,7 @@ pub fn murmur_of(who: Speaker, seconds: f32) -> usize {
 }
 
 /// Without a reach, it plays inside the player's head.
-pub const SOUNDS: [SoundSpec; 72] = [
+pub const SOUNDS: [SoundSpec; 75] = [
     spec("step_player_1", 10.0, 60.0),
     spec("step_player_2", 10.0, 60.0),
     spec("step_player_3", 10.0, 60.0),
@@ -165,6 +168,9 @@ pub const SOUNDS: [SoundSpec; 72] = [
     spec("body_fall", 9.0, 40.0),
     spec("victory", 0.0, 0.0),
     spec("fire", 6.0, 26.0),
+    spec("spray", 4.0, 16.0),
+    spec("gulp", 0.0, 0.0),
+    spec("key", 3.0, 9.0),
 ];
 
 /// Which of the `CRACKLES` plays for the lamp at `at`, given the lamps that they still play for.
@@ -213,6 +219,9 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
                 "murmur_5b" => Some(include_bytes!("../../sounds/murmur_5b.wav")),
                 "murmur_5c" => Some(include_bytes!("../../sounds/murmur_5c.wav")),
                 "fire" => Some(include_bytes!("../../sounds/fire.wav")),
+                "spray" => Some(include_bytes!("../../sounds/spray.wav")),
+                "gulp" => Some(include_bytes!("../../sounds/gulp.wav")),
+                "key" => Some(include_bytes!("../../sounds/key.wav")),
                 _ => None,
             }
         };

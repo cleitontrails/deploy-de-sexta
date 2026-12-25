@@ -424,9 +424,9 @@ fn frames_a_thrown_mug_leaves_the_hand_only_once() {
     s.office.pick_up(0);
     let controls = Controls { throw_pressed: true, ..Default::default() };
     s.advance(TICK * 0.4, Input { controls, ..Default::default() });
-    assert!(s.office.flight.is_none() && s.office.carried.is_some());
+    assert!(s.office.flight.is_none() && s.office.held().is_some());
     s.advance(TICK * 0.7, Input::default());
-    assert!(s.office.flight.is_some() && s.office.carried.is_none() && !s.pending.throw_pressed);
+    assert!(s.office.flight.is_some() && s.office.held().is_none() && !s.pending.throw_pressed);
 }
 
 // --- The phone and its map
@@ -455,9 +455,9 @@ fn map_comes_out_of_the_pocket_with_tab_and_the_game_goes_on() {
     // It walks, slowly, and never runs.
     assert!(!p.running && flat_distance(from, p.at) > 0.5 && p.velocity.length() < p.tuning.walk_speed * 0.6);
     // The click changes the page and throws nothing.
-    s.office.carried = Some(Thing::Mug);
+    s.office.hold_only(Thing::Mug);
     walk(&mut s, 1, Controls { fire_pressed: true, ..Default::default() });
-    assert!(s.office.player.handset.page == PhonePage::Notes && s.office.carried.is_some() && s.office.flight.is_none());
+    assert!(s.office.player.handset.page == PhonePage::Notes && s.office.held().is_some() && s.office.flight.is_none());
     press_tab(&mut s);
     assert!(!s.office.player.handset.is_out && !s.office.player.battery.is_on);
     walk(&mut s, 40, Controls::default());
@@ -475,7 +475,7 @@ fn map_what_needs_the_hand_puts_the_phone_away() {
     for controls in
         [Controls { light_pressed: true, ..Default::default() }, Controls { throw_pressed: true, ..Default::default() }]
     {
-        s.office.carried = Some(Thing::Mug);
+        s.office.hold_only(Thing::Mug);
         press_tab(&mut s);
         walk(&mut s, 50, Controls::default());
         assert!(s.office.player.handset.raise == 1.0);

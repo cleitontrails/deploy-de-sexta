@@ -238,7 +238,7 @@ impl Shots<'_> {
         // A mug in the hand, with his attention elsewhere.
         self.pose(v3(-13.5, 0.0, -20.0), v3(-13.5, 1.3, -30.0), false);
         clear(self);
-        self.office().carried = Some(Thing::Mug);
+        self.office().hold_only(Thing::Mug);
         self.office().summon(v3(-13.5, 0.0, -31.0), PI);
         self.save("50-arremesso");
         // The door of the human resources between the two of them.
@@ -291,6 +291,7 @@ impl Shots<'_> {
             let o = self.office();
             for i in 0..o.doors.len() {
                 if flat_distance(o.doors[i].spot.at, near) < o.tuning.slam_reach {
+                    o.doors[i].locked = false;
                     o.swing_door(i, true);
                 }
             }
@@ -496,6 +497,38 @@ impl Shots<'_> {
             self.office().player.battery.turn_off();
             self.office().player.handset = Handset::held(raise);
             self.save(&format!("82-celular-{i}"));
+        }
+        self.pose(v3(-4.0, 0.0, -53.5), v3(-14.0, 1.5, -53.5), true);
+        for thing in THINGS {
+            self.office().hold_only(thing);
+            self.save(&format!("85-na-mao-{thing:?}").to_lowercase());
+        }
+        self.office().hold_only(Thing::Coffee);
+        for (i, drinking) in [1.15, 0.8, 0.4].into_iter().enumerate() {
+            self.office().pack.drinking = drinking;
+            self.save(&format!("86-bebe-{i}"));
+        }
+        let pack = &mut self.office().pack;
+        *pack = Pack { is_open: true, cursor: 1, ..Pack::default() };
+        for thing in [Thing::Extinguisher, Thing::Key, Thing::Coffee, Thing::Fuse] {
+            self.office().stow(Carried { thing, charge: 0.6 });
+        }
+        self.save("87-mochila");
+        self.office().pack = Pack { is_open: true, ..Pack::default() };
+        self.office().stow(Carried { thing: Thing::Stapler, charge: 1.0 });
+        self.office().stow(Carried { thing: Thing::Mug, charge: 1.0 });
+        self.save("87-mochila-meio-vazia");
+        self.office().pack = Pack::default();
+        for (name, fused) in [("88-setor-antes", false), ("88-setor-com-fusivel", true)] {
+            self.pose(v3(-13.5, 0.0, -8.0), v3(-13.5, 1.4, -40.0), false);
+            self.session().hud = Hud::default();
+            if fused {
+                self.office().hold_only(Thing::Fuse);
+                self.office().use_breaker(0);
+                self.wait(30);
+            }
+            self.session().hud = Hud::default();
+            self.save(name);
         }
         let desk = self.office().closed_hideouts + 4;
         for (name, i) in [("83-armario", nearest_hideout(self.office(), v3(7.8, 0.0, -44.5))), ("84-mesa", desk)] {

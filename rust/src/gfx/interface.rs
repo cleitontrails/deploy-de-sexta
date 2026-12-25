@@ -105,6 +105,10 @@ impl Interface {
         layout.height * scale
     }
 
+    pub fn width_of(&self, text: &str) -> f32 {
+        self.font.layout(text, 0.0, false).width
+    }
+
     /// A centred text of the usual size.
     fn line(&self, text: &str, x: f32, y: f32, limit: f32, color: Color) {
         self.text(text, x, y, limit, Anchor::Middle, 1.0, color);
@@ -124,6 +128,13 @@ impl Interface {
 
     /// The pause shows the objective by itself, where the subtitles would be.
     pub fn draw_hud(&self, h: &Hud, o: &Office, paused: bool) {
+        // Over the open backpack there is only what does not wait.
+        if o.pack.is_open && !paused {
+            if let Some(fire) = &o.fire {
+                self.draw_fire(fire, (160.0, PROMPT_WIDTH), 0.0)
+            }
+            return;
+        }
         let sway = if h.shake_left > 0.0 { (h.shake_left * 62.8).sin().round() * (h.shake_left * 1.6).ceil() } else { 0.0 };
         let pale = ink(0.86, 0.86, 0.8, 1.0);
         // The phone in the hand takes the right side of the screen.
@@ -145,9 +156,8 @@ impl Interface {
         }
         self.draw_belongings(o, sway);
         self.draw_exposure(o, sway);
-        if let Some(thing) = o.carried.filter(|_| hand <= 0.0) {
-            let text = format!("{}: [R] arremessa", capital(thing.name()));
-            self.text(&text, 312.0 - self.font.layout(&text, 0.0, false).width + sway, 222.0, 0.0, Anchor::Left, 1.0, pale);
+        if hand <= 0.0 {
+            self.draw_hand(o, sway)
         }
         if o.showdown.is_on() {
             self.draw_fight(o, h.phone.max(hand), sway)

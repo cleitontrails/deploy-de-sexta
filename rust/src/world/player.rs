@@ -19,6 +19,14 @@ pub struct Controls {
     pub slam_pressed: bool,
     /// Takes the phone out, or puts it away.
     pub phone_pressed: bool,
+    /// With the button kept down.
+    pub fire_held: bool,
+    /// Opens and closes the backpack.
+    pub pack_pressed: bool,
+    /// Of the backpack, by the keys of the numbers.
+    pub slot_pressed: Option<usize>,
+    /// To the slot on the left or on the right, with the backpack open.
+    pub step: i32,
     pub turn: f32,
     pub tilt: f32,
 }
@@ -37,6 +45,10 @@ impl Default for Controls {
             fire_pressed: false,
             slam_pressed: false,
             phone_pressed: false,
+            fire_held: false,
+            pack_pressed: false,
+            slot_pressed: None,
+            step: 0,
             turn: 0.0,
             tilt: 0.0,
         }
@@ -202,6 +214,7 @@ impl Office {
         } else if self.player.battery.tick(delta) {
             self.notice("Pilha no fim. Só sobrou a luz do celular: ache pilhas.")
         }
+        let c = self.tick_pack(delta, c);
         let c = self.tick_handset(delta, c);
         if self.player.passage.is_none_or(|way| !way.is_entering) {
             self.turn_player(c.turn, c.tilt)
@@ -225,7 +238,7 @@ impl Office {
             if c.fire_pressed && self.showdown.is_on() {
                 self.shoot()
             }
-            if c.throw_pressed || (c.fire_pressed && !self.showdown.is_on()) {
+            if c.throw_pressed {
                 self.throw_carried()
             }
             if c.slam_pressed {
@@ -382,7 +395,7 @@ pub fn hold_prompt(what: &str, progress: f32) -> String {
 impl Office {
     /// What E does right now, or nothing.
     pub fn prompt(&self) -> String {
-        if self.player.passage.is_some() {
+        if self.player.passage.is_some() || self.pack.is_open {
             return String::new();
         }
         if self.player.spot.is_some() {
@@ -393,7 +406,9 @@ impl Office {
         };
         match target {
             Target::Door(i) => {
-                if self.doors[i].is_held() && !self.doors[i].is_slammed {
+                if self.is_key_needed(i) {
+                    if self.held() == Some(Thing::Key) { "[E] Destrancar porta" } else { "Porta trancada à chave" }.to_string()
+                } else if self.doors[i].is_held() && !self.doors[i].is_slammed {
                     "[E] Porta segura".to_string()
                 } else if self.doors[i].is_open {
                     "[E] Fechar porta".to_string()
@@ -433,10 +448,9 @@ impl Office {
             Target::Coworker(who) => self.coworker_line(who),
             Target::Gun => format!("[E] Pegar a arma e enfrentar {}", names().manager),
             Target::Body => "[E] Pegar o crachá no bolso dele".to_string(),
-            Target::Loose(i) => match self.carried {
-                Some(thing) => format!("Mão ocupada: {}", thing.name()),
-                None => format!("[E] Pegar {}", self.loose[i].thing.name()),
-            },
+            Target::Loose(i) if self.pack.count() == PACK_SLOTS => format!("Mochila cheia: {}", self.loose[i].thing.name()),
+            Target::Loose(i) => format!("[E] Pegar {}", self.loose[i].thing.name()),
+            Target::Breaker(i) if self.takes_fuse(i) => format!("[E] Encaixar o fusível: {}", SECTORS[i].name),
             Target::Breaker(i) => {
                 let b = self.breakers[i];
                 if b.dark_left + b.rest_left > 0.0 {

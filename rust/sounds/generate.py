@@ -177,7 +177,45 @@ def murmur(speaker: tuple, seconds: float, seed: int) -> list[float]:
     return out
 
 
+def spray() -> list[float]:
+    """O sopro do extintor: ar que chia, com começo e fim macios para um emendar no outro."""
+    rng, low, out = random.Random(41), 0.0, []
+    count = int(RATE * 0.5)
+    for i in range(count):
+        t = i / count
+        noise = rng.uniform(-1, 1)
+        low += 0.35 * (noise - low)
+        out.append((noise - low) * min(1.0, t * 9, (1 - t) * 6) * (0.8 + 0.2 * math.sin(math.tau * 31 * t)))
+    return out
+
+
+def gulp() -> list[float]:
+    """Três goles: um tom que desce depressa, com um sopro antes de cada um."""
+    rng, out = random.Random(42), [0.0] * int(RATE * 1.1)
+    for start in (0.12, 0.45, 0.76):
+        phase = 0.0
+        for i in range(int(RATE * 0.16)):
+            t = i / (RATE * 0.16)
+            phase += math.tau * (330 - 210 * t) / RATE
+            out[int(RATE * start) + i] += 0.8 * math.sin(phase) * math.sin(math.pi * t) ** 2
+            out[int(RATE * (start - 0.1)) + i] += 0.08 * rng.uniform(-1, 1) * math.sin(math.pi * t)
+    return out
+
+
+def key() -> list[float]:
+    """Uma tecla: o clique de cima e a batida no fundo."""
+    rng, out = random.Random(43), [0.0] * int(RATE * 0.09)
+    for start, loud, fall, tone in ((0.0, 0.7, 260, 2900), (0.018, 1.0, 120, 420)):
+        for i in range(int(RATE * 0.06)):
+            t = i / RATE
+            out[int(RATE * start) + i] += loud * math.exp(-t * fall) * (0.6 * math.sin(math.tau * tone * t) + 0.5 * rng.uniform(-1, 1))
+    return out
+
+
 if __name__ == "__main__":
+    save("spray", spray())
+    save("gulp", gulp())
+    save("key", key())
     for k, speaker in enumerate(SPEAKERS):
         for name, seconds in (("a", 1.2), ("b", 2.0), ("c", 3.1)):
             save(f"murmur_{k}{name}", murmur(speaker, seconds, 100 + 10 * k + ord(name)))

@@ -18,6 +18,9 @@ pub const LEO_AFRAID: Pool = Pool(0, "Vendo");
 pub const LEO_HIDDEN: Pool = Pool(0, "Escondido");
 pub const LEO_ESCAPED: Pool = Pool(0, "Depois de escapar");
 pub const LEO_AT_THE_PC: Pool = Pool(0, "No PC");
+pub const LEO_THINGS: Pool = Pool(0, "Itens");
+/// The line of it for a full bag.
+pub const LEO_THINGS_FULL: usize = 4;
 pub const LEO_FIGHT: Pool = Pool(0, "Arma");
 
 pub const PARTNER_FOLLOWS: Pool = Pool(1, "Te seguindo");

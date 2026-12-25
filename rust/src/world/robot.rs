@@ -524,7 +524,7 @@ impl Robot {
         for i in 0..o.closed_hideouts {
             let entrance = o.hideouts[i].place.entrance;
             let his = o.daniel.at.distance(entrance);
-            if his < 3.0 || o.player.at.distance(entrance) >= best_cost {
+            if o.is_shut_away(entrance) || his < 3.0 || o.player.at.distance(entrance) >= best_cost {
                 continue;
             }
             let mine = length_of(&forward_way(o, o.player.at, entrance));
@@ -542,7 +542,7 @@ impl Robot {
         let mut best_length: f32 = 32.0;
         for i in 0..o.closed_hideouts {
             let entrance = o.hideouts[i].place.entrance;
-            if o.player.at.distance(entrance) >= best_length {
+            if o.is_shut_away(entrance) || o.player.at.distance(entrance) >= best_length {
                 continue;
             }
             let way = forward_way(o, o.player.at, entrance);
@@ -590,6 +590,9 @@ impl Robot {
                 }
                 let turn = turn_y(v3(0.0, 0.0, -1.0), (i as f32) * TAU / 12.0).scale(distance * ring);
                 let point = o.grid.nearest_point(o.player.at.add(turn));
+                if o.is_shut_away(point) {
+                    continue;
+                }
                 let way = forward_way(o, o.player.at, point);
                 let length = length_of(&way);
                 let mut nearest: f32 = 100000.0;

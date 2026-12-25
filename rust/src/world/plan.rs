@@ -238,6 +238,7 @@ impl Plan {
         p.breakers();
         p.shade();
         p.loose_things();
+        p.useful_things();
         p.texts();
         p
     }

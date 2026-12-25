@@ -5,6 +5,8 @@ use crate::prelude::*;
 
 /// The few lamps of the ceiling that still work are on their emergency power: a pool under each one.
 const LAMP_GAIN: f32 = 0.3;
+/// Every lamp of a sector with a new fuse.
+const FUSED_GAIN: f32 = 1.1;
 /// The lights that never go out by themselves: vending machine, screens, exit.
 pub const FIXED_GAIN: f32 = 0.6;
 /// This near, a hand finds a locker or a desk without any light: whoever hides from him does not have to
@@ -32,9 +34,10 @@ impl Office {
         lights.extend(self.fixed_lights.iter().filter(|l| !self.is_light_out(l)));
         self.scenery_lights(lights);
         for lamp in self.lamps.iter().filter(|lamp| lamp.level >= 0.01) {
+            let gain = if self.is_powered_at(lamp.spot.at) { FUSED_GAIN } else { lamp.spot.energy * LAMP_GAIN };
             lights.push(Light {
                 at: lamp.spot.at.sub(v3(0.0, 0.45, 0.0)),
-                color: to_linear(v3(0.78, 0.92, 0.9)).scale(lamp.spot.energy * lamp.level * LAMP_GAIN),
+                color: to_linear(v3(0.78, 0.92, 0.9)).scale(lamp.level * gain),
                 reach: if lamp.spot.strip { 6.0 } else { 5.5 },
                 layers: lamp.spot.layers,
                 decay: 1.1,

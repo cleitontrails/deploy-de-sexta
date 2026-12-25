@@ -53,6 +53,9 @@ mod office;
 mod office_tests;
 #[cfg(test)]
 mod orders_tests;
+mod pack;
+#[cfg(test)]
+mod pack_tests;
 mod people;
 mod pieces;
 mod plan;
@@ -104,6 +107,7 @@ pub use mesh::*;
 pub use monster::*;
 pub use navigation::*;
 pub use office::*;
+pub use pack::*;
 pub use people::*;
 pub use pieces::*;
 pub use plan::*;
@@ -120,5 +124,5 @@ pub use walls::*;
 #[cfg(test)]
 pub use {
     colleagues_floor_tests::*, mesh_tests::*, mission_tests::*, office_tests::*, plan_tests::*, reach_tests::*, robot::*,
-    scenery_tests::*, showdown_tests::*, speech_tests::*,
+    scenery_tests::*, showdown_tests::*, speech_tests::*, tricks_tests::*,
 };

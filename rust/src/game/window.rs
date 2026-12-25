@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 
 const KEY_SPACE: i32 = 32;
 const KEY_A: i32 = 65;
+const KEY_1: i32 = 49;
+const KEY_B: i32 = 66;
 const KEY_C: i32 = 67;
 const KEY_D: i32 = 68;
 const KEY_E: i32 = 69;
@@ -296,6 +298,9 @@ impl Game {
         if o.player.handset.is_in_hand() && self.session.screen != Screen::Title {
             self.ui.paint_phone(self.renderer.phone, &self.session.hud, o)
         }
+        if o.pack.is_open {
+            self.renderer.paint_things(o)
+        }
         self.renderer.draw(&self.session.office, camera, danger);
         rl::begin_texture(self.renderer.screen);
         self.draw_interface();
@@ -313,6 +318,9 @@ impl Game {
         let line = |text: &str, y, limit, color| ui.text(text, 160.0, y, limit, Anchor::Middle, 1.0, color);
         if matches!(s.screen, Screen::Playing | Screen::Paused) {
             ui.lay_phone_screen(self.renderer.phone, &s.office.player);
+            if s.office.pack.is_open && s.screen == Screen::Playing {
+                ui.draw_pack(&s.office, &s.hud, &self.renderer.things)
+            }
             ui.draw_hud(&s.hud, &s.office, s.screen == Screen::Paused);
         }
         if s.screen == Screen::Paused {
@@ -411,8 +419,12 @@ pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i
         light_pressed: presses.has(&[KEY_F]),
         throw_pressed: presses.has(&[KEY_R]),
         fire_pressed: presses.click,
+        fire_held: rl::is_button_down(0),
         slam_pressed: presses.has(&[KEY_Q]),
         phone_pressed: presses.has(&[KEY_TAB]),
+        pack_pressed: presses.has(&[KEY_B]),
+        slot_pressed: (0..PACK_SLOTS).find(|slot| presses.has(&[KEY_1 + *slot as i32])),
+        step: i32::from(presses.has(&[KEY_D, KEY_RIGHT])) - i32::from(presses.has(&[KEY_A, KEY_LEFT])),
         turn: -moved.0 * slope,
         tilt: -moved.1 * slope,
     }

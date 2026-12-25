@@ -259,7 +259,9 @@ impl Session {
     /// One frame.
     pub fn advance(&mut self, delta: f32, input: Input) {
         if self.screen == Screen::Playing {
-            if input.escape || !input.focused {
+            if input.escape && self.office.pack.is_open {
+                self.office.pack.is_open = false
+            } else if input.escape || !input.focused {
                 self.go(Screen::Paused)
             } else {
                 self.play(delta, input.controls)
@@ -394,6 +396,9 @@ impl Session {
             fire_pressed: controls.fire_pressed || self.pending.fire_pressed,
             slam_pressed: controls.slam_pressed || self.pending.slam_pressed,
             phone_pressed: controls.phone_pressed || self.pending.phone_pressed,
+            pack_pressed: controls.pack_pressed || self.pending.pack_pressed,
+            slot_pressed: controls.slot_pressed.or(self.pending.slot_pressed),
+            step: controls.step + self.pending.step,
             turn: controls.turn * self.settings.mouse_sensitivity + self.pending.turn,
             tilt: controls.tilt * self.settings.mouse_sensitivity + self.pending.tilt,
             ..controls
@@ -412,6 +417,9 @@ impl Session {
                 fire_pressed: false,
                 slam_pressed: false,
                 phone_pressed: false,
+                pack_pressed: false,
+                slot_pressed: None,
+                step: 0,
                 turn: 0.0,
                 tilt: 0.0,
                 ..c

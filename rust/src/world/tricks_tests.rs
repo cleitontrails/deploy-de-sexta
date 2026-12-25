@@ -24,7 +24,7 @@ fn thrown_every_loose_thing_can_be_picked_up() {
     assert!(o.loose.len() >= 20);
     for i in 0..o.loose.len() {
         let at = o.loose[i].at;
-        let held = !line_clear(&o.solids, at.add(v3(0.0, 0.05, 0.0)), at.sub(v3(0.0, 0.12, 0.0)), BLOCKS_BODY);
+        let held = at.y < 0.05 || !line_clear(&o.solids, at.add(v3(0.0, 0.05, 0.0)), at.sub(v3(0.0, 0.12, 0.0)), BLOCKS_BODY);
         assert!(held, "nada segura {i} em {}, {}, {}", at.x, at.y, at.z);
         let mut found = false;
         for k in 0..32 {
@@ -41,18 +41,16 @@ fn thrown_every_loose_thing_can_be_picked_up() {
 }
 
 #[test]
-fn thrown_a_mug_is_one_at_a_time_and_calls_him_to_where_it_broke() {
+fn thrown_a_mug_calls_him_to_where_it_broke() {
     let mut o = quiet_office(3);
     let left = o.loose.len();
     o.pick_up(0);
-    assert!(o.carried == Some(Thing::Mug) && o.loose.len() == left - 1);
-    o.pick_up(0);
-    assert!(o.loose.len() == left - 1, "duas na mão");
+    assert!(o.held() == Some(Thing::Mug) && o.loose.len() == left - 1);
     put(&mut o, AISLE);
     // Ahead, with his back to the player.
     o.summon(v3(7.5, 0.0, -4.0), PI);
     throw(&mut o, v3(7.5, 1.2, -5.0));
-    assert!(o.carried.is_none() && o.flight.is_some());
+    assert!(o.held().is_none() && o.flight.is_some());
     assert!(wait_for(&mut o, 3.0, |x| x.flight.is_none()));
     let noise = o.daniel.brain.target;
     // It went far, and he goes there instead of to whoever threw it.
@@ -66,7 +64,7 @@ fn thrown_a_stapler_can_be_used_again_until_he_finds_it() {
     let mut o = quiet_office(3);
     let left = o.loose.len();
     put(&mut o, AISLE);
-    o.carried = Some(Thing::Stapler);
+    o.hold_only(Thing::Stapler);
     throw(&mut o, v3(7.5, 1.2, -5.0));
     assert!(wait_for(&mut o, 5.0, |x| x.flight.is_none()));
     assert!(o.loose.len() == left + 1);
@@ -88,7 +86,7 @@ fn thrown_things_stay_on_the_floor_and_out_of_the_walls() {
         put(&mut o, from);
         o.loose.clear();
         for k in 0..6 {
-            o.carried = Some(Thing::Stapler);
+            o.hold_only(Thing::Stapler);
             let way = turn_y(v3(0.0, 0.0, 5.0), (n + k) as f32 * 1.1).add(v3(0.0, 1.5 + (k as f32) * 0.6, 0.0));
             throw(&mut o, from.add(way));
             let stopped = wait_for(&mut o, 6.0, |x| x.flight.is_none());
@@ -108,7 +106,7 @@ fn thrown_things_stay_on_the_floor_and_out_of_the_walls() {
 fn thrown_at_him_it_tells_him_where_the_player_is() {
     let mut o = quiet_office(3);
     put(&mut o, AISLE);
-    o.carried = Some(Thing::Mug);
+    o.hold_only(Thing::Mug);
     // With his back to the player.
     o.summon(AISLE.add(v3(0.0, 0.0, -5.0)), 0.0);
     throw(&mut o, AISLE.add(v3(0.0, 1.3, -5.0)));
@@ -314,7 +312,7 @@ fn restart_nothing_of_the_previous_attempt_is_left() {
     s.office.doors[2].latch_left = 9.0;
     s.start_attempt();
     let o = &s.office;
-    assert!(o.loose.len() == whole && o.carried.is_none() && o.flight.is_none());
+    assert!(o.loose.len() == whole && o.held().is_none() && o.flight.is_none());
     assert!(o.breakers.iter().all(|b| b.dark_left == 0.0 && b.rest_left == 0.0));
     assert!(o.doors.iter().all(|d| d.latch_left == 0.0 && !d.is_slammed));
 }
@@ -441,7 +439,7 @@ fn thrown_the_stapler_always_ends_where_somebody_can_get_it() {
         let from = o.grid.center(open[n * 7919 % open.len()]);
         o.loose.clear();
         o.player.at = from;
-        o.carried = Some(Thing::Stapler);
+        o.hold_only(Thing::Stapler);
         let way = turn_y(v3(0.0, 0.0, 5.0), n as f32 * 1.1).add(v3(0.0, (n % 7) as f32 * 0.6 - 0.5, 0.0));
         throw(&mut o, from.add(way).add(v3(0.0, 1.0, 0.0)));
         assert!(wait_for(&mut o, 6.0, |x| x.flight.is_none()));
@@ -463,7 +461,7 @@ fn thrown_the_stapler_does_not_stay_where_something_else_takes_the_key() {
 }
 
 /// Whether somebody near the only loose thing gets it with E.
-fn can_be_picked_up(o: &mut Office) -> bool {
+pub fn can_be_picked_up(o: &mut Office) -> bool {
     let at = o.loose[0].at;
     let cells = (0..o.grid.open.len()).filter(|&c| o.grid.open[c] && flat_distance(o.grid.center(c), at) < 1.9);
     for stand in cells.map(|c| o.grid.center(c)).collect::<Vec<_>>() {

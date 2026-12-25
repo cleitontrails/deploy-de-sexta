@@ -38,6 +38,8 @@ pub struct Breaker {
     pub dark_left: f32,
     /// Until it can be used again.
     pub rest_left: f32,
+    /// With a new fuse: all its lights, and no rest between two uses.
+    pub is_powered: bool,
 }
 
 impl Plan {
@@ -76,9 +78,27 @@ impl Office {
             && self.is_dark_at(light.at)
     }
 
+    /// Whether a new fuse is giving light there.
+    pub fn is_powered_at(&self, at: Vec3) -> bool {
+        self.breakers.iter().any(|b| b.is_powered)
+            && sector_of(at).is_some_and(|i| self.breakers[i].is_powered && self.breakers[i].dark_left <= 0.0)
+    }
+
+    pub fn takes_fuse(&self, i: usize) -> bool {
+        self.held() == Some(Thing::Fuse) && !self.breakers[i].is_powered
+    }
+
     pub fn use_breaker(&mut self, i: usize) {
         let s = &SECTORS[i];
         let at = s.breaker.point(v3(0.0, 1.4, 0.0));
+        if self.takes_fuse(i) {
+            self.spend_held();
+            self.breakers[i] = Breaker { is_powered: true, ..Breaker::default() };
+            self.sound(S_SWITCH, at, 4.0);
+            self.notice(&format!("{}: luz de volta. Agora vocês dois enxergam melhor.", s.name));
+            self.make_noise(s.breaker.at, self.tuning.breaker_noise);
+            return;
+        }
         let b = self.breakers[i];
         if b.dark_left > 0.0 || b.rest_left > 0.0 {
             self.sound(S_DENIED_NEAR, at, -4.0);
@@ -87,7 +107,8 @@ impl Office {
             return;
         }
         let t = self.tuning;
-        self.breakers[i] = Breaker { dark_left: t.breaker_seconds, rest_left: t.breaker_rest };
+        let rest_left = if b.is_powered { 0.0 } else { t.breaker_rest };
+        self.breakers[i] = Breaker { dark_left: t.breaker_seconds, rest_left, ..b };
         self.sound(S_SWITCH, at, 4.0);
         self.notice(&format!(
             "{}: sem luz por {} s. Com a lanterna apagada, ele enxerga metade.",

@@ -336,13 +336,13 @@ fn showdown_without_the_gun_a_click_throws_and_with_it_r_still_does() {
     let mut o = quiet_office(3);
     o.pick_up(0);
     o.tick(STEP, Controls { fire_pressed: true, ..Controls::default() });
-    assert!(o.carried.is_none() && o.showdown.shots == 0);
+    assert!(o.held().is_none() && o.showdown.shots == 0);
     let mut o = armed(3, v3(-9.0, 0.0, -14.1));
     o.pick_up(0);
     o.tick(STEP, Controls { fire_pressed: true, ..Controls::default() });
-    assert!(o.carried.is_some() && o.showdown.shots == 1);
+    assert!(o.held().is_some() && o.showdown.shots == 1);
     o.tick(STEP, Controls { throw_pressed: true, ..Controls::default() });
-    assert!(o.carried.is_none() && o.showdown.shots == 1);
+    assert!(o.held().is_none() && o.showdown.shots == 1);
 }
 
 #[test]

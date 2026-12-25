@@ -46,6 +46,8 @@ pub struct Door {
     pub close_left: f32,
     /// By Ben Hur's contract, from outside only.
     pub locked: bool,
+    /// From outside it takes the key in the hand, until it is used.
+    pub needs_key: bool,
     /// The side of the locked room.
     pub inside: f32,
     /// While Ben Hur holds it shut.
@@ -162,7 +164,7 @@ pub struct Office {
     pub pickups: Vec<Pickup>,
     /// What can be thrown, what is in the hand and what is in the air.
     pub loose: Vec<LooseSpot>,
-    pub carried: Option<Thing>,
+    pub pack: Pack,
     pub flight: Option<Flight>,
     /// One for each of the `SECTORS`.
     pub breakers: [Breaker; SECTORS.len()],
@@ -231,6 +233,7 @@ impl Office {
                 angle: if spot.starts_open { spot.open_degrees } else { 0.0 },
                 close_left: 0.0,
                 locked: false,
+                needs_key: false,
                 inside: 0.0,
                 held_left: 0.0,
                 is_slammed: false,
@@ -278,7 +281,7 @@ impl Office {
             closed_hideouts: plan.places.len(),
             grid,
             loose: plan.loose.clone(),
-            carried: None,
+            pack: Pack::default(),
             flight: None,
             breakers: Default::default(),
             showdown: Showdown::default(),
@@ -319,6 +322,7 @@ impl Office {
         };
         o.place_elevator();
         o.close_glass_rooms();
+        o.lock_rooms(seed);
         o
     }
 }
@@ -616,6 +620,15 @@ impl Office {
             self.refuse_door(i, &format!("{}: sala trancada. Contrato de {} vencido.", names().access, names().coworkers[2]));
             return;
         }
+        if self.is_key_needed(i) {
+            if self.held() != Some(Thing::Key) {
+                self.refuse_door(i, "Trancada. Precisa da chave, na mão.");
+                return;
+            }
+            self.doors[i].needs_key = false;
+            self.sound(S_KEY, self.doors[i].spot.at, 2.0);
+            self.notice("Destrancada.")
+        }
         // Leaving the locked room, it closes behind whoever left.
         self.doors[i].close_left = if self.doors[i].locked && !is_open { 3.0 } else { 0.0 };
         if is_open && !self.is_doorway_clear(i) {
@@ -773,10 +786,8 @@ impl Office {
 
     /// Only once the systems are back: before that, its lamp is failing like all the others.
     pub fn tick_bright_room(&mut self) {
-        self.player.lit = self.colleagues.roster.is_online()
-            && self.player.spot.is_none()
-            && KITCHEN.holds(self.player.at)
-            && !self.player.dark;
+        let kitchen = self.colleagues.roster.is_online() && KITCHEN.holds(self.player.at);
+        self.player.lit = (kitchen || self.is_powered_at(self.player.at)) && self.player.spot.is_none() && !self.player.dark;
         if self.player.lit && !self.bright_noticed {
             self.bright_noticed = true;
             self.notice("Claro demais aqui. Dá para ver você de longe.")
@@ -824,6 +835,11 @@ impl Office {
             let at = self.lamps[i].spot.at;
             if self.is_dark_at(at) {
                 self.lamps[i].level = 0.0;
+                continue;
+            }
+            // With a fuse in its breaker, a sector has all its lights.
+            if near < 0.4 && self.is_powered_at(at) {
+                self.lamps[i].level = 1.0;
                 continue;
             }
             if self.lamps[i].spot.condition == Condition::Dead {

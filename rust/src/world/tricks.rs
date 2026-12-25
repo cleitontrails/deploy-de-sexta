@@ -9,13 +9,27 @@ pub enum Thing {
     Mug,
     /// Not as loud, but it can be picked up and thrown again.
     Stapler,
+    /// Puts out a piece of the fire, a few times.
+    Extinguisher,
+    /// Brings the light of a sector back.
+    Fuse,
+    /// Gives the breath back, and leaves a mug.
+    Coffee,
+    /// Of the rooms that are locked.
+    Key,
 }
+
+pub const THINGS: [Thing; 6] = [Thing::Mug, Thing::Stapler, Thing::Extinguisher, Thing::Fuse, Thing::Coffee, Thing::Key];
 
 impl Thing {
     pub fn name(self) -> &'static str {
         match self {
             Thing::Mug => "caneca",
             Thing::Stapler => "grampeador",
+            Thing::Extinguisher => "extintor",
+            Thing::Fuse => "fusível",
+            Thing::Coffee => "café",
+            Thing::Key => "chave",
         }
     }
 }
@@ -27,6 +41,8 @@ pub struct LooseSpot {
     pub yaw: f32,
     /// It was thrown there, and did not come with the floor.
     pub thrown: bool,
+    /// Of the extinguisher, from 1 to 0.
+    pub charge: f32,
 }
 
 /// Something in the air.
@@ -70,6 +86,7 @@ impl Plan {
                 at: place.transform_point3(v3(0.5, 0.765, 0.2)),
                 yaw: i as f32 * 50.0,
                 thrown: false,
+                charge: 1.0,
             })
         }
         let tables: [(Thing, f32, f32, f32); 16] = [
@@ -91,26 +108,22 @@ impl Plan {
             (Thing::Mug, 2.8, 1.1, -99.8),
         ];
         for (thing, x, y, z) in tables {
-            self.loose.push(LooseSpot { thing, at: v3(x, y, z), yaw: x * 40.0, thrown: false })
+            self.loose.push(LooseSpot { thing, at: v3(x, y, z), yaw: x * 40.0, thrown: false, charge: 1.0 })
         }
     }
 }
 
 impl Office {
     // --- Throwing
-    pub fn pick_up(&mut self, i: usize) {
-        if let Some(thing) = self.carried {
-            self.notice(&format!("Uma coisa de cada vez: arremesse {} antes.", thing.name()));
+    pub fn throw_carried(&mut self) {
+        // The rest is put down with the bag open.
+        if !matches!(self.held(), Some(Thing::Mug | Thing::Stapler)) {
+            if let Some(thing) = self.held() {
+                self.notice(&format!("Isso não se arremessa. [B] abre a mochila e larga: {}.", thing.name()))
+            }
             return;
         }
-        let thing = self.loose.remove(i).thing;
-        self.carried = Some(thing);
-        self.sting(S_PICKUP, -4.0);
-        self.notice(&format!("{} na mão. [R] arremessa: o barulho atrai {}.", capital(thing.name()), names().manager))
-    }
-
-    pub fn throw_carried(&mut self) {
-        let Some(thing) = self.carried.take() else {
+        let Some(Carried { thing, .. }) = self.spend_held() else {
             return;
         };
         let gaze = self.player.gaze();
@@ -191,7 +204,7 @@ impl Office {
     fn crash(&mut self, f: Flight) {
         let (id, radius) = match f.thing {
             Thing::Mug => (S_MUG, self.tuning.mug_noise),
-            Thing::Stapler => (S_STAPLER, self.tuning.stapler_noise),
+            _ => (S_STAPLER, self.tuning.stapler_noise),
         };
         self.sound(id, f.at, 2.0);
         self.make_noise(v3(f.at.x, 0.0, f.at.z), radius)
@@ -204,13 +217,13 @@ impl Office {
         }
         if f.thing == Thing::Stapler {
             let at = self.within_reach(f.at.sub(v3(0.0, 0.02, 0.0)));
-            self.loose.push(LooseSpot { thing: f.thing, at, yaw: f.at.x * 90.0, thrown: true })
+            self.loose.push(LooseSpot { thing: f.thing, at, yaw: f.at.x * 90.0, thrown: true, charge: 1.0 })
         }
     }
 
     /// The same place, or the floor beside it when nobody could get it from there: behind a piece of
     /// furniture, on top of a tall one or in the thickness of a wall.
-    fn within_reach(&self, at: Vec3) -> Vec3 {
+    pub fn within_reach(&self, at: Vec3) -> Vec3 {
         let (row, column) = (self.grid.row_of(at.z), self.grid.column_of(at.x));
         // Beside a colleague, E would always be for them; the same for a closed desk and for the totem.
         let taken = |p: Vec3| {
