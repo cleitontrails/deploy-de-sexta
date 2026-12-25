@@ -46,9 +46,12 @@ pub struct Part {
     pub indices: Vec<u32>,
 }
 
+/// Aparência, vértices do jogo, índices, e onde cada vértice do jogo foi parar.
+type Cut = (Look, Vec<u16>, Vec<u32>, HashMap<u16, u32>);
+
 /// Corta um modelo pelas aparências dos seus triângulos.
 pub fn cut(model: &Model, meshes: &mut Assets<Mesh>) -> Vec<Part> {
-    let mut parts: Vec<(Look, Vec<u16>, Vec<u32>, HashMap<u16, u32>)> = Vec::new();
+    let mut parts: Vec<Cut> = Vec::new();
     let mut known: HashMap<Look, usize> = HashMap::default();
     for three in model.indices.as_chunks::<3>().0 {
         let corners = three.map(|i| model.vertices[usize::from(i)]);

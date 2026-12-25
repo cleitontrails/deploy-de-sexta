@@ -15,7 +15,7 @@ O código de `../rust/src` é compilado aqui sem nenhuma mudança. Só uma parte
 
 ## Como rodar
 
-Pede o Rust 1.101 e um driver Vulkan. Não pede a raylib nem bibliotecas de desenvolvimento do sistema.
+Pede o Rust 1.101 e um driver Vulkan. Não pede a raylib nem bibliotecas de desenvolvimento do sistema. No Linux, o modo `janela` pede a `libxkbcommon-x11`.
 
 ```sh
 cargo build --release
