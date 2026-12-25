@@ -79,7 +79,8 @@ fn light_without_battery_the_strong_one_still_turns_on_and_then_there_is_nothing
 
 pub fn call(o: &mut Office, phone: usize) {
     put(o, PHONES[phone].point(v3(0.0, 0.0, 0.9)));
-    use_at(o, Errand::Call(phone).aim())
+    let aim = Errand::Call(phone).aim(o);
+    use_at(o, aim)
 }
 
 #[test]
@@ -163,7 +164,7 @@ fn door_held_shut_between_him_and_the_player_in_each_of_the_five() {
 fn door_says_so_opens_for_nobody_meanwhile_and_only_once() {
     let mut o = helped_office(&[Who::Contract]);
     cross(&mut o, 4, true);
-    assert!(o.colleagues.roster.help(Who::Contract) == Help::Used && notices(&o).contains("segurou a porta"));
+    assert!(o.colleagues.roster.help(Who::Contract) == Help::Used && notices(&o).contains("travou a porta"));
     o.use_door(4);
     assert!(!o.doors[4].is_open && notices(&o).contains("ainda está segurando"));
     let from = o.elapsed;

@@ -75,10 +75,6 @@ pub struct ManagerTuning {
     pub occluded_volume_db: f32,
     /// Low-pass of his steps and voice behind a wall, in hertz.
     pub occluded_cutoff: f32,
-    /// How long the rescued coworker stays in plain sight before he goes to look.
-    pub companion_notice_time: f32,
-    /// And the rest between two of those.
-    pub companion_interval: f32,
 }
 
 impl Default for ManagerTuning {
@@ -139,8 +135,6 @@ impl Default for ManagerTuning {
             subtitle_distance: 14.0,
             occluded_volume_db: -9.0,
             occluded_cutoff: 900.0,
-            companion_notice_time: 0.8,
-            companion_interval: 4.0,
         }
     }
 }
@@ -221,20 +215,13 @@ impl Default for PlayerTuning {
 pub struct SliceTuning {
     /// Seconds without the Manager at the start of each match.
     pub arrival_delay: f32,
-    /// With the badge in hand he can arrive this early.
-    pub arrival_after_badge: f32,
+    /// With the first colleague found he can arrive this early.
+    pub arrival_after_finding: f32,
     /// From the phone message until he steps out.
     pub elevator_lead: f32,
     pub intro_message_delay: f32,
     pub message_seconds: f32,
     pub exit_unlock_seconds: f32,
-    /// From the Manager's visit until the door opens.
-    pub exit_open_delay: f32,
-    /// The whole floor, even through walls.
-    pub exit_noise_radius: f32,
-    pub exit_noise_interval: f32,
-    /// The reader wants both of them there.
-    pub exit_companion_distance: f32,
     /// Holding the key, with the back to the door.
     pub rollback_seconds: f32,
     pub rollback_noise_radius: f32,
@@ -278,15 +265,11 @@ impl Default for SliceTuning {
     fn default() -> SliceTuning {
         SliceTuning {
             arrival_delay: 75.0,
-            arrival_after_badge: 60.0,
+            arrival_after_finding: 60.0,
             elevator_lead: 4.0,
             intro_message_delay: 2.0,
             message_seconds: 7.0,
-            exit_unlock_seconds: 8.0,
-            exit_open_delay: 5.0,
-            exit_noise_radius: 90.0,
-            exit_noise_interval: 2.0,
-            exit_companion_distance: 5.0,
+            exit_unlock_seconds: 0.8,
             rollback_seconds: 20.0,
             rollback_noise_radius: 60.0,
             server_mask_db: -14.0,
@@ -356,86 +339,6 @@ impl Default for DirectorTuning {
             region_size: 12.0,
             closer_radius: 13.0,
             away_radius: 20.0,
-        }
-    }
-}
-
-/// The rescued coworker who walks with the player.
-#[derive(Clone, Copy)]
-pub struct CompanionTuning {
-    /// Starts walking when the player is farther than this.
-    pub follow_start: f32,
-    pub follow_stop: f32,
-    /// Closer than this he steps back.
-    pub personal_space: f32,
-    /// Farther than this he walks faster to catch up.
-    pub hurry_distance: f32,
-    /// Stops and waits, crouched.
-    pub lose_distance: f32,
-    pub rejoin_distance: f32,
-    /// To start following for the first time.
-    pub join_distance: f32,
-    pub walk_speed: f32,
-    pub hurry_speed: f32,
-    pub run_speed: f32,
-    pub crouch_speed: f32,
-    /// Bent over, on the way to a desk.
-    pub cover_speed: f32,
-    pub acceleration: f32,
-    pub turn_speed: f32,
-    /// Farther desks are not worth it: he crouches where he is.
-    pub cover_reach: f32,
-    pub tuck_seconds: f32,
-    pub walk_noise: f32,
-    pub run_noise: f32,
-    pub step_distance: f32,
-    pub run_step_distance: f32,
-    pub stuck_seconds: f32,
-    pub stuck_distance: f32,
-    pub door_reach: f32,
-    pub pose_fps: f32,
-    pub stand_eyes: f32,
-    pub low_eyes: f32,
-    /// Tells the player when the Manager is this near.
-    pub warn_distance: f32,
-    pub warn_interval: f32,
-    pub chat_interval: f32,
-    pub subtitle_distance: f32,
-}
-
-impl Default for CompanionTuning {
-    fn default() -> CompanionTuning {
-        CompanionTuning {
-            follow_start: 2.3,
-            follow_stop: 1.5,
-            personal_space: 0.75,
-            hurry_distance: 5.0,
-            lose_distance: 14.0,
-            rejoin_distance: 8.0,
-            join_distance: 3.5,
-            walk_speed: 2.4,
-            hurry_speed: 3.1,
-            run_speed: 4.6,
-            crouch_speed: 1.5,
-            cover_speed: 2.4,
-            acceleration: 14.0,
-            turn_speed: 9.0,
-            cover_reach: 12.0,
-            tuck_seconds: 0.6,
-            walk_noise: 1.8,
-            run_noise: 7.0,
-            step_distance: 1.25,
-            run_step_distance: 1.8,
-            stuck_seconds: 0.7,
-            stuck_distance: 0.12,
-            door_reach: 1.1,
-            pose_fps: 11.0,
-            stand_eyes: 1.62,
-            low_eyes: 0.8,
-            warn_distance: 13.0,
-            warn_interval: 28.0,
-            chat_interval: 38.0,
-            subtitle_distance: 9.0,
         }
     }
 }
@@ -601,8 +504,6 @@ pub struct ShowdownTuning {
     pub drops_per_hit: usize,
     pub fall_seconds: f32,
     pub pool_seconds: f32,
-    /// From the last hit to the last screen.
-    pub victory_delay: f32,
 }
 
 impl Default for ShowdownTuning {
@@ -623,7 +524,6 @@ impl Default for ShowdownTuning {
             drops_per_hit: 7,
             fall_seconds: 0.7,
             pool_seconds: 2.2,
-            victory_delay: 4.5,
         }
     }
 }

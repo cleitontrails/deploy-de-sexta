@@ -40,8 +40,7 @@ pub enum Cue {
     Notice(String),
     Vibrate,
     Caught(Reason),
-    Escaped,
-    /// Daniel fell.
+    /// Out of the building, with Daniel on the floor.
     Won,
 }
 
@@ -113,14 +112,12 @@ pub enum Lock {
 pub struct Exit {
     pub lock: Lock,
     pub solid: usize,
-    /// The failed deploy took the reader down; it comes back when the Manager arrives.
-    pub reader_online: bool,
-    /// False only without Daniel: then the time is enough.
-    pub needs_approval: bool,
-    pub approved: bool,
     pub unlock_left: f32,
-    pub noise_left: f32,
     pub angle: f32,
+    /// Somebody who was saved is going through, with a badge of their own.
+    pub lets_out: bool,
+    /// Already told that it lets nobody else through.
+    pub told: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -146,6 +143,8 @@ pub enum Target {
     Loose(usize),
     Breaker(usize),
     Gun,
+    /// Daniel's, with the badge in the pocket.
+    Body,
 }
 
 pub struct Office {
@@ -173,11 +172,9 @@ pub struct Office {
     pub director: TensionDirector,
     pub mission: Mission,
     pub colleagues: Colleagues,
-    pub companion: Companion,
     pub evacuees: Vec<Evacuee>,
     pub balloons: Vec<Balloons>,
     pub coworkers: Vec<Coworker>,
-    pub covers: Vec<Stand>,
     pub later: Vec<(f32, Later)>,
     pub with_daniel: bool,
     /// The rollback, heard by Daniel as soon as he arrives.
@@ -201,7 +198,6 @@ pub struct Office {
     pub lamp_clock: f32,
 }
 
-pub const EXIT_ZONE: Vec3 = Vec3 { x: 7.4, y: 0.0, z: -47.1 };
 pub const LAMP_STEP: f32 = 0.071428575;
 
 impl Office {
@@ -235,16 +231,7 @@ impl Office {
             });
             solids.push(leaf)
         }
-        let exit = Exit {
-            solid: solids.len(),
-            lock: Lock::Locked,
-            reader_online: false,
-            needs_approval: true,
-            approved: false,
-            unlock_left: 0.0,
-            noise_left: 0.0,
-            angle: 0.0,
-        };
+        let exit = Exit { solid: solids.len(), lock: Lock::Locked, unlock_left: 0.0, angle: 0.0, lets_out: false, told: false };
         solids.push(Solid::centered(
             EXIT_AT.add(v3(0.0, DOOR_HEIGHT * 0.5, 0.0)),
             v3(DOOR_WIDTH - 0.02, DOOR_HEIGHT - 0.02, 0.07),
@@ -289,18 +276,8 @@ impl Office {
             elevator,
             player: Player::new(player_start()),
             daniel: Daniel::new(seed, plan.places.iter().map(|place| place.entrance).collect::<Vec<_>>()),
-            evacuees: OTHERS
-                .iter()
-                .map(|who| Evacuee {
-                    who: *who,
-                    state: Leaving::Away,
-                    body: Walker::default(),
-                    pose: BodyPose::default(),
-                    greeted: false,
-                })
-                .collect::<Vec<_>>(),
+            evacuees: EVERYBODY.map(Evacuee::new).into(),
             coworkers,
-            covers: plan.covers.clone(),
             balloons: plan.balloons.clone(),
             rng: Rng::seeded((seed + 17).try_into().unwrap()),
             arrival_time: tuning.arrival_delay,
@@ -309,7 +286,6 @@ impl Office {
             director: TensionDirector::default(),
             mission: Mission::default(),
             colleagues: Colleagues::default(),
-            companion: Companion::default(),
             later: Vec::new(),
             with_daniel: true,
             pending_noise: None,
@@ -344,8 +320,6 @@ impl Office {
     /// The floor alone, for the tests of what does not depend on Daniel.
     pub fn without_daniel(&mut self) {
         self.with_daniel = false;
-        self.exit.reader_online = true;
-        self.exit.needs_approval = false;
     }
 
     pub fn begin(&mut self) {
@@ -368,7 +342,6 @@ impl Office {
         self.tick_hideouts(delta);
         self.tick_elevator(delta);
         self.tick_colleagues(delta);
-        self.tick_companion(delta);
         self.tick_evacuees(delta);
         self.tick_exit(delta);
         self.tick_bright_room();
@@ -417,10 +390,7 @@ impl Office {
             )
         } else if self.intro_sent == 1 && self.elapsed >= self.tuning.intro_message_delay + self.tuning.message_seconds + 1.0 {
             self.intro_sent = 2;
-            self.send(
-                "Portaria",
-                &format!("Saída: só com crachá. O seu ficou na sala do {}, perto do elevador.", names().manager),
-            )
+            self.send("Portaria", &format!("Saída: só com crachá. O seu está no bolso do {}.", names().manager))
         }
     }
 
@@ -443,7 +413,6 @@ impl Office {
     pub fn summon(&mut self, at: Vec3, yaw: f32) {
         self.announced = true;
         self.arrived = true;
-        self.exit.reader_online = true;
         self.daniel.appear(at, yaw);
         self.daniel.region_center = self.director.region_of(self.player.at);
         self.on_daniel_step();
@@ -659,88 +628,48 @@ impl Office {
 
     pub fn use_reader(&mut self) {
         let at = v3(EXIT_AT.x + 0.9, 1.2, EXIT_AT.z + 0.2);
-        if !self.player.has_badge {
+        if !self.mission.has_badge {
             self.sound(S_DENIED, at, -2.0);
-            self.notice(&format!("{}: crachá não reconhecido.", names().access))
-        } else if !self.exit.reader_online {
-            self.sound(S_DENIED, at, -2.0);
-            self.notice(&format!("{} fora do ar. Reiniciando após o deploy do {}...", names().access, names().deploy_system))
-        } else if !self.is_companion_at_exit() {
-            self.sound(S_DENIED, at, -2.0);
-            self.notice(&format!(
-                "{}: {} ainda consta no prédio. Só libera com os dois aqui.",
-                names().access,
-                names().coworkers[3]
-            ))
-        } else {
-            self.exit.lock = Lock::Unlocking;
-            self.exit.unlock_left = self.tuning.exit_unlock_seconds;
-            self.sound(S_ALARM, at, 0.0);
-            self.notice(&format!("{}: fora do horário. {} foi chamado para aprovar.", names().access, names().manager))
+            self.notice(&format!("{}: só com crachá. O seu está no bolso do {}.", names().access, names().manager));
+            return;
         }
+        self.exit.lock = Lock::Unlocking;
+        self.exit.unlock_left = self.tuning.exit_unlock_seconds;
+        self.sound(S_SWITCH, at, 0.0);
+        self.notice(&format!("{}: crachá aceito.", names().access))
     }
 
-    pub fn is_companion_at_exit(&self) -> bool {
-        self.companion.is_near(EXIT_AT, self.tuning.exit_companion_distance)
-    }
-
-    /// Somebody else is back in the system: whatever was approved, or on the way to be, no longer
-    /// counts. The reader works from the first moment, so there is always a way out. False if it was
-    /// locked.
-    pub fn relock_exit(&mut self) -> bool {
-        // Nor with the gun already in the hand: the exit is the way out of that fight.
-        if self.exit.lock == Lock::Locked || self.showdown.stage != Stage::Peace {
-            return false;
-        }
-        self.exit.lock = Lock::Locked;
-        self.exit.approved = false;
-        self.exit.unlock_left = 0.0;
-        self.exit.noise_left = 0.0;
-        self.solids[self.exit.solid].layer = ON_DOORS;
-        self.cues.push(Cue::Stop(S_ALARM));
-        self.call_back();
-        true
-    }
-
-    /// The badge is not enough after hours: the reader calls Daniel, loudly, and only opens after he
-    /// has been there.
+    /// The badge opens it for good. Whoever was saved goes through it before, one at a time.
     pub fn tick_exit(&mut self, delta: f32) {
+        let lets_out = self.evacuees.iter().any(Evacuee::is_at_exit);
+        if lets_out != self.exit.lets_out {
+            self.exit.lets_out = lets_out;
+            if self.exit.lock != Lock::Open {
+                self.sound(if lets_out { S_DOOR_OPEN } else { S_DOOR_CLOSE }, EXIT_AT.add(v3(0.0, 1.1, 0.0)), 0.0)
+            }
+        }
+        let wanted = if lets_out || self.exit.lock == Lock::Open { 100.0 } else { 0.0 };
+        self.exit.angle = move_toward(self.exit.angle, wanted, delta * 166.0);
         if self.exit.lock == Lock::Open {
-            self.exit.angle = move_toward(self.exit.angle, 100.0, delta * 166.0);
             let out = (self.player.at.x - EXIT_AT.x).abs() < 0.9 && self.player.at.z < EXIT_AT.z - 0.4;
-            if out && !self.showdown.has_fallen() && self.is_companion_at_exit() && self.mission.escape() {
+            if out && self.mission.win() {
                 self.running = false;
-                self.cues.push(Cue::Escaped)
+                self.cues.push(Cue::Won)
             }
             return;
         }
-        self.exit.angle = move_toward(self.exit.angle, 0.0, delta * 166.0);
-        if self.exit.lock != Lock::Unlocking {
-            return;
+        if lets_out && !self.exit.told && flat_distance(self.player.at, EXIT_AT) < 1.2 {
+            self.exit.told = true;
+            self.notice(&format!("{}: um crachá por pessoa. A porta não deixa você passar.", names().access))
         }
-        if self.exit.needs_approval && !self.exit.approved {
-            let d = self.daniel.at;
-            if self.daniel.active && (d.x - EXIT_ZONE.x).abs() < 1.5 && (d.z - EXIT_ZONE.z).abs() < 1.1 {
-                self.exit.approved = true;
-                self.exit.unlock_left = self.exit.unlock_left.max(self.tuning.exit_open_delay);
-                self.cues.push(Cue::Stop(S_ALARM));
-                self.notice(&format!("{}: {} aprovou. Abrindo...", names().access, names().manager))
-            } else {
-                self.exit.noise_left -= delta;
-                if self.exit.noise_left <= 0.0 {
-                    self.exit.noise_left = self.tuning.exit_noise_interval;
-                    self.make_noise(EXIT_ZONE, self.tuning.exit_noise_radius)
-                }
-            }
+        if self.exit.lock == Lock::Locked {
+            return;
         }
         self.exit.unlock_left -= delta;
-        if self.exit.unlock_left <= 0.0 && (self.exit.approved || !self.exit.needs_approval) {
-            self.cues.push(Cue::Stop(S_ALARM));
+        if self.exit.unlock_left <= 0.0 {
             self.exit.lock = Lock::Open;
             self.solids[self.exit.solid].layer = 0;
-            self.evacuate();
-            self.sound(S_EXIT_OPEN, EXIT_AT.add(v3(0.0, 1.2, 0.2)), 2.0);
-            self.notice(&format!("{}: acesso liberado. Fugir... ou lutar?", names().access))
+            self.sound(S_EXIT_OPEN, EXIT_AT.add(v3(0.0, 1.2, 0.2)), 2.0)
         }
     }
 
@@ -832,7 +761,6 @@ impl Office {
     pub fn on_daniel_step(&mut self) {
         self.give_sign(self.director.tuning.step_sign_distance);
         let at = self.daniel.at;
-        self.warn_player(at);
         for lamp in &mut self.lamps {
             lamp.interference =
                 (self.tuning.lamp_interference - lamp.spot.at.distance(at) / self.tuning.flicker_distance).clamp(0.0, 1.0);

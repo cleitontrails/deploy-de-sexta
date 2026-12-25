@@ -1,14 +1,16 @@
-//! The rescue, as facts. The order is suggested, not forced: whoever does the rollback before
-//! finding the coworker loses nothing.
-
-use crate::prelude::*;
+//! The night, as facts. The order is suggested, not forced: whoever does the rollback before finding
+//! the coworker loses nothing. Nobody leaves the building while Daniel stands.
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Goal {
     Find,
+    Rollback,
+    /// The three whose systems came back.
+    Rescue,
+    /// Everybody is out: the gun, and then Daniel.
+    Fight,
+    /// In the pocket of the body.
     Badge,
-    Servers,
-    Fetch,
     Exit,
     Done,
 }
@@ -16,73 +18,60 @@ pub enum Goal {
 #[derive(Clone, Copy, Default)]
 pub struct Mission {
     pub found: bool,
-    pub has_badge: bool,
     pub rolled_back: bool,
-    pub joined: bool,
-    pub escaped: bool,
-    /// Daniel fell: the real victory.
+    pub everybody_saved: bool,
+    pub daniel_fell: bool,
+    pub has_badge: bool,
+    /// Out of the door.
     pub won: bool,
+}
+
+/// True only the first time.
+fn note(fact: &mut bool) -> bool {
+    !std::mem::replace(fact, true)
 }
 
 impl Mission {
     pub fn step(&self) -> Goal {
-        if self.escaped || self.won {
-            return Goal::Done;
-        }
-        if self.joined {
-            return if self.has_badge { Goal::Exit } else { Goal::Badge };
-        }
-        if self.rolled_back {
-            return Goal::Fetch;
-        }
-        if self.found { Goal::Servers } else { Goal::Find }
-    }
-
-    pub fn objective(&self) -> String {
-        match self.step() {
-            Goal::Find => format!("Ache {} na mesa dele, no meio do andar.", names().coworkers[3]),
-            Goal::Badge => format!("Pegue seu crachá na sala do {}, no canto perto do elevador.", names().manager),
-            Goal::Servers => format!("Faça o rollback do {} na sala de servidores, perto do elevador.", names().deploy_system),
-            Goal::Fetch => format!("Volte à mesa de {}.", names().coworkers[3]),
-            Goal::Exit => format!("Leve {} até a saída, na outra ponta do corredor.", names().coworkers[3]),
-            Goal::Done => "Vá para casa.".to_string(),
+        if self.won {
+            Goal::Done
+        } else if self.has_badge {
+            Goal::Exit
+        } else if self.daniel_fell {
+            Goal::Badge
+        } else if self.everybody_saved {
+            Goal::Fight
+        } else if self.rolled_back {
+            Goal::Rescue
+        } else if self.found {
+            Goal::Rollback
+        } else {
+            Goal::Find
         }
     }
 
     // Each returns true only the first time.
     pub fn find_coworker(&mut self) -> bool {
-        let first = !self.found;
-        self.found = true;
-        first
-    }
-
-    pub fn take_badge(&mut self) -> bool {
-        let first = !self.has_badge;
-        self.has_badge = true;
-        first
+        note(&mut self.found)
     }
 
     pub fn roll_back(&mut self) -> bool {
-        let first = !self.rolled_back;
-        self.rolled_back = true;
-        first
+        note(&mut self.rolled_back)
     }
 
-    pub fn join(&mut self) -> bool {
-        let first = self.rolled_back && !self.joined;
-        self.joined = self.joined || first;
-        first
+    pub fn save_everybody(&mut self) -> bool {
+        self.rolled_back && note(&mut self.everybody_saved)
+    }
+
+    pub fn fell_daniel(&mut self) -> bool {
+        self.everybody_saved && note(&mut self.daniel_fell)
+    }
+
+    pub fn take_badge(&mut self) -> bool {
+        self.daniel_fell && note(&mut self.has_badge)
     }
 
     pub fn win(&mut self) -> bool {
-        let first = !self.won && !self.escaped;
-        self.won = true;
-        first
-    }
-
-    pub fn escape(&mut self) -> bool {
-        let first = self.joined && !self.escaped && !self.won;
-        self.escaped = self.escaped || first;
-        first
+        self.has_badge && note(&mut self.won)
     }
 }

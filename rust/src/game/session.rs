@@ -9,7 +9,6 @@ pub enum Screen {
     Playing,
     Paused,
     Caught,
-    Escaped,
     Won,
 }
 
@@ -121,8 +120,8 @@ pub struct Session {
     pub pending: Controls,
     pub shown_step: Goal,
     pub shown_saved: usize,
-    /// With the exit open the objective is another, and again with the gun in the hand.
-    pub shown_end: (bool, bool),
+    /// With the gun in the hand the objective is another.
+    pub shown_fight: bool,
 }
 
 impl Session {
@@ -148,7 +147,7 @@ impl Session {
             pending: Controls::default(),
             shown_step: Goal::Find,
             shown_saved: 0,
-            shown_end: (false, false),
+            shown_fight: false,
         }
     }
 
@@ -174,7 +173,7 @@ impl Session {
         self.pending = Controls::default();
         self.shown_step = self.office.mission.step();
         self.shown_saved = self.office.colleagues.roster.count();
-        self.shown_end = (false, false);
+        self.shown_fight = false;
         self.hud.show_objective(&self.office.objective());
         self.go(Screen::Playing)
     }
@@ -241,8 +240,8 @@ impl Session {
                     vec![Row { action: Action::Retry, label: "[E] Tentar de novo".to_string(), y: 208.0 }]
                 }
             }
-            Screen::Escaped | Screen::Won if self.locked_left > 0.0 => Vec::new(),
-            Screen::Escaped | Screen::Won => vec![
+            Screen::Won if self.locked_left > 0.0 => Vec::new(),
+            Screen::Won => vec![
                 Row { action: Action::Again, label: "Jogar de novo".to_string(), y: 176.0 },
                 Row { action: Action::Quit, label: "Sair".to_string(), y: 191.0 },
             ],
@@ -435,27 +434,26 @@ impl Session {
                     self.locked_left = self.office.tuning.capture_look_seconds;
                     self.go(Screen::Caught)
                 }
-                Cue::Won | Cue::Escaped if self.screen == Screen::Playing => {
+                Cue::Won if self.screen == Screen::Playing => {
                     self.locked_left = self.office.tuning.end_look_seconds;
-                    self.go(if matches!(cue, Cue::Won) { Screen::Won } else { Screen::Escaped })
+                    self.go(Screen::Won)
                 }
                 _ => {}
             }
         }
         self.office.cues = cues;
-        // Not every fact changes what to do next: the badge taken early does not.
         let step = self.office.mission.step();
         let saved = self.office.colleagues.roster.count();
-        let end = (self.office.is_gun_offered(), self.office.showdown.is_on());
+        let fights = self.office.showdown.is_on();
         if self.screen != Screen::Playing
             || step == Goal::Done
-            || (step == self.shown_step && end == self.shown_end && (saved == self.shown_saved || step != Goal::Exit))
+            || (step == self.shown_step && fights == self.shown_fight && saved == self.shown_saved)
         {
             return;
         }
         self.shown_step = step;
         self.shown_saved = saved;
-        self.shown_end = end;
+        self.shown_fight = fights;
         self.hud.show_objective(&self.office.objective())
     }
 
@@ -487,7 +485,6 @@ pub fn reason_text(reason: Reason) -> String {
         Reason::Noise => format!("{} ouviu um barulho e veio conferir.", names().manager),
         Reason::Proximity => "Você passou perto demais dele.".to_string(),
         Reason::Hiding => format!("{} viu você entrar no esconderijo.", names().manager),
-        Reason::Companion => format!("{} viu {} em pé e veio conferir.", names().manager, names().coworkers[3]),
         Reason::Showdown => format!("{} alcançou você. Atire de longe e corra para recarregar.", names().manager),
         Reason::Inspection => format!("{} perdeu você ali perto e revistou o esconderijo.", names().manager),
     }

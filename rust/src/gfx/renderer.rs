@@ -618,7 +618,6 @@ impl Renderer {
                 continue;
             }
             let mesh = match p.spot.item {
-                Item::Badge => m.badge,
                 Item::Receipt => self.catalogue[P_RECEIPT],
                 Item::Batteries => m.batteries,
             };
@@ -657,6 +656,11 @@ impl Renderer {
             } else {
                 self.mover(m.gun_shutter, case, 1.0);
             }
+        }
+        if let Some(at) = o.badge_on_body()
+            && self.reaches(from, at, 0.4, 18.0)
+        {
+            self.mover(m.badge, placed(at, v3(-12.0, 25.0, 6.0)), 3.0);
         }
         for (i, at) in STAPLE_BOXES.into_iter().enumerate() {
             if o.is_box_there(i) && self.reaches(from, at, 0.4, 21.0) {

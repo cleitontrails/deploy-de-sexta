@@ -50,6 +50,9 @@ impl Office {
         if who != Who::Deploy || !self.mission.find_coworker() {
             return;
         }
+        if !self.announced {
+            self.arrival_time = self.arrival_time.min(self.tuning.arrival_after_finding.max(self.elapsed + 1.0));
+        }
         self.notice(&format!("Preso num laço de {}. Só o rollback do {} solta.", names().meetings, names().deploy_system));
         self.send(
             "Infra",
@@ -73,10 +76,10 @@ impl Office {
             return;
         }
         self.rollback_noise(TERMINAL.at);
-        self.release_companion(loop_aisle());
-        self.send(&names().coworkers[3], "Voltei?! Tô na minha mesa. Vem me buscar. Não faz barulho.");
         // The rollback brought the systems back, and with them the other three missions.
         if self.colleagues.roster.save(Who::Deploy) {
+            self.release_evacuee(Who::Deploy);
+            self.send(&names().coworkers[3], "Voltei?! Tô indo embora pela escada. Solta os outros três!");
             self.go_online()
         }
     }
@@ -130,23 +133,22 @@ impl Office {
         self.on_colleague_saved()
     }
 
+    /// At once and from anywhere, for the pictures and the tests.
+    pub fn save_the_four(&mut self) {
+        self.mission.find_coworker();
+        self.hold_terminal(f32::MAX);
+        for who in OTHERS {
+            self.save_colleague(who, "", "");
+        }
+    }
+
     pub fn on_colleague_saved(&mut self) {
         self.escalate();
         self.after(EscalationTuning::default().vent_delay, Later::Vent);
-        // One message at a time: first the colleague's, then the door's.
-        let mut told = self.colleagues.tuning.message_delay + self.tuning.message_seconds + 1.0;
-        if self.relock_exit() {
-            self.after(
-                told,
-                Later::Send {
-                    sender: names().access.clone(),
-                    text: "Mais um voltou ao sistema. A saída trancou de novo: use o leitor.".to_string(),
-                },
-            );
-            told += self.tuning.message_seconds + 1.0;
-        }
         if self.colleagues.roster.is_complete() {
-            self.begin_last_stretch(told);
+            self.mission.save_everybody();
+            // One message at a time: first the colleague's.
+            self.begin_last_stretch(self.colleagues.tuning.message_delay + self.tuning.message_seconds + 1.0);
             self.after(EscalationTuning::default().vent_delay, Later::ToExit)
         }
     }
@@ -177,7 +179,7 @@ impl Office {
         self.save_colleague(
             Who::Expenses,
             &format!("{} deixou pilhas e uma lanterna forte: F.", names().coworkers[0]),
-            "Aprovou! Te espero na saída. A lanterna dura 60 s.",
+            "Aprovou! Fui embora. A lanterna que deixei dura 60 s.",
         )
     }
 
@@ -273,7 +275,7 @@ impl Office {
         }
         self.save_colleague(
             Who::Contract,
-            &format!("Renovado. {} vai segurar uma porta.", names().coworkers[2]),
+            &format!("Renovado. {} vai travar uma porta por você.", names().coworkers[2]),
             "Se ele correr atrás de você, passe por uma porta com luz verde.",
         )
     }
@@ -313,7 +315,7 @@ impl Office {
         self.colleagues.crossed_left = 0.0;
         self.colleagues.roster.use_help(Who::Contract);
         self.evacuee_says(Who::Contract, V_HOLD, true);
-        self.notice(&format!("{} segurou a porta por 8 segundos. Corre!", names().coworkers[2]))
+        self.notice(&format!("{} travou a porta pelo sistema: 8 segundos. Corre!", names().coworkers[2]))
     }
 
     // --- The last stretch
@@ -323,7 +325,7 @@ impl Office {
             warn_after,
             Later::Send {
                 sender: names().meetings.clone(),
-                text: format!("{} marcou \"Saída\". Local: a porta. Presença obrigatória.", names().manager),
+                text: format!("{} marcou \"Saída\". Local: a porta. O crachá está com ele.", names().manager),
             },
         )
     }
@@ -383,22 +385,26 @@ impl Office {
     // --- What the screen tells
     /// What to do now.
     pub fn objective(&self) -> String {
-        if let Some(text) = self.showdown_objective() {
-            return text;
+        let n = names();
+        let him = &n.manager;
+        match self.mission.step() {
+            Goal::Find => format!("Ache {} na mesa dele, no meio do andar.", n.coworkers[3]),
+            Goal::Rollback => format!("Faça o rollback do {} na sala de servidores, perto do elevador.", n.deploy_system),
+            Goal::Rescue => {
+                let missing = self.colleagues.roster.missing();
+                let mut list = missing[0].name().to_string();
+                for i in 1..missing.len() {
+                    let next = missing[i].name();
+                    list = if i + 1 == missing.len() { format!("{list} e {next}") } else { format!("{list}, {next}") };
+                }
+                format!("Salve {list}. Quem é salvo sai do prédio sozinho.")
+            }
+            Goal::Fight if self.showdown.is_on() => format!("Derrube {him}. Caixas amarelas têm grampos."),
+            Goal::Fight => format!("Todos saíram. Pegue a arma na caixa vermelha ao lado da saída e acabe com {him}."),
+            Goal::Badge => format!("Pegue o crachá no bolso de {him}."),
+            Goal::Exit => "Use o crachá no leitor da saída e desça a escada.".to_string(),
+            Goal::Done => "Vá para casa.".to_string(),
         }
-        if self.mission.step() != Goal::Exit {
-            return self.mission.objective();
-        }
-        let missing = self.colleagues.roster.missing();
-        if missing.is_empty() {
-            return format!("Leve {} até a saída. {} está esperando lá.", names().coworkers[3], names().manager);
-        }
-        let mut list = missing[0].name().to_string();
-        for i in 1..missing.len() {
-            let next = missing[i].name();
-            list = if i + 1 == missing.len() { format!("{list} e {next}") } else { format!("{list}, {next}") };
-        }
-        format!("Saia com {} ou salve {list}.", names().coworkers[3])
     }
 
     /// One line for each colleague: what is missing, or the help he left.

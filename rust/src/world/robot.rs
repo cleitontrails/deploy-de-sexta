@@ -1,4 +1,4 @@
-//! A robot that plays the whole rescue, cautious or careless, with the same hearing and the same
+//! A robot that plays the whole night, cautious or careless, with the same hearing and the same
 //! habits as `tests/support/mission_bot.gd` and `rescue_bot.gd`. It only uses what a player has:
 //! the controls and what is seen and heard.
 
@@ -9,16 +9,11 @@ pub const HEARING: f32 = 15.0;
 /// Coming closer than this, it is time to hide.
 pub const EARLY: f32 = 11.0;
 
-/// Nearer than this, whoever only fetches the first one hides if there is where.
-pub const NEAR: f32 = 9.0;
-
 /// The glass room, locked until the renewal.
 pub const GLASS_ROOM: Area = MEETING;
 
 pub struct Robot {
     pub careless: bool,
-    /// Goes for all the colleagues, not only for the first.
-    pub everybody: bool,
     pub use_helps: bool,
     pub order: Vec<Who>,
     /// Keys kept down.
@@ -34,13 +29,15 @@ pub struct Robot {
     pub chases: usize,
     /// The longest time without any sign of Daniel, once he is on the floor.
     pub quietest: f32,
+    /// How good it is with the gun.
+    pub hands: Fighter,
+    pub seed: usize,
 }
 
 impl Default for Robot {
     fn default() -> Robot {
         Robot {
             careless: false,
-            everybody: false,
             use_helps: true,
             order: vec![Who::Expenses, Who::Meeting, Who::Contract],
             keys: Controls::default(),
@@ -53,6 +50,8 @@ impl Default for Robot {
             hides: 0,
             chases: 0,
             quietest: 0.0,
+            hands: Fighter::Moves,
+            seed: 1,
         }
     }
 }
@@ -141,54 +140,61 @@ impl Robot {
         match o.mission.step() {
             Goal::Find => {
                 if self.travel(o, loop_aisle(), 0.5) {
-                    self.use_it(o, Errand::Shake.aim())
+                    self.use_it(o, Errand::Shake.aim(o))
                 }
             }
+            Goal::Rollback => self.roll_back(o),
+            Goal::Rescue => self.rescue(o),
+            Goal::Fight => self.fight(o),
             Goal::Badge => {
                 if self.travel(o, Errand::Badge.stand(o), 0.35) {
-                    self.use_it(o, Errand::Badge.aim())
+                    self.use_it(o, Errand::Badge.aim(o))
                 }
             }
-            Goal::Servers => self.roll_back(o),
-            Goal::Fetch => {
-                let there = o.companion.body.at;
-                let _ = self.travel(o, there, 2.0);
-            }
-            Goal::Exit => self.way_out(o),
+            Goal::Exit => self.leave(o),
             Goal::Done => {}
         }
     }
 
-    pub fn way_out(&mut self, o: &mut Office) {
-        if self.everybody {
-            for who in self.order.clone() {
-                if o.colleagues.roster.is_saved(who) {
-                    continue;
+    pub fn rescue(&mut self, o: &mut Office) {
+        let next = self.order.iter().find(|who| !o.colleagues.roster.is_saved(**who));
+        match next {
+            Some(Who::Expenses) => self.rescue_expenses(o),
+            Some(Who::Meeting) => self.end_meeting(o),
+            Some(Who::Contract) => {
+                if self.travel(o, Errand::Renew.stand(o), 0.35) {
+                    self.hold_until(o, Errand::Renew)
                 }
-                match who {
-                    Who::Expenses => self.rescue_expenses(o),
-                    Who::Meeting => self.end_meeting(o),
-                    Who::Contract | Who::Deploy => {
-                        if self.travel(o, Errand::Renew.stand(o), 0.35) {
-                            self.hold_until(o, Errand::Renew)
-                        }
-                    }
-                }
-                return;
             }
+            Some(Who::Deploy) | None => {}
+        }
+    }
+
+    /// Gets to the gun, calling him away from the door first, and shoots until somebody falls.
+    pub fn fight(&mut self, o: &mut Office) {
+        if o.is_gun_offered() {
             if self.use_helps && o.is_exit_guarded() && o.colleagues.roster.help(Who::Meeting) == Help::Ready {
                 self.call_for_distraction(o);
                 return;
             }
+            if self.travel(o, Errand::Gun.stand(o), 0.4) {
+                self.use_it(o, Errand::Gun.aim(o))
+            }
+            return;
         }
-        self.leave(o)
+        self.release();
+        let mut hands = Gunslinger::new(self.hands, self.seed);
+        while o.running && o.showdown.is_on() {
+            let c = hands.controls(o);
+            o.tick(STEP_SECONDS, c)
+        }
     }
 
     pub fn roll_back(&mut self, o: &mut Office) {
         if !self.travel(o, Errand::Rollback.stand(o), 0.35) {
             return;
         }
-        self.look(o, Errand::Rollback.aim());
+        self.look(o, Errand::Rollback.aim(o));
         self.step(o);
         self.keys.use_pressed = true;
         self.keys.use_held = true;
@@ -209,36 +215,13 @@ impl Robot {
 
     pub fn leave(&mut self, o: &mut Office) {
         if o.exit.lock == Lock::Open {
-            let _ = self.travel(o, EXIT_AT.add(v3(0.0, 0.0, -1.4)), 0.4);
-            self.wait(o, 1.0);
-            return;
-        }
-        if !self.travel(o, Errand::Reader.stand(o), 0.4) {
-            return;
-        }
-        for _ in 0..600 {
-            if !o.running || o.exit.lock != Lock::Locked {
-                break;
-            }
-            if o.is_companion_at_exit() {
-                self.use_it(o, Errand::Reader.aim())
-            }
-            self.step(o)
-        }
-        if o.exit.lock != Lock::Unlocking {
-            return;
-        }
-        if self.careless {
-            while o.running && o.exit.lock != Lock::Open {
+            let _ = self.travel(o, STAIRS_AT, 0.4);
+        } else if self.travel(o, Errand::Reader.stand(o), 0.4) {
+            self.use_it(o, Errand::Reader.aim(o));
+            while o.running && o.exit.lock == Lock::Unlocking {
                 self.step(o)
             }
-            return;
         }
-        self.hide_in(o, 3);
-        while o.running && o.player.spot.is_some() && o.exit.lock != Lock::Open {
-            self.step(o)
-        }
-        self.stay_hidden(o)
     }
 
     pub fn rescue_expenses(&mut self, o: &mut Office) {
@@ -259,7 +242,7 @@ impl Robot {
         }
         for i in 0..3 {
             if o.running && !o.colleagues.meeting.off[i] {
-                self.use_it(o, Errand::Switch(i).aim())
+                self.use_it(o, Errand::Switch(i).aim(o))
             }
         }
         // That was heard on the whole floor: away from there.
@@ -279,7 +262,7 @@ impl Robot {
             }
         }
         if self.travel(o, PHONES[best].point(v3(0.0, 0.0, 0.9)), 0.35) {
-            self.use_it(o, Errand::Call(best).aim())
+            self.use_it(o, Errand::Call(best).aim(o))
         }
     }
 
@@ -287,7 +270,7 @@ impl Robot {
     pub fn hold_until(&mut self, o: &mut Office, e: Errand) {
         // Standing still: any approach is towards here.
         self.cursor = self.way.len();
-        self.look(o, e.aim());
+        self.look(o, e.aim(o));
         self.step(o);
         self.keys.use_pressed = true;
         for _ in 0..1800 {
@@ -295,7 +278,7 @@ impl Robot {
                 break;
             }
             self.keys.crouch = !self.careless && self.hears(o);
-            self.look(o, e.aim());
+            self.look(o, e.aim(o));
             self.keys.use_held = true;
             self.step(o)
         }
@@ -336,7 +319,7 @@ impl Robot {
             } else {
                 self.keys.crouch = false;
                 // The strong light is worth being seen from afar only while nobody is heard.
-                if self.everybody && self.use_helps && o.player.spare_light > 0.0 {
+                if self.use_helps && o.player.spare_light > 0.0 {
                     self.light(o, true)
                 }
             }
@@ -391,11 +374,7 @@ impl Robot {
     /// Around the glass room while it is locked: only the corridor leads to the pantry and to the tree.
     pub fn route(&self, o: &Office, from: Vec3, to: Vec3) -> Vec<Vec3> {
         let way = forward_way(o, from, to);
-        if !self.everybody
-            || !o.colleagues.roster.is_online()
-            || o.colleagues.roster.is_saved(Who::Contract)
-            || !crosses_room(&way)
-        {
+        if !o.colleagues.roster.is_online() || o.colleagues.roster.is_saved(Who::Contract) || !crosses_room(&way) {
             return way;
         }
         let end = if to.x > 8.6 { to } else { from };
@@ -447,7 +426,7 @@ pub fn is_coming(o: &Office) -> bool {
 impl Robot {
     /// Footsteps that fade away are no reason to crawl.
     pub fn should_crouch(&self, o: &Office) -> bool {
-        self.hears(o) && (!self.everybody || gap_to_him(o) < 9.0 || is_coming(o))
+        self.hears(o) && (gap_to_him(o) < 9.0 || is_coming(o))
     }
 
     /// Heard nearby and coming, or simply too close.
@@ -456,22 +435,7 @@ impl Robot {
             return false;
         }
         let gap = gap_to_him(o);
-        if gap < 5.0 {
-            return true;
-        }
-        if self.everybody {
-            return gap < EARLY && is_coming(o);
-        }
-        if gap > NEAR {
-            return false;
-        }
-        if self.cursor >= self.way.len() {
-            return true;
-        }
-        // Between here and there.
-        let next = self.way[self.cursor].sub(o.player.at);
-        let ahead = o.player.at.add(next.normalize_or_zero().scale(next.length().min(2.0)));
-        o.daniel.at.distance(ahead) < gap - 0.2
+        gap < 5.0 || (gap < EARLY && is_coming(o))
     }
 
     pub fn is_chased(&mut self, o: &Office) -> bool {
@@ -488,10 +452,6 @@ impl Robot {
     pub fn avoid(&mut self, o: &mut Office) {
         self.release();
         self.light(o, false);
-        if !self.everybody {
-            self.avoid_simply(o);
-            return;
-        }
         let spot = self.reachable_spot(o);
         let goal = if let Some(i) = spot { o.hideouts[i].place.entrance } else { self.point_away(o, 7.0) };
         self.set_course(o, goal);
@@ -523,32 +483,6 @@ impl Robot {
         for _ in 0..240 {
             if !o.running || self.is_chased(o) || !self.hears(o) || (gap_to_him(o) < 5.0 && is_coming(o)) {
                 break;
-            }
-            self.step(o)
-        }
-        self.release()
-    }
-
-    /// Gets into the nearest hiding place that is not on his side; without one, backs off crouching.
-    pub fn avoid_simply(&mut self, o: &mut Office) {
-        self.keys.crouch = true;
-        if let Some(i) = self.best_spot(o, 7.0)
-            && !o.daniel.sees_player
-        {
-            self.hide_in(o, i);
-            self.stay_hidden(o);
-            return;
-        }
-        let away = self.point_away(o, 6.0);
-        self.set_course(o, away);
-        for i in 0..150 {
-            if !o.running || self.is_chased(o) || (i > 30 && !self.is_in_danger(o)) {
-                break;
-            }
-            if flat_distance(o.player.at, away) > 0.5 && gap_to_him(o) < 8.0 {
-                self.steer(o, away)
-            } else {
-                self.keys.ahead = 0.0;
             }
             self.step(o)
         }
@@ -671,19 +605,16 @@ impl Robot {
                 let point = o.grid.nearest_point(o.player.at.add(turn));
                 let way = self.route(o, o.player.at, point);
                 let length = length_of(&way);
-                let mut score = him.distance(point) - 0.4 * length;
-                if self.everybody {
-                    let mut nearest: f32 = 100000.0;
-                    for p in way {
-                        nearest = nearest.min(p.distance(him));
-                    }
-                    let hidden =
-                        !line_clear(&o.solids, him.add(v3(0.0, 1.6, 0.0)), point.add(v3(0.0, 0.8, 0.0)), ON_WORLD | ON_COVER);
-                    let off_way = segment_gap(point, him, ahead);
-                    score = 0.5 * point.distance(him) + 1.2 * off_way.min(5.0) + (if hidden { 4.0 } else { 0.0 })
-                        - 0.4 * length
-                        - 3.0 * (gap_to_him(o).min(5.0) - nearest).max(0.0);
+                let mut nearest: f32 = 100000.0;
+                for p in way {
+                    nearest = nearest.min(p.distance(him));
                 }
+                let hidden =
+                    !line_clear(&o.solids, him.add(v3(0.0, 1.6, 0.0)), point.add(v3(0.0, 0.8, 0.0)), ON_WORLD | ON_COVER);
+                let off_way = segment_gap(point, him, ahead);
+                let score = 0.5 * point.distance(him) + 1.2 * off_way.min(5.0) + (if hidden { 4.0 } else { 0.0 })
+                    - 0.4 * length
+                    - 3.0 * (gap_to_him(o).min(5.0) - nearest).max(0.0);
                 if score > best_score {
                     best_score = score;
                     best = point;
@@ -754,6 +685,132 @@ impl Robot {
             self.keys.light_pressed = true;
             self.step(o);
             self.step(o)
+        }
+    }
+}
+
+// --- With the gun
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Fighter {
+    /// Shoots from afar, runs when he comes near and goes for the boxes.
+    Moves,
+    /// The same with the hands of who never played one of these.
+    Clumsy,
+    /// Shoots until it is empty and does not leave the place.
+    Stands,
+}
+
+pub struct Gunslinger {
+    kind: Fighter,
+    rng: Rng,
+    way: Vec<Vec3>,
+    rethink: f32,
+    /// Where the hand is, off the middle of him, in radians.
+    error: (f32, f32),
+    settle: f32,
+    door_rest: f32,
+}
+
+impl Gunslinger {
+    pub fn new(kind: Fighter, seed: usize) -> Gunslinger {
+        let rng = Rng::seeded(seed as u64 + 900);
+        Gunslinger { kind, rng, way: Vec::new(), rethink: 0.0, error: (0.0, 0.0), settle: 0.4, door_rest: 0.0 }
+    }
+
+    /// A mistake of the hand: bigger ones are rarer.
+    fn miss(&mut self) -> f32 {
+        let most = if self.kind == Fighter::Clumsy { 0.16 } else { 0.08 };
+        (self.rng.range_f32(-most, most) + self.rng.range_f32(-most, most)) * 0.5
+    }
+
+    /// To a box when there is little left, or just away from him.
+    fn choose(&mut self, o: &Office) {
+        let him = o.daniel.at;
+        let boxes = (0..STAPLE_BOXES.len()).filter(|i| o.showdown.staples < 2 && o.is_box_there(*i)).map(|i| STAPLE_BOXES[i]);
+        let goals: Vec<(Vec3, f32)> = boxes.map(|p| (p, 14.0)).chain(patrol_points().into_iter().map(|p| (p, 0.0))).collect();
+        let mut best = f32::MIN;
+        for (goal, bonus) in goals {
+            let gap = flat_distance(goal, o.player.at);
+            if !(1.0..32.0).contains(&gap) {
+                continue;
+            }
+            let way = forward_way(o, o.player.at, goal);
+            let mut walked = 0.0;
+            let mut risk: f32 = 0.0;
+            for i in 1..way.len() {
+                for k in 1..=4 {
+                    let at = way[i - 1].lerp(way[i], k as f32 / 4.0);
+                    let run = walked + way[i - 1].distance(way[i]) * k as f32 / 4.0;
+                    risk = risk.max(run * 0.8 + 1.6 - flat_distance(him, at));
+                }
+                walked += way[i - 1].distance(way[i]);
+            }
+            let score = bonus - risk.max(0.0) * 6.0 - walked * 0.4 + flat_distance(goal, him).min(14.0);
+            if way.len() > 1 && score > best {
+                best = score;
+                self.way = way;
+            }
+        }
+        self.way.reverse()
+    }
+
+    pub fn controls(&mut self, o: &Office) -> Controls {
+        let turned = |look: Controls| Controls { turn: look.turn.clamp(-7.0 * STEP, 7.0 * STEP), ..look };
+        let gap = gap_to_him(o);
+        let sees = line_clear(&o.solids, o.eye(), o.daniel.at.add(v3(0.0, 1.2, 0.0)), BLOCKS_BODY);
+        let near = if self.kind == Fighter::Stands { 0.0 } else { 4.5 };
+        if o.showdown.staples > 0 && sees && gap < 16.0 && (gap > near || o.showdown.stun_left > 0.25 && gap > 3.0) {
+            self.way.clear();
+            self.settle -= STEP;
+            let to = o.daniel.at.add(v3(0.0, 1.2, 0.0)).sub(o.eye());
+            let look = Bot::look_at(o, o.eye().add(to));
+            let aimed = Controls { turn: look.turn + self.error.0, tilt: look.tilt + self.error.1, ..look };
+            let steady = aimed.turn.abs() < 0.05;
+            if self.settle <= 0.0 && steady && o.showdown.cooldown <= 0.0 {
+                let fire = Controls { fire_pressed: true, ..aimed };
+                self.error = (self.miss(), self.miss());
+                self.settle = if self.kind == Fighter::Clumsy { 0.35 } else { 0.15 };
+                return fire;
+            }
+            return turned(aimed);
+        }
+        if self.kind == Fighter::Stands {
+            return Controls::default();
+        }
+        // It takes a moment to turn around and aim again.
+        self.settle = if self.kind == Fighter::Clumsy { 0.6 } else { 0.35 };
+        while self.way.last().is_some_and(|p| flat_distance(o.player.at, *p) < 0.3) {
+            self.way.pop();
+        }
+        self.rethink -= STEP;
+        if self.way.is_empty() || self.rethink <= 0.0 {
+            self.rethink = 1.2;
+            self.choose(o)
+        }
+        while self.way.len() > 1 && flat_distance(o.player.at, self.way[self.way.len() - 1]) < 0.3 {
+            self.way.pop();
+        }
+        let Some(next) = self.way.last() else {
+            return Controls::default();
+        };
+        let look = Bot::look_at(o, v3(next.x, o.eye().y, next.z));
+        self.door_rest -= STEP;
+        if let Some(Target::Door(i)) = o.target()
+            && !o.doors[i].is_open
+            && self.door_rest <= 0.0
+        {
+            self.door_rest = 0.5;
+            return Controls { use_pressed: true, ..turned(look) };
+        }
+        Controls { ahead: if look.turn.abs() < 0.6 { 1.0 } else { 0.3 }, run: gap < 7.5, ..turned(look) }
+    }
+
+    /// Until somebody falls. Never leaves by the exit: that would be giving up.
+    pub fn fight(&mut self, o: &mut Office, seconds: f32) {
+        let limit = o.elapsed + seconds;
+        while o.running && o.elapsed < limit {
+            let c = if o.showdown.has_fallen() { Controls::default() } else { self.controls(o) };
+            o.tick(STEP, c)
         }
     }
 }

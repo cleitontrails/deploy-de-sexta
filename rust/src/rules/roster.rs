@@ -1,5 +1,4 @@
-//! Who has already been saved and what each one left behind. The order is free: any colleague may
-//! come first, and the player may leave with only the first one.
+//! Who has already been saved and what each one left behind. After the first one, the order is free.
 
 use crate::prelude::*;
 

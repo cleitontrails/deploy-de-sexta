@@ -33,7 +33,6 @@ pub enum Reason {
     Noise,
     Proximity,
     Hiding,
-    Companion,
     Inspection,
     /// The player took the gun.
     Showdown,
@@ -62,8 +61,6 @@ pub struct Senses {
     pub region_center: Vec3,
     pub own_position: Option<Vec3>,
     pub pull: Pull,
-    pub saw_companion: bool,
-    pub companion_position: Vec3,
     /// Only filled when he is already looking inside.
     pub player_in_inspected_spot: bool,
     pub heard_noise: bool,
@@ -86,8 +83,6 @@ impl Default for Senses {
             region_center: Vec3::ZERO,
             own_position: None,
             pull: Pull::Free,
-            saw_companion: false,
-            companion_position: Vec3::ZERO,
             player_in_inspected_spot: false,
             heard_noise: false,
             noise_position: Vec3::ZERO,
@@ -394,13 +389,13 @@ impl ManagerBrain {
         self.events.push(BrainEvent::Step(next))
     }
 
-    /// A noise, or the companion standing in sight: both only give away a place.
+    /// A noise only gives away a place.
     pub fn try_investigate(&mut self, senses: Senses) -> bool {
-        if !senses.heard_noise && !senses.saw_companion {
+        if !senses.heard_noise {
             return false;
         }
-        self.lead = if senses.heard_noise { Reason::Noise } else { Reason::Companion };
-        self.target = if senses.heard_noise { senses.noise_position } else { senses.companion_position };
+        self.lead = Reason::Noise;
+        self.target = senses.noise_position;
         self.wait = self.tuning.investigate_wait;
         if self.mood != Mood::Investigate {
             self.enter(Mood::Investigate)

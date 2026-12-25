@@ -1,26 +1,37 @@
-//! The gun beside the open exit: the choice, the shots, the blood, his end, and how often a robot with
+//! The gun beside the exit: when it shows, the shots, the blood, his end, and how often a robot with
 //! human hands wins. `cargo test --locked showdown_ -- --nocapture` tells the numbers.
 
-use crate::game::session_tests::{check_end_waits_for_the_keys, playing_session};
+use crate::game::session_tests::{check_end_waits_for_the_keys, playing_session, run_for};
 use crate::prelude::*;
 
-/// Beside the exit, already open, with the first colleague there and Daniel at a point.
-fn open_exit(seed: usize, daniel: Vec3) -> Office {
+/// Beside the gun, with everybody out of the building and Daniel at a point.
+fn before_the_gun(seed: usize, daniel: Vec3) -> Office {
     let mut o = quiet_office(seed);
     ready(&mut o);
     o.summon(daniel, 0.0);
     o
 }
 
-fn ready(o: &mut Office) {
-    free_first(o);
+/// Everybody saved and gone, with nothing else about to happen.
+pub fn ready(o: &mut Office) {
+    o.save_the_four();
+    o.evacuees = EVERYBODY.map(|who| Evacuee { state: Leaving::Gone, ..Evacuee::new(who) }).into();
     o.pending_noise = None;
-    o.mission.join();
-    o.companion.brain.state = Company::Follow;
-    o.companion.body.at = EXIT_AT.add(v3(0.6, 0.0, 1.6));
-    put(o, GUN_CASE.point(v3(0.2, 0.0, 1.1)));
-    o.exit.lock = Lock::Open;
-    o.solids[o.exit.solid].layer = 0;
+    o.later.clear();
+    o.cues.clear();
+    let at = Errand::Gun.stand(o);
+    put(o, at)
+}
+
+/// He falls right there, and his badge shows.
+pub fn fell_him(o: &mut Office) {
+    if !o.showdown.is_on() {
+        o.take_gun()
+    }
+    o.showdown.hits = o.showdown.tuning.hits_to_fell - 1;
+    let at = chest(o);
+    o.hit_daniel(at);
+    stay(o, o.showdown.tuning.fall_seconds + 0.1);
 }
 
 fn gun_aim() -> Vec3 {
@@ -28,13 +39,13 @@ fn gun_aim() -> Vec3 {
 }
 
 fn armed(seed: usize, daniel: Vec3) -> Office {
-    let mut o = open_exit(seed, daniel);
+    let mut o = before_the_gun(seed, daniel);
     use_at(&mut o, gun_aim());
     assert!(o.showdown.is_on());
     o
 }
 
-fn chest(o: &Office) -> Vec3 {
+pub fn chest(o: &Office) -> Vec3 {
     o.daniel.at.add(v3(0.0, 1.2, 0.0))
 }
 
@@ -43,28 +54,39 @@ fn fire_at(o: &mut Office, point: Vec3) {
     o.tick(STEP, Controls { fire_pressed: true, ..look })
 }
 
-fn has_won(o: &Office) -> bool {
+pub fn has_won(o: &Office) -> bool {
     o.cues.iter().any(|cue| matches!(cue, Cue::Won))
 }
 
 const FAR: Vec3 = Vec3 { x: 7.4, y: 0.0, z: -36.0 };
 
 #[test]
-fn showdown_the_gun_only_shows_with_the_exit_open_and_leaving_still_works() {
-    let mut o = open_exit(3, v3(-9.0, 0.0, -14.1));
-    assert!(o.is_gun_offered() && o.objective().contains("Fuja") && o.objective().contains("arma"));
+fn showdown_the_gun_only_shows_with_everybody_saved_and_the_exit_stays_locked() {
+    let mut o = quiet_office(3);
+    for saved in 0..=4 {
+        assert!(!o.is_gun_offered(), "arma com {saved} salvos");
+        if saved == 4 {
+            break;
+        }
+        finish(&mut o, [Who::Deploy, Who::Meeting, Who::Contract, Who::Expenses][saved]);
+        if saved == 3 {
+            break;
+        }
+    }
+    ready(&mut o);
+    o.summon(v3(-9.0, 0.0, -14.1), 0.0);
+    assert!(o.is_gun_offered() && o.objective().contains("arma"));
     o.tick(STEP, Bot::look_at(&o, gun_aim()));
     assert!(o.target() == Some(Target::Gun) && o.prompt().contains(&names().manager));
-    o.exit.lock = Lock::Locked;
-    assert!(!o.is_gun_offered() && o.target() != Some(Target::Gun));
-    o.exit.lock = Lock::Open;
-    put(&mut o, EXIT_AT.add(v3(0.0, 0.0, -1.1)));
-    stay(&mut o, 0.1);
-    assert!(has_escaped(&o) && !has_won(&o) && !o.mission.won);
+    let at = Errand::Reader.stand(&o);
+    put(&mut o, at);
+    let aim = Errand::Reader.aim(&o);
+    use_at(&mut o, aim);
+    assert!(o.exit.lock == Lock::Locked && notices(&o).contains("só com crachá"));
 }
 
 #[test]
-fn showdown_with_the_gun_he_comes_from_anywhere_after_a_head_start_and_one_can_still_flee() {
+fn showdown_with_the_gun_he_comes_from_anywhere_after_a_head_start() {
     let mut o = armed(3, v3(-9.0, 0.0, -14.1));
     assert!(o.showdown.staples == 4 && !o.is_gun_offered());
     let from = o.daniel.at;
@@ -72,11 +94,19 @@ fn showdown_with_the_gun_he_comes_from_anywhere_after_a_head_start_and_one_can_s
     assert!(o.daniel.at == from);
     stay(&mut o, 3.0);
     assert!(o.daniel.at.distance(from) > 3.0 && o.daniel.brain.mood == Mood::Chase);
-    // Saving somebody else no longer shuts the way out.
-    assert!(!o.relock_exit() && o.exit.lock == Lock::Open);
-    put(&mut o, EXIT_AT.add(v3(0.0, 0.0, -1.1)));
-    stay(&mut o, 0.1);
-    assert!(has_escaped(&o) && !o.mission.won);
+}
+
+#[test]
+fn showdown_the_badge_is_in_his_pocket_opens_the_exit_and_going_out_is_the_victory() {
+    let mut o = armed(3, FAR);
+    assert!(o.badge_on_body().is_none());
+    fell_him(&mut o);
+    assert!(o.badge_on_body().is_some() && o.mission.step() == Goal::Badge && !o.mission.has_badge);
+    assert!(do_it(&mut o, Errand::Badge, 40.0));
+    assert!(o.badge_on_body().is_none() && o.mission.step() == Goal::Exit);
+    assert!(do_it(&mut o, Errand::Reader, 40.0));
+    assert!(do_it(&mut o, Errand::Leave, 40.0));
+    assert!(has_won(&o) && !o.running);
 }
 
 #[test]
@@ -125,12 +155,8 @@ fn showdown_six_hits_with_one_reload_fell_him_and_that_is_the_victory() {
     }
     assert!(speeds[1] > speeds[0] && speeds[4] > speeds[3]);
     assert!(o.showdown.has_fallen() && !o.daniel.active && o.daniel.pose.stance == Stance::Fallen && o.running);
-    // Walking out over him does not turn it into an escape.
-    put(&mut o, EXIT_AT.add(v3(0.0, 0.0, -1.1)));
-    stay(&mut o, 0.5);
-    assert!(o.running && !has_escaped(&o));
-    assert!(wait_for(&mut o, 6.0, |x| !x.running));
-    assert!(has_won(&o) && !has_escaped(&o) && caught_by(&o).is_none() && o.mission.won);
+    stay(&mut o, 6.0);
+    assert!(o.running && !has_won(&o) && caught_by(&o).is_none());
     let (at, spread) = o.blood_pool().unwrap();
     assert!(spread == 1.0 && flat_distance(at, o.daniel.pose.at) < 1.5);
 }
@@ -153,7 +179,7 @@ fn showdown_walls_doors_and_bad_aim_waste_the_shot() {
 fn showdown_the_boxes_come_back_so_missing_everything_is_not_the_end() {
     let mut o = armed(6, v3(-9.0, 0.0, -14.1));
     for i in 0..STAPLE_BOXES.len() {
-        assert!(!o.grid.path(EXIT_ZONE, STAPLE_BOXES[i]).is_empty());
+        assert!(!o.grid.path(Errand::Reader.stand(&o), STAPLE_BOXES[i]).is_empty());
         let near = o.grid.nearest_point(STAPLE_BOXES[i]);
         assert!(flat_distance(near, STAPLE_BOXES[i]) < 0.3, "caixa {i} dentro de algo");
         // With a full gun it stays there for later.
@@ -229,7 +255,7 @@ fn showdown_the_session_tells_the_choice_and_ends_in_a_screen_of_its_own() {
     let mut s = playing_session();
     ready(&mut s.office);
     s.advance(TICK, Input::default());
-    assert!(s.hud.objective.contains("Fuja") && s.hud.objective.contains(&names().manager));
+    assert!(s.hud.objective.contains("arma") && s.hud.objective.contains(&names().manager));
     s.office.take_gun();
     s.advance(TICK, Input::default());
     assert!(s.hud.objective.contains("Derrube"));
@@ -244,16 +270,13 @@ fn showdown_the_session_tells_the_choice_and_ends_in_a_screen_of_its_own() {
     let look = Bot::look_at(&s.office, chest(&s.office));
     s.advance(TICK, Input { controls: Controls { fire_pressed: true, ..look }, ..Default::default() });
     assert!(s.office.showdown.has_fallen() && s.screen == Screen::Playing);
-    for _ in 0..400 {
-        if s.screen == Screen::Playing {
-            s.advance(TICK, Input::default())
-        }
-    }
+    run_for(&mut s, 2.0);
+    assert!(s.hud.objective.contains("crachá"));
+    leave_now(&mut s.office);
+    s.advance(TICK, Input::default());
     assert!(s.screen == Screen::Won);
     check_end_waits_for_the_keys(&mut s);
     assert!(s.rows()[0].action == Action::Again);
-    let r = s.office.colleagues.roster;
-    assert!(r.victory_summary().contains("Vitória") && !r.summary().contains("Vitória"));
     s.advance(TICK, Input { confirm: true, ..Default::default() });
     assert!(s.screen == Screen::Title);
     // Another match, from zero.
@@ -267,12 +290,10 @@ fn showdown_the_session_tells_the_choice_and_ends_in_a_screen_of_its_own() {
 fn showdown_the_stairs_have_no_corner_out_of_his_reach() {
     for corner in [v3(6.2, 0.0, -50.7), v3(8.6, 0.0, -50.7), v3(6.2, 0.0, -48.6), v3(8.6, 0.0, -49.5), STAIRS_AT] {
         let mut o = armed(4, FAR);
-        // Brian stayed behind, so going through the door does not end the match.
-        o.companion.brain.state = Company::Wait;
-        o.companion.body.at = v3(7.4, 0.0, -30.0);
+        o.solids[o.exit.solid].layer = 0;
         put(&mut o, corner);
         assert!(wait_for(&mut o, 20.0, |x| !x.running), "não pegou em {corner:?}: parou em {:?}", o.daniel.at);
-        assert!(caught_by(&o) == Some(Reason::Showdown) && !has_escaped(&o));
+        assert!(caught_by(&o) == Some(Reason::Showdown));
     }
 }
 
@@ -318,147 +339,13 @@ fn showdown_a_click_inside_a_hiding_place_says_why_nothing_comes_out() {
     let told = |o: &Office| o.cues.iter().any(|c| matches!(c, Cue::Notice(text) if text.contains("para atirar")));
     assert!(told(&o) && o.showdown.shots == 0 && o.showdown.staples == 4);
     // Without the gun there is nothing to say.
-    let mut o = open_exit(4, v3(-9.0, 0.0, -14.1));
+    let mut o = before_the_gun(4, v3(-9.0, 0.0, -14.1));
     o.enter_hiding(3);
     o.tick(STEP, Controls { fire_pressed: true, ..Controls::default() });
     assert!(!told(&o));
 }
 
-#[test]
-fn showdown_whoever_is_saved_in_the_middle_of_it_goes_down_the_stairs() {
-    let mut o = armed(4, FAR);
-    o.showdown.stun_left = 999.0;
-    finish(&mut o, Who::Expenses);
-    assert!(o.exit.lock == Lock::Open && o.evacuees[0].state == Leaving::Outside);
-    assert!(wait_for(&mut o, 60.0, |x| x.evacuees[0].body.at.z < EXIT_AT.z - 1.0));
-}
-
 // --- The robot
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Fighter {
-    /// Shoots from afar, runs when he comes near and goes for the boxes.
-    Moves,
-    /// The same with the hands of who never played one of these.
-    Clumsy,
-    /// Shoots until it is empty and does not leave the place.
-    Stands,
-}
-
-struct Gunslinger {
-    kind: Fighter,
-    rng: Rng,
-    way: Vec<Vec3>,
-    rethink: f32,
-    /// Where the hand is, off the middle of him, in radians.
-    error: (f32, f32),
-    settle: f32,
-    door_rest: f32,
-}
-
-impl Gunslinger {
-    fn new(kind: Fighter, seed: usize) -> Gunslinger {
-        let rng = Rng::seeded(seed as u64 + 900);
-        Gunslinger { kind, rng, way: Vec::new(), rethink: 0.0, error: (0.0, 0.0), settle: 0.4, door_rest: 0.0 }
-    }
-
-    /// A mistake of the hand: bigger ones are rarer.
-    fn miss(&mut self) -> f32 {
-        let most = if self.kind == Fighter::Clumsy { 0.16 } else { 0.08 };
-        (self.rng.range_f32(-most, most) + self.rng.range_f32(-most, most)) * 0.5
-    }
-
-    /// To a box when there is little left, or just away from him.
-    fn choose(&mut self, o: &Office) {
-        let him = o.daniel.at;
-        let boxes = (0..STAPLE_BOXES.len()).filter(|i| o.showdown.staples < 2 && o.is_box_there(*i)).map(|i| STAPLE_BOXES[i]);
-        let goals: Vec<(Vec3, f32)> = boxes.map(|p| (p, 14.0)).chain(patrol_points().into_iter().map(|p| (p, 0.0))).collect();
-        let mut best = f32::MIN;
-        for (goal, bonus) in goals {
-            let gap = flat_distance(goal, o.player.at);
-            if !(1.0..32.0).contains(&gap) {
-                continue;
-            }
-            let way = forward_way(o, o.player.at, goal);
-            let mut walked = 0.0;
-            let mut risk: f32 = 0.0;
-            for i in 1..way.len() {
-                for k in 1..=4 {
-                    let at = way[i - 1].lerp(way[i], k as f32 / 4.0);
-                    let run = walked + way[i - 1].distance(way[i]) * k as f32 / 4.0;
-                    risk = risk.max(run * 0.8 + 1.6 - flat_distance(him, at));
-                }
-                walked += way[i - 1].distance(way[i]);
-            }
-            let score = bonus - risk.max(0.0) * 6.0 - walked * 0.4 + flat_distance(goal, him).min(14.0);
-            if way.len() > 1 && score > best {
-                best = score;
-                self.way = way;
-            }
-        }
-        self.way.reverse()
-    }
-
-    fn controls(&mut self, o: &Office) -> Controls {
-        let turned = |look: Controls| Controls { turn: look.turn.clamp(-7.0 * STEP, 7.0 * STEP), ..look };
-        let gap = gap_to_him(o);
-        let sees = line_clear(&o.solids, o.eye(), o.daniel.at.add(v3(0.0, 1.2, 0.0)), BLOCKS_BODY);
-        let near = if self.kind == Fighter::Stands { 0.0 } else { 4.5 };
-        if o.showdown.staples > 0 && sees && gap < 16.0 && (gap > near || o.showdown.stun_left > 0.25 && gap > 3.0) {
-            self.way.clear();
-            self.settle -= STEP;
-            let to = o.daniel.at.add(v3(0.0, 1.2, 0.0)).sub(o.eye());
-            let look = Bot::look_at(o, o.eye().add(to));
-            let aimed = Controls { turn: look.turn + self.error.0, tilt: look.tilt + self.error.1, ..look };
-            let steady = aimed.turn.abs() < 0.05;
-            if self.settle <= 0.0 && steady && o.showdown.cooldown <= 0.0 {
-                let fire = Controls { fire_pressed: true, ..aimed };
-                self.error = (self.miss(), self.miss());
-                self.settle = if self.kind == Fighter::Clumsy { 0.35 } else { 0.15 };
-                return fire;
-            }
-            return turned(aimed);
-        }
-        if self.kind == Fighter::Stands {
-            return Controls::default();
-        }
-        // It takes a moment to turn around and aim again.
-        self.settle = if self.kind == Fighter::Clumsy { 0.6 } else { 0.35 };
-        while self.way.last().is_some_and(|p| flat_distance(o.player.at, *p) < 0.3) {
-            self.way.pop();
-        }
-        self.rethink -= STEP;
-        if self.way.is_empty() || self.rethink <= 0.0 {
-            self.rethink = 1.2;
-            self.choose(o)
-        }
-        while self.way.len() > 1 && flat_distance(o.player.at, self.way[self.way.len() - 1]) < 0.3 {
-            self.way.pop();
-        }
-        let Some(next) = self.way.last() else {
-            return Controls::default();
-        };
-        let look = Bot::look_at(o, v3(next.x, o.eye().y, next.z));
-        self.door_rest -= STEP;
-        if let Some(Target::Door(i)) = o.target()
-            && !o.doors[i].is_open
-            && self.door_rest <= 0.0
-        {
-            self.door_rest = 0.5;
-            return Controls { use_pressed: true, ..turned(look) };
-        }
-        Controls { ahead: if look.turn.abs() < 0.6 { 1.0 } else { 0.3 }, run: gap < 7.5, ..turned(look) }
-    }
-
-    /// Until somebody falls. Never leaves by the exit: that would be giving up.
-    fn fight(&mut self, o: &mut Office, seconds: f32) {
-        let limit = o.elapsed + seconds;
-        while o.running && o.elapsed < limit {
-            let c = if o.showdown.has_fallen() { Controls::default() } else { self.controls(o) };
-            o.tick(STEP, c)
-        }
-    }
-}
-
 /// Of 48 fights with him in different places, how many are won; and the shots and the time they took.
 fn fights(kind: Fighter) -> f32 {
     let starts = [v3(7.4, 0.0, -43.6), v3(7.4, 0.0, -40.0), FAR, v3(7.4, 0.0, -28.0), v3(1.5, 0.0, -45.6), v3(-9.0, 0.0, -30.9)];
@@ -474,8 +361,7 @@ fn fights(kind: Fighter) -> f32 {
         assert!(o.showdown.is_on());
         let began = o.elapsed;
         Gunslinger::new(kind, i).fight(&mut o, 180.0);
-        assert!(!has_escaped(&o));
-        won += usize::from(has_won(&o));
+        won += usize::from(o.showdown.has_fallen());
         caught += usize::from(caught_by(&o).is_some());
         shots += o.showdown.shots;
         time += o.elapsed - began;
@@ -506,38 +392,4 @@ fn showdown_clumsy_hands_still_have_a_chance() {
 #[test]
 fn showdown_standing_and_shooting_never_wins() {
     assert!(fights(Fighter::Stands) == 0.0);
-}
-
-/// From the desk to his fall, with the whole mission in between.
-#[test]
-fn showdown_a_robot_plays_the_whole_night_and_fells_him() {
-    let plan = empty_plan();
-    let mut won = 0;
-    for seed in 1..=4 {
-        let mut o = Office::new(&plan, seed);
-        o.begin();
-        let mut r = Robot::default();
-        while o.running && !o.is_gun_offered() && o.elapsed < 600.0 {
-            let before = o.elapsed;
-            r.pursue(&mut o);
-            if o.elapsed == before {
-                r.step(&mut o)
-            }
-        }
-        r.release();
-        for _ in 0..20 {
-            if !o.running || !o.is_gun_offered() {
-                break;
-            }
-            if r.travel(&mut o, GUN_CASE.point(v3(0.1, 0.0, 1.1)), 0.4) {
-                r.use_it(&mut o, gun_aim())
-            }
-        }
-        if o.showdown.is_on() {
-            Gunslinger::new(Fighter::Moves, seed).fight(&mut o, 180.0)
-        }
-        won += usize::from(has_won(&o));
-        eprintln!("noite {seed}: venceu {}, pego {:?}, {:.0} s", has_won(&o), caught_by(&o), o.elapsed);
-    }
-    assert!(won >= 2, "{won} de 4");
 }

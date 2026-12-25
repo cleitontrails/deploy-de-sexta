@@ -377,20 +377,6 @@ fn inspection_noise_sight_and_an_unreachable_place_interrupt_it() {
 }
 
 #[test]
-fn companion_seen_standing_he_draws_him_there_but_not_during_a_chase() {
-    let mut b = new_brain();
-    let seen = Senses { saw_companion: true, companion_position: v3(7.0, 0.0, -7.0), ..senses(false, false) };
-    b.tick(STEP, seen);
-    assert!(b.mood == Mood::Investigate && b.target == v3(7.0, 0.0, -7.0));
-    let seconds = b.tuning.notice_time_far + 0.1;
-    advance(&mut b, seconds, senses(true, false));
-    assert!(b.reason == Reason::Companion);
-    b = chasing();
-    b.tick(STEP, Senses { can_see_player: true, ..seen });
-    assert!(b.mood == Mood::Chase && b.target == seen.player_position);
-}
-
-#[test]
 fn distraction_he_goes_to_look_stays_there_and_blames_no_noise() {
     let mut b = new_brain();
     let at = v3(5.0, 0.0, 5.0);

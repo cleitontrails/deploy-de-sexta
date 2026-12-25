@@ -20,7 +20,6 @@ pub const S_DOOR_CLOSE: usize = 7;
 pub const S_DOOR_LOCKED: usize = 8;
 pub const S_LOCKER: usize = 9;
 pub const S_DENIED: usize = 10;
-pub const S_ALARM: usize = 11;
 pub const S_EXIT_OPEN: usize = 12;
 pub const S_ELEVATOR: usize = 13;
 pub const S_CRACKLE: usize = 14;
@@ -48,21 +47,21 @@ pub const S_PHONE_CALL: usize = 37;
 pub const S_VOICE: usize = 38;
 
 // After the lines, second players of the same files, each with its own place.
-pub const S_SERVER_EAST: usize = 68;
-pub const S_VENDING: usize = 69;
-pub const S_DENIED_NEAR: usize = 70;
-pub const S_LAMP_HUM_2: usize = 71;
-pub const S_LAMP_HUM_3: usize = 72;
-pub const S_CRACKLE_2: usize = 73;
-pub const S_CRACKLE_3: usize = 74;
+pub const S_SERVER_EAST: usize = 61;
+pub const S_VENDING: usize = 62;
+pub const S_DENIED_NEAR: usize = 63;
+pub const S_LAMP_HUM_2: usize = 64;
+pub const S_LAMP_HUM_3: usize = 65;
+pub const S_CRACKLE_2: usize = 66;
+pub const S_CRACKLE_3: usize = 67;
 
 // Only in the Rust version: `rust/sounds`.
-pub const S_MUG: usize = 75;
-pub const S_STAPLER: usize = 76;
-pub const S_SHOT: usize = 77;
-pub const S_SHOT_HIT: usize = 78;
-pub const S_BODY_FALL: usize = 79;
-pub const S_VICTORY: usize = 80;
+pub const S_MUG: usize = 68;
+pub const S_STAPLER: usize = 69;
+pub const S_SHOT: usize = 70;
+pub const S_SHOT_HIT: usize = 71;
+pub const S_BODY_FALL: usize = 72;
+pub const S_VICTORY: usize = 73;
 
 /// The players of the crackle, shared by all the lamps.
 pub const CRACKLES: [usize; 3] = [S_CRACKLE, S_CRACKLE_2, S_CRACKLE_3];
@@ -70,20 +69,15 @@ pub const CRACKLES: [usize; 3] = [S_CRACKLE, S_CRACKLE_2, S_CRACKLE_3];
 // Lines, counted from `S_VOICE`. The first ten are Daniel's.
 /// What Daniel says about each rescue after the first.
 pub const V_ANGRY: usize = 10;
-pub const V_BRIAN_JOIN: usize = 13;
-pub const V_BRIAN_WARN: usize = 14;
-pub const V_BRIAN_WAIT: usize = 16;
-pub const V_BRIAN_HIDE: usize = 17;
-pub const V_BRIAN_CHAT: usize = 19;
 
 /// Of whoever was saved, by `Who.index`.
-pub const V_THANKS: usize = 22;
-pub const V_GREETING: usize = 25;
-pub const V_HOLD: usize = 28;
-pub const V_SHOUT: usize = 29;
+pub const V_THANKS: usize = 13;
+pub const V_GREETING: usize = 17;
+pub const V_HOLD: usize = 21;
+pub const V_SHOUT: usize = 22;
 
 /// Without a reach, it plays inside the player's head.
-pub const SOUNDS: [SoundSpec; 81] = [
+pub const SOUNDS: [SoundSpec; 74] = [
     spec("step_player_1", 10.0, 60.0),
     spec("step_player_2", 10.0, 60.0),
     spec("step_player_3", 10.0, 60.0),
@@ -135,21 +129,14 @@ pub const SOUNDS: [SoundSpec; 81] = [
     spec("voice_quem", 6.0, 30.0),
     spec("voice_onde", 6.0, 30.0),
     spec("voice_saida", 6.0, 30.0),
-    spec("voice_b_que", 4.0, 20.0),
-    spec("voice_b_vindo", 4.0, 20.0),
-    spec("voice_b_vindo", 4.0, 20.0),
-    spec("voice_b_espera", 4.0, 20.0),
-    spec("voice_b_abaixei", 4.0, 20.0),
-    spec("voice_b_abaixei", 4.0, 20.0),
-    spec("voice_b_mil", 4.0, 20.0),
-    spec("voice_b_sexta", 4.0, 20.0),
-    spec("voice_b_mil", 4.0, 20.0),
     spec("voice_g_nota", 4.0, 20.0),
     spec("voice_m_acabou", 4.0, 20.0),
     spec("voice_h_renovado", 4.0, 20.0),
+    spec("voice_b_que", 4.0, 20.0),
     spec("voice_g_espera", 4.0, 20.0),
     spec("voice_m_espera", 4.0, 20.0),
     spec("voice_h_espera", 4.0, 20.0),
+    spec("voice_b_sexta", 4.0, 20.0),
     spec("voice_h_porta", 4.0, 20.0),
     spec("voice_m_grito", 14.0, 70.0),
     spec("server_hum", 4.0, 10.0),
@@ -198,22 +185,15 @@ pub fn voice_text(line: usize) -> String {
         10 => "Quem soltou ele?".to_string(),
         11 => "Aonde vocês vão? Eu não liberei ninguém.".to_string(),
         12 => "NINGUÉM SAI SEM FALAR COMIGO.".to_string(),
-        13 => format!("Cara, o que aconteceu com o {}?", names().deploy_system),
-        14 => "Ele tá vindo.".to_string(),
-        15 => "Abaixa. É ele.".to_string(),
-        16 => "Ei, me espera.".to_string(),
-        17 => "Abaixei.".to_string(),
-        18 => "Quieto. Quieto.".to_string(),
-        19 => "Eu aceitei a mesma reunião umas mil vezes.".to_string(),
+        13 => "Era só um café...".to_string(),
+        14 => "Acabou? Acabou mesmo?".to_string(),
+        15 => "Assinei sem ler.".to_string(),
+        16 => format!("Cara, o que aconteceu com o {}?", names().deploy_system),
+        17 => "Tô aqui. Vai lá.".to_string(),
+        18 => "Essa reunião dava para ser um e-mail.".to_string(),
+        19 => "Cuidado com ele.".to_string(),
         20 => "Nunca mais faço deploy na sexta.".to_string(),
-        21 => "Os outros ainda estão lá. Travados.".to_string(),
-        22 => "Era só um café...".to_string(),
-        23 => "Acabou? Acabou mesmo?".to_string(),
-        24 => "Assinei sem ler.".to_string(),
-        25 => "Tô aqui. Vai lá.".to_string(),
-        26 => "Essa reunião dava para ser um e-mail.".to_string(),
-        27 => "Cuidado com ele.".to_string(),
-        28 => "Deixa que eu seguro!".to_string(),
+        21 => "Deixa que eu seguro!".to_string(),
         _ => format!("{}, tem um minutinho?", names().manager),
     }
 }
@@ -283,12 +263,8 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
         "typing",
         "voice_achei",
         "voice_alinhamento",
-        "voice_b_abaixei",
-        "voice_b_espera",
-        "voice_b_mil",
         "voice_b_que",
         "voice_b_sexta",
-        "voice_b_vindo",
         "voice_cade",
         "voice_convocacao",
         "voice_despesas",

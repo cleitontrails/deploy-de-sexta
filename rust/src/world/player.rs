@@ -51,7 +51,6 @@ pub struct Player {
     pub running: bool,
     pub stamina: Stamina,
     pub battery: Battery,
-    pub has_badge: bool,
     /// Seconds left of Gabriel's strong light, whether it is the one lit, and whether it has
     /// already been lit once.
     pub spare_light: f32,
@@ -88,7 +87,6 @@ impl Player {
             height: 1.7,
             crouching: false,
             running: false,
-            has_badge: false,
             spare_light: 0.0,
             spare_on: false,
             spare_announced: false,
@@ -340,7 +338,6 @@ impl Office {
 // --- Using things
 pub fn item_name(item: Item) -> String {
     match item {
-        Item::Badge => "Pegar crachá".to_string(),
         Item::Batteries => "Pegar pilhas".to_string(),
         Item::Receipt => "Pegar nota fiscal".to_string(),
     }
@@ -425,6 +422,7 @@ impl Office {
             }
             Target::Coworker(who) => self.coworker_line(who),
             Target::Gun => format!("[E] Pegar a arma e enfrentar {}", names().manager),
+            Target::Body => "[E] Pegar o crachá no bolso dele".to_string(),
             Target::Loose(i) => match self.carried {
                 Some(thing) => format!("Mão ocupada: {}", thing.name()),
                 None => format!("[E] Pegar {}", self.loose[i].thing.name()),
@@ -577,6 +575,9 @@ impl Office {
         if self.is_gun_offered() {
             boxes.push((Target::Gun, GUN_CASE.case(v3(0.6, 0.8, 0.3), v3(0.0, 1.35, 0.12))))
         }
+        if let Some(at) = self.badge_on_body() {
+            boxes.push((Target::Body, Solid::centered(at.sub(v3(0.0, 0.1, 0.0)), v3(1.0, 0.6, 1.0), 0)))
+        }
         // With the systems back, Gabriel's monitor covers him too.
         let offered = self.colleagues.roster.is_online() && !self.colleagues.report.attached;
         if offered {
@@ -630,6 +631,7 @@ impl Office {
             Target::Breaker(i) => self.use_breaker(i),
             Target::Reader => self.use_reader(),
             Target::Gun => self.take_gun(),
+            Target::Body => self.take_badge(),
             Target::Switch(i) => self.use_switch(i),
             Target::Phone(i) => self.use_phone(i),
             Target::Coworker(who) => self.examine(who),
@@ -654,15 +656,6 @@ impl Office {
         self.pickups[i].taken = true;
         self.sting(S_PICKUP, 0.0);
         match self.pickups[i].spot.item {
-            Item::Badge => {
-                self.player.has_badge = true;
-                if self.mission.take_badge() {
-                    self.notice("Crachá recuperado. Ele abre a saída.")
-                }
-                if !self.announced {
-                    self.arrival_time = self.arrival_time.min(self.tuning.arrival_after_badge.max(self.elapsed + 1.0));
-                }
-            }
             Item::Batteries => self.player.battery.recharge(self.player.tuning.battery_pickup_ratio),
             Item::Receipt => {
                 self.colleagues.report.take_receipt();
@@ -674,11 +667,6 @@ impl Office {
     pub fn enter_hiding(&mut self, i: usize) {
         let place = self.hideouts[i].place;
         if place.open {
-            let taken = self.companion.active && flat_distance(self.companion.body.at, place.at) < 1.0;
-            if taken {
-                self.notice(&format!("{} já está aí embaixo.", names().coworkers[3]));
-                return;
-            }
             self.notice(&format!("Mesa aberta: se {} passar bem na frente, ele vê você.", names().manager))
         }
         self.player.spot = Some(i);
@@ -694,7 +682,6 @@ impl Office {
         if self.daniel.active {
             self.daniel.brain.player_hid(place.entrance)
         }
-        self.pick_cover()
     }
 
     /// In a hurry it makes noise; crouching, it does not.

@@ -34,57 +34,6 @@ pub fn pass(o: &mut Office, steps: usize) {
     }
 }
 
-pub fn try_main(o: &mut Office, step: usize) {
-    match step {
-        0 => o.examine(Who::Deploy),
-        1 => {
-            if !o.pickups[2].taken {
-                o.take(2)
-            }
-        }
-        2 => {
-            // Inside even without the badge, as whoever slips in behind Daniel.
-            put(o, Errand::Rollback.stand(o));
-            o.hold_terminal(999.0)
-        }
-        3 => {
-            put(o, loop_aisle());
-            pass(o, 3)
-        }
-        _ => try_exit(o),
-    }
-    pass(o, 1)
-}
-
-pub fn try_exit(o: &mut Office) {
-    put(o, Errand::Reader.stand(o));
-    if o.mission.joined {
-        o.companion.body.at = EXIT_AT.add(v3(-1.0, 0.0, 2.0));
-        pass(o, 2)
-    }
-    if o.exit.lock == Lock::Locked {
-        o.use_reader()
-    }
-    if o.exit.lock != Lock::Unlocking {
-        return;
-    }
-    o.exit.unlock_left = 0.02;
-    pass(o, 3);
-    put(o, EXIT_AT.add(v3(0.0, 0.0, -1.1)));
-    pass(o, 10)
-}
-
-/// The door, closed, from the inside.
-pub fn can_leave_servers(o: &mut Office) -> bool {
-    put(o, v3(10.4, 0.0, -3.6));
-    o.use_door(7);
-    let opened = o.doors[7].is_open;
-    if opened {
-        o.use_door(7)
-    }
-    opened
-}
-
 pub fn floor_alone(plan: &Plan) -> Office {
     let mut o = Office::new(plan, 9);
     o.without_daniel();
@@ -92,41 +41,13 @@ pub fn floor_alone(plan: &Plan) -> Office {
     o
 }
 
-#[test]
-fn orders_the_mission_can_be_finished_in_all_120_and_the_server_room_always_left() {
-    let plan = empty_plan();
-    let orders = orders_of(5);
-    assert!(orders.len() == 120);
-    for order in orders {
-        let mut o = floor_alone(&plan);
-        for step in &order {
-            try_main(&mut o, *step);
-            if *step == 2 && o.running {
-                assert!(can_leave_servers(&mut o));
-            }
-        }
-        // From here on, only what the pause menu tells the player to do.
-        for _ in 0..5 {
-            match o.mission.step() {
-                Goal::Find => try_main(&mut o, 0),
-                Goal::Badge => try_main(&mut o, 1),
-                Goal::Servers => try_main(&mut o, 2),
-                Goal::Fetch => try_main(&mut o, 3),
-                Goal::Exit => try_main(&mut o, 4),
-                Goal::Done => {}
-            }
-        }
-        assert!(has_escaped(&o));
-    }
-}
-
 /// 0 receipt, 1 attach, 2 meeting, 3 renew, 4 rollback. Returns whoever this saved, or 9.
 pub fn try_colleague(o: &mut Office, step: usize) -> usize {
     let before = o.colleagues.roster;
     match step {
         0 => {
-            if !o.pickups[3].taken {
-                o.take(3)
+            if !o.pickups[2].taken {
+                o.take(2)
             }
         }
         1 => o.hold_monitor(99.0),
@@ -142,9 +63,6 @@ pub fn try_colleague(o: &mut Office, step: usize) -> usize {
         }
         _ => {
             if !o.mission.rolled_back {
-                if !o.pickups[2].taken {
-                    o.take(2)
-                }
                 o.hold_terminal(999.0)
             }
         }
@@ -178,7 +96,7 @@ fn orders_everybody_leaves_in_all_120_saved_in_the_six_possible_orders() {
             rescues.push(sequence)
         }
         leave_now(&mut o);
-        assert!(has_escaped(&o) && o.colleagues.roster.is_complete());
+        assert!(has_won(&o) && o.colleagues.roster.is_complete());
     }
     assert!(rescues.len() == 6);
 }
@@ -194,43 +112,4 @@ fn orders_the_switches_of_the_meeting_in_any_order() {
         }
         assert!(o.colleagues.roster.is_saved(Who::Meeting));
     }
-}
-
-/// Even with a mission halfway, the exit works.
-#[test]
-fn orders_the_player_may_leave_with_any_of_the_eight_combinations_saved() {
-    let plan = empty_plan();
-    let mut locked: usize = 0;
-    for mask in 0..8 {
-        let mut o = floor_alone(&plan);
-        let _ = try_colleague(&mut o, 4);
-        let _ = try_colleague(&mut o, 0);
-        if mask % 2 == 1 {
-            let _ = try_colleague(&mut o, 1);
-        }
-        if mask / 2 % 2 == 1 {
-            let _ = try_colleague(&mut o, 2);
-        } else {
-            o.use_switch(1)
-        }
-        // A third of the first step: a single long hold signs it.
-        if mask / 4 == 1 {
-            let _ = try_colleague(&mut o, 3);
-        } else {
-            o.hold_totem(2.0)
-        }
-        let mut saved: usize = 0;
-        for who in OTHERS {
-            if o.colleagues.roster.is_saved(who) {
-                saved += 1 << who.index();
-            }
-        }
-        assert!(saved == mask);
-        if o.doors[2].locked {
-            locked += 1;
-        }
-        leave_now(&mut o);
-        assert!(has_escaped(&o));
-    }
-    assert!(locked == 4);
 }

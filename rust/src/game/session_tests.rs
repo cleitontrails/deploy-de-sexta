@@ -166,7 +166,7 @@ fn objective_shown_at_the_start_and_at_each_change_never_for_what_does_not_chang
     assert!(s.hud.objective.contains(&names().coworkers[3]) && s.hud.objective_left > 0.0);
     run_for(&mut s, 7.0);
     assert!(s.hud.objective_left <= 0.0);
-    // The badge taken early.
+    // The receipt taken early.
     s.office.take(2);
     run_for(&mut s, 0.1);
     assert!(s.hud.objective_left <= 0.0);
@@ -174,9 +174,6 @@ fn objective_shown_at_the_start_and_at_each_change_never_for_what_does_not_chang
     run_for(&mut s, 0.1);
     assert!(s.hud.objective.contains("rollback") && s.hud.objective_left > 0.0);
     s.office.hold_terminal(999.0);
-    run_for(&mut s, 0.1);
-    assert!(s.hud.objective.contains("Volte à mesa"));
-    s.office.mission.join();
     run_for(&mut s, 0.1);
     assert!(s.hud.objective.contains(&names().coworkers[0]));
     s.hud.objective_left = 0.0;
@@ -217,10 +214,10 @@ fn state_of(o: &Office) -> String {
     format!(
         "{:?} {:?} {doors:?} {people:?} {away:?} {items:?} {helps:?} {:?} {:?} {:?} {:?} {:?}",
         o.mission.step(),
-        (p.at.x, p.at.z, p.has_badge, p.battery.ratio(), p.battery.is_on, p.spare_light, p.stamina.ratio(), p.spot),
+        (p.at.x, p.at.z, o.mission.has_badge, p.battery.ratio(), p.battery.is_on, p.spare_light, p.stamina.ratio(), p.spot),
         (c.rollback, c.attachment, c.renewal.progress, c.meeting.remaining(), c.report.has_receipt, c.report.attached),
-        (o.companion.active, o.daniel.active, o.daniel.anger, o.daniel.tuning.patrol_speed, o.daniel.tuning.inspect_chance),
-        (o.exit.lock, o.exit.reader_online, o.last_stretch, o.elapsed, o.arrival_time, o.intro_sent),
+        (o.evacuees[3].state, o.daniel.active, o.daniel.anger, o.daniel.tuning.patrol_speed, o.daniel.tuning.inspect_chance),
+        (o.exit.lock, o.exit.lets_out, o.last_stretch, o.elapsed, o.arrival_time, o.intro_sent),
         (o.announced, o.arrived, o.later.len(), o.pending_noise.is_some(), o.bright_noticed),
         o.director.tuning.relief_seconds,
     )
@@ -232,7 +229,6 @@ fn capture_loses_the_whole_match_and_the_next_one_begins_from_nothing() {
     s.start_attempt();
     let first = state_of(&s.office);
     for saved in 0..=OTHERS.len() {
-        s.office.take(2);
         s.office.examine(Who::Deploy);
         s.office.hold_terminal(999.0);
         for who in &OTHERS[..saved] {
@@ -254,10 +250,10 @@ fn capture_loses_the_whole_match_and_the_next_one_begins_from_nothing() {
 }
 
 #[test]
-fn threshold_caught_beside_the_open_exit_nobody_escapes_afterwards() {
+fn threshold_caught_beside_the_open_exit_nobody_wins_afterwards() {
     let mut s = playing_session();
     catch_player(&mut s, Reason::Sight);
-    s.office.cues.push(Cue::Escaped);
+    s.office.cues.push(Cue::Won);
     s.play(TICK, Controls::default());
     assert!(s.screen == Screen::Caught);
 }
@@ -280,12 +276,9 @@ pub fn check_end_waits_for_the_keys(s: &mut Session) {
 #[test]
 fn end_tells_who_left_how_long_it_took_and_goes_back_to_the_title() {
     let mut s = playing_session();
-    s.office.take(2);
-    s.office.hold_terminal(999.0);
-    run_for(&mut s, 1.0);
     leave_now(&mut s.office);
     s.advance(TICK, Input::default());
-    assert!(s.screen == Screen::Escaped && s.office.colleagues.roster.count() == 1);
+    assert!(s.screen == Screen::Won && s.office.colleagues.roster.is_complete());
     check_end_waits_for_the_keys(&mut s);
     assert!(clock_text(65.9) == "1:05" && clock_text(605.0) == "10:05");
     s.advance(TICK, Input { confirm: true, ..Default::default() });
@@ -295,7 +288,7 @@ fn end_tells_who_left_how_long_it_took_and_goes_back_to_the_title() {
 #[test]
 fn hud_the_colleagues_lines_say_who_speaks() {
     let mut h = Hud::default();
-    h.take(&Cue::Speech { who: Who::Deploy, line: V_BRIAN_JOIN, subtitle: true }, 3.0);
+    h.take(&Cue::Speech { who: Who::Deploy, line: V_THANKS + 3, subtitle: true }, 3.0);
     assert!(h.subtitle.starts_with(&format!("- {}: ", names().coworkers[3])));
     h.take(&Cue::Shout { line: V_SHOUT, at: Vec3::ZERO }, 3.0);
     assert!(h.subtitle == format!("- {}: {}, tem um minutinho?", names().coworkers[1], names().manager));
@@ -325,7 +318,7 @@ fn sounds_the_pause_holds_them_and_another_attempt_starts_without_those_of_the_l
     s.advance(TICK, Input { use_key: true, ..Default::default() });
     assert!(s.screen == Screen::Playing && s.hush(Screen::Caught, attempts) == Hush::Clear);
     s.show_title();
-    assert!(s.hush(Screen::Escaped, attempts + 1) == Hush::Clear);
+    assert!(s.hush(Screen::Won, attempts + 1) == Hush::Clear);
 }
 
 #[test]
@@ -398,42 +391,27 @@ fn bodies(o: &Office, who: Who) -> usize {
     scene_of(o).clusters().flat_map(|(_, props)| props).filter(|p| p.mesh == piece(who, B_HEAD)).count()
 }
 
-fn check_nobody_is_doubled(o: &Office, when: &str) {
-    for who in EVERYBODY {
-        assert!(bodies(o, who) == 1, "{} aparece {} vezes {when}", who.name(), bodies(o, who));
-    }
-}
-
 #[test]
-fn people_there_is_only_one_of_each_whatever_happens_to_them() {
+fn people_there_is_only_one_of_each_until_they_leave_the_building() {
     let mut s = playing_session();
-    check_nobody_is_doubled(&s.office, "no início");
-    s.office.take(2);
-    s.office.hold_terminal(999.0);
-    check_nobody_is_doubled(&s.office, "com o Brian esperando na mesa");
-    let at = s.office.companion.body.at.add(v3(0.8, 0.0, 0.0));
-    put(&mut s.office, at);
-    stay(&mut s.office, 0.2);
-    assert!(s.office.companion.brain.state == Company::Follow);
-    check_nobody_is_doubled(&s.office, "com o Brian seguindo");
-    put(&mut s.office, v3(7.4, 0.0, -40.0));
-    assert!(s.office.companion.brain.state == Company::Wait);
-    check_nobody_is_doubled(&s.office, "com o Brian esperando longe");
-    s.office.enter_hiding(3);
-    stay(&mut s.office, 1.0);
-    check_nobody_is_doubled(&s.office, "com o jogador escondido");
-    for who in OTHERS {
+    let check = |o: &Office, when: &str| {
+        for who in EVERYBODY {
+            let expected = usize::from(o.evacuees[who.index()].state != Leaving::Gone);
+            assert!(bodies(o, who) == expected, "{} aparece {} vezes {when}", who.name(), bodies(o, who));
+        }
+    };
+    check(&s.office, "no início");
+    for who in [Who::Deploy, Who::Expenses, Who::Meeting, Who::Contract] {
         finish(&mut s.office, who);
-        check_nobody_is_doubled(&s.office, "logo depois de um resgate");
+        check(&s.office, "logo depois de um resgate");
         stay(&mut s.office, 1.0);
+        check(&s.office, "a caminho da saída");
     }
-    assert!(wait_for(&mut s.office, 60.0, |o| o.evacuees.iter().all(|e| e.state == Leaving::Waiting)));
-    check_nobody_is_doubled(&s.office, "com os três na saída");
-    s.office.evacuate();
-    check_nobody_is_doubled(&s.office, "com os três saindo");
+    assert!(wait_for(&mut s.office, 90.0, |o| o.evacuees.iter().all(|e| e.state == Leaving::Gone)));
+    check(&s.office, "com os quatro fora");
     catch_player(&mut s, Reason::Sight);
     s.choose(Action::Retry);
-    check_nobody_is_doubled(&s.office, "depois de tentar de novo");
+    check(&s.office, "depois de tentar de novo");
 }
 
 #[test]

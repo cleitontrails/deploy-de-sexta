@@ -36,11 +36,11 @@ fn all_texts() -> String {
     let mut o = joined_office(3, false);
     let mut all = format!("{}|{}|{}", board_texts(&o), subtitles(&o), o.objective());
     for who in OTHERS {
-        all += &format!("|{}|{}", o.status(who), o.colleagues.roster.ending_line(who));
+        all += &format!("|{}|{}", o.status(who), ending_line(who));
         finish(&mut o, who);
-        all += &format!("|{}|{}|{}", o.status(who), o.colleagues.roster.ending_line(who), board_texts(&o));
+        all += &format!("|{}|{}|{}", o.status(who), ending_line(who), board_texts(&o));
     }
-    all += &format!("|{}|{}", o.objective(), o.colleagues.roster.summary());
+    all += &format!("|{}|{}|{}", o.objective(), ending_line(Who::Deploy), victory_summary());
     for line in 0..SOUNDS.len() - S_VOICE {
         all += &format!("|{}", voice_text(line));
     }

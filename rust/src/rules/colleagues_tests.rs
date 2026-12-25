@@ -1,4 +1,4 @@
-//! Who is saved, the three missions, the helps, the escalation, the endings and the last stretch.
+//! Who is saved, the three missions, the helps, the escalation, the ending and the last stretch.
 //! Same checks as `tests/verify_colleague_logic.gd`.
 
 use crate::prelude::*;
@@ -11,20 +11,6 @@ pub fn roster_with(saved: &[Who]) -> Roster {
         r.save(*who);
     }
     r
-}
-
-/// Every group of the three that may leave with the first one.
-pub fn groups() -> Vec<Vec<Who>> {
-    vec![
-        Vec::new(),
-        vec![Who::Expenses],
-        vec![Who::Meeting],
-        vec![Who::Contract],
-        vec![Who::Expenses, Who::Meeting],
-        vec![Who::Expenses, Who::Contract],
-        vec![Who::Meeting, Who::Contract],
-        vec![Who::Expenses, Who::Meeting, Who::Contract],
-    ]
 }
 
 #[test]
@@ -137,23 +123,7 @@ fn guard_keeps_to_the_guarded_points_whatever_the_director_asks_and_leaves_when_
 }
 
 #[test]
-fn endings_one_for_each_number_of_saved_and_each_line_tells_who_left() {
-    let mut headings: Vec<String> = Vec::new();
-    let mut summaries: Vec<String> = Vec::new();
-    for group in groups() {
-        let r = roster_with(&group);
-        if !headings.contains(&r.heading()) {
-            headings.push(r.heading())
-        }
-        if !summaries.contains(&r.summary()) {
-            summaries.push(r.summary())
-        }
-        for who in EVERYBODY {
-            assert!(r.ending_line(who).contains("ainda") != r.is_saved(who) || who == Who::Contract);
-        }
-    }
-    assert!(headings.len() == 4 && summaries.len() == 4);
-    assert!(roster_with(&[Who::Expenses, Who::Meeting, Who::Contract]).summary().starts_with("Fuga completa"));
-    assert!(roster_with(&Vec::new()).ending_line(Who::Contract).contains("trancado"));
-    assert!(roster_with(&[Who::Contract]).ending_line(Who::Contract).contains("renovado"));
+fn ending_the_only_one_names_the_four_and_him() {
+    assert!(EVERYBODY.iter().all(|who| ending_line(*who).starts_with(who.name())));
+    assert!(victory_summary().contains(&names().manager));
 }

@@ -274,38 +274,25 @@ pub fn piece(who: Who, part: usize) -> usize {
     who.index() * BODY_PIECES + part
 }
 
-pub fn mix(a: f32, b: f32, t: f32) -> f32 {
-    a + (b - a) * t
-}
-
-/// On his feet: walks, bends over and curls up under a desk.
+/// On his feet.
 pub fn standing_body(who: Who, pose: BodyPose, parts: &mut Vec<Prop>) {
     let root = placed_yaw(pose.at, pose.yaw * 180.0 / PI);
-    let bent: f32 = if pose.low { 1.0 } else { 0.0 };
-    let hip = mix(if pose.low { 0.52 } else { STAND_HIP }, 0.17, pose.tuck);
-    let thigh = mix(68.0 * bent, 88.0, pose.tuck);
-    let shin = mix(-112.0 * bent, -150.0, pose.tuck);
     let beat = pose.stride * PI;
-    let swing: f32 = if pose.moving { beat.sin() * 30.0 * (if pose.low { 0.6 } else { 1.0 }) } else { 0.0 };
+    let swing: f32 = if pose.moving { beat.sin() * 30.0 } else { 0.0 };
     let bounce: f32 = if pose.moving { beat.cos().abs() * 0.035 } else { 0.0 };
-    let torso = root.mul(placed(v3(0.0, hip + bounce, 0.0), v3(-mix(34.0 * bent, 66.0, pose.tuck), 0.0, 0.0)));
+    let torso = root.mul(placed(v3(0.0, STAND_HIP + bounce, 0.0), Vec3::ZERO));
     let look: f32 = if pose.moving { (beat * 0.5).sin() * 14.0 } else { 0.0 };
     parts.extend([
         Prop { mesh: piece(who, B_TORSO), at: torso },
-        Prop {
-            mesh: piece(who, B_HEAD),
-            at: torso.mul(placed(v3(0.0, 0.63, 0.0), v3(mix(26.0 * bent, 50.0, pose.tuck), look, 0.0))),
-        },
+        Prop { mesh: piece(who, B_HEAD), at: torso.mul(placed(v3(0.0, 0.63, 0.0), v3(0.0, look, 0.0))) },
     ]);
     for side in [-1.0_f32, 1.0] {
         let step = -swing * side;
-        let leg = root.mul(placed(v3(0.11 * side, hip, 0.0), v3(thigh + step, 0.0, 0.0)));
+        let leg = root.mul(placed(v3(0.11 * side, STAND_HIP, 0.0), v3(step, 0.0, 0.0)));
         parts.push(Prop { mesh: piece(who, B_THIGH), at: leg });
-        parts.push(Prop {
-            mesh: piece(who, B_SHIN),
-            at: leg.mul(placed(v3(0.0, -0.42, 0.0), v3(shin - step.min(0.0).abs() * 0.8, 0.0, 0.0))),
-        });
-        let arm = torso.mul(placed(v3(0.28 * side, 0.5, 0.0), v3(mix(22.0 * bent, 95.0, pose.tuck) - step * 0.8, 0.0, 0.0)));
+        parts
+            .push(Prop { mesh: piece(who, B_SHIN), at: leg.mul(placed(v3(0.0, -0.42, 0.0), v3(step.min(0.0) * 0.8, 0.0, 0.0))) });
+        let arm = torso.mul(placed(v3(0.28 * side, 0.5, 0.0), v3(-step * 0.8, 0.0, 0.0)));
         parts.push(Prop { mesh: piece(who, B_ARM), at: arm });
         parts.push(Prop { mesh: piece(who, B_FOREARM), at: arm.mul(placed(v3(0.0, -0.28, 0.0), v3(12.0, 0.0, 0.0))) })
     }

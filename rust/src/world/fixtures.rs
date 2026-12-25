@@ -41,13 +41,6 @@ pub const SPEAKERS: [Vec3; 9] = [
     Vec3 { x: 36.0, y: 0.0, z: -9.0 },
 ];
 
-/// Where whoever was saved waits, near the exit; by `Who.index`.
-pub const WAITING: [Stand; 3] = [
-    Stand { at: Vec3 { x: 5.75, y: 0.0, z: -46.9 }, yaw: -80.0 },
-    Stand { at: Vec3 { x: 8.55, y: 0.0, z: -44.9 }, yaw: 70.0 },
-    Stand { at: Vec3 { x: 8.55, y: 0.0, z: -46.3 }, yaw: 95.0 },
-];
-
 pub const STAIRS_AT: Vec3 = Vec3 { x: 7.4, y: 0.0, z: -50.2 };
 pub const LOOP_SLOT: Slot = Slot { row: 2, bank: 1, desk: 2, side: -1 };
 pub const EXPENSE_SLOT: Slot = Slot { row: 9, bank: 1, desk: 1, side: -1 };
@@ -98,7 +91,8 @@ pub fn seat(slot: Slot, turn: f32) -> Stand {
     Stand { at: slot_place(slot).transform_point3(v3(-0.06, 0.0, 0.72)), yaw: yaw + turn }
 }
 
-/// In the aisle behind the first one's chair, where he waits for the player.
+/// In the aisle behind the first one's chair.
+#[cfg(test)]
 pub fn loop_aisle() -> Vec3 {
     slot_place(LOOP_SLOT).transform_point3(v3(0.0, 0.0, 1.75))
 }

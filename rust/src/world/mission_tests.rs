@@ -45,21 +45,30 @@ pub fn messages(o: &Office) -> String {
 }
 
 #[test]
-fn mission_played_alone_from_the_desk_to_the_stairs_with_everybody_saved() {
+fn mission_played_alone_from_the_desk_to_the_stairs() {
     let mut o = quiet_office(3);
-    for e in [Errand::Shake, Errand::Rollback, Errand::Join, Errand::Badge] {
-        assert!(do_it(&mut o, e, 120.0));
+    for e in [
+        Errand::Shake,
+        Errand::Rollback,
+        Errand::Receipt,
+        Errand::Attach,
+        Errand::Switch(0),
+        Errand::Switch(1),
+        Errand::Switch(2),
+        Errand::Renew,
+    ] {
+        assert!(do_it(&mut o, e, 120.0), "{e:?}");
     }
-    assert!(o.colleagues.roster.count() == 1 && o.mission.step() == Goal::Exit);
-    for e in [Errand::Receipt, Errand::Attach, Errand::Switch(0), Errand::Switch(1), Errand::Switch(2), Errand::Renew] {
-        assert!(do_it(&mut o, e, 120.0));
+    assert!(o.colleagues.roster.is_complete() && o.last_stretch && o.mission.step() == Goal::Fight);
+    assert!(do_it(&mut o, Errand::Gun, 120.0));
+    // Out of the elevator, where it ends.
+    o.daniel.at = v3(7.4, 0.0, -36.0);
+    o.daniel.pose.at = o.daniel.at;
+    fell_him(&mut o);
+    for e in [Errand::Badge, Errand::Reader, Errand::Leave] {
+        assert!(do_it(&mut o, e, 120.0), "{e:?}");
     }
-    assert!(o.colleagues.roster.is_complete() && o.last_stretch);
-    assert!(do_it(&mut o, Errand::Reader, 120.0));
-    stay(&mut o, 10.0);
-    assert!(o.exit.lock == Lock::Open);
-    assert!(do_it(&mut o, Errand::Leave, 60.0));
-    assert!(has_escaped(&o) && o.colleagues.roster.heading() == "NINGUÉM FICOU");
+    assert!(has_won(&o));
 }
 
 /// Stands somewhere at once.
@@ -78,10 +87,8 @@ pub fn hold(o: &mut Office, aim: Vec3, seconds: f32) {
     }
 }
 
-/// Freed, and beside the player.
+/// Freed, and on his way out.
 pub fn free_first(o: &mut Office) {
-    o.mission.take_badge();
-    o.player.has_badge = true;
     o.hold_terminal(999.0);
     o.cues.clear()
 }
@@ -127,14 +134,12 @@ pub const TERMINAL_AIM: Vec3 = Vec3 { x: 13.4, y: 1.25, z: -3.8 };
 fn rollback_reached_on_foot_and_done_without_any_badge() {
     let mut o = quiet_office(6);
     assert!(do_it(&mut o, Errand::Rollback, 120.0));
-    assert!(!o.player.has_badge && o.mission.rolled_back && notices(&o).is_empty());
+    assert!(!o.mission.has_badge && o.mission.rolled_back && notices(&o).is_empty());
 }
 
 #[test]
-fn rollback_half_the_time_is_half_the_way_letting_go_keeps_it_and_then_he_is_on_his_feet() {
+fn rollback_half_the_time_is_half_the_way_letting_go_keeps_it_and_then_he_is_on_his_way_out() {
     let mut o = quiet_office(6);
-    o.mission.take_badge();
-    o.player.has_badge = true;
     let at = Errand::Rollback.stand(&o);
     put(&mut o, at);
     hold(&mut o, TERMINAL_AIM, 10.0);
@@ -144,23 +149,15 @@ fn rollback_half_the_time_is_half_the_way_letting_go_keeps_it_and_then_he_is_on_
     assert!(o.colleagues.rollback == half);
     let behind = o.player.at.sub(forward_of(o.player.yaw).scale(3.0));
     assert!(behind.distance(v3(9.2, 0.0, -3.6)) < 1.5);
-    assert!(!o.companion.active && o.coworkers[3].is_here);
+    assert!(o.evacuees[3].state == Leaving::Stuck && o.coworkers[3].is_here);
     hold(&mut o, TERMINAL_AIM, 11.0);
-    assert!(o.mission.rolled_back && o.companion.active && !o.coworkers[3].is_here && o.companion.brain.state == Company::Idle);
-    let home = o.companion.body.at;
-    assert!(home.distance(coworker_stand(Who::Deploy).at) < 1.6);
-    stay(&mut o, 5.0);
-    assert!(o.companion.body.at.distance(home) < 0.2);
-    put(&mut o, home.add(v3(2.0, 0.0, 0.0)));
-    stay(&mut o, 0.2);
-    assert!(o.mission.joined);
+    assert!(o.mission.rolled_back && o.evacuees[3].state == Leaving::Walking && !o.coworkers[3].is_here);
+    assert!(flat_distance(o.evacuees[3].body.at, coworker_stand(Who::Deploy).at) < 4.0);
 }
 
 #[test]
 fn rollback_from_the_other_side_of_the_floor_daniel_comes_and_hidden_there_it_can_be_survived() {
     let mut o = new_office(6);
-    o.mission.take_badge();
-    o.player.has_badge = true;
     // Not by the desk where the first one gets up: he would stop there to look.
     o.summon(v3(7.4, 0.0, -45.6), 0.0);
     o.enter_hiding(6);
@@ -176,8 +173,6 @@ fn rollback_from_the_other_side_of_the_floor_daniel_comes_and_hidden_there_it_ca
 #[test]
 fn rollback_finished_before_he_arrives_the_noise_brings_him() {
     let mut o = new_office(6);
-    o.mission.take_badge();
-    o.player.has_badge = true;
     o.enter_hiding(6);
     o.hold_terminal(999.0);
     assert!(wait_for(&mut o, 10.0, |x| x.daniel.active));
@@ -200,37 +195,6 @@ fn servers_the_racks_drown_the_warning_of_the_heartbeat() {
     assert!(tension[0] < tension[1]);
 }
 
-#[test]
-fn exit_alone_it_refuses_with_him_far_too_and_nobody_leaves_without_him() {
-    let mut o = quiet_office(6);
-    o.player.has_badge = true;
-    let front = Errand::Reader.stand(&o);
-    put(&mut o, front);
-    use_at(&mut o, v3(8.0, 1.2, -48.0));
-    assert!(o.exit.lock == Lock::Locked && notices(&o).contains("ainda consta no prédio"));
-    free_first(&mut o);
-    o.companion.brain.state = Company::Follow;
-    o.mission.join();
-    o.companion.body.at = v3(-6.0, 0.0, -30.9);
-    use_at(&mut o, v3(8.0, 1.2, -48.0));
-    assert!(o.exit.lock == Lock::Locked);
-    o.companion.body.at = EXIT_AT.add(v3(-1.0, 0.0, 2.0));
-    stay(&mut o, 0.3);
-    use_at(&mut o, v3(8.0, 1.2, -48.0));
-    assert!(o.exit.lock == Lock::Unlocking);
-    assert!(wait_for(&mut o, 20.0, |x| x.exit.lock == Lock::Open));
-    o.companion.body.at = v3(-6.0, 0.0, -30.9);
-    put(&mut o, EXIT_AT.add(v3(0.0, 0.0, -1.1)));
-    stay(&mut o, 0.5);
-    assert!(o.running);
-    o.companion.body.at = EXIT_AT.add(v3(0.0, 0.0, 1.5));
-    stay(&mut o, 0.2);
-    assert!(has_escaped(&o));
-    for who in OTHERS {
-        assert!(o.colleagues.roster.ending_line(who).contains(who.name()));
-    }
-}
-
 /// On his way to the noise of the rollback, with the player between.
 #[test]
 fn capture_a_real_one_stops_everything() {
@@ -242,7 +206,7 @@ fn capture_a_real_one_stops_everything() {
     assert!(caught_by(&o).is_some());
     let (clock, at) = (o.elapsed, o.daniel.at);
     stay(&mut o, 1.0);
-    assert!(o.elapsed == clock && o.daniel.at == at && !has_escaped(&o));
+    assert!(o.elapsed == clock && o.daniel.at == at && !has_won(&o));
 }
 
 #[test]

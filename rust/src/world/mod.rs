@@ -9,8 +9,6 @@ mod colleagues_floor_tests;
 mod collision;
 #[cfg(test)]
 mod collision_tests;
-#[cfg(test)]
-mod companion_tests;
 mod crew;
 mod daniel;
 mod errands;
@@ -88,4 +86,5 @@ pub use wing::*;
 #[cfg(test)]
 pub use {
     colleagues_floor_tests::*, mission_tests::*, office_tests::*, plan_tests::*, reach_tests::*, robot::*, scenery_tests::*,
+    showdown_tests::*,
 };

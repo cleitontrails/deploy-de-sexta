@@ -209,11 +209,11 @@ fn rhythm_a_minute_alone_the_announcement_and_daniel_by_a_minute_and_a_half() {
     // The two messages that explain the goal, and nothing from him.
     let first = messages(&o);
     assert!(first.contains("CI/CD: ") && first.contains("Portaria: ") && !first.contains("convocou"));
-    assert!(!o.daniel.active && !o.exit.reader_online);
+    assert!(!o.daniel.active);
     assert!(wait_for(&mut o, 30.0, |x| messages(x).contains("convocou você. Agora.")));
     assert!(!o.daniel.active);
     assert!(wait_for(&mut o, 15.0, |x| x.daniel.active));
-    assert!(o.elapsed <= 90.0 && o.exit.reader_online);
+    assert!(o.elapsed <= 90.0);
 }
 
 /// Calls him with a noise beside each obstacle, one after the other, on alternating sides, and
@@ -403,27 +403,6 @@ fn daniel_with_noises_around_never_stops_for_long_and_covers_the_floor_seed_11()
 #[test]
 fn daniel_with_noises_around_never_stops_for_long_and_covers_the_floor_seed_2026() {
     check_patrol(2026)
-}
-
-/// Ten metres is within his reach only during a chase, and for the coworker the chase does not count.
-#[test]
-fn coworker_a_chase_does_not_let_him_see_brian_from_farther_away() {
-    for gap in [10.0_f32, 6.0] {
-        let mut o = joined_office(6, true);
-        o.companion.body.at = v3(7.4, 0.0, -30.0);
-        o.companion.brain.state = Company::Follow;
-        o.summon(v3(7.4, 0.0, -30.0 + gap), 0.0);
-        o.daniel.brain.start_chase(Reason::Sight);
-        assert!(!o.is_companion_low());
-        let mut saw = false;
-        for _ in 0..90 {
-            o.check_sight(STEP);
-            let mut senses = o.sense();
-            o.sense_companion(STEP, &mut senses);
-            saw = saw || senses.saw_companion;
-        }
-        assert!(saw == (gap < 7.5));
-    }
 }
 
 /// Seconds until he is sure of somebody who comes out from behind something, looking as often as

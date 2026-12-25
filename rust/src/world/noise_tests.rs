@@ -81,23 +81,9 @@ fn noise_getting_out_in_a_hurry_is_heard_and_crouched_it_is_not() {
 fn noise_the_doors_are_heard() {
     for gap in [2.0_f32, 8.0] {
         let mut o = listener(6, v3(7.4, 0.0, -3.6 - gap));
-        o.player.has_badge = true;
         o.player.at = v3(8.0, 0.0, -3.6);
         o.use_door(7);
         assert!(o.doors[7].is_open && has_heard(&mut o) == (gap < 4.0));
-    }
-}
-
-#[test]
-fn noise_brian_running_after_the_player_is_heard_and_crouched_he_is_not() {
-    for gait in [Gait::Run, Gait::Crouch] {
-        let mut o = joined_office(6, false);
-        o.companion.body.at = v3(7.4, 0.0, -18.0);
-        o.summon(v3(7.4, 0.0, -14.0), PI);
-        o.companion.brain.gait = gait;
-        o.daniel.noise = None;
-        o.companion_steps(3.0);
-        assert!(has_heard(&mut o) == (gait == Gait::Run));
     }
 }
 

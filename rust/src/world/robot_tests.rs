@@ -16,62 +16,48 @@ impl Default for Tally {
     }
 }
 
-pub fn play_seeds(first: usize, last: usize, careless: bool, everybody: bool, use_helps: bool, seconds: f32) -> Tally {
+pub fn play_seeds(first: usize, last: usize, careless: bool, use_helps: bool, seconds: f32) -> Tally {
     let mut t = Tally::default();
     let plan = empty_plan();
     for seed in first..=last {
         let mut o = Office::new(&plan, seed);
         o.begin();
-        let mut r = Robot { careless, everybody, use_helps, order: order_for(seed), ..Default::default() };
+        let mut r = Robot { careless, use_helps, seed, order: order_for(seed), ..Default::default() };
         r.play(&mut o, seconds);
-        let ending = if has_escaped(&o) {
-            "saiu"
-        } else if o.running {
-            "tempo"
+        let ending = if has_won(&o) {
+            "venceu".to_string()
+        } else if let Some(why) = caught_by(&o) {
+            format!("pego({why:?})")
         } else {
-            "pego"
+            format!("tempo({:?})", o.mission.step())
         };
-        t.times = format!("{} {seed}:{ending}/{}/{}s", t.times, o.colleagues.roster.count(), (o.elapsed as usize));
-        if has_escaped(&o) && (!everybody || o.colleagues.roster.is_complete()) {
-            t.wins += 1;
-        }
-        if caught_by(&o).is_some() {
-            t.caught += 1;
-        }
+        t.times = format!("{} {seed}:{ending}/{}/{:.0}s", t.times, o.colleagues.roster.count(), o.elapsed);
+        t.wins += usize::from(has_won(&o));
+        t.caught += usize::from(caught_by(&o).is_some());
         t.quietest = t.quietest.max(r.quietest);
         assert!(o.arrived || careless);
     }
+    eprintln!("{} venceu {}, pego {}:{}", if careless { "descuidado" } else { "cauteloso" }, t.wins, t.caught, t.times);
     t
 }
 
+/// The whole night: the four, the gun, his fall, the badge and the stairs.
 #[test]
-fn robot_cautious_completes_the_mission_in_7_of_8() {
-    let t = play_seeds(1, 8, false, false, true, 600.0);
-    assert!(t.wins >= 7);
+fn robot_cautious_plays_the_whole_night_and_leaves_in_5_of_8() {
+    let t = play_seeds(1, 8, false, true, 1200.0);
+    assert!(t.wins >= 5);
     assert!(t.quietest <= 45.0);
 }
 
 #[test]
-fn robot_careless_caught_in_more_than_half() {
-    let t = play_seeds(1, 8, true, false, true, 300.0);
-    assert!(t.caught > 4);
+fn robot_without_helps_still_leaves_in_3_of_6() {
+    let t = play_seeds(1, 6, false, false, 1200.0);
+    assert!(t.wins >= 3);
 }
 
 #[test]
-fn robot_everybody_the_four_leave_in_5_of_6() {
-    let t = play_seeds(1, 6, false, true, true, 1200.0);
-    assert!(t.wins >= 5);
-}
-
-#[test]
-fn robot_everybody_without_helps_the_four_leave_in_4_of_6() {
-    let t = play_seeds(1, 6, false, true, false, 1200.0);
-    assert!(t.wins >= 4);
-}
-
-#[test]
-fn robot_running_with_the_light_on_after_all_of_them_caught_in_more_than_half() {
-    let t = play_seeds(1, 8, true, true, true, 400.0);
+fn robot_running_with_the_light_on_caught_in_more_than_half() {
+    let t = play_seeds(1, 8, true, true, 400.0);
     assert!(t.caught > 4);
 }
 

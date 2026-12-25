@@ -31,7 +31,7 @@ impl Default for Pose {
     }
 }
 
-/// What was between his eyes and the others the last time he checked. Nothing yet: nobody is seen.
+/// What was between his eyes and the player the last time he checked. Nothing yet: nobody is seen.
 #[derive(Clone, Copy, Default)]
 pub struct Sight {
     /// Until the next check.
@@ -40,7 +40,6 @@ pub struct Sight {
     pub reachable: bool,
     pub eyes: bool,
     pub waist: bool,
-    pub companion: bool,
 }
 
 pub struct Daniel {
@@ -62,8 +61,6 @@ pub struct Daniel {
     pub anger: usize,
     /// While the complaint about a rescue is still being heard.
     pub venting_left: f32,
-    pub companion_seen: f32,
-    pub companion_rest: f32,
     pub arrived: bool,
     /// The next corner is the last one.
     pub path: Vec<Vec3>,
@@ -107,8 +104,6 @@ impl Daniel {
             sees_player: false,
             anger: 0,
             venting_left: 0.0,
-            companion_seen: 0.0,
-            companion_rest: 0.0,
             arrived: false,
             path: Vec::new(),
             path_target: None,
@@ -168,8 +163,7 @@ impl Office {
             return;
         }
         self.check_sight(delta);
-        let mut senses = self.sense();
-        self.sense_companion(delta, &mut senses);
+        let senses = self.sense();
         self.daniel.brain.tick(delta, senses);
         // Sure of who is under the desk, he goes and pulls them out.
         if let Some(i) = self.player.spot
@@ -219,7 +213,6 @@ impl Office {
             reachable: clear(player, BLOCKS_BODY),
             eyes: clear(player, BLOCKS_SIGHT),
             waist: clear(self.player_waist(), BLOCKS_SIGHT),
-            companion: self.companion.active && clear(self.companion_eye(), BLOCKS_SIGHT),
         };
     }
 
@@ -276,38 +269,7 @@ impl Office {
             noise_position: heard.unwrap_or(Vec3::ZERO),
             arrived: self.daniel.arrived,
             blocked,
-            ..Default::default()
         }
-    }
-
-    /// The rescued coworker in plain sight for long enough makes him go and look.
-    pub fn sense_companion(&mut self, delta: f32, senses: &mut Senses) {
-        self.daniel.companion_rest -= delta;
-        if !self.companion.active || self.is_companion_low() {
-            self.daniel.companion_seen = 0.0;
-            return;
-        }
-        if self.daniel.companion_rest > 0.0 {
-            return;
-        }
-        let tuning = self.daniel.tuning;
-        let eye = self.daniel.eye();
-        let point = self.companion_eye();
-        // Always as if he were not chasing anybody: he is only after the player.
-        let how = Exposure::default();
-        let clear = self.daniel.sight.companion;
-        if !can_see(tuning, eye, forward_of(self.daniel.yaw), point, clear, clear, how) {
-            self.daniel.companion_seen = 0.0;
-            return;
-        }
-        self.daniel.companion_seen += delta;
-        if self.daniel.companion_seen < tuning.companion_notice_time {
-            return;
-        }
-        self.daniel.companion_seen = 0.0;
-        self.daniel.companion_rest = tuning.companion_interval;
-        senses.saw_companion = true;
-        senses.companion_position = self.companion.body.at;
     }
 
     /// Turns what changed in the brain into voice, sounds and doors of lockers.

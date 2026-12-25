@@ -70,7 +70,7 @@ impl SoundSpec {
 
 /// His steps and his lines are the only ones that walls muffle, as in the Godot version.
 fn is_daniels(id: usize) -> bool {
-    (S_STEP_MANAGER..S_STEP_MANAGER + 3).contains(&id) || (S_VOICE..S_VOICE + V_BRIAN_JOIN).contains(&id)
+    (S_STEP_MANAGER..S_STEP_MANAGER + 3).contains(&id) || (S_VOICE..S_VOICE + V_THANKS).contains(&id)
 }
 
 /// The voices of all the sounds of the game. The recordings are part of the program, so a missing
@@ -137,13 +137,15 @@ impl Audio {
             Cue::Voice { line, .. } => {
                 // One mouth: a new line cuts the previous one.
                 if let Some(mut mixer) = self.mixer() {
-                    (S_VOICE..S_VOICE + V_BRIAN_JOIN).for_each(|id| mixer.stop(id));
+                    (S_VOICE..S_VOICE + V_THANKS).for_each(|id| mixer.stop(id));
                 }
                 self.start(S_VOICE + line, Source { gain: 1.0, from: Origin::Daniel }, 1.0, o, ear);
             }
             Cue::Speech { who, line, .. } => {
                 let gain = gain_of(if who == Who::Deploy { -6.0 } else { -4.0 });
-                self.start(S_VOICE + line, Source { gain, from: Origin::Crew(who) }, 1.0, o, ear);
+                // Out of the building already, the voice comes from the phone.
+                let from = if o.evacuees[who.index()].state == Leaving::Gone { Origin::Head } else { Origin::Crew(who) };
+                self.start(S_VOICE + line, Source { gain, from }, 1.0, o, ear);
             }
             Cue::Shout { line, at } => {
                 self.start(S_VOICE + line, Source { gain: gain_of(6.0), from: Origin::Point(at) }, 1.0, o, ear);
@@ -211,7 +213,6 @@ impl Audio {
             }
             Origin::Point(at) => at,
             Origin::Daniel => o.daniel.at.add(v3(0.0, 1.8, 0.0)),
-            Origin::Crew(Who::Deploy) => o.companion.body.at.add(v3(0.0, 1.5, 0.0)),
             Origin::Crew(who) => o.evacuees[who.index()].body.at.add(v3(0.0, 1.5, 0.0)),
         };
         let to = place.sub(ear.at);
@@ -246,8 +247,6 @@ impl Audio {
         let (goal, speed) = if chasing { (-9.0, 120.0) } else { (-60.0, 22.0) };
         self.chase_db = move_toward(self.chase_db, goal, delta * speed);
         self.sustain(mixer, S_CHASE, self.chase_db > -60.0 && o.running, gain_of(self.chase_db), Origin::Head);
-        let ringing = o.running && o.exit.lock == Lock::Unlocking && !o.exit.approved;
-        self.sustain(mixer, S_ALARM, ringing, 1.0, Origin::Point(v3(EXIT_AT.x + 0.9, 1.2, EXIT_AT.z + 0.2)));
         self.sustain(mixer, S_SERVER_HUM, true, gain_of(2.0), Origin::Point(v3(12.0, 1.4, -7.0)));
         self.sustain(mixer, S_SERVER_EAST, true, gain_of(-2.0), Origin::Point(v3(13.3, 1.4, -5.6)));
         self.sustain(mixer, S_VENDING, true, gain_of(-13.0), Origin::Point(v3(12.0, 1.0, -40.58)));

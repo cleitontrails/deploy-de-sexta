@@ -99,7 +99,6 @@ pub struct HidingPlace {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Item {
-    Badge,
     Batteries,
     Receipt,
 }
@@ -122,7 +121,7 @@ pub struct Plan {
     pub places: Vec<HidingPlace>,
     pub items: Vec<ItemSpot>,
     pub balloons: Vec<Balloons>,
-    /// Lying under the desks nobody uses, where the rescued coworker hides.
+    /// Lying under the desks nobody uses, where whoever crouches fits.
     pub covers: Vec<Stand>,
     pub barriers: Vec<Barrier>,
     /// Mugs and staplers to throw.
@@ -943,8 +942,7 @@ impl Plan {
         self.plant(-5.0, -0.5, 1.0, L_OFFICE);
         self.plant(-11.6, -7.6, 1.3, L_OFFICE);
         self.panel(1.1, 1.1, v3(-4.62, 1.6, -4.6), POSTER, -90.0, L_OFFICE);
-        self.lamp(v3(-7.4, HEIGHT, -4.2), Condition::Dead, 0.7, L_OFFICE, false);
-        self.items.push(ItemSpot { item: Item::Badge, at: desk.add(v3(0.12, 0.77, 0.05)), yaw: 90.0 })
+        self.lamp(v3(-7.4, HEIGHT, -4.2), Condition::Dead, 0.7, L_OFFICE, false)
     }
 
     pub fn place_doors(&mut self) {

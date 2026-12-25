@@ -171,10 +171,7 @@ impl Office {
                 stuck_body(c.who, self.elapsed, &mut all.props);
             }
         }
-        if self.companion.active {
-            all.body(Who::Deploy, self.companion.pose);
-        }
-        for e in self.evacuees.iter().filter(|e| e.state != Leaving::Away) {
+        for e in self.evacuees.iter().filter(|e| e.state == Leaving::Walking) {
             all.body(e.who, e.pose);
         }
         self.set_screens(all);

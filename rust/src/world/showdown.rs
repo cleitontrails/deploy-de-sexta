@@ -1,5 +1,6 @@
-//! The other way to end the night: with the exit open, a toy of a staple gun waits beside it. Whoever
-//! takes it has Daniel after them for good, until he falls, until he catches them or until they leave.
+//! The end of the night: with everybody out, a toy of a staple gun waits beside the exit. Whoever takes
+//! it has Daniel after them for good, until he falls or until he catches them. The badge that opens the
+//! exit is in his pocket.
 
 use crate::prelude::*;
 
@@ -24,7 +25,7 @@ const BODY: Vec3 = Vec3 { x: 0.72, y: 2.05, z: 0.72 };
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Stage {
-    /// Nobody took the gun; it only shows with the exit open.
+    /// Nobody took the gun; it only shows with everybody saved.
     Peace,
     Fight,
     /// He is down, for so many seconds.
@@ -120,7 +121,7 @@ impl Showdown {
 impl Office {
     /// The gun is there to be taken.
     pub fn is_gun_offered(&self) -> bool {
-        self.showdown.stage == Stage::Peace && self.exit.lock == Lock::Open
+        self.showdown.stage == Stage::Peace && self.mission.step() == Goal::Fight
     }
 
     pub fn take_gun(&mut self) {
@@ -139,11 +140,7 @@ impl Office {
         self.daniel.voice_left = 6.0;
         self.cues.push(Cue::Voice { line: V_ANGRY + 2, subtitle: true });
         self.sting(S_SPOTTED, -5.0);
-        self.notice(&format!(
-            "Pistola de grampos! Clique atira: {} acertos derrubam {}. A saída continua aberta.",
-            t.hits_to_fell,
-            names().manager
-        ))
+        self.notice(&format!("Pistola de grampos! Clique atira: {} acertos derrubam {}.", t.hits_to_fell, names().manager))
     }
 
     /// Runs before Daniel's own step.
@@ -161,10 +158,6 @@ impl Office {
                 let time = time + delta;
                 self.showdown.stage = Stage::Fallen(time);
                 self.daniel.pose.stride = (time / self.showdown.tuning.fall_seconds).min(1.0);
-                if time >= self.showdown.tuning.victory_delay && self.mission.win() {
-                    self.running = false;
-                    self.cues.push(Cue::Won)
-                }
             }
         }
     }
@@ -294,6 +287,7 @@ impl Office {
     fn fell_daniel(&mut self, away: Vec3) {
         self.showdown.stage = Stage::Fallen(0.0);
         self.showdown.stun_left = 0.0;
+        self.mission.fell_daniel();
         self.daniel.active = false;
         self.daniel.velocity = Vec3::ZERO;
         // On his back, away from the shot, or to the nearest side with room for all of him.
@@ -313,7 +307,7 @@ impl Office {
         self.cues.push(Cue::Stop(S_VOICE + V_ANGRY + 2));
         self.cues.push(Cue::Voice { line: 0, subtitle: true });
         self.sound(S_BODY_FALL, self.daniel.at, 4.0);
-        self.notice(&format!("{} caiu!", names().manager))
+        self.notice(&format!("{} caiu! O crachá está no bolso dele.", names().manager))
     }
 
     /// Under his chest once he is on the floor, and how much it has spread, from 0 to 1.
@@ -372,18 +366,22 @@ impl Office {
         format!("Caixa de grampos: {:.0} m {side}", flat_distance(at, here))
     }
 
-    /// None while the end is not in the player's hands.
-    pub fn showdown_objective(&self) -> Option<String> {
-        let him = &names().manager;
-        match self.showdown.stage {
-            Stage::Peace if self.is_gun_offered() => {
-                let friend = &names().coworkers[3];
-                Some(format!("Fuja com {friend} pela porta, ou pegue a arma na caixa vermelha ao lado dela e acabe com {him}."))
-            }
-            Stage::Peace => None,
-            Stage::Fight => Some(format!("Derrube {him}. Caixas amarelas têm grampos. Passar pela saída é fugir.")),
-            Stage::Fallen(_) => Some("Vá para casa.".to_string()),
+    /// The badge half out of his pocket, once he is on the floor and while it is still there.
+    pub fn badge_on_body(&self) -> Option<Vec3> {
+        let Stage::Fallen(time) = self.showdown.stage else {
+            return None;
+        };
+        let pose = self.daniel.pose;
+        let is_there = time >= self.showdown.tuning.fall_seconds && !self.mission.has_badge;
+        is_there.then(|| pose.at.sub(forward_of(pose.yaw).scale(1.05)).add(v3(0.0, 0.36, 0.0)))
+    }
+
+    pub fn take_badge(&mut self) {
+        if !self.mission.take_badge() {
+            return;
         }
+        self.sting(S_PICKUP, 0.0);
+        self.notice("Crachá! Ele abre a saída.")
     }
 }
 
@@ -414,7 +412,7 @@ impl Mesh {
         }
     }
 
-    /// Hides what is inside until the exit opens.
+    /// Hides what is inside until everybody is saved.
     pub fn gun_shutter(&mut self, at: Transform) {
         self.block(at, v3(0.46, 0.42, 0.02), v3(0.0, 1.35, 0.15), v3(0.42, 0.43, 0.46), METAL, Vec3::ZERO)
     }

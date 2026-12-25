@@ -2,8 +2,6 @@
 
 use crate::prelude::*;
 
-pub const BADGE_FROM: Vec3 = Vec3 { x: -8.4, y: 0.0, z: -4.2 };
-
 pub fn new_office(seed: usize) -> Office {
     let mut o = Office::new(&empty_plan(), seed);
     o.begin();
@@ -11,6 +9,7 @@ pub fn new_office(seed: usize) -> Office {
 }
 
 /// Walks there, or gives up after two minutes.
+#[allow(dead_code)]
 pub fn walk(o: &mut Office, goal: Vec3, run: bool) -> bool {
     let mut bot = Bot::default();
     for _ in 0..7200 {
@@ -43,37 +42,6 @@ pub fn caught_by(o: &Office) -> Option<Reason> {
         }
     }
     None
-}
-
-pub fn has_escaped(o: &Office) -> bool {
-    for cue in &o.cues {
-        if let Cue::Escaped = cue {
-            return true;
-        }
-    }
-    false
-}
-
-#[test]
-fn slice_the_badge_is_reached_on_foot_through_the_door_of_daniel_s_room() {
-    let mut o = new_office(5);
-    assert!(walk(&mut o, BADGE_FROM, false));
-    assert!(o.elapsed < 75.0);
-    use_at(&mut o, v3(-9.35, 0.85, -4.3));
-    assert!(o.player.has_badge && o.pickups[2].taken);
-    assert!(o.doors[6].is_open);
-}
-
-#[test]
-fn slice_before_he_arrives_the_reader_is_down_and_without_a_badge_it_refuses() {
-    let mut o = new_office(5);
-    assert!(walk(&mut o, v3(7.6, 0.0, -47.2), false));
-    use_at(&mut o, v3(8.0, 1.2, -48.0));
-    assert!(o.exit.lock == Lock::Locked);
-    o.player.has_badge = true;
-    use_at(&mut o, v3(8.0, 1.2, -48.0));
-    assert!(o.exit.lock == Lock::Locked);
-    assert!(notices(&o).contains("Reiniciando após o deploy"));
 }
 
 #[test]

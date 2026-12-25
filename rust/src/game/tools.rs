@@ -61,8 +61,6 @@ impl Shots<'_> {
         self.save("04-mesas-lanterna");
         self.pose(WALL_SCREEN.point(v3(0.0, 0.0, 6.6)), WALL_SCREEN.point(v3(0.0, 1.4, 0.0)), false);
         self.save("05-telao");
-        self.pose(v3(-7.6, 0.0, -4.4), v3(-9.4, 0.7, -4.2), false);
-        self.save("06-cracha");
         self.pose(v3(7.6, 0.0, -20.0), v3(12.6, 1.1, -20.4), false);
         self.save("07-arvore-pelo-vidro");
         self.pose(v3(11.0, 0.0, -38.5), v3(12.4, 1.0, -40.6), false);
@@ -122,25 +120,22 @@ impl Shots<'_> {
         self.save("22-totem");
         self.pose(PANEL.point(v3(0.1, 0.0, 1.5)), PANEL.point(v3(0.0, 1.4, 0.0)), true);
         self.save("23-painel");
-        // Everybody free, waiting beside the exit, with the first one following.
+        // Everybody free, on the way out.
         self.pose(v3(7.4, 0.0, -41.0), v3(7.4, 1.2, -47.5), true);
         let o = self.office();
         o.without_daniel();
-        o.examine(Who::Deploy);
-        o.take(2);
-        o.hold_terminal(999.0);
-        o.tick(TICK, Controls::default());
-        for who in OTHERS {
-            o.save_colleague(who, "", "");
-            o.put_evacuee(who);
+        o.save_the_four();
+        for (i, who) in EVERYBODY.into_iter().enumerate() {
+            let e = &mut o.evacuees[who.index()];
+            e.body.at = v3(6.9 + 0.5 * (i % 2) as f32, 0.0, -43.0 - 0.9 * i as f32);
+            e.body.head_out(&o.grid);
         }
-        o.companion.body.at = v3(6.7, 0.0, -43.2);
-        self.wait(60);
+        self.wait(30);
         self.look(v3(7.4, 1.0, -47.5));
         let objective = self.office().objective();
         let hud = &mut self.session().hud;
         hud.show_objective(&objective);
-        hud.take(&Cue::Speech { who: Who::Deploy, line: V_BRIAN_JOIN, subtitle: true }, 3.0);
+        hud.take(&Cue::Speech { who: Who::Deploy, line: V_THANKS + 3, subtitle: true }, 3.0);
         self.save("24-saida-com-todos");
     }
 
@@ -256,7 +251,7 @@ impl Shots<'_> {
         self.save("55-visto-entrando");
     }
 
-    /// The choice beside the open exit, the fight and his end, played by the real shots.
+    /// The gun beside the exit, the fight and his end, played by the real shots.
     fn showdown(&mut self) {
         let front = GUN_CASE.point(v3(0.7, 0.0, 2.3));
         self.pose(front, GUN_CASE.point(v3(0.5, 1.4, 0.0)), true);
@@ -264,13 +259,8 @@ impl Shots<'_> {
         self.save("60-caixa-fechada");
         let o = self.office();
         o.without_daniel();
-        o.examine(Who::Deploy);
-        o.take(2);
-        o.hold_terminal(999.0);
-        o.mission.join();
-        o.companion.brain.state = Company::Follow;
-        o.companion.body.at = v3(8.3, 0.0, -45.4);
-        o.exit.lock = Lock::Open;
+        o.save_the_four();
+        o.evacuees = EVERYBODY.map(|who| Evacuee { state: Leaving::Gone, ..Evacuee::new(who) }).into();
         o.player.at = front;
         self.wait(50);
         self.look(GUN_CASE.point(v3(0.5, 1.4, 0.0)));
@@ -278,7 +268,7 @@ impl Shots<'_> {
         self.session().hud.message_left = 0.0;
         self.session().hud.phone = 0.0;
         self.session().hud.notice_left = 0.0;
-        self.save("60-escolha");
+        self.save("60-caixa-aberta");
         self.office().player.at = GUN_CASE.point(v3(0.1, 0.0, 1.0));
         self.look(GUN_CASE.point(v3(0.0, 1.35, 0.1)));
         self.session().hud = Hud::default();
@@ -317,9 +307,7 @@ impl Shots<'_> {
         let him = self.office().daniel.at;
         self.look(him.add(v3(0.0, 0.1, 0.9)));
         self.save("65-caido");
-        self.wait(80);
-        self.pass_cues();
-        self.all_saved &= self.session().screen == Screen::Won;
+        self.badge();
         self.session().play_time = 611.0;
         self.session().locked_left = 0.0;
         self.save("66-vitoria");
@@ -335,11 +323,29 @@ impl Shots<'_> {
         self.office().showdown.staples = 0;
         let hud = &mut self.session().hud;
         hud.sender = names().access.clone();
-        hud.message = "Mais um voltou ao sistema. A saída trancou de novo: use o leitor.".to_string();
+        hud.message = "Saída: um crachá por pessoa. O seu está no bolso do gerente.".to_string();
         hud.message_left = 5.0;
         hud.phone = 1.0;
         self.save("64-sem-grampos-celular");
         self.session().hud = Hud::default();
+    }
+
+    /// From his pocket to the door, and out.
+    fn badge(&mut self) {
+        let at = Errand::Badge.stand(self.office());
+        self.office().player.at = at;
+        let look = Errand::Badge.aim(self.office());
+        self.look(look);
+        self.save("67-cracha-no-bolso");
+        self.office().take_badge();
+        let at = Errand::Reader.stand(self.office());
+        self.office().player.at = at;
+        self.office().use_reader();
+        self.wait(90);
+        self.office().player.at = EXIT_AT.add(v3(0.0, 0.0, -1.1));
+        self.wait(2);
+        self.pass_cues();
+        self.all_saved &= self.session().screen == Screen::Won;
     }
 
     /// Puts on the screen what the simulation has just told.
@@ -353,17 +359,6 @@ impl Shots<'_> {
         self.session().in_options = true;
         self.save("31-opcoes");
         self.session().in_options = false;
-        self.session().screen = Screen::Playing;
-        self.office().player.at = v3(6.4, 0.0, -40.0);
-        let friend = self.office().companion.body.at;
-        self.look(friend.add(v3(0.0, 1.1, 0.0)));
-        self.save("25-ao-lado");
-        self.session().screen = Screen::Escaped;
-        self.session().play_time = 754.0;
-        self.save("12-fim");
-        self.session().start_attempt();
-        self.session().screen = Screen::Escaped;
-        self.save("12-fim-so-dois");
     }
 }
 

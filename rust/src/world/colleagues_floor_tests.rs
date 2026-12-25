@@ -4,15 +4,14 @@
 
 use crate::prelude::*;
 
-/// The systems back and the first coworker walking with the player.
+/// The systems back, with the first one on his way out.
 pub fn joined_office(seed: usize, with_daniel: bool) -> Office {
     let mut o = new_office(seed);
     if !with_daniel {
         o.without_daniel()
     }
     free_first(&mut o);
-    let at = o.companion.body.at.add(v3(0.8, 0.0, 0.0));
-    put(&mut o, at);
+    put(&mut o, loop_aisle());
     stay(&mut o, 0.1);
     o.cues.clear();
     o
@@ -40,7 +39,8 @@ pub fn subtitles(o: &Office) -> String {
 }
 
 pub fn aim_at_switch(o: &mut Office, i: usize) {
-    use_at(o, Errand::Switch(i).aim())
+    let aim = Errand::Switch(i).aim(o);
+    use_at(o, aim)
 }
 
 #[test]
@@ -57,7 +57,8 @@ fn before_the_rollback_his_own_story_the_panel_and_the_totem_refuse_the_receipt_
     assert!(!o.colleagues.meeting.off[1] && notices(&o).contains("Só depois do rollback"));
     let at = Errand::Renew.stand(&o);
     put(&mut o, at);
-    hold(&mut o, Errand::Renew.aim(), 1.0);
+    let aim = Errand::Renew.aim(&o);
+    hold(&mut o, aim, 1.0);
     assert!(o.colleagues.renewal.progress == 0.0 && notices(&o).contains("fora do ar"));
     let at = Errand::Receipt.stand(&o);
     put(&mut o, at);
@@ -69,7 +70,7 @@ fn before_the_rollback_his_own_story_the_panel_and_the_totem_refuse_the_receipt_
 #[test]
 fn expenses_rejected_without_the_receipt_attached_with_it_and_he_leaves_cells_and_a_light() {
     let mut o = joined_office(4, false);
-    let screen = Errand::Attach.aim();
+    let screen = Errand::Attach.aim(&o);
     let at = Errand::Attach.stand(&o);
     put(&mut o, at);
     hold(&mut o, screen, 4.0);
@@ -77,7 +78,7 @@ fn expenses_rejected_without_the_receipt_attached_with_it_and_he_leaves_cells_an
     let at = Errand::Receipt.stand(&o);
     put(&mut o, at);
     use_at(&mut o, RECEIPT_AT);
-    assert!(o.colleagues.report.has_receipt && o.pickups[3].taken);
+    assert!(o.colleagues.report.has_receipt && o.pickups[2].taken);
     o.player.battery.restore(0.1);
     put(&mut o, EXPENSE_AISLE);
     hold(&mut o, screen, 3.2);
@@ -97,7 +98,7 @@ fn meeting_two_switches_are_not_enough_and_the_last_one_frees_him() {
     assert!(o.colleagues.roster.is_saved(Who::Meeting) && o.colleagues.roster.help(Who::Meeting) == Help::Ready);
     let at = Errand::Call(1).stand(&o);
     put(&mut o, at);
-    o.tick(STEP, Bot::look_at(&o, Errand::Call(1).aim()));
+    o.tick(STEP, Bot::look_at(&o, Errand::Call(1).aim(&o)));
     assert!(o.prompt() == format!("[E] Chamar {} pelo ramal", names().coworkers[1]));
 }
 
@@ -106,12 +107,14 @@ fn contract_letting_go_loses_only_the_step_and_at_the_end_the_room_unlocks() {
     let mut o = joined_office(4, false);
     let at = Errand::Renew.stand(&o);
     put(&mut o, at);
-    hold(&mut o, Errand::Renew.aim(), 9.0);
+    let aim = Errand::Renew.aim(&o);
+    hold(&mut o, aim, 9.0);
     stay(&mut o, 7.0);
     assert!(o.colleagues.renewal.signed_steps() == 1 && (o.colleagues.renewal.progress - 0.33333334).abs() < 0.001);
     assert!(o.doors[2].locked);
     let from = o.elapsed;
-    hold(&mut o, Errand::Renew.aim(), 13.0);
+    let aim = Errand::Renew.aim(&o);
+    hold(&mut o, aim, 13.0);
     assert!(o.colleagues.roster.is_saved(Who::Contract) && o.elapsed - from > 10.0);
     let mut steps: usize = 0;
     for cue in &o.cues {
@@ -157,39 +160,6 @@ fn glass_room_closed_from_outside_always_open_from_inside_free_after_the_renewal
     finish(&mut o, Who::Contract);
     for i in GLASS_DOORS {
         assert!(!o.doors[i].locked);
-    }
-}
-
-#[test]
-fn evacuees_the_three_get_to_the_exit_unnoticed_and_leave_when_it_opens() {
-    let mut o = joined_office(4, true);
-    o.summon(MANAGER_ENTRY, 0.0);
-    o.enter_hiding(4);
-    for who in OTHERS {
-        finish(&mut o, who)
-    }
-    let mut chased = false;
-    let mut arrived = false;
-    for _ in 0..3600 {
-        o.tick(STEP, Controls::default());
-        chased = chased || o.daniel.brain.mood == Mood::Chase;
-        arrived = o.evacuees[0].state == Leaving::Waiting
-            && o.evacuees[1].state == Leaving::Waiting
-            && o.evacuees[2].state == Leaving::Waiting;
-        if arrived {
-            break;
-        }
-    }
-    assert!(arrived && !chased);
-    stay(&mut o, 1.5);
-    for e in &o.evacuees {
-        assert!(e.pose.at.distance(WAITING[e.who.index()].at) < 0.6 && e.pose.low);
-    }
-    o.solids[o.exit.solid].layer = 0;
-    o.evacuate();
-    stay(&mut o, 5.0);
-    for e in &o.evacuees {
-        assert!(e.body.at.z < -48.3);
     }
 }
 
@@ -266,159 +236,73 @@ fn last_rescue_whoever_it_is_he_goes_to_the_door_at_once_and_nothing_cuts_what_h
     }
 }
 
-#[test]
-fn endings_four_different_ones_each_telling_who_left() {
-    let mut headings: Vec<String> = Vec::new();
-    for count in 0..4 {
-        let mut o = joined_office(4, false);
-        for i in 0..count {
-            finish(&mut o, OTHERS[i])
-        }
-        leave_now(&mut o);
-        assert!(has_escaped(&o));
-        headings.push(o.colleagues.roster.heading());
-        for i in 0..3 {
-            assert!(o.colleagues.roster.is_saved(OTHERS[i]) == (count > i));
-        }
-    }
-    for i in 0..4 {
-        for k in 0..i {
-            assert!(headings[i] != headings[k]);
-        }
-    }
-}
-
-/// The reader with both of them there, the wait cut short, and out.
+/// From wherever the night is to its end.
 pub fn leave_now(o: &mut Office) {
-    put(o, o.companion.body.at.add(v3(0.6, 0.0, 0.0)));
-    use_exit(o);
-    if o.exit.lock == Lock::Unlocking {
-        o.exit.unlock_left = 0.02;
-        stay(o, 0.1);
-        put(o, EXIT_AT.add(v3(0.0, 0.0, -1.1)));
-        stay(o, 0.2)
+    if !o.colleagues.roster.is_complete() {
+        o.save_the_four()
     }
+    if !o.showdown.has_fallen() {
+        fell_him(o)
+    }
+    o.take_badge();
+    let at = Errand::Reader.stand(o);
+    put(o, at);
+    let aim = Errand::Reader.aim(o);
+    use_at(o, aim);
+    stay(o, o.tuning.exit_unlock_seconds + 0.1);
+    put(o, EXIT_AT.add(v3(0.0, 0.0, -1.1)));
+    stay(o, 0.1)
 }
 
-pub fn use_exit(o: &mut Office) {
-    put(o, Errand::Reader.stand(o));
-    o.companion.body.at = EXIT_AT.add(v3(-1.0, 0.0, 2.0));
-    stay(o, 0.05);
-    use_at(o, v3(8.0, 1.2, -48.0))
-}
-
-/// He comes to the door, for real as far as the door knows, and goes away again.
-pub fn approve(o: &mut Office) -> bool {
-    o.daniel.at = EXIT_AT.add(v3(0.6, 0.0, 1.2));
-    o.daniel.active = true;
-    o.tick_exit(STEP);
-    o.daniel.active = false;
-    o.daniel.at = v3(0.0, 0.0, -12.0);
-    wait_for(o, 20.0, |x| x.exit.lock == Lock::Open)
-}
-
-/// An exit opened early does not stay open: after each rescue leaving takes the reader, the alarm
-/// and his visit again.
+/// Nobody has to take them there, and nobody follows them out.
 #[test]
-fn early_exit_after_each_rescue_it_is_locked_again_and_the_reader_answers_from_the_first_moment() {
+fn evacuees_the_four_leave_the_building_on_their_own_unnoticed_and_the_door_shuts_behind_them() {
     let mut o = joined_office(4, true);
-    o.summon(v3(0.0, 0.0, -12.0), 0.0);
-    o.daniel.active = false;
-    use_exit(&mut o);
-    assert!(approve(&mut o));
+    o.summon(MANAGER_ENTRY, 0.0);
+    o.enter_hiding(4);
     for who in OTHERS {
-        finish(&mut o, who);
-        assert!(o.exit.lock == Lock::Locked && !o.exit.approved && o.solids[o.exit.solid].layer == ON_DOORS);
-        put(&mut o, EXIT_AT.add(v3(0.0, 0.0, -1.1)));
-        o.companion.body.at = EXIT_AT.add(v3(-0.4, 0.0, -1.0));
-        stay(&mut o, 0.2);
-        assert!(o.running);
-        let at = Errand::Reader.stand(&o);
-        put(&mut o, at);
-        use_at(&mut o, v3(8.0, 1.2, -48.0));
-        assert!(o.exit.lock == Lock::Unlocking);
-        stay(&mut o, 9.0);
-        assert!(o.exit.lock == Lock::Unlocking);
-        assert!(approve(&mut o));
+        finish(&mut o, who)
     }
-    assert!(messages(&o).contains("trancou de novo"));
-    assert!(wait_for(&mut o, 40.0, |x| x.evacuees[0].body.at.z < EXIT_AT.z
-        && x.evacuees[1].body.at.z < EXIT_AT.z
-        && x.evacuees[2].body.at.z < EXIT_AT.z));
-    o.companion.body.at = EXIT_AT.add(v3(-1.0, 0.0, 2.0));
-    put(&mut o, EXIT_AT.add(v3(0.0, 0.0, -1.1)));
-    stay(&mut o, 0.2);
-    assert!(has_escaped(&o));
-}
-
-/// A rescue finished between the reader and the opening does not carry the approval over, and
-/// whoever was already leaving comes back to wait.
-#[test]
-fn early_exit_a_rescue_in_the_middle_of_the_alarm_locks_it_and_those_inside_wait_by_the_door() {
-    let mut o = joined_office(4, true);
-    o.summon(v3(0.0, 0.0, -12.0), 0.0);
-    o.daniel.active = false;
-    use_exit(&mut o);
-    o.daniel.at = EXIT_AT.add(v3(0.6, 0.0, 1.2));
-    o.daniel.active = true;
-    o.tick_exit(STEP);
-    o.daniel.active = false;
-    assert!(o.exit.approved);
-    finish(&mut o, Who::Expenses);
-    stay(&mut o, 10.0);
-    assert!(o.exit.lock == Lock::Locked);
-    use_exit(&mut o);
-    assert!(approve(&mut o) && o.evacuees[0].state == Leaving::Outside);
-    finish(&mut o, Who::Meeting);
-    assert!(wait_for(&mut o, 40.0, |x| x.evacuees[1].state == Leaving::Waiting
-        && (x.evacuees[0].state == Leaving::Waiting || x.evacuees[0].body.at.z < EXIT_AT.z)));
-    use_exit(&mut o);
-    assert!(approve(&mut o));
-}
-
-/// Player already at the reader when he steps out of the elevator, on the other side of the floor.
-#[test]
-fn exit_using_the_reader_and_standing_there_always_ends_in_a_capture() {
-    let delays: [f32; 5] = [0.0, 1.0, 2.0, 5.0, 12.0];
-    for i in 0..5 {
-        let mut o = new_office(21 + i);
-        free_first(&mut o);
-        let at = Errand::Reader.stand(&o);
-        put(&mut o, at);
-        o.companion.body.at = EXIT_AT.add(v3(-1.0, 0.0, 2.0));
-        o.companion.brain.state = Company::Follow;
-        o.mission.join();
-        if i % 2 == 1 {
-            o.player.battery.toggle(false)
+    let (mut chased, mut opened) = (false, false);
+    for _ in 0..5400 {
+        o.tick(STEP, Controls::default());
+        chased = chased || o.daniel.brain.mood == Mood::Chase;
+        opened = opened || o.exit.angle > 80.0;
+        assert!(o.solids[o.exit.solid].layer == ON_DOORS);
+        if o.evacuees.iter().all(|e| e.state == Leaving::Gone) {
+            break;
         }
-        o.summon(MANAGER_ENTRY, 0.0);
-        o.pending_noise = None;
-        stay(&mut o, delays[i]);
-        use_at(&mut o, v3(8.0, 1.2, -48.0));
-        assert!(o.exit.lock == Lock::Unlocking);
-        let _ = wait_for(&mut o, 90.0, |x| x.exit.lock == Lock::Open || !x.running);
-        if o.running {
-            let _ = do_it(&mut o, Errand::Leave, 10.0);
-        }
-        assert!(caught_by(&o).is_some() && !has_escaped(&o));
     }
+    assert!(o.evacuees.iter().all(|e| e.state == Leaving::Gone) && !chased && opened);
+    stay(&mut o, 2.0);
+    assert!(
+        o.exit.angle == 0.0
+            && o.exit.lock == Lock::Locked
+            && scene_of(&o)
+                .clusters()
+                .all(|(_, props)| { props.iter().all(|p| EVERYBODY.iter().all(|who| p.mesh != piece(*who, B_HEAD))) })
+    );
 }
 
-/// Knocked off the way on the way out, with a wall between him and the stairs.
+#[test]
+fn evacuees_the_open_door_lets_only_them_out_and_says_so() {
+    let mut o = joined_office(4, false);
+    put(&mut o, EXIT_AT.add(v3(0.0, 0.0, 0.5)));
+    assert!(wait_for(&mut o, 60.0, |x| x.exit.angle > 90.0));
+    for _ in 0..120 {
+        o.player.yaw = 0.0;
+        o.tick(STEP, Controls { ahead: 1.0, run: true, ..Default::default() })
+    }
+    assert!(o.running && o.player.at.z > EXIT_AT.z && notices(&o).contains("um crachá por pessoa"));
+}
+
+/// Knocked off the way, with a wall between him and the stairs.
 #[test]
 fn evacuees_whoever_gets_stuck_on_the_way_out_finds_another_way() {
     let mut o = joined_office(4, false);
     finish(&mut o, Who::Expenses);
-    o.evacuate();
-    assert!(o.evacuees[0].state == Leaving::Outside);
     o.evacuees[0].body.path = [STAIRS_AT].to_vec();
     o.evacuees[0].body.at = v3(12.0, 0.0, -38.0);
     assert!(!o.grid.is_straight(o.evacuees[0].body.at, EXIT_AT.add(v3(0.0, 0.0, 0.4))));
-    o.solids[o.exit.solid].layer = 0;
-    assert!(wait_for(&mut o, 40.0, |x| x.evacuees[0].body.at.z < EXIT_AT.z - 1.0));
-    // From the stairs he does not come back to the door.
-    o.evacuate();
-    stay(&mut o, 0.2);
-    assert!(o.evacuees[0].body.at.z < EXIT_AT.z - 1.0);
-    assert!(o.evacuees[0].body.path.len() <= 1);
+    assert!(wait_for(&mut o, 40.0, |x| x.evacuees[0].state == Leaving::Gone));
 }

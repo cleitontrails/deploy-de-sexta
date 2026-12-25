@@ -320,27 +320,14 @@ impl Game {
                 title("Tem um minutinho?", 18.0, red);
                 line(&reason_text(s.reason), 172.0, 296.0, pale);
             }
-            Screen::Escaped => {
-                ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.01, 0.02, 0.02, 0.94));
-                let r = s.office.colleagues.roster;
-                title(&r.heading(), 22.0, ink(0.5, 0.9, 0.6, 1.0));
-                line(&r.summary(), 52.0, 304.0, pale);
-                let mut y = 76.0;
-                for who in EVERYBODY {
-                    y += line(&r.ending_line(who), y, 304.0, if r.is_saved(who) { pale } else { grey });
-                }
-                line(&format!("Tempo: {}", clock_text(s.play_time)), y.max(134.0) + 4.0, 0.0, grey);
-                line(ESCAPE_HINT, 212.0, 304.0, ink(1.0, 0.7, 0.25, 1.0));
-            }
             // What is left of him stays in sight behind the text.
             Screen::Won => {
                 ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.05, 0.0, 0.0, 0.72));
-                let r = s.office.colleagues.roster;
                 title(VICTORY_HEADING, 22.0, ink(1.0, 0.82, 0.3, 1.0));
-                line(&r.victory_summary(), 52.0, 304.0, pale);
+                line(&victory_summary(), 52.0, 304.0, pale);
                 let mut y = 76.0;
                 for who in EVERYBODY {
-                    y += line(&r.ending_line(who), y, 304.0, if r.is_saved(who) { pale } else { grey });
+                    y += line(&ending_line(who), y, 304.0, pale);
                 }
                 let fight = &s.office.showdown;
                 let score = format!("Tempo: {}   Grampos: {} de {} no alvo", clock_text(s.play_time), fight.hits, fight.shots);

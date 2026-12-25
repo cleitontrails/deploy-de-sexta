@@ -251,7 +251,6 @@ fn chase(plan: &Plan, balance: Balance, m: Meeting, what: Conduct, seed: usize) 
     o.without_daniel();
     o.begin();
     o.player.at = m.player;
-    o.player.has_badge = true;
     o.player.tuning = balance.player;
     o.player.stamina = Stamina::new(balance.player);
     // Walking, with his back to him or not: the way the player looks is not what matters.

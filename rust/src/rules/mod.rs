@@ -6,7 +6,6 @@ mod brain;
 mod brain_tests;
 #[cfg(test)]
 mod colleagues_tests;
-mod companion;
 mod detection;
 mod director;
 #[cfg(test)]
@@ -28,7 +27,6 @@ mod tuning;
 
 pub use battery::*;
 pub use brain::*;
-pub use companion::*;
 pub use detection::*;
 pub use director::*;
 pub use endings::*;

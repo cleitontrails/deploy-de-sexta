@@ -9,15 +9,15 @@ use crate::prelude::*;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Errand {
     Shake,
-    Badge,
     Rollback,
-    /// Fetches the first coworker, wherever he waits.
-    Join,
     Receipt,
     Attach,
     Switch(usize),
     Renew,
     Call(usize),
+    Gun,
+    /// In the pocket of the body.
+    Badge,
     Reader,
     Leave,
 }
@@ -28,14 +28,14 @@ impl Errand {
             Errand::Shake => o.mission.found,
             Errand::Badge => o.mission.has_badge,
             Errand::Rollback => o.mission.rolled_back,
-            Errand::Join => o.mission.joined,
             Errand::Receipt => o.colleagues.report.has_receipt,
             Errand::Attach => o.colleagues.report.attached,
             Errand::Switch(i) => o.colleagues.meeting.off[i],
             Errand::Renew => o.colleagues.renewal.is_done(),
             Errand::Call(_) => o.colleagues.roster.help(Who::Meeting) == Help::Used,
             Errand::Reader => o.exit.lock != Lock::Locked,
-            Errand::Leave => o.mission.escaped,
+            Errand::Leave => o.mission.won,
+            Errand::Gun => o.showdown.stage != Stage::Peace,
         }
     }
 
@@ -43,9 +43,13 @@ impl Errand {
     pub fn stand(&self, o: &Office) -> Vec3 {
         let at = match *self {
             Errand::Shake => slot_place(LOOP_SLOT).transform_point3(v3(-0.1, 0.0, 1.75)),
-            Errand::Badge => v3(-8.4, 0.0, -4.2),
+            Errand::Gun => GUN_CASE.point(v3(0.1, 0.0, 1.1)),
+            // Beside the body, not over it.
+            Errand::Badge => {
+                let ahead = forward_of(o.daniel.pose.yaw);
+                o.daniel.pose.at.sub(ahead).add(v3(-ahead.z, 0.0, ahead.x).scale(0.8))
+            }
             Errand::Rollback => TERMINAL.point(v3(0.0, 0.0, 0.85)),
-            Errand::Join => o.companion.body.at,
             Errand::Receipt => v3(12.45, 0.0, -38.9),
             Errand::Attach => slot_place(EXPENSE_SLOT).transform_point3(v3(0.0, 0.0, 1.8)),
             Errand::Switch(i) => PANEL.point(v3(-0.27 + 0.27 * (i as f32), 0.0, 0.9)),
@@ -58,12 +62,13 @@ impl Errand {
     }
 
     /// What to look at while doing it.
-    pub fn aim(&self) -> Vec3 {
+    pub fn aim(&self, o: &Office) -> Vec3 {
         match *self {
             Errand::Shake => coworker_stand(Who::Deploy).at.add(v3(0.0, 1.1, 0.0)),
-            Errand::Badge => v3(-9.35, 0.85, -4.3),
+            Errand::Gun => GUN_CASE.point(v3(0.0, 1.35, 0.12)),
+            Errand::Badge => o.badge_on_body().unwrap_or(o.daniel.pose.at),
             Errand::Rollback => TERMINAL.point(v3(0.0, 1.3, -0.1)),
-            Errand::Join | Errand::Leave => v3(7.4, 1.5, -52.0),
+            Errand::Leave => v3(7.4, 1.5, -52.0),
             Errand::Receipt => RECEIPT_AT,
             Errand::Attach => slot_place(EXPENSE_SLOT).transform_point3(v3(0.0, 1.0, 0.0)),
             Errand::Switch(i) => PANEL.point(v3(-0.27 + 0.27 * (i as f32), 1.45, 0.1)),
@@ -78,9 +83,6 @@ impl Bot {
     /// The controls that get it done: goes there, looks and uses, or keeps the key down.
     pub fn run_errand(&mut self, o: &Office, e: Errand, run: bool, delta: f32) -> Controls {
         let goal = e.stand(o);
-        if e == Errand::Join {
-            return if flat_distance(o.player.at, goal) < 1.8 { Controls::default() } else { self.walk_to(o, goal, run, delta) };
-        }
         // Once there, a small push does not count.
         let near = flat_distance(o.player.at, goal) < (if self.working { 0.6 } else { 0.25 });
         if !near {
@@ -88,7 +90,7 @@ impl Bot {
             return self.walk_to(o, goal, run, delta);
         }
         self.working = true;
-        let look = Bot::look_at(o, e.aim());
+        let look = Bot::look_at(o, e.aim(o));
         if e == Errand::Leave {
             return Controls { ahead: 1.0, run, ..look };
         }

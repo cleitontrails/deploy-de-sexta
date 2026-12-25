@@ -242,7 +242,7 @@ impl Interface {
 
     fn draw_belongings(&self, o: &Office, sway: f32) {
         let c = &o.colleagues;
-        if o.player.has_badge {
+        if o.mission.has_badge {
             self.icon(0, 40.0 + sway, 1.0);
         }
         if c.report.has_receipt && !c.report.attached {
