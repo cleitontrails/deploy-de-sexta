@@ -261,6 +261,8 @@ impl Session {
         if self.screen == Screen::Playing {
             if input.escape && self.office.pack.is_open {
                 self.office.pack.is_open = false
+            } else if input.escape && self.office.login.is_open {
+                self.office.close_login()
             } else if input.escape || !input.focused {
                 self.go(Screen::Paused)
             } else {
@@ -399,6 +401,9 @@ impl Session {
             pack_pressed: controls.pack_pressed || self.pending.pack_pressed,
             slot_pressed: controls.slot_pressed.or(self.pending.slot_pressed),
             step: controls.step + self.pending.step,
+            typed: self.pending.typed.and(controls.typed),
+            erase_pressed: controls.erase_pressed || self.pending.erase_pressed,
+            enter_pressed: controls.enter_pressed || self.pending.enter_pressed,
             turn: controls.turn * self.settings.mouse_sensitivity + self.pending.turn,
             tilt: controls.tilt * self.settings.mouse_sensitivity + self.pending.tilt,
             ..controls
@@ -420,6 +425,9 @@ impl Session {
                 pack_pressed: false,
                 slot_pressed: None,
                 step: 0,
+                typed: Typed::default(),
+                erase_pressed: false,
+                enter_pressed: false,
                 turn: 0.0,
                 tilt: 0.0,
                 ..c

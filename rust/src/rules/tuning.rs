@@ -225,6 +225,8 @@ pub struct SliceTuning {
     /// Holding the key, with the back to the door.
     pub rollback_seconds: f32,
     pub rollback_noise_radius: f32,
+    /// How far a wrong password is heard.
+    pub wrong_password_noise: f32,
     /// How much the racks drown his steps and voice.
     pub server_mask_db: f32,
     pub server_tension_factor: f32,
@@ -272,6 +274,7 @@ impl Default for SliceTuning {
             exit_unlock_seconds: 0.8,
             rollback_seconds: 14.0,
             rollback_noise_radius: 60.0,
+            wrong_password_noise: 16.0,
             server_mask_db: -14.0,
             server_tension_factor: 0.45,
             balloon_distance: 6.5,

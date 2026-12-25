@@ -204,6 +204,11 @@ impl Robot {
         }
         self.look(o, Errand::Rollback.aim(o));
         self.step(o);
+        if !o.login.unlocked && !self.type_password(o) {
+            return;
+        }
+        self.look(o, Errand::Rollback.aim(o));
+        self.step(o);
         self.keys.use_pressed = true;
         self.keys.use_held = true;
         while o.running && !o.mission.rolled_back && !self.is_in_danger(o) {
@@ -220,6 +225,25 @@ impl Robot {
             self.wait(o, 4.0)
         }
         self.stay_hidden(o)
+    }
+
+    /// Reads the notes and types, unless he comes.
+    fn type_password(&mut self, o: &mut Office) -> bool {
+        assert!(!o.known_pieces().contains(&None), "nobody told a piece");
+        self.keys.use_pressed = true;
+        self.step(o);
+        self.wait(o, 2.0);
+        while o.running && o.login.is_open {
+            if self.is_in_danger(o) {
+                o.close_login();
+                return false;
+            }
+            self.keys = o.next_key();
+            self.step(o);
+            self.release();
+            self.wait(o, 0.25)
+        }
+        o.login.unlocked
     }
 
     pub fn leave(&mut self, o: &mut Office) {

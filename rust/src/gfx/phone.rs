@@ -97,5 +97,11 @@ impl Interface {
 
 /// What the player wrote down: the heading and the text of each note.
 pub fn notes(o: &Office) -> Vec<(String, String)> {
-    vec![("Agora".to_string(), o.objective())]
+    let mut all = vec![("Agora".to_string(), o.objective())];
+    let known = o.known_pieces();
+    if known.iter().any(Option::is_some) && !o.mission.rolled_back {
+        let lines = PIECE_ORDER.iter().zip(known).map(|(who, piece)| format!("{}: {}", who.name(), piece.unwrap_or("?")));
+        all.push(("Senha do meu PC".to_string(), lines.collect::<Vec<_>>().join("\n")))
+    }
+    all
 }

@@ -96,7 +96,7 @@ pub fn hold(o: &mut Office, aim: Vec3, seconds: f32) {
 
 /// Freed, and on his way out.
 pub fn free_first(o: &mut Office) {
-    o.hold_terminal(999.0);
+    o.finish_rollback();
     o.cues.clear()
 }
 
@@ -121,7 +121,7 @@ pub fn finish(o: &mut Office, who: Who) {
                 o.hold_totem(999.0)
             }
         }
-        Who::Deploy => o.hold_terminal(999.0),
+        Who::Deploy => o.finish_rollback(),
     }
 }
 
@@ -141,7 +141,8 @@ pub const TERMINAL_AIM: Vec3 = Vec3 { x: -17.1, y: 1.07, z: -12.72 };
 fn rollback_reached_on_foot_and_done_without_any_badge() {
     let mut o = quiet_office(6);
     assert!(do_it(&mut o, Errand::Rollback, 120.0));
-    assert!(!o.mission.has_badge && o.mission.rolled_back && notices(&o).is_empty());
+    assert!(!o.mission.has_badge && o.mission.rolled_back);
+    assert!(notices(&o) == "Senha aceita. Segure [E] para voltar a versão.|");
 }
 
 #[test]
@@ -149,6 +150,7 @@ fn rollback_half_the_time_is_half_the_way_letting_go_keeps_it_and_then_he_is_on_
     let mut o = quiet_office(6);
     let at = Errand::Rollback.stand(&o);
     put(&mut o, at);
+    o.login.unlocked = true;
     let half_time = o.tuning.rollback_seconds * 0.5;
     hold(&mut o, TERMINAL_AIM, half_time);
     let half = o.colleagues.rollback;
@@ -168,7 +170,7 @@ fn rollback_from_the_other_side_of_the_floor_daniel_comes_and_hidden_there_it_ca
     o.summon(v3(7.4, 0.0, -45.6), 0.0);
     o.enter_hiding(21);
     stay(&mut o, 0.05);
-    o.hold_terminal(999.0);
+    o.finish_rollback();
     stay(&mut o, 0.05);
     assert!(o.daniel.brain.mood == Mood::Investigate);
     assert!(wait_for(&mut o, 60.0, |x| zone_of(x.daniel.at) == Some(6)));
@@ -180,7 +182,7 @@ fn rollback_from_the_other_side_of_the_floor_daniel_comes_and_hidden_there_it_ca
 fn rollback_finished_before_he_arrives_the_noise_brings_him() {
     let mut o = new_office(6);
     o.enter_hiding(6);
-    o.hold_terminal(999.0);
+    o.finish_rollback();
     assert!(wait_for(&mut o, 10.0, |x| x.daniel.active));
     stay(&mut o, 0.1);
     assert!(o.daniel.brain.mood == Mood::Investigate);

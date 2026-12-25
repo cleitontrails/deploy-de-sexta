@@ -186,6 +186,7 @@ impl Office {
         let is_free = self.player.spot.is_none()
             && self.player.passage.is_none()
             && !self.player.handset.is_in_hand()
+            && !self.login.is_open
             && !self.showdown.is_on();
         if is_free && c.fire_pressed {
             self.use_held()

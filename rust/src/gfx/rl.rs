@@ -103,6 +103,7 @@ unsafe extern "C" {
     fn DisableCursor();
     fn ToggleBorderlessWindowed();
     fn GetKeyPressed() -> c_int;
+    fn GetCharPressed() -> c_int;
     fn IsKeyDown(key: c_int) -> bool;
     fn GetMousePosition() -> Vector2;
     fn GetMouseDelta() -> Vector2;
@@ -291,13 +292,19 @@ extern "C" fn on_uncovered(_window: *mut c_void) {
 pub struct Presses {
     /// raylib keeps at most 16; the empty places are zero.
     keys: [i32; 16],
+    letters: [i32; 16],
     pub click: bool,
 }
 
 impl Presses {
     #[cfg(test)]
     pub fn of(key: i32, click: bool) -> Presses {
-        Presses { keys: std::array::from_fn(|i| if i == 0 { key } else { 0 }), click }
+        Presses { keys: std::array::from_fn(|i| if i == 0 { key } else { 0 }), letters: [0; 16], click }
+    }
+
+    /// What was written, whatever the layout of the keyboard.
+    pub fn letters(&self) -> impl Iterator<Item = char> {
+        self.letters.into_iter().filter_map(|letter| char::from_u32(letter as u32)).filter(|letter| *letter != '\0')
     }
 
     pub fn has(&self, keys: &[i32]) -> bool {
@@ -310,7 +317,11 @@ pub fn poll_input() -> Presses {
     unsafe {
         PollInputEvents();
         // Zero when there are no more.
-        Presses { keys: std::array::from_fn(|_| GetKeyPressed()), click: CLICKED.swap(false, Ordering::Relaxed) }
+        Presses {
+            keys: std::array::from_fn(|_| GetKeyPressed()),
+            letters: std::array::from_fn(|_| GetCharPressed()),
+            click: CLICKED.swap(false, Ordering::Relaxed),
+        }
     }
 }
 

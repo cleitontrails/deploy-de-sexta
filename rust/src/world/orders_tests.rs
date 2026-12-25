@@ -64,7 +64,7 @@ pub fn try_colleague(o: &mut Office, step: usize) -> usize {
         }
         _ => {
             if !o.mission.rolled_back {
-                o.hold_terminal(999.0)
+                o.finish_rollback()
             }
         }
     }

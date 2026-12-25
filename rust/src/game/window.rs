@@ -20,10 +20,12 @@ const KEY_W: i32 = 87;
 const KEY_ESCAPE: i32 = 256;
 const KEY_ENTER: i32 = 257;
 const KEY_TAB: i32 = 258;
+const KEY_BACKSPACE: i32 = 259;
 const KEY_RIGHT: i32 = 262;
 const KEY_LEFT: i32 = 263;
 const KEY_DOWN: i32 = 264;
 const KEY_UP: i32 = 265;
+const KEY_KEYPAD_ENTER: i32 = 335;
 const KEY_LEFT_SHIFT: i32 = 340;
 const KEY_LEFT_CONTROL: i32 = 341;
 const KEY_RIGHT_SHIFT: i32 = 344;
@@ -318,6 +320,9 @@ impl Game {
         let line = |text: &str, y, limit, color| ui.text(text, 160.0, y, limit, Anchor::Middle, 1.0, color);
         if matches!(s.screen, Screen::Playing | Screen::Paused) {
             ui.lay_phone_screen(self.renderer.phone, &s.office.player);
+            if s.office.login.is_open && s.screen == Screen::Playing {
+                ui.draw_login(&s.office)
+            }
             if s.office.pack.is_open && s.screen == Screen::Playing {
                 ui.draw_pack(&s.office, &s.hud, &self.renderer.things)
             }
@@ -336,7 +341,7 @@ impl Game {
                 title("DEPLOY DE SEXTA", 38.0, red);
                 let n = names();
                 line(&format!("{}. Sexta, seis da tarde. O {} caiu.", n.company_long, n.deploy_system), 68.0, 300.0, pale);
-                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Tab mapa   Q bate a porta\nR ou clique arremessa   Esc pausa\nCom a arma, no final: clique atira\nAgachado + E: embaixo das mesas";
+                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Q bate a porta   Esc pausa\nTab celular   B mochila   1 a 4 põe na mão\nClique usa o que está na mão   R arremessa\nAgachado + E: embaixo das mesas";
                 line(keys, 176.0, 0.0, grey);
             }
             Screen::Playing => {}
@@ -408,6 +413,8 @@ impl Game {
 /// `is_down` tells whether a key is down now.
 pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i32) -> bool) -> Controls {
     let slope = PlayerTuning::default().radians_per_pixel;
+    let mut typed = Typed::default();
+    presses.letters().for_each(|letter| typed.push(letter));
     let axis = |positive, negative| f32::from(is_down(positive)) - f32::from(is_down(negative));
     Controls {
         right: axis(KEY_D, KEY_A),
@@ -423,6 +430,9 @@ pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i
         slam_pressed: presses.has(&[KEY_Q]),
         phone_pressed: presses.has(&[KEY_TAB]),
         pack_pressed: presses.has(&[KEY_B]),
+        typed,
+        erase_pressed: presses.has(&[KEY_BACKSPACE]),
+        enter_pressed: presses.has(&[KEY_ENTER, KEY_KEYPAD_ENTER]),
         slot_pressed: (0..PACK_SLOTS).find(|slot| presses.has(&[KEY_1 + *slot as i32])),
         step: i32::from(presses.has(&[KEY_D, KEY_RIGHT])) - i32::from(presses.has(&[KEY_A, KEY_LEFT])),
         turn: -moved.0 * slope,

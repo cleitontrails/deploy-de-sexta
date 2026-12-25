@@ -140,7 +140,7 @@ impl Interface {
         // The phone in the hand takes the right side of the screen.
         let hand = o.player.handset.raise;
         let column = |wide: f32| text_column(hand, wide);
-        if o.player.spot.is_none() && o.player.passage.is_none() {
+        if o.player.spot.is_none() && !o.login.is_open && o.player.passage.is_none() {
             if o.showdown.is_on() && hand <= 0.0 {
                 self.draw_sights(o, sway)
             } else {
@@ -156,7 +156,7 @@ impl Interface {
         }
         self.draw_belongings(o, sway);
         self.draw_exposure(o, sway);
-        if hand <= 0.0 {
+        if hand <= 0.0 && !o.login.is_open {
             self.draw_hand(o, sway)
         }
         if o.showdown.is_on() {
@@ -177,7 +177,8 @@ impl Interface {
             let (middle, limit) = column(SUBTITLE_WIDTH);
             self.text_above(&h.subtitle, middle + sway, bottom, limit, ink(0.95, 0.72, 0.6, 1.0));
         }
-        if h.objective_left > 0.0 && !paused {
+        // The login would be under it.
+        if h.objective_left > 0.0 && !paused && !o.login.is_open {
             self.line(&h.objective, middle + sway, 46.0, limit, ink(0.6, 0.85, 0.65, 1.0));
         }
         if h.notice_left > 0.0 {

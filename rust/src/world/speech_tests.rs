@@ -278,7 +278,7 @@ fn partner_gets_up_follows_through_doors_waits_and_comes_again() {
 fn partner_leaves_by_the_stairs_with_the_rollback() {
     let mut o = with_partner();
     o.cues.clear();
-    o.hold_terminal(999.0);
+    o.finish_rollback();
     stay(&mut o, 8.0);
     assert!(o.evacuees[3].state == Leaving::Walking && subtitles(&o).contains(line_of(PARTNER_LEAVES, 0)));
     assert!(wait_for(&mut o, 90.0, |o| o.evacuees[3].state == Leaving::Gone));

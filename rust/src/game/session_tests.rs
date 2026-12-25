@@ -231,7 +231,7 @@ fn capture_loses_the_whole_match_and_the_next_one_begins_from_nothing() {
     let first = state_of(&s.office);
     for saved in 0..=OTHERS.len() {
         s.office.examine(Who::Deploy);
-        s.office.hold_terminal(999.0);
+        s.office.finish_rollback();
         for who in &OTHERS[..saved] {
             finish(&mut s.office, *who);
         }

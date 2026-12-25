@@ -50,7 +50,7 @@ fn before_the_rollback_the_three_can_already_be_saved_and_the_glass_room_is_lock
     }
     o.mission.find_coworker();
     assert!(o.mission.step() == Goal::Rollback && !o.doors[GLASS_DOORS[0]].locked);
-    o.hold_terminal(999.0);
+    o.finish_rollback();
     assert!(o.mission.step() == Goal::Fight);
 }
 

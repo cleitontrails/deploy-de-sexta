@@ -17,6 +17,9 @@ const NOTHING: Controls = Controls {
     pack_pressed: false,
     slot_pressed: None,
     step: 0,
+    typed: Typed::NONE,
+    erase_pressed: false,
+    enter_pressed: false,
     turn: 0.0,
     tilt: 0.0,
 };

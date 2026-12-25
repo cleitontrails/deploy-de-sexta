@@ -137,6 +137,7 @@ impl Shots<'_> {
         }
         let at = Errand::Rollback.stand(self.office());
         self.pose(at, TERMINAL.point(v3(0.0, 1.05, 0.0)), false);
+        self.office().login.unlocked = true;
         self.office().colleagues.rollback = 0.43;
         self.save("21-rollback");
         let at = Errand::Renew.stand(self.office());
@@ -498,6 +499,21 @@ impl Shots<'_> {
             self.office().player.handset = Handset::held(raise);
             self.save(&format!("82-celular-{i}"));
         }
+        let at = Errand::Rollback.stand(self.office());
+        self.pose(at, TERMINAL.point(v3(0.0, 1.05, 0.0)), false);
+        self.office().open_login();
+        self.wait(40);
+        self.session().hud = Hud::default();
+        self.office().speech.told = [true, false, true, true];
+        self.office().login.typed = "A7K".to_string();
+        self.save("89-senha");
+        self.office().player.handset = Handset { page: PhonePage::Notes, ..Handset::held(1.0) };
+        self.save("89-senha-e-notas");
+        self.office().player.handset = Handset::default();
+        self.office().speech.told = [true; 4];
+        self.office().tick(TICK, Controls { enter_pressed: true, ..Controls::default() });
+        self.wait(6);
+        self.save("89-senha-errada");
         self.pose(v3(-4.0, 0.0, -53.5), v3(-14.0, 1.5, -53.5), true);
         for thing in THINGS {
             self.office().hold_only(thing);

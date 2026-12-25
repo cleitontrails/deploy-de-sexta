@@ -69,9 +69,10 @@ fn scenery_the_terminal_and_the_totem_tell_how_far_the_work_is() {
     let at = Errand::Rollback.stand(&o);
     put(&mut o, at);
     assert!(board_texts(&o).contains("VENCIDO"));
+    o.login.unlocked = true;
     o.hold_terminal(4.0);
     assert!(board_texts(&o).contains("%"));
-    o.hold_terminal(99.0);
+    o.finish_rollback();
     assert!(board_texts(&o).contains("concluído"));
     o.hold_totem(6.1);
     assert!(board_texts(&o).contains("2/3 termo"));

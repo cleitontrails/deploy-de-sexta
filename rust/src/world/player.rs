@@ -27,6 +27,10 @@ pub struct Controls {
     pub slot_pressed: Option<usize>,
     /// To the slot on the left or on the right, with the backpack open.
     pub step: i32,
+    /// Only while the password is typed.
+    pub typed: Typed,
+    pub erase_pressed: bool,
+    pub enter_pressed: bool,
     pub turn: f32,
     pub tilt: f32,
 }
@@ -49,6 +53,9 @@ impl Default for Controls {
             pack_pressed: false,
             slot_pressed: None,
             step: 0,
+            typed: Typed::default(),
+            erase_pressed: false,
+            enter_pressed: false,
             turn: 0.0,
             tilt: 0.0,
         }
@@ -214,6 +221,7 @@ impl Office {
         } else if self.player.battery.tick(delta) {
             self.notice("Pilha no fim. Só sobrou a luz do celular: ache pilhas.")
         }
+        let c = self.tick_login(delta, c);
         let c = self.tick_pack(delta, c);
         let c = self.tick_handset(delta, c);
         if self.player.passage.is_none_or(|way| !way.is_entering) {
@@ -395,7 +403,7 @@ pub fn hold_prompt(what: &str, progress: f32) -> String {
 impl Office {
     /// What E does right now, or nothing.
     pub fn prompt(&self) -> String {
-        if self.player.passage.is_some() || self.pack.is_open {
+        if self.player.passage.is_some() || self.pack.is_open || self.login.is_open {
             return String::new();
         }
         if self.player.spot.is_some() {
@@ -430,6 +438,7 @@ impl Office {
                 format!("[E] {what}")
             }
             Target::Reader => "[E] Usar leitor".to_string(),
+            Target::Terminal if !self.login.unlocked => "[E] Digitar a senha".to_string(),
             Target::Terminal => hold_prompt(&format!("rollback do {}", names().deploy_system), self.colleagues.rollback),
             Target::Monitor => hold_prompt("anexar nota fiscal", self.colleagues.attachment),
             Target::Totem => hold_prompt(&format!("renovar {}", names().coworkers[2]), self.colleagues.renewal.progress),
@@ -674,6 +683,7 @@ impl Office {
             Target::Switch(i) => self.use_switch(i),
             Target::Phone(i) => self.use_phone(i),
             Target::Coworker(who) => self.examine(who),
+            Target::Terminal if !self.login.unlocked => self.open_login(),
             // The work itself is in `hold_target`; the first press only tells what is missing.
             Target::Terminal | Target::Totem | Target::Monitor => {}
         }

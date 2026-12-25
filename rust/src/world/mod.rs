@@ -34,6 +34,9 @@ mod hiding_tests;
 mod light;
 #[cfg(test)]
 mod light_tests;
+mod login;
+#[cfg(test)]
+mod login_tests;
 mod look;
 #[cfg(test)]
 mod masking_tests;
@@ -102,6 +105,7 @@ pub use hands::*;
 pub use handset::*;
 pub use hiding::*;
 pub use light::*;
+pub use login::*;
 pub use look::*;
 pub use mesh::*;
 pub use monster::*;

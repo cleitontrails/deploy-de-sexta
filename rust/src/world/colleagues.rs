@@ -71,7 +71,7 @@ impl Office {
     }
 
     pub fn hold_terminal(&mut self, delta: f32) {
-        if self.colleagues.rollback >= 1.0 {
+        if self.colleagues.rollback >= 1.0 || !self.login.unlocked {
             return;
         }
         let at = TERMINAL.point(Vec3::Y);
@@ -152,7 +152,7 @@ impl Office {
     /// At once and from anywhere, for the pictures and the tests.
     pub fn save_the_four(&mut self) {
         self.mission.find_coworker();
-        self.hold_terminal(f32::MAX);
+        self.finish_rollback();
         for who in OTHERS {
             self.save_colleague(who, "", "");
         }
@@ -409,6 +409,7 @@ impl Office {
         match self.mission.step() {
             Goal::Find => line(0),
             Goal::Rescue => line(1),
+            Goal::Rollback if !self.login.unlocked && self.known_pieces().contains(&None) => line(3),
             Goal::Rollback => line(2),
             Goal::Fight if self.showdown.is_on() => format!("Derrube {him}. Caixas amarelas têm grampos."),
             Goal::Fight => line(4),

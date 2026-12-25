@@ -24,7 +24,7 @@ pub struct Handset {
     pub raise: f32,
     pub page: PhonePage,
     /// The flashlight comes back on when the hand is free.
-    relight: bool,
+    pub relight: bool,
 }
 
 impl Handset {

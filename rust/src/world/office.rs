@@ -165,6 +165,7 @@ pub struct Office {
     /// What can be thrown, what is in the hand and what is in the air.
     pub loose: Vec<LooseSpot>,
     pub pack: Pack,
+    pub login: Login,
     pub flight: Option<Flight>,
     /// One for each of the `SECTORS`.
     pub breakers: [Breaker; SECTORS.len()],
@@ -282,6 +283,7 @@ impl Office {
             grid,
             loose: plan.loose.clone(),
             pack: Pack::default(),
+            login: Login::default(),
             flight: None,
             breakers: Default::default(),
             showdown: Showdown::default(),

@@ -5,6 +5,7 @@ mod font;
 mod font_tests;
 mod hud;
 mod interface;
+mod login_screen;
 mod map;
 mod pack_screen;
 mod packed;
