@@ -11,7 +11,7 @@ mod packed;
 mod packed_tests;
 mod renderer;
 pub mod rl;
-mod shaders;
+pub mod shaders;
 
 pub use font::*;
 pub use hud::*;
