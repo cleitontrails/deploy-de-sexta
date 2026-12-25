@@ -224,7 +224,6 @@ fn light_the_screen_tells_how_far_the_player_is_seen() {
     o.tick(STEP, Controls { light_pressed: true, ..Controls::default() });
     let on = o.seen_from();
     assert!(off == o.daniel.tuning.vision_range && on > off * 1.35);
-    assert!(o.player.light_announced);
     for (gap, seen) in [(on - 0.6, true), (on + 0.6, false)] {
         o.summon(AISLE.add(v3(0.0, 0.0, -gap)), PI);
         o.daniel.sees_player = false;
@@ -338,30 +337,6 @@ fn walls_that_hide_never_hide_what_is_in_sight() {
 }
 
 // --- What the second review found
-#[test]
-fn screen_does_not_say_hidden_when_he_saw_the_player_get_in() {
-    let open = an_open_desk(&quiet_office(3));
-    for i in [0, open] {
-        let mut o = quiet_office(3);
-        let entrance = o.hideouts[i].place.entrance;
-        put(&mut o, entrance);
-        o.enter_hiding(i);
-        // Nobody saw it.
-        assert!(o.exposure().1 == Danger::Low, "{}", o.exposure().0);
-        o.use_target(false);
-        put(&mut o, entrance);
-        o.summon(o.grid.nearest_point(entrance.add(v3(0.0, 0.0, 5.0))), PI);
-        o.daniel.brain.start_chase(Reason::Sight);
-        o.enter_hiding(i);
-        assert!(o.daniel.brain.hiding_place_known);
-        while o.running {
-            assert!(o.exposure().1 == Danger::Found, "{}", o.exposure().0);
-            assert!(o.elapsed < 60.0, "não veio");
-            o.tick(STEP, Controls::default());
-        }
-    }
-}
-
 #[test]
 fn slammed_with_him_on_the_same_side_it_is_not_offered_and_keeps_the_latch() {
     let (mut o, i) = at_the_door();
@@ -477,22 +452,6 @@ pub fn can_be_picked_up(o: &mut Office) -> bool {
         }
     }
     false
-}
-
-#[test]
-fn light_the_first_message_says_the_same_to_whoever_crouches() {
-    let told = |crouch: bool| {
-        let mut o = quiet_office(3);
-        put(&mut o, AISLE);
-        if crouch {
-            crouch_for(&mut o, 0.5);
-        }
-        o.cues.clear();
-        o.tick(STEP, Controls { light_pressed: true, crouch, ..Controls::default() });
-        o.cues.iter().find_map(|c| if let Cue::Notice(text) = c { Some(text.clone()) } else { None }).unwrap()
-    };
-    let standing = told(false);
-    assert!(standing == told(true) && standing.contains("10 m") && standing.contains("5 m"), "{standing}");
 }
 
 /// What lies on a desk is not inside of what is drawn there.

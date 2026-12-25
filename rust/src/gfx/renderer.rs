@@ -67,6 +67,8 @@ pub const SHADOW_SIZE: i32 = 384;
 #[derive(Clone, Copy)]
 struct Movers {
     door: GpuMesh,
+    glass_door: GpuMesh,
+    glass_pane: GpuMesh,
     exit: GpuMesh,
     elevator: GpuMesh,
     locker_front: GpuMesh,
@@ -78,10 +80,10 @@ struct Movers {
     gun: GpuMesh,
     phone_in_hand: GpuMesh,
     gun_shutter: GpuMesh,
-    staple_box: GpuMesh,
+    ammo_box: GpuMesh,
     blood_drop: GpuMesh,
     blood_pool: GpuMesh,
-    stuck_staple: GpuMesh,
+    bullet_hole: GpuMesh,
     breaker_on: GpuMesh,
     breaker_off: GpuMesh,
     batteries: GpuMesh,
@@ -253,6 +255,8 @@ fn build_movers(detail: u8) -> Movers {
     let made = |build: &dyn Fn(&mut Mesh)| made(detail, build);
     Movers {
         door: made(&|m| m.door_leaf(HERE)),
+        glass_door: made(&|m| m.glass_door_leaf(HERE)),
+        glass_pane: made(&|m| m.glass_door_pane(HERE)),
         exit: made(&|m| m.exit_leaf(HERE)),
         elevator: made(&|m| m.elevator_leaf(HERE)),
         locker_front: made(&|m| m.locker_front(HERE)),
@@ -260,13 +264,13 @@ fn build_movers(detail: u8) -> Movers {
         things: THINGS.map(|thing| made(&|m| m.thing_of(thing))),
         fist: made(&Mesh::hand_that_holds),
         puff: made(&Mesh::puff),
-        gun: made(&|m| m.staple_gun(HERE)),
+        gun: made(&|m| m.pistol(HERE)),
         phone_in_hand: made(&Mesh::phone_in_hand),
         gun_shutter: made(&|m| m.gun_shutter(HERE)),
-        staple_box: made(&|m| m.staple_box(HERE)),
+        ammo_box: made(&|m| m.ammo_box(HERE)),
         blood_drop: made(&|m| m.blood_drop(HERE)),
         blood_pool: made(&|m| m.blood_pool(HERE)),
-        stuck_staple: made(&|m| m.stuck_staple(HERE)),
+        bullet_hole: made(&|m| m.bullet_hole(HERE)),
         breaker_on: made(&|m| m.pilot_light(HERE, v3(0.35, 1.0, 0.45))),
         breaker_off: made(&|m| m.pilot_light(HERE, v3(1.0, 0.25, 0.15))),
         batteries: made(&|m| m.batteries(HERE)),
@@ -571,6 +575,7 @@ impl Renderer {
         rl::enable_blend();
         rl::disable_depth_mask();
         self.draw_floor(from, true);
+        self.draw_panes(o, from);
         rl::enable_depth_mask();
         rl::disable_vertex_array();
         rl::disable_texture();
@@ -751,13 +756,22 @@ impl Renderer {
         self.submit(mesh);
     }
 
+    /// The panes of the doors, over everything that is behind them.
+    pub fn draw_panes(&mut self, o: &Office, from: View) {
+        for d in o.doors.iter().filter(|d| d.spot.is_glass) {
+            if self.reaches(from, d.spot.at.add(v3(0.0, 1.1, 0.0)), 1.8, 21.0) {
+                self.mover(self.movers.glass_pane, d.leaf(), 1.0)
+            }
+        }
+    }
+
     fn draw_movers(&mut self, o: &Office, from: View) {
         let m = self.movers;
         let middle = v3(0.0, 1.1, 0.0);
         self.draw_papers(from);
         for d in &o.doors {
             if self.reaches(from, d.spot.at.add(middle), 1.8, 21.0) {
-                self.mover(m.door, hinged(d.spot.at, d.spot.yaw, DOOR_WIDTH * -0.5, 0.0, d.angle), 1.0);
+                self.mover(if d.spot.is_glass { m.glass_door } else { m.door }, d.leaf(), 1.0);
             }
         }
         if self.reaches(from, EXIT_AT.add(middle), 1.8, 21.0) {
@@ -831,7 +845,7 @@ impl Renderer {
         }
     }
 
-    /// The gun in its box, the staples to get, and the blood.
+    /// The gun in its box, the ammunition to get, and the blood.
     fn draw_showdown(&mut self, o: &Office, from: View) {
         let m = self.movers;
         let case = GUN_CASE.place();
@@ -847,9 +861,9 @@ impl Renderer {
         {
             self.mover(m.badge, placed(at, v3(-12.0, 25.0, 6.0)), 3.0);
         }
-        for (i, at) in STAPLE_BOXES.into_iter().enumerate() {
+        for (i, at) in AMMO_BOXES.into_iter().enumerate() {
             if o.is_box_there(i) && self.reaches(from, at, 0.4, 21.0) {
-                self.mover(m.staple_box, placed_yaw(at, i as f32 * 35.0), 1.0);
+                self.mover(m.ammo_box, placed_yaw(at, i as f32 * 35.0), 1.0);
             }
         }
         // Too small for the flashlight to cast.
@@ -862,11 +876,11 @@ impl Renderer {
             }
             let on_floor = s.rests && s.at.y < 0.02;
             let size = match s.stuff {
-                Stuff::Staple => v3(s.size, s.size * 0.5, s.size),
+                Stuff::Hole => v3(s.size, s.size, s.size),
                 Stuff::Blood if on_floor => v3(s.size * 1.7, 0.01, s.size * 1.7),
                 Stuff::Blood => v3(s.size, s.size, s.size),
             };
-            let mesh = if s.stuff == Stuff::Blood { m.blood_drop } else { m.stuck_staple };
+            let mesh = if s.stuff == Stuff::Blood { m.blood_drop } else { m.bullet_hole };
             self.mover(mesh, stretched(s.at, size), 1.0);
         }
         if let Some((at, spread)) = o.blood_pool()
@@ -1080,7 +1094,7 @@ impl Renderer {
         // The shadow at his feet is not for himself.
         rl::set_uniform(self.slots.him, &[[0.0; 4]]);
         self.mover(mesh, root, 1.0);
-        // One stain on the shirt for each staple.
+        // One stain on the shirt for each bullet.
         for (at, size) in stains.into_iter().zip([0.1, 0.12, 0.09, 0.13, 0.1, 0.17]).take(wounds) {
             self.mover(self.movers.blood_drop, root.mul(at).mul(stretched(Vec3::ZERO, v3(size, size * 1.4, 0.03))), 1.0);
         }

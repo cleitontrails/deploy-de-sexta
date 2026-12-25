@@ -39,7 +39,7 @@ pub fn pockets(o: &Office) -> String {
         all.push("nota fiscal")
     }
     if o.showdown.stage != Stage::Peace {
-        all.push("arma de grampos")
+        all.push("pistola")
     }
     if o.mission.has_badge {
         all.push("crachá")

@@ -173,7 +173,7 @@ fn pack_nothing_essential_is_behind_the_key() {
     let o = quiet_office(1);
     let stands = [TERMINAL, TOTEM, PANEL, GUN_CASE, EXIT, ELEVATOR].map(|s| s.at).into_iter();
     let people = EVERYBODY.map(|who| coworker_stand(who).at).into_iter();
-    let all = stands.chain(people).chain(PHONES.map(|s| s.at)).chain(STAPLE_BOXES).chain([RECEIPT_AT, START_AT, MANAGER_ENTRY]);
+    let all = stands.chain(people).chain(PHONES.map(|s| s.at)).chain(AMMO_BOXES).chain([RECEIPT_AT, START_AT, MANAGER_ENTRY]);
     for at in all {
         assert!(!locked(at), "{at:?}");
     }
@@ -286,17 +286,4 @@ fn pack_the_hand_moves_smoothly_from_one_thing_to_the_other() {
         last = now;
     }
     assert!(shown == [Some(Thing::Coffee), Some(Thing::Mug), Some(Thing::Stapler)], "{shown:?}");
-}
-
-#[test]
-fn pack_what_there_is_to_say_about_a_thing_waits_for_silence() {
-    let mut o = quiet_office(3);
-    let line = line_of(LEO_THINGS, 3);
-    let i = o.loose.iter().position(|l| l.thing == Thing::Key).unwrap();
-    o.chat(Speaker::Leo, LEO_EXPLORES, 2);
-    o.pick_up(i);
-    stay(&mut o, 1.0);
-    assert!(!subtitles(&o).contains(line));
-    stay(&mut o, 20.0);
-    assert!(subtitles(&o).matches(line).count() == 1, "{}", subtitles(&o));
 }

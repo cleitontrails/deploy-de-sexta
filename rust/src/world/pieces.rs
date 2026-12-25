@@ -580,19 +580,43 @@ impl Mesh {
         }
     }
 
-    /// Around the hole, on both sides of the wall. Origin in the middle of the doorway.
-    pub fn door_frame(&mut self, _: u64) {
+    /// The profiles of a door of glass and what opens it; the pane is apart, for the light goes through it.
+    pub fn glass_door_leaf(&mut self, at: Transform) {
+        let (w, h) = (DOOR_WIDTH - 0.03, DOOR_HEIGHT - 0.02);
+        let middle = at_point(at, DOOR_WIDTH * 0.5, h * 0.5, 0.0);
         for side in [-1.0, 1.0] {
-            self.box_of(HERE, v3(0.1, 2.25, 0.27), v3(side * 0.645, 1.125, 0.0), FRAME)
+            self.soft(middle, v3(0.06, h, 0.044), v3(side * (w * 0.5 - 0.03), 0.0, 0.0), 0.006, IRON)
         }
-        self.box_of(HERE, v3(1.39, 0.1, 0.27), v3(0.0, 2.25, 0.0), FRAME);
+        self.soft(middle, v3(w, 0.07, 0.044), v3(0.0, h * 0.5 - 0.035, 0.0), 0.006, IRON);
+        self.soft(middle, v3(w, 0.16, 0.044), v3(0.0, 0.08 - h * 0.5, 0.0), 0.006, IRON);
+        for side in [-1.0, 1.0] {
+            let bar = [(0.46, -0.28, 0.02), (0.46, -0.28, 0.07), (0.46, 0.22, 0.07), (0.46, 0.22, 0.02)];
+            self.wire(middle, &bar.map(|(x, y, z)| (x, y, z * side)), 0.014, 7, METAL)
+        }
+        for y in [0.25, 1.95] {
+            self.hinge(at_point(at, 0.012, y, 0.026), 0.1, 0.009)
+        }
+    }
+
+    pub fn glass_door_pane(&mut self, at: Transform) {
+        self.box_of(at, v3(DOOR_WIDTH - 0.15, DOOR_HEIGHT - 0.25, 0.012), v3(DOOR_WIDTH * 0.5, DOOR_HEIGHT * 0.5 + 0.035, 0.0), GLASS)
+    }
+
+    /// Around the hole, on both sides of the wall. Origin in the middle of the doorway. 1 is of metal, for
+    /// the walls of glass.
+    pub fn door_frame(&mut self, variant: u64) {
+        let look = if variant == 1 { IRON } else { FRAME };
+        for side in [-1.0, 1.0] {
+            self.box_of(HERE, v3(0.1, 2.25, 0.27), v3(side * 0.645, 1.125, 0.0), look)
+        }
+        self.box_of(HERE, v3(1.39, 0.1, 0.27), v3(0.0, 2.25, 0.0), look);
         if self.is_rich() {
             for z in [-0.136, 0.136] {
                 for (out, r) in [(0.605, 0.01), (0.68, 0.014)] {
                     let top = out + 1.6;
-                    self.wire(HERE, &[(-out, 0.01, z), (-out, top, z)], r, 5, FRAME);
-                    self.wire(HERE, &[(out, 0.01, z), (out, top, z)], r, 5, FRAME);
-                    self.wire(HERE, &[(-out - r, top, z), (out + r, top, z)], r, 5, FRAME)
+                    self.wire(HERE, &[(-out, 0.01, z), (-out, top, z)], r, 5, look);
+                    self.wire(HERE, &[(out, 0.01, z), (out, top, z)], r, 5, look);
+                    self.wire(HERE, &[(-out - r, top, z), (out + r, top, z)], r, 5, look)
                 }
             }
             // The plate where the latch goes in.

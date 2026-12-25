@@ -27,7 +27,7 @@ fn light_a_door_neither_shows_nor_opens_until_the_flashlight_is_on_it() {
     let i = before_a_door(&mut o);
     assert!(o.prompt().is_empty() && o.is_groping());
     o.tick(STEP, Controls { use_pressed: true, ..Default::default() });
-    assert!(!o.doors[i].is_open && notices(&o).contains("lanterna: F"));
+    assert!(!o.doors[i].is_open && notices(&o).contains("Lanterna: F"));
     o.tick(STEP, Controls { light_pressed: true, ..Default::default() });
     assert!(o.prompt() == "[E] Abrir porta");
     o.tick(STEP, Controls { use_pressed: true, ..Default::default() });
@@ -155,7 +155,7 @@ fn light_without_batteries_the_phone_still_shows_the_way() {
     let seconds = o.player.battery.charge;
     o.player.battery.toggle();
     stay(&mut o, seconds + 1.0);
-    assert!(o.player.battery.is_empty() && o.player.battery.is_on && notices(&o).contains("celular"));
+    assert!(o.player.battery.is_empty() && o.player.battery.is_on);
     before_a_door(&mut o);
     assert!(!o.prompt().is_empty());
     o.take(0);

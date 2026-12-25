@@ -140,7 +140,7 @@ pub struct Body {
     /// Where the light of the phone comes from.
     #[cfg_attr(not(test), allow(dead_code))]
     pub phone: Vec3,
-    /// Where each staple bleeds, with its Z out of the chest.
+    /// Where each bullet bleeds, with its Z out of the chest.
     pub wounds: [Transform; 6],
 }
 
@@ -577,7 +577,7 @@ impl Body {
                 hand(&mut f, wrist, way, v3(0.1, 0.0, -1.0).lerp(v3(1.0, 0.25, 0.0), ahead), palm, 0.26 - 0.02 * ahead)
             }
         }
-        // Where the staples go in, over the shirt between the lapels.
+        // Where the ammunition go in, over the shirt between the lapels.
         const WOUNDS: [(f32, f32); 6] = [(-0.08, 1.44), (0.09, 1.32), (0.03, 1.55), (-0.07, 1.28), (0.1, 1.5), (0.0, 1.38)];
         let wounds = WOUNDS.map(|(x, y)| {
             let i = (1..7).find(|i| trunk[i + 1].0 <= y).unwrap_or(6);

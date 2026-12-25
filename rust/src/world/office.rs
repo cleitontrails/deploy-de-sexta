@@ -194,7 +194,6 @@ pub struct Office {
     pub last_stretch: bool,
     pub opening_left: f32,
     pub was_guarding: bool,
-    pub bright_noticed: bool,
     pub rng: Rng,
     pub cues: Vec<Cue>,
     pub elapsed: f32,
@@ -221,7 +220,7 @@ impl Office {
                 radians(spot.yaw),
                 v3(0.0, DOOR_HEIGHT * 0.5, 0.0),
                 v3(DOOR_WIDTH - 0.02, DOOR_HEIGHT - 0.02, 0.05),
-                ON_DOORS,
+                spot.shut_layer(),
             );
             if spot.starts_open {
                 leaf.layer = 0;
@@ -311,7 +310,6 @@ impl Office {
             last_stretch: false,
             opening_left: 0.0,
             was_guarding: false,
-            bright_noticed: false,
             cues: Vec::new(),
             elapsed: 0.0,
             tension: 0.0,
@@ -482,6 +480,11 @@ impl Door {
         turn_y(p.sub(self.spot.at), -radians(self.spot.yaw))
     }
 
+    /// Where the leaf is, from its hinges.
+    pub fn leaf(&self) -> Transform {
+        hinged(self.spot.at, self.spot.yaw, DOOR_WIDTH * -0.5, 0.0, self.angle)
+    }
+
     pub fn has_in_doorway(&self, p: Vec3) -> bool {
         let q = self.local(p);
         q.x.abs() < 0.88 && q.z.abs() < 0.53
@@ -515,7 +518,7 @@ impl Office {
     pub fn set_door(&mut self, i: usize, open: bool) {
         self.doors[i].is_open = open;
         self.doors[i].angle = if open { self.doors[i].spot.open_degrees } else { 0.0 };
-        self.solids[self.doors[i].solid].layer = if open { 0 } else { ON_DOORS };
+        self.solids[self.doors[i].solid].layer = if open { 0 } else { self.doors[i].spot.shut_layer() };
     }
 
     /// Neither Daniel nor the colleagues need a key.
@@ -549,7 +552,7 @@ impl Office {
         self.doors[i].is_open = false;
         self.doors[i].speed = 96.0 / 0.12;
         // Solid at once: he must not slip through while the leaf still moves.
-        self.solids[self.doors[i].solid].layer = ON_DOORS;
+        self.solids[self.doors[i].solid].layer = self.doors[i].spot.shut_layer();
         self.sound(S_HELD, self.doors[i].spot.at.add(v3(0.0, 1.1, 0.0)), 3.0);
         true
     }
@@ -569,7 +572,7 @@ impl Office {
                     self.solids[solid].layer = 0;
                 }
             } else if self.solids[solid].layer == 0 && self.is_doorway_clear(i) {
-                self.solids[solid].layer = ON_DOORS;
+                self.solids[solid].layer = self.doors[i].spot.shut_layer();
             }
             if self.doors[i].is_open && self.doors[i].close_left > 0.0 {
                 self.doors[i].close_left -= delta;
@@ -606,30 +609,29 @@ impl Office {
         }
     }
 
-    pub fn refuse_door(&mut self, i: usize, why: &str) {
-        self.sound(S_DOOR_LOCKED, self.doors[i].spot.at.add(v3(0.0, 1.1, 0.0)), 0.0);
-        self.notice(why)
+    pub fn refuse_door(&mut self, i: usize) {
+        self.sound(S_DOOR_LOCKED, self.doors[i].spot.at.add(v3(0.0, 1.1, 0.0)), 0.0)
     }
 
     pub fn use_door(&mut self, i: usize) {
         let side = self.doors[i].side_of(self.player.at);
         let is_open = self.doors[i].is_open;
         if self.doors[i].is_held() && !self.doors[i].is_slammed {
-            self.refuse_door(i, &format!("{} ainda está segurando a porta.", names().coworkers[2]));
+            self.refuse_door(i);
             return;
         }
         if self.doors[i].locked && !is_open && side != self.doors[i].inside {
-            self.refuse_door(i, &format!("{}: sala trancada. Contrato de {} vencido.", names().access, names().coworkers[2]));
+            self.refuse_door(i);
+            self.notice("Trancada: contrato vencido.");
             return;
         }
         if self.is_key_needed(i) {
             if self.held() != Some(Thing::Key) {
-                self.refuse_door(i, "Trancada. Precisa da chave, na mão.");
+                self.refuse_door(i);
                 return;
             }
             self.doors[i].needs_key = false;
-            self.sound(S_KEY, self.doors[i].spot.at, 2.0);
-            self.notice("Destrancada.")
+            self.sound(S_KEY, self.doors[i].spot.at, 2.0)
         }
         // Leaving the locked room, it closes behind whoever left.
         self.doors[i].close_left = if self.doors[i].locked && !is_open { 3.0 } else { 0.0 };
@@ -677,13 +679,12 @@ impl Office {
         let at = EXIT.point(v3(0.9, 1.2, 0.2));
         if !self.mission.has_badge {
             self.sound(S_DENIED, at, -2.0);
-            self.notice(&format!("{}: só com crachá. O seu está no bolso do {}.", names().access, names().manager));
+            self.notice(&format!("Só com crachá. O seu está com {}.", names().manager));
             return;
         }
         self.exit.lock = Lock::Unlocking;
         self.exit.unlock_left = self.tuning.exit_unlock_seconds;
-        self.sound(S_SWITCH, at, 0.0);
-        self.notice(&format!("{}: crachá aceito.", names().access))
+        self.sound(S_SWITCH, at, 0.0)
     }
 
     /// The badge opens it for good. Whoever was saved goes through it before, one at a time.
@@ -707,7 +708,7 @@ impl Office {
         }
         if lets_out && !self.exit.told && flat_distance(self.player.at, EXIT_AT) < 1.2 {
             self.exit.told = true;
-            self.notice(&format!("{}: um crachá por pessoa. A porta não deixa você passar.", names().access))
+            self.notice("Um crachá por pessoa.")
         }
         if self.exit.lock == Lock::Locked {
             return;
@@ -790,10 +791,6 @@ impl Office {
     pub fn tick_bright_room(&mut self) {
         let kitchen = self.colleagues.roster.is_online() && KITCHEN.holds(self.player.at);
         self.player.lit = (kitchen || self.is_powered_at(self.player.at)) && self.player.spot.is_none() && !self.player.dark;
-        if self.player.lit && !self.bright_noticed {
-            self.bright_noticed = true;
-            self.notice("Claro demais aqui. Dá para ver você de longe.")
-        }
     }
 
     /// A sign for the player, if it reaches them.

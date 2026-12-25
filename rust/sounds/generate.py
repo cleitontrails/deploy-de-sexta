@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Gera os sons que só a versão em Rust tem, com a biblioteca padrão: a caneca que quebra, o
-grampeador que cai, os do confronto com a pistola de grampos, o fogo e os resmungos de quem fala. Uso: python3 sounds/generate.py (grava ao lado deste arquivo)."""
+grampeador que cai, os do confronto com a pistola, o fogo e os resmungos de quem fala. Uso: python3 sounds/generate.py (grava ao lado deste arquivo)."""
 import math
 import os
 import random
@@ -58,15 +58,17 @@ def stapler() -> list[float]:
 
 
 def shot() -> list[float]:
-    """A mola da pistola de grampos: um estalo, o ar comprimido e o clique da volta."""
+    """Um tiro de pistola: o estouro, o soco grave e o resto que volta das paredes."""
     rng = random.Random(21)
-    out = [0.0] * int(RATE * 0.32)
+    out = [0.0] * int(RATE * 0.75)
+    low = 0.0
     for i in range(len(out)):
         t = i / RATE
-        out[i] += math.sin(math.tau * (150 - 260 * t) * t) * math.exp(-t * 26) + 0.9 * rng.uniform(-1, 1) * math.exp(-t * 48)
-        if t > 0.13:
-            out[i] += 0.3 * math.sin(math.tau * 1450 * t) * math.exp(-(t - 0.13) * 120)
-    return out
+        noise = rng.uniform(-1, 1)
+        low += (noise - low) * (0.05 + 0.6 * math.exp(-t * 14))
+        out[i] = 1.3 * noise * math.exp(-t * 85) + 1.5 * low * math.exp(-t * 7.5)
+        out[i] += 1.1 * math.sin(math.tau * (95 - 70 * t) * t) * math.exp(-t * 20)
+    return [math.tanh(1.6 * s) for s in out]
 
 
 def hit() -> list[float]:
@@ -221,8 +223,8 @@ if __name__ == "__main__":
             save(f"murmur_{k}{name}", murmur(speaker, seconds, 100 + 10 * k + ord(name)))
     save("mug_break", mug())
     save("stapler_drop", stapler())
-    save("staple_shot", shot())
-    save("staple_hit", hit())
+    save("gun_shot", shot())
+    save("gun_hit", hit())
     save("body_fall", fall())
     save("victory", victory())
     save("fire", fire(), loops=True)

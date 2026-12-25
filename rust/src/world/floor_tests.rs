@@ -38,6 +38,30 @@ fn glass_he_sees_through_it_does_not_catch_through_it_and_walks_around_by_the_do
     assert!(wait_for(&mut o, 12.0, |x| !x.running) && o.daniel.at.x < 5.8);
 }
 
+/// A shut door of glass is as the pane beside it; one of wood hides.
+#[test]
+fn glass_doors_he_sees_through_them_shut_and_nothing_else_goes_through() {
+    let o = quiet_office(3);
+    let glass: Vec<usize> = (0..o.doors.len()).filter(|i| o.doors[*i].spot.is_glass).collect();
+    assert!(glass == [5, 6, 10, 11, 12, 13, 14, 15, 16, 17], "{glass:?}");
+    for i in 0..o.doors.len() {
+        let mut o = quiet_office(3);
+        o.set_door(i, false);
+        let spot = o.doors[i].spot;
+        let [a, b] = [-0.5, 0.5].map(|z| placed_yaw(spot.at, spot.yaw).transform_point3(v3(0.0, 1.5, z)));
+        assert!(line_clear(&o.solids, a, b, BLOCKS_SIGHT) == spot.is_glass, "{i}");
+        assert!(!line_clear(&o.solids, a, b, BLOCKS_BODY) && line_clear(&o.solids, a, b, BLOCKS_WALKER), "{i}");
+        // Played: standing on the other side, he finds the player only through glass.
+        if [11, 0].contains(&i) {
+            let side = |z: f32| placed_yaw(spot.at, spot.yaw).transform_point3(v3(0.0, 0.0, z));
+            put(&mut o, side(1.2));
+            o.summon(side(-1.4), yaw_of(side(1.2).sub(side(-1.4))));
+            o.check_sight(STEP);
+            assert!(o.sense().can_see_player == spot.is_glass, "{i}");
+        }
+    }
+}
+
 #[test]
 fn glass_with_his_back_turned_it_protects_who_is_right_behind_it() {
     for glass in [true, false] {

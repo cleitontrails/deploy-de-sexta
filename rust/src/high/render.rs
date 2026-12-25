@@ -454,6 +454,7 @@ impl Renderer {
         rl::enable_blend();
         rl::disable_depth_mask();
         self.draw_floor(from, true);
+        self.draw_panes(o, from);
         rl::enable_depth_mask();
         self.leave_surfaces();
         rl::end_texture();

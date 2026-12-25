@@ -347,12 +347,10 @@ impl Office {
         let fire = plan.finish(&self.grid);
         // Whatever else had not arrived does not matter any more.
         self.forget_messages();
-        let text = "INCÊNDIO no andar! O elevador parou. Só a escada, ao lado da Recepção. Leve o crachá.";
-        self.post(Mail::new("Portaria", text, About::Anything).urgent());
-        self.notice(&match fire.blocked {
-            Some(i) => format!("FOGO! Há chamas no caminho: {}. Dê a volta.", place_name(fire.pieces[i].zone)),
-            None => "FOGO! Corra até a escada da Recepção.".to_string(),
-        });
+        // The way out is in the objective.
+        if let Some(i) = fire.blocked {
+            self.notice(&format!("Fogo em {}. Dê a volta.", place_name(fire.pieces[i].zone)))
+        }
         self.fire = Some(fire)
     }
 
@@ -376,7 +374,7 @@ impl Office {
         fire.warned = is_in || (fire.warned && fire.heat > 0.0);
         if warns {
             self.sting(S_BREATH, 0.0);
-            self.notice("Você está queimando! Saia daí!")
+            self.notice("Saia do fogo!")
         }
         if is_dead {
             self.running = false;

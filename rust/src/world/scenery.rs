@@ -223,7 +223,7 @@ impl Office {
         }
         if self.colleagues.roster.help(Who::Contract) == Help::Ready {
             for d in &self.doors[..HOLDABLE_DOORS] {
-                let at = hinged(d.spot.at, d.spot.yaw, DOOR_WIDTH * -0.5, 0.0, d.angle)
+                let at = d.leaf()
                     .mul(placed_yaw(v3(DOOR_WIDTH * 0.5, DOOR_HEIGHT * 0.5 + 0.62, 0.0), 0.0));
                 if all.open(at.translation, 0.3, 21.0) {
                     all.put(P_DOOR_MARK, at);

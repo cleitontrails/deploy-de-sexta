@@ -38,7 +38,7 @@ pub const SUBTITLE_WIDTH: f32 = 300.0;
 
 /// Where the last line of a subtitle ends: over whatever is told at the bottom of the screen.
 pub fn subtitle_bottom(fights: bool) -> f32 {
-    if fights { STAPLES_TOP - 1.0 } else { 194.0 }
+    if fights { AMMO_TOP - 1.0 } else { 194.0 }
 }
 
 /// Under the last line of the prompt, which may take more than one.
@@ -52,9 +52,9 @@ pub fn phone_panel(frame: Frame, phone: f32) -> Rect {
     Rect { x: right + 186.0, y: down + 244.0 - 94.0 * phone, width: 126.0, height: 96.0 }
 }
 
-/// Where the staples left are told: in the column of the battery, where the phone never gets.
-pub const STAPLES_LEFT: f32 = 8.0;
-pub const STAPLES_TOP: f32 = 183.0;
+/// Where the ammunition left are told: in the column of the battery, where the phone never gets.
+pub const AMMO_LEFT: f32 = 8.0;
+pub const AMMO_TOP: f32 = 183.0;
 
 /// Middle and widest line of what is told in the middle of the picture: beside the phone, which begins at `busy`,
 /// when it is up and there is no room for both.
@@ -205,7 +205,7 @@ impl Interface {
     /// What to notice, at the top.
     fn draw_notice(&self, h: &Hud, (middle, limit): (f32, f32), sway: f32) {
         if h.notice_left > 0.0 {
-            self.line(&h.notice, middle + sway, 16.0, limit, ink(0.86, 0.86, 0.8, 1.0));
+            self.line(&h.notice, middle + sway, 16.0, limit, ink(0.7, 0.7, 0.66, 0.85 * h.notice_left.min(0.5) * 2.0));
         }
     }
 
@@ -244,8 +244,7 @@ impl Interface {
         }
         self.moved((0.0, low), || {
             self.draw_battery(&o.player.battery, sway);
-            self.draw_belongings(o, sway);
-            self.draw_exposure(o, sway)
+            self.draw_belongings(o, sway)
         });
         let s = o.player.stamina;
         if s.ratio() < 0.99 {
@@ -279,7 +278,7 @@ impl Interface {
         }
         // The login would be under it.
         if h.objective_left > 0.0 && !paused && !o.login.is_open {
-            self.line(&h.objective, middle + sway, 46.0, limit, ink(0.6, 0.85, 0.65, 1.0));
+            self.line(&h.objective, middle + sway, 46.0, limit, ink(0.55, 0.7, 0.58, 0.85 * h.objective_left.min(0.5) * 2.0));
         }
         self.draw_notice(h, (middle, limit), sway);
         // With the phone already in the hand, the message is on its screen.
@@ -323,52 +322,21 @@ impl Interface {
         }
     }
 
-    /// How much he still takes, at the top, and what is left in the gun.
+    /// What is left in the gun and, when it is empty, where there is more. How much he still takes shows only
+    /// on him.
     fn draw_fight(&self, o: &Office, phone: Option<f32>, sway: f32) {
         let s = &o.showdown;
-        let row = |x: f32, y: f32, all: usize, left: usize, color: Color| {
-            for i in 0..all {
-                let shade = if i < left { color } else { ink(0.2, 0.2, 0.2, 0.9) };
-                self.fill(x + 9.0 * i as f32 + sway, y, 7.0, 5.0, shade);
-            }
-        };
-        let name = &names().manager;
-        let centre = self.frame.width * 0.5;
-        let half = (self.font.layout(name, 0.0, false).width + 6.0 + 9.0 * s.tuning.hits_to_fell as f32) * 0.5;
-        // In whole pixels, or letters would lose some of theirs.
-        let half = half.floor();
-        self.text(name, centre - half + sway, 3.0, 0.0, Anchor::Left, 1.0, ink(0.95, 0.72, 0.6, 1.0));
-        let bars = centre + half - 9.0 * s.tuning.hits_to_fell as f32;
-        row(bars, 6.0, s.tuning.hits_to_fell, s.hits_left(), ink(0.85, 0.12, 0.1, 1.0));
-        let yellow = ink(1.0, 0.8, 0.2, 1.0);
-        let label = "Grampos";
+        let color = ink(0.8, 0.72, 0.5, 1.0);
+        let label = "Munição";
         let width = self.font.layout(label, 0.0, false).width;
         let low = self.frame.corner().1;
-        self.text(label, STAPLES_LEFT + sway, STAPLES_TOP + low, 0.0, Anchor::Left, 1.0, yellow);
-        row(STAPLES_LEFT + width + 5.0, STAPLES_TOP + low + 3.0, s.tuning.magazine, s.staples, yellow);
+        self.text(label, AMMO_LEFT + sway, AMMO_TOP + low, 0.0, Anchor::Left, 1.0, color);
+        for i in 0..s.tuning.magazine {
+            let shade = if i < s.rounds { color } else { ink(0.2, 0.2, 0.2, 0.9) };
+            self.fill(AMMO_LEFT + width + 5.0 + 6.0 * i as f32 + sway, AMMO_TOP + low + 2.0, 3.0, 7.0, shade);
+        }
         let (middle, limit) = text_column(self.frame, phone, PROMPT_WIDTH);
-        self.line(&o.staples_hint(), middle + sway, 160.0 + self.frame.middle().1, limit, yellow);
-    }
-
-    /// From how far he would see the player, over the battery; and how long a dark sector still lasts.
-    fn draw_exposure(&self, o: &Office, sway: f32) {
-        if o.showdown.has_fallen() || (!o.daniel.active && !o.player.battery.is_on) {
-            return;
-        }
-        let (text, danger) = o.exposure();
-        let color = match danger {
-            Danger::Found => ink(1.0, 0.35, 0.25, 1.0),
-            Danger::High => ink(1.0, 0.7, 0.25, 1.0),
-            Danger::Usual => ink(0.7, 0.7, 0.66, 0.9),
-            Danger::Low => ink(0.45, 0.75, 0.55, 1.0),
-        };
-        self.text(&text, 8.0 + sway, 207.0, 0.0, Anchor::Left, 1.0, color);
-        if let Some(i) = sector_of(o.player.at)
-            && o.breakers[i].dark_left > 0.0
-        {
-            let text = format!("Setor sem luz: {:.0} s", o.breakers[i].dark_left.ceil());
-            self.text(&text, 8.0 + sway, 195.0, 0.0, Anchor::Left, 1.0, ink(0.55, 0.7, 1.0, 1.0));
-        }
+        self.line(&o.ammo_hint(), middle + sway, 160.0 + self.frame.middle().1, limit, color);
     }
 
     fn draw_battery(&self, b: &Battery, sway: f32) {

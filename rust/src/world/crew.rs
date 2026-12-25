@@ -164,14 +164,13 @@ pub struct Evacuee {
     pub state: Leaving,
     pub body: Walker,
     pub pose: BodyPose,
-    pub greeted: bool,
     /// Until the partner looks for the way again.
     pub rethink: f32,
 }
 
 impl Evacuee {
     pub fn new(who: Who) -> Evacuee {
-        Evacuee { who, state: Leaving::Stuck, body: Walker::default(), pose: BodyPose::default(), greeted: false, rethink: 0.0 }
+        Evacuee { who, state: Leaving::Stuck, body: Walker::default(), pose: BodyPose::default(), rethink: 0.0 }
     }
 
     /// In the doorway of the exit, or about to be.
@@ -203,7 +202,7 @@ impl Office {
         self.evacuees[who.index()].state = Leaving::Walking;
         self.evacuees[who.index()].body.head_out(&self.grid);
         if who == Who::Deploy {
-            self.chat(Speaker::Crew(who), PARTNER_LEAVES, 0)
+            self.chat_any(Speaker::Crew(who), PARTNER_LEAVES)
         } else {
             self.chat_any(Speaker::Crew(who), who.pool(FREED))
         }
@@ -220,8 +219,7 @@ impl Office {
 
     pub fn partner_gets_up(&mut self) {
         if self.evacuees[Who::Deploy.index()].state == Leaving::Stuck {
-            self.stand_up(Who::Deploy, Leaving::Following);
-            self.tell_about_partner()
+            self.stand_up(Who::Deploy, Leaving::Following)
         }
     }
 
@@ -233,8 +231,7 @@ impl Office {
             e.state = Leaving::Waiting;
             self.chat_any(Speaker::Crew(Who::Deploy), PARTNER_WAITS)
         } else {
-            e.state = Leaving::Following;
-            self.chat_any(Speaker::Crew(Who::Deploy), PARTNER_FOLLOWS)
+            e.state = Leaving::Following
         }
     }
 
@@ -307,18 +304,7 @@ impl Office {
                 self.cues.push(Cue::Sound { id: S_STEP_CREW + self.rng.below(3), at: Some(e.body.at), db: -14.0, pitch: 1.0 })
             }
             e.pose.advance(delta, &e.body, walked > 0.2 * delta, t.pose_fps);
-            // Once on the way, a word to whoever they pass by.
-            let passes = leaves && e.body.stride > 8.0 && flat_distance(e.body.at, self.player.at) <= t.greet_distance;
-            let greets = passes && !e.greeted;
-            e.greeted |= passes;
             self.evacuees[i] = e;
-            if greets && self.speech.is_quiet() {
-                if who == Who::Deploy {
-                    self.chat(Speaker::Crew(who), PARTNER_LEAVES, 1)
-                } else {
-                    self.chat_any(Speaker::Crew(who), who.pool(FREED))
-                }
-            }
         }
     }
 }

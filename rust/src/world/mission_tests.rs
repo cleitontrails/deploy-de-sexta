@@ -142,7 +142,7 @@ fn rollback_reached_on_foot_and_done_without_any_badge() {
     let mut o = quiet_office(6);
     assert!(do_it(&mut o, Errand::Rollback, 120.0));
     assert!(!o.mission.has_badge && o.mission.rolled_back);
-    assert!(notices(&o) == "Senha aceita. Segure [E] para voltar a versão.|");
+    assert!(notices(&o).is_empty());
 }
 
 #[test]

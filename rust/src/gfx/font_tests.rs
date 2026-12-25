@@ -15,9 +15,9 @@ fn the_font_table_is_read_accents_included() {
     assert!(f.glyph(66).is_none());
 }
 
-/// A message in the middle of the fight hid how many staples were left.
+/// A message in the middle of the fight hid how many rounds were left.
 #[test]
-fn the_phone_covers_neither_the_staples_nor_the_way_to_the_box() {
+fn the_phone_covers_neither_the_rounds_nor_the_way_to_the_box() {
     let f = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
     for (width, height) in SHAPES {
         let frame = Frame::of(width, height);
@@ -34,14 +34,14 @@ fn the_phone_covers_neither_the_staples_nor_the_way_to_the_box() {
     let frame = Frame::default();
     let phone = phone_panel(frame, 1.0);
     let boxes = ShowdownTuning::default().magazine as f32 * 9.0;
-    let end = STAPLES_LEFT + f.layout("Grampos", 0.0, false).width + 5.0 + boxes;
+    let end = AMMO_LEFT + f.layout("Munição", 0.0, false).width + 5.0 + boxes;
     assert!(end < phone.x, "{end}");
     let (middle, limit) = text_column(frame, Some(phone.x), 280.0);
     assert!(middle - limit * 0.5 >= 0.0 && middle + limit * 0.5 < phone.x);
-    // In one line, or it would run into the staples.
-    let hint = f.layout("Caixa de grampos: 48 m à esquerda", limit, true);
-    assert!(hint.height == LINE_HEIGHT && f.layout("Sem grampos: as caixas já voltam.", limit, true).height == LINE_HEIGHT);
-    assert!(160.0 + hint.height <= STAPLES_TOP);
+    // In one line, or it would run into the ammunition.
+    let hint = f.layout("Munição: 48 m à esquerda", limit, true);
+    assert!(hint.height == LINE_HEIGHT && f.layout("Sem munição.", limit, true).height == LINE_HEIGHT);
+    assert!(160.0 + hint.height <= AMMO_TOP);
 }
 
 #[test]

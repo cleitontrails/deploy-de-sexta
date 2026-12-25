@@ -69,22 +69,21 @@ fn script_every_line_fits_in_two_rows_and_has_every_letter() {
 
 /// What the colleague asks comes before what the player answers, and the answer before what follows it.
 #[test]
-fn meetings_say_every_line_once_with_the_questions_before_the_answers() {
+fn meetings_are_short_and_say_each_line_once_with_the_questions_before_the_answers() {
     for who in EVERYBODY {
         let turns: Vec<_> = (0..).map_while(|i| meeting_turn(who, i)).collect();
-        for pool in [who.pool(FIRST_MEETING), who.pool(LEO_ANSWERS)] {
-            for line in lines_of(pool) {
-                assert!(turns.iter().filter(|(_, text, _)| text == line).count() == 1, "{line}");
-            }
+        assert!((3..=5).contains(&turns.len()));
+        for (i, (_, text, _)) in turns.iter().enumerate() {
+            assert!(!text.is_empty() && turns[..i].iter().all(|(_, before, _)| before != text), "{text}");
         }
         assert!(turns.iter().filter(|(_, text, piece)| *piece && text.contains("{SENHA")).count() == 1);
         let place = |pool: Pool, i| turns.iter().position(|(_, text, _)| *text == line_of(pool, i)).unwrap();
         let (asks, answers) = (who.pool(FIRST_MEETING), who.pool(LEO_ANSWERS));
         let pairs: &[(usize, usize)] = match who {
             Who::Expenses => &[(1, 0)],
-            Who::Meeting => &[(0, 0), (1, 2), (4, 1)],
-            Who::Contract => &[(1, 2)],
-            Who::Deploy => &[(1, 0), (2, 1)],
+            Who::Meeting => &[(1, 2), (2, 0)],
+            Who::Contract => &[(0, 0)],
+            Who::Deploy => &[(1, 0)],
         };
         for (ask, answer) in pairs {
             assert!(place(asks, *ask) + 1 == place(answers, *answer), "{who:?} {ask}");
@@ -172,17 +171,44 @@ fn meeting_the_key_goes_to_the_next_line() {
     assert!(o.speech.told[0] && o.speech.meeting.is_none() && o.elapsed < 5.0);
 }
 
+/// What was cut is still in the file, and what is said is there.
 #[test]
-fn lines_every_one_of_them_before_any_comes_back_and_never_twice_in_a_row() {
-    let mut s = Speech::new(3);
-    let all: Vec<usize> = (0..5).collect();
-    let mut last = None;
-    for _ in 0..40 {
-        let mut round: Vec<usize> = (0..5).filter_map(|_| s.pick(LEO_EXPLORES, &all)).collect();
-        assert!(round.first().copied() != last);
-        last = round.last().copied();
-        round.sort_unstable();
-        assert!(round == all);
+fn lines_each_one_is_said_once_in_a_match() {
+    for pool in every_pool().into_iter().filter(|pool| ![FIRST_MEETING, LEO_ANSWERS].contains(&pool.1)) {
+        let lines = spoken(pool);
+        assert!(!lines.is_empty() && lines.iter().all(|i| !line_of(pool, *i).is_empty()), "{pool:?}");
+        let mut s = Speech::new(3);
+        let mut said: Vec<usize> = (0..10).filter_map(|_| s.pick(pool, lines)).collect();
+        said.sort_unstable();
+        assert!(said == lines, "{pool:?}: {said:?}");
+    }
+}
+
+/// A whole match: nobody repeats a line, and the colleagues and the player hardly talk.
+#[test]
+fn lines_in_a_whole_match_nobody_talks_too_much() {
+    for seed in 1..=4 {
+        let mut o = Office::new(empty_plan(), seed);
+        o.begin();
+        let mut r = Robot { seed, order: order_for(seed), ..Default::default() };
+        r.play(&mut o, 600.0);
+        let mut said: Vec<(&str, &String)> = Vec::new();
+        for cue in &o.cues {
+            if let Cue::Line { who, text, subtitle: true, .. } = cue {
+                assert!(said.iter().all(|(_, before)| *before != text), "{seed}: {text}");
+                said.push((who.name(), text));
+                eprintln!("  {}: {text}", who.name())
+            } else if let Cue::Notice(text) = cue {
+                eprintln!("  * {text}")
+            } else if let Cue::Message { sender, text, .. } = cue {
+                eprintln!("  > {sender}: {text}")
+            }
+        }
+        for who in EVERYBODY {
+            let count = said.iter().filter(|(name, _)| *name == who.name()).count();
+            assert!(count <= if who == Who::Deploy { 9 } else { 5 }, "{seed}: {} {count}", who.name());
+        }
+        eprintln!("{seed}: {} falas e {} avisos em {:.0} s", said.len(), notices(&o).matches('|').count(), o.elapsed);
     }
 }
 
@@ -190,7 +216,7 @@ fn lines_every_one_of_them_before_any_comes_back_and_never_twice_in_a_row() {
 fn phone_waits_for_whoever_is_speaking_and_goes_down_when_somebody_starts() {
     let mut o = quiet_office(5);
     o.intro_sent = 2;
-    o.chat(Speaker::Leo, LEO_EXPLORES, 2);
+    o.chat(Speaker::Leo, LEO_EXPLORES, 1);
     o.send("Portaria", "Teste");
     stay(&mut o, 0.5);
     assert!(messages(&o).is_empty() && !subtitles(&o).is_empty());
@@ -303,7 +329,7 @@ fn subtitles_stay_clear_of_the_prompt_and_of_the_corner() {
     let two = font.layout("A\nA", 0.0, false).height;
     let one = font.layout("A", 0.0, false).height;
     assert!(subtitle_bottom(false) - two >= slam_hint_top(&font, "A", 280.0) + one);
-    assert!(subtitle_bottom(false) <= 195.0 && subtitle_bottom(true) <= STAPLES_TOP);
+    assert!(subtitle_bottom(false) <= 195.0 && subtitle_bottom(true) <= AMMO_TOP);
 }
 
 // --- What does not wait, and what does
@@ -413,7 +439,7 @@ fn meeting_nobody_comes_between_a_question_and_its_answer() {
             stay(&mut o, wait as f32 * 2.0);
             o.chat(Speaker::Daniel, HE_ROAMS, 4);
             o.speech.keep_last();
-            o.chat(Speaker::Crew(Who::Deploy), PARTNER_LEAVES, 1);
+            o.chat(Speaker::Crew(Who::Deploy), PARTNER_LEAVES, 0);
             let said: Vec<String> = talk(&mut o, 40.0).into_iter().map(|(text, _)| text).collect();
             let his = said.iter().position(|text| text.ends_with(line_of(HE_ROAMS, 4))).unwrap();
             let asked = |i: usize| said.get(i).and_then(|text| text.split(": ").next());
@@ -428,16 +454,14 @@ fn meeting_nobody_comes_between_a_question_and_its_answer() {
 }
 
 #[test]
-fn daniel_asks_for_his_agent_once_a_minute_at_most() {
+fn daniel_asks_for_his_agent_only_once() {
     let mut o = quiet_office(5);
     o.daniel.active = true;
     o.daniel.anger = 2;
-    o.vent();
-    stay(&mut o, 6.0);
-    o.vent();
-    stay(&mut o, 6.0);
-    o.vent();
-    stay(&mut o, 6.0);
+    for _ in 0..4 {
+        o.vent();
+        stay(&mut o, 6.0)
+    }
     let said = subtitles(&o);
-    assert!(said.matches(line_of(HE_ROAMS, 5)).count() == 1 && said.matches(line_of(HE_ROAMS, 4)).count() == 2, "{said}");
+    assert!((4..=5).all(|i| said.matches(line_of(HE_ROAMS, i)).count() == 1), "{said}");
 }

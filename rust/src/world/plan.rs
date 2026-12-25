@@ -76,6 +76,15 @@ pub struct DoorSpot {
     pub yaw: f32,
     pub open_degrees: f32,
     pub starts_open: bool,
+    /// As the wall around it: his eyes and the player's go through, and nothing else.
+    pub is_glass: bool,
+}
+
+impl DoorSpot {
+    /// Where its leaf is solid while it is shut.
+    pub fn shut_layer(&self) -> u32 {
+        if self.is_glass { ON_GLASS_DOORS } else { ON_DOORS }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -116,6 +125,8 @@ pub struct Plan {
     pub lights: Vec<Light>,
     pub lamps: Vec<LampSpot>,
     pub doors: Vec<DoorSpot>,
+    /// Of `DOORS`, the ones in a wall of glass.
+    pub glass_doors: Vec<usize>,
     pub places: Vec<HidingPlace>,
     pub items: Vec<ItemSpot>,
     pub balloons: Vec<Balloons>,
@@ -223,6 +234,7 @@ impl Plan {
             lights: Vec::new(),
             lamps: Vec::new(),
             doors: Vec::new(),
+            glass_doors: Vec::new(),
             places: Vec::new(),
             items: Vec::new(),
             balloons: Vec::new(),
@@ -654,10 +666,6 @@ impl Plan {
             self.write(&text, Lettering { at: v3(x, 1.28, z), yaw: -90.0, layers, ..plain })
         }
         self.signs();
-        self.write(
-            &n.access,
-            Lettering { at: EXIT.point(v3(0.95, 1.42, 0.13)), yaw: EXIT.yaw, pixel: 0.011, color: v3(0.9, 0.9, 0.85), ..plain },
-        );
         self.write(
             "EM CASO DE\nREUNIÃO",
             Lettering {

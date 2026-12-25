@@ -141,7 +141,7 @@ fn login_nobody_leaves_without_telling_the_piece() {
         let mut o = quiet_office(seed);
         o.mission.find_coworker();
         for who in order_for(seed) {
-            o.save_colleague(who, "", "")
+            o.save_colleague(who, "")
         }
         o.start_meeting(Who::Deploy);
         o.player.at = START_AT;
@@ -219,7 +219,7 @@ fn login_no_message_covers_the_notes() {
         o.speech.told = [true; 4];
         if step == 1 {
             o.mission.find_coworker();
-            OTHERS.into_iter().for_each(|who| o.save_colleague(who, "", ""))
+            OTHERS.into_iter().for_each(|who| o.save_colleague(who, ""))
         }
         for sender in ["Portaria", &names().meetings, name_of(FROM_THE_SYSTEM), name_of(FROM_THE_TEAM), name_of(FROM_THE_BOARD)] {
             for message in ["Daniel convocou você. Agora.", line_of(FROM_THE_BOARD, 0), &"palavra ".repeat(20)] {

@@ -68,9 +68,6 @@ impl Office {
     /// What the key does: the whole movement.
     pub fn start_hiding(&mut self, i: usize) {
         let place = self.hideouts[i].place;
-        if place.open {
-            self.notice(&format!("Mesa aberta: se {} passar bem na frente, ele vê você.", names().manager))
-        }
         self.player.passage = Some(self.passage(i, true));
         self.put_phone_away();
         self.player.velocity = Vec3::ZERO;

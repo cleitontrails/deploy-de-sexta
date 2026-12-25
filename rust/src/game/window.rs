@@ -155,7 +155,7 @@ impl Game {
                 None => "Leve".to_string(),
             };
             self.session.must_save = true;
-            self.session.hud.notice = format!("Gráficos: {now}, para o jogo não engasgar. Muda em Opções.");
+            self.session.hud.notice = format!("Gráficos: {now}. Muda em Opções.");
             self.session.hud.notice_left = 5.0
         }
     }
@@ -460,8 +460,7 @@ impl Game {
                 for who in EVERYBODY {
                     y += line(&ending_line(who), y, 304.0, pale);
                 }
-                let fight = &s.office.showdown;
-                let score = format!("Tempo: {}   Grampos: {} de {} no alvo", clock_text(s.play_time), fight.hits, fight.shots);
+                let score = format!("Tempo: {}   Tiros: {}", clock_text(s.play_time), s.office.showdown.shots);
                 line(&score, y.max(138.0) + 6.0, 0.0, green);
             }
         }

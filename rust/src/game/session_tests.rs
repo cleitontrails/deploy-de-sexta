@@ -219,7 +219,7 @@ fn state_of(o: &Office) -> String {
         (c.rollback, c.attachment, c.renewal.progress, c.meeting.remaining(), c.report.has_receipt, c.report.attached),
         (o.evacuees[3].state, o.daniel.active, o.daniel.anger, o.daniel.tuning.patrol_speed, o.daniel.tuning.inspect_chance),
         (o.exit.lock, o.exit.lets_out, o.last_stretch, o.elapsed, o.arrival_time, o.intro_sent),
-        (o.announced, o.arrived, o.later.len(), o.pending_noise.is_some(), o.bright_noticed),
+        (o.announced, o.arrived, o.later.len(), o.pending_noise.is_some()),
         o.director.tuning.relief_seconds,
     )
 }

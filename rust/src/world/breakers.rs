@@ -95,25 +95,18 @@ impl Office {
             self.spend_held();
             self.breakers[i] = Breaker { is_powered: true, ..Breaker::default() };
             self.sound(S_SWITCH, at, 4.0);
-            self.notice(&format!("{}: luz de volta. Agora vocês dois enxergam melhor.", s.name));
             self.make_noise(s.breaker.at, self.tuning.breaker_noise);
             return;
         }
         let b = self.breakers[i];
         if b.dark_left > 0.0 || b.rest_left > 0.0 {
             self.sound(S_DENIED_NEAR, at, -4.0);
-            let left = (b.dark_left + b.rest_left).ceil() as usize;
-            self.notice(&format!("Disjuntor quente. Espere {left} s."));
             return;
         }
         let t = self.tuning;
         let rest_left = if b.is_powered { t.fused_breaker_rest } else { t.breaker_rest };
         self.breakers[i] = Breaker { dark_left: t.breaker_seconds, rest_left, ..b };
         self.sound(S_SWITCH, at, 4.0);
-        self.notice(&format!(
-            "{}: sem luz por {} s. Com a lanterna apagada, ele enxerga metade.",
-            s.name, t.breaker_seconds as usize
-        ));
         self.make_noise(s.breaker.at, t.breaker_noise)
     }
 
@@ -124,10 +117,7 @@ impl Office {
                 b.dark_left -= delta;
                 if b.dark_left <= 0.0 {
                     b.dark_left = 0.0;
-                    self.sound(S_SWITCH, SECTORS[i].breaker.point(v3(0.0, 1.4, 0.0)), 0.0);
-                    if SECTORS[i].area.holds(self.player.at) {
-                        self.notice("A luz voltou.")
-                    }
+                    self.sound(S_SWITCH, SECTORS[i].breaker.point(v3(0.0, 1.4, 0.0)), 0.0)
                 }
             } else {
                 b.rest_left = (b.rest_left - delta).max(0.0);

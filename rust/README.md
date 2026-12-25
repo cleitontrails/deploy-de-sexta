@@ -62,7 +62,7 @@ O Alto mostra uma barra enquanto se prepara. Numa RX 6700 XT, a qualidade média
 
 O jogo abre na tela inteira e a imagem a preenche em qualquer proporção (4:3, 16:10, 16:9, 21:9), sem faixas e sem esticar: quanto mais larga a tela, mais se vê dos lados. O que se vê de cima a baixo é o mesmo em todas. Em **Opções**, "Tela" troca entre cheia e janela, e a janela pode ter o tamanho que você quiser.
 
-Menus, mochila e tela da senha ficam no meio; bateria, itens e grampos, no canto de baixo à esquerda; o que está na mão e as mensagens, no de baixo à direita; avisos e objetivo, em cima. A conta toda está em `src/gfx/frame.rs`. Só há faixas em janelas mais largas que 4:1 ou mais altas que 1:2.
+Menus, mochila e tela da senha ficam no meio; bateria, itens e munição, no canto de baixo à esquerda; o que está na mão e as mensagens, no de baixo à direita; avisos e objetivo, em cima. A conta toda está em `src/gfx/frame.rs`. Só há faixas em janelas mais largas que 4:1 ou mais altas que 1:2.
 
 Quem já jogava volta a abrir na tela inteira uma vez, mesmo com uma opção antiga gravada: as versões anteriores gravavam "janela" também para quem nunca escolheu.
 
@@ -166,7 +166,7 @@ A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte par
 1. Achar o Brian na mesa dele.
 2. Soltar os outros três, em qualquer ordem. Quem é solto sai do prédio sozinho. Cada um dos quatro conta um pedaço da senha.
 3. Digitar a senha no seu computador, na sala da TI, e segurar E por 14 s para fazer o rollback do SGL. O Brian vai embora quando o sistema volta.
-4. Com os quatro fora, a caixa vermelha do corredor principal abre: pegar a pistola de grampos e derrubar o Daniel.
+4. Com os quatro fora, a caixa vermelha do corredor principal abre: pegar a pistola e derrubar o Daniel.
 5. Pegar o crachá no bolso dele. O escritório começa a pegar fogo.
 6. Correr até a escada, ao lado da Recepção, e usar o crachá. É o único final.
 
@@ -192,7 +192,15 @@ O que é largado fica no chão, ao alcance, e o Daniel não recolhe. Atrás das 
 
 ## As falas
 
-As falas vêm de `docs/roteiro.json`, por personagem e momento. Cada colega tem uma conversa no primeiro encontro e falas soltas por situação; as mensagens chegam no celular. As da Portaria e as convocações aparecem na hora, mesmo com alguém falando; as outras esperam, e somem se o assunto já passou. Nada entra entre uma pergunta e a resposta, e a despedida espera a conversa acabar. As legendas trazem o nome de quem fala. As vozes são murmúrios gerados.
+As falas vêm de `docs/roteiro.json`, por personagem e momento. Cada colega tem uma conversa no primeiro encontro e poucas falas soltas; as mensagens chegam no celular. Nem tudo o que está no arquivo é dito: `MEETINGS` e `SPOKEN` (`src/world/script.rs`) escolhem as falas do jogo, e cada uma sai no máximo uma vez por partida. Quando as do Daniel acabam, fica só a voz dele, sem legenda, que ainda diz de onde ele vem. As da Portaria e as convocações aparecem na hora, mesmo com alguém falando; as outras esperam, e somem se o assunto já passou. Nada entra entre uma pergunta e a resposta, e a despedida espera a conversa acabar. As legendas trazem o nome de quem fala. As vozes são murmúrios gerados.
+
+## Portas de vidro
+
+As salas com parede de vidro têm porta de vidro. Fechada, ela é como a parede ao lado: o Daniel enxerga você através dela, e você a ele. Continua segurando corpos, tiros e parte do som, e bater a porta ainda o atrasa, mas não esconde. As outras portas são de madeira e tapam a visão.
+
+## Os avisos
+
+A tela só avisa o que não dá para perceber de outro jeito, em poucas palavras e por 2,5 s. O que o som, a imagem, o celular ou o texto da tecla E já contam não vira aviso.
 
 ## No escuro
 
@@ -203,9 +211,9 @@ Sem a lanterna só aparecem telas, placas, o celular e poucas lâmpadas. Portas,
 | No confronto | Como é |
 | --- | --- |
 | Daniel | espera 2 s e vem de onde estiver, sempre sabendo onde você está, também nos esconderijos e na escada. Cada acerto o para por 0,45 s e o deixa mais rápido |
-| Tiro | 4 grampos por carga, um a cada 0,7 s; paredes, vidros e portas param o grampo. A mira fica vermelha quando vai acertar |
-| Vida dele | 6 acertos, mostrados no alto da tela. No terceiro, ele cai de joelhos por 3 s: é a hora de recarregar |
-| Recarga | 7 caixas amarelas pelo andar; basta passar por cima. Devolvem também o fôlego e voltam depois de 15 s |
+| Tiro | 4 tiros por carga, um a cada 0,7 s; paredes, vidros e portas param a bala. A mira fica vermelha quando vai acertar |
+| Vida dele | nada na tela mostra. Vê-se nele: sangra, fala, corre mais e, a certa altura, cai de joelhos por 3 s, a hora de recarregar |
+| Recarga | 7 caixas de munição pelo andar, que não brilham: a tela diz a distância da mais próxima quando a arma está vazia. Basta passar por cima. Devolvem também o fôlego e voltam depois de 15 s |
 | Ser pego | recomeça do zero, como sempre |
 
 O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTuning` (`src/rules/tuning.rs`). `cargo test --locked showdown_ -- --nocapture` mostra quantas lutas os robôs vencem.
@@ -239,7 +247,7 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 - **Andar:** é outro, feito a partir de uma planta aprovada, com 25 áreas em cerca de 110 m por 48 m.
 - **Celular, mochila, senha e conversas:** só existem aqui.
 - **Despistar:** arremesso, porta batida, disjuntores e qualquer mesa como esconderijo só existem aqui.
-- **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,5 m em vez de 7,5; a tela mostra a distância do momento. A bateria dura 300 s (eram 170).
+- **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,5 m em vez de 7,5; a tela não diz a distância. A bateria dura 300 s (eram 170).
 - **Som:** a caneca, o grampeador e os sons do confronto e do fogo são gerados por `sounds/generate.py`. Zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.
 - **Perseguição:** o Daniel passa um pouco mais perto dos móveis e alcança todo lugar onde o jogador cabe. No Godot, o fundo do nicho entre os racks dos servidores às vezes escapa.
 - **Visual:** no Alto, o jeito dos jogos do PlayStation 2; no Leve, o do primeiro PlayStation, com poucos polígonos e vértices que tremem. O do Godot é de blocos.
