@@ -78,12 +78,12 @@ struct Slots {
 
 /// The flashlight as a second camera, which only sees how far things are.
 #[derive(Clone, Copy)]
-struct Shadow {
-    program: u32,
-    view: i32,
-    model: i32,
-    buffer: u32,
-    depth: u32,
+pub struct Shadow {
+    pub program: u32,
+    pub view: i32,
+    pub model: i32,
+    pub buffer: u32,
+    pub depth: u32,
 }
 
 /// The lamps of the ceiling are on their emergency power: a pool of light under each one.
@@ -91,7 +91,7 @@ const LAMP_GAIN: f32 = 0.42;
 /// The lights that never go out by themselves: vending machine, desk lamp, exit.
 const FIXED_GAIN: f32 = 0.6;
 
-const SHADOW_SIZE: i32 = 512;
+pub const SHADOW_SIZE: i32 = 512;
 
 #[derive(Clone, Copy)]
 struct Movers {
@@ -240,7 +240,7 @@ fn build_movers() -> Movers {
     }
 }
 
-fn build_shadow() -> Option<Shadow> {
+pub fn build_shadow() -> Option<Shadow> {
     let program = rl::program(SHADOW_VERTEX, SHADOW_FRAGMENT)?;
     let (buffer, depth) = rl::depth_target(SHADOW_SIZE);
     rl::is_framebuffer_complete(buffer).then(|| Shadow {

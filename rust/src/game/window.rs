@@ -246,7 +246,7 @@ impl Game {
         self.session.office.cues = cues;
     }
 
-    fn camera(&self) -> Camera {
+    pub fn camera(&self) -> Camera {
         let camera =
             Camera { eye: v3(5.0, 1.5, -9.2), yaw: radians(60.0), pitch: 0.0, torch: 0.0, torch_reach: 13.0, torch_angle: 27.0 };
         if self.session.screen == Screen::Title {

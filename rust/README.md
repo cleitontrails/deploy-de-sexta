@@ -104,6 +104,18 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 
 `shots` salva uma imagem de cada situação. `bench` percorre as mesas e a ala leste o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado`, `daniel` ou `confronto`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
 
+## Amostra do visual novo
+
+Uma sala (o atendimento) e o Daniel em outro estilo, para aprovar antes de mudar o jogo todo. O jogo normal não usa nada disto; o código está em `src/sample/`.
+
+```sh
+target/release/deploy-de-sexta amostra andar                 # WASD, mouse, F lanterna, L luz, E o Daniel anda, Esc sai
+target/release/deploy-de-sexta amostra fotos <pasta>         # as mesmas câmeras no jogo de hoje e na amostra, e comparacao.png
+target/release/deploy-de-sexta amostra medir depois 30 12    # ou "antes": quadros por segundo e segundos
+```
+
+`fotos` e `medir` funcionam sem monitor, com o `xvfb-run` acima.
+
 ## Controles
 
 | Tecla | Ação |

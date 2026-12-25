@@ -5,6 +5,8 @@
 //!   deploy-de-sexta bench           measures a walk through the floor, as fast as it goes
 //!   deploy-de-sexta measure <scene> <fps> <seconds>
 //!                                   plays a scene by itself at the pace of a real game
+//!   deploy-de-sexta amostra fotos [folder] | andar | medir <antes|depois> <fps> <seconds>
+//!                                   another look for the game, in one room: see `sample`
 //!
 //! A `nomes.cfg` beside the program changes the names of the company and of the people.
 
@@ -21,6 +23,7 @@ mod names_tests;
 #[cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))]
 mod oldlibc;
 mod rules;
+mod sample;
 mod world;
 
 /// Every module sees the others.
@@ -70,6 +73,7 @@ fn main() -> ExitCode {
             true
         }
         "measure" => game.measure(arg(1), arg(2).parse().unwrap_or(30), arg(3).parse().unwrap_or(20.0)),
+        "amostra" => sample::sample(&mut game, &args[1..].iter().map(String::as_str).collect::<Vec<_>>()),
         other => {
             eprintln!("deploy: não conheço \"{other}\"; sem nada, abre o jogo");
             false
