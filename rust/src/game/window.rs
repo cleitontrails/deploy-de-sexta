@@ -54,6 +54,8 @@ struct Shown {
 pub struct Game {
     pub session: Session,
     pub renderer: Renderer,
+    /// Where the samples keep the picture of the window; not used in the game.
+    pub sampled: Option<rl::RenderTexture>,
     pub audio: Audio,
     ui: Interface,
     /// Where the preferences are kept; None when there is no home folder.
@@ -67,15 +69,16 @@ pub struct Game {
 
 impl Game {
     /// None when the video card refuses the shaders. Needs the window open.
-    pub fn new(seed: usize, settings: Settings, settings_path: Option<PathBuf>) -> Option<Game> {
+    pub fn new(seed: usize, settings: Settings, settings_path: Option<PathBuf>, style: Option<&'static Style>) -> Option<Game> {
         let font = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
         let mut plan = Plan::build(font.clone());
-        let renderer = Renderer::new(&mut plan)?;
+        let renderer = Renderer::new(&mut plan, style)?;
         let mut session = Session::new(&plan, seed);
         session.settings = settings;
         let mut game = Game {
             session,
             renderer,
+            sampled: None,
             audio: Audio::new(),
             ui: Interface::new(font)?,
             settings_path,
@@ -306,6 +309,7 @@ impl Game {
         }
         self.renderer.draw(&self.session.office, camera, danger);
         rl::begin_texture(self.renderer.screen);
+        self.renderer.fit_interface();
         self.draw_interface();
         rl::end_texture();
     }
@@ -406,7 +410,7 @@ impl Game {
         if left > 0.0 || top > 0.0 {
             rl::clear(ink(0.0, 0.0, 0.0, 1.0));
         }
-        rl::copy_to_window(self.renderer.screen, (left as i32, top as i32), (320.0 * scale) as i32, (240.0 * scale) as i32);
+        self.renderer.put_in_window((left as i32, top as i32), (320.0 * scale) as i32, (240.0 * scale) as i32);
         rl::show();
     }
 }

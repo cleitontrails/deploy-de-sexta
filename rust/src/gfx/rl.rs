@@ -140,6 +140,7 @@ unsafe extern "C" {
     fn SetAudioStreamCallback(stream: AudioStream, callback: AudioCallback);
     fn PlayAudioStream(stream: AudioStream);
 
+    fn rlScalef(x: f32, y: f32, z: f32);
     fn rlSetTexture(id: c_uint);
     fn rlBegin(mode: c_int);
     fn rlEnd();
@@ -167,6 +168,7 @@ unsafe extern "C" {
     fn rlLoadVertexBufferElement(data: *const c_void, size: c_int, dynamic: bool) -> c_uint;
     fn rlSetVertexAttribute(i: c_uint, size: c_int, kind: c_int, normalized: bool, stride: c_int, offset: c_int);
     fn rlEnableVertexAttribute(i: c_uint);
+    fn rlUpdateVertexBuffer(buffer: c_uint, data: *const c_void, size: c_int, offset: c_int);
     fn rlDrawVertexArray(offset: c_int, count: c_int);
     fn rlDrawVertexArrayElements(offset: c_int, count: c_int, data: *const c_void);
     fn rlLoadFramebuffer() -> c_uint;
@@ -240,6 +242,8 @@ calls! {
     is_framebuffer_complete(id: u32) -> bool = rlFramebufferComplete;
     viewport(x: i32, y: i32, width: i32, height: i32) = rlViewport;
     clear_buffers() = rlClearScreenBuffers;
+    /// Until the picture that is being drawn ends.
+    scale_drawing(x: f32, y: f32, z: f32) = rlScalef;
 }
 
 /// False when there is no screen, or no OpenGL 3.3 to draw with.
@@ -536,16 +540,16 @@ pub enum Part {
     Bytes(i32),
 }
 
-/// `parts` tells what is in each `V`, in order.
-pub fn upload<V: Copy>(vertices: &[V], indices: &[u16], parts: &[Part]) -> GpuMesh {
+/// Tells the array in use where each part of the vertices in use is.
+///
+/// # Safety
+/// An array and a buffer of `V` must be in use.
+unsafe fn point_at_parts<V>(parts: &[Part]) {
     const FLOAT: c_int = 0x1406;
     const HALF: c_int = 0x140B;
     const BYTE: c_int = 0x1400;
-    // SAFETY: the sizes in bytes are those of the slices, and OpenGL copies them.
+    // SAFETY: only numbers go in, and the caller has the array and the buffer in use.
     unsafe {
-        let array = rlLoadVertexArray();
-        rlEnableVertexArray(array);
-        rlLoadVertexBuffer(vertices.as_ptr().cast(), size_of_val(vertices) as c_int, false);
         let mut offset = 0;
         for (i, part) in parts.iter().enumerate() {
             let (count, kind, size) = match *part {
@@ -558,10 +562,56 @@ pub fn upload<V: Copy>(vertices: &[V], indices: &[u16], parts: &[Part]) -> GpuMe
             offset += count * size;
         }
         assert_eq!(offset as usize, size_of::<V>());
+    }
+}
+
+/// `parts` tells what is in each `V`, in order.
+pub fn upload<V: Copy>(vertices: &[V], indices: &[u16], parts: &[Part]) -> GpuMesh {
+    // SAFETY: the sizes in bytes are those of the slices, and OpenGL copies them.
+    unsafe {
+        let array = rlLoadVertexArray();
+        rlEnableVertexArray(array);
+        rlLoadVertexBuffer(vertices.as_ptr().cast(), size_of_val(vertices) as c_int, false);
+        point_at_parts::<V>(parts);
         rlLoadVertexBufferElement(indices.as_ptr().cast(), size_of_val(indices) as c_int, false);
         rlDisableVertexArray();
         GpuMesh { array, count: indices.len() as c_int }
     }
+}
+
+/// A mesh whose vertices change at each picture: itself and what holds them.
+pub fn upload_living<V: Copy>(vertices: &[V], indices: &[u16], parts: &[Part]) -> (GpuMesh, u32) {
+    let mesh = upload(vertices, indices, parts);
+    // SAFETY: the sizes are those of the slice; the new vertices take the place of the first ones.
+    unsafe {
+        rlEnableVertexArray(mesh.array);
+        let buffer = rlLoadVertexBuffer(vertices.as_ptr().cast(), size_of_val(vertices) as c_int, true);
+        point_at_parts::<V>(parts);
+        rlDisableVertexArray();
+        (mesh, buffer)
+    }
+}
+
+/// As many vertices as `upload_living` was given.
+pub fn change_vertices<V: Copy>(buffer: u32, vertices: &[V]) {
+    // SAFETY: OpenGL copies the bytes of the slice.
+    unsafe { rlUpdateVertexBuffer(buffer, vertices.as_ptr().cast(), size_of_val(vertices) as c_int, 0) }
+}
+
+/// As many triangles as asked, which the program places by itself.
+pub fn draw_placed(vertices: i32) {
+    // SAFETY: the array has no attributes, so nothing is read from memory.
+    unsafe {
+        rlEnableVertexArray(empty_array());
+        rlDrawVertexArray(0, vertices);
+        rlDisableVertexArray();
+    }
+}
+
+fn empty_array() -> c_uint {
+    static EMPTY: OnceLock<c_uint> = OnceLock::new();
+    // SAFETY: only a number comes back.
+    *EMPTY.get_or_init(|| unsafe { rlLoadVertexArray() })
 }
 
 pub fn draw_mesh(mesh: GpuMesh) {
@@ -576,8 +626,7 @@ pub fn draw_mesh(mesh: GpuMesh) {
 pub fn draw_triangle() {
     // SAFETY: the array has no attributes, so nothing is read from memory.
     unsafe {
-        static EMPTY: OnceLock<c_uint> = OnceLock::new();
-        rlEnableVertexArray(*EMPTY.get_or_init(|| rlLoadVertexArray()));
+        rlEnableVertexArray(empty_array());
         rlDrawVertexArray(0, 3);
         rlDisableVertexArray();
     }
@@ -650,4 +699,25 @@ unsafe extern "C" fn stat64i32(path: *const c_char, out: *mut c_void) -> c_int {
     }
     // SAFETY: the same function, with the same arguments.
     unsafe { _stat64i32(path, out) }
+}
+
+/// A picture to draw on whose depth is a texture too: itself, that texture, and the same picture to draw
+/// on while the depth is being read.
+pub fn render_texture_with_depth(width: i32, height: i32) -> (RenderTexture, u32, RenderTexture) {
+    const COLOR: c_int = 0;
+    const DEPTH: c_int = 100;
+    const TEXTURE: c_int = 100;
+    let flat = render_texture(width, height);
+    let mut target = flat;
+    // SAFETY: the picture was just made, and the new texture takes the place of its depth.
+    unsafe {
+        let depth = rlLoadTextureDepth(width, height, false);
+        let buffer = rlLoadFramebuffer();
+        rlEnableFramebuffer(buffer);
+        rlFramebufferAttach(buffer, target.texture.id, COLOR, TEXTURE, 0);
+        rlFramebufferAttach(buffer, depth, DEPTH, TEXTURE, 0);
+        rlDisableFramebuffer();
+        target.id = buffer;
+        (target, depth, flat)
+    }
 }

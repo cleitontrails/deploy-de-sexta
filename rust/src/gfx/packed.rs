@@ -16,6 +16,24 @@ pub struct PackedVertex {
 }
 
 impl PackedVertex {
+    /// Between this one and another: only where it is and where it looks at change.
+    pub fn toward(&self, other: &PackedVertex, part: f32) -> PackedVertex {
+        let mut mixed = *self;
+        for i in 0..3 {
+            mixed.at[i] = self.at[i].lerp(other.at[i], part);
+            mixed.normal[i] = f32::from(self.normal[i]).lerp(f32::from(other.normal[i]), part) as i8
+        }
+        mixed
+    }
+
+    pub fn place(&self) -> Vec3 {
+        v3(self.at[0], self.at[1], self.at[2])
+    }
+
+    pub fn put_at(&mut self, at: Vec3) {
+        self.at = [at.x, at.y, at.z]
+    }
+
     pub const PARTS: [Part; 5] = [Part::Floats(3), Part::Bytes(4), Part::Floats(2), Part::Halves(4), Part::Halves(4)];
 
     pub fn new(c: &Corner) -> PackedVertex {

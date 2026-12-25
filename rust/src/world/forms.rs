@@ -43,13 +43,14 @@ pub const fn round(sides: usize) -> Wrap {
 
 impl Mesh {
     pub fn is_fine(&self) -> bool {
-        self.detail == FINE
+        matches!(self.detail, FINE | RICH)
     }
 
     /// The sides of something round, fewer from afar.
     pub fn sides_of(&self, sides: usize) -> usize {
         match self.detail {
             FINE => sides,
+            RICH => sides * 8 / 5,
             PLAIN => (sides * 3 / 5).max(4),
             _ => (sides * 2 / 5).max(3),
         }
@@ -71,10 +72,10 @@ impl Mesh {
         if size.x.max(size.y).max(size.z) > 0.08 {
             self.blockers.push(Blocker::of_box(place, size))
         }
-        let r = if radius < 0.0125 || self.detail != FINE { 0.0 } else { radius.min(half.x).min(half.y).min(half.z) };
+        let r = if radius < 0.0125 || !self.is_fine() { 0.0 } else { radius.min(half.x).min(half.y).min(half.z) };
         let axes = [Vec3::X, Vec3::Y, Vec3::Z];
         let along = |axis: usize| [half.x, half.y, half.z][axis];
-        let cell = [0.5, 1.0, 4.0][self.detail as usize];
+        let cell = [0.5, 1.0, 4.0, 0.5][self.detail as usize];
         let steps = |h: f32| {
             let inner = h - r;
             let cuts = (inner * 2.0 / cell).ceil().max(1.0) as usize;
@@ -148,15 +149,20 @@ impl Mesh {
         let wrap = Wrap { sides: self.sides_of(wrap.sides), ..wrap };
         // From afar, every other ring; never the first nor the last.
         let last = rings.len() - 1;
+        let whole = rings;
         let fewer: Vec<Ring>;
         let rings = if self.detail == ROUGH && last > 2 {
             fewer =
                 rings.iter().enumerate().filter(|(i, _)| *i == last || i % 2 == 0 && *i + 1 != last).map(|(_, r)| *r).collect();
             &fewer[..]
+        } else if self.detail == RICH && wrap.closed {
+            fewer = finer_rings(rings);
+            &fewer[..]
         } else {
             rings
         };
-        for r in rings {
+        // The finer rings of the samples hide no more light than the ones they come from.
+        for r in if self.detail == RICH { whole } else { rings } {
             let radius = r.x.length().min(r.z.length());
             if radius > 0.03 {
                 self.blockers.push(Blocker::Ball { at: r.at, radius: radius * 0.85 })

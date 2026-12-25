@@ -25,12 +25,11 @@ struct GpuPiece {
     layers: u32,
 }
 
-/// From this near a piece shows all its detail, and from the next on only its shape.
 const DETAIL_REACH: [f32; 2] = [4.0, 8.5];
 
 /// Where each uniform of the surface program is.
 #[derive(Clone, Copy)]
-struct Slots {
+pub struct Slots {
     view: i32,
     model: i32,
     light_at: i32,
@@ -55,6 +54,7 @@ pub struct Shadow {
     pub model: i32,
     pub buffer: u32,
     pub depth: u32,
+    pub size: i32,
 }
 
 pub const SHADOW_SIZE: i32 = 384;
@@ -145,6 +145,21 @@ pub struct Renderer {
     visible: Vec<(f32, usize)>,
     /// How many meshes the last picture took.
     pub drawn: usize,
+    /// From this near a piece shows all its detail, and from the next on only its shape.
+    detail_reach: [f32; 2],
+    /// One of the samples; None in the game.
+    styled: Option<Box<Styled>>,
+}
+
+/// From where the picture is drawn, and where the flashlight looks.
+#[derive(Clone, Copy)]
+pub struct Aim {
+    pub ahead: Vec3,
+    pub right: Vec3,
+    pub view: Mat4,
+    pub from: View,
+    pub torch: Vec3,
+    pub torch_view: Mat4,
 }
 
 /// Where the player's eyes are.
@@ -205,24 +220,28 @@ fn build_movers() -> Movers {
     }
 }
 
-pub fn build_shadow() -> Option<Shadow> {
+pub fn build_shadow(size: i32) -> Option<Shadow> {
     let program = rl::program(SHADOW_VERTEX, SHADOW_FRAGMENT)?;
-    let (buffer, depth) = rl::depth_target(SHADOW_SIZE);
+    let (buffer, depth) = rl::depth_target(size);
     rl::is_framebuffer_complete(buffer).then(|| Shadow {
         program,
         view: rl::uniform(program, c"u_view"),
         model: rl::uniform(program, c"u_model"),
         buffer,
         depth,
+        size,
     })
 }
 
 impl Renderer {
     /// None when the video card refuses the shaders. Takes the meshes of the floor out of the plan:
     /// from here on they are only in the video memory.
-    pub fn new(plan: &mut Plan) -> Option<Renderer> {
-        let atlas = paint_sheet()?;
-        let surface = rl::program(SURFACE_VERTEX, SURFACE_FRAGMENT)?;
+    pub fn new(plan: &mut Plan, style: Option<&'static Style>) -> Option<Renderer> {
+        let atlas = if style.is_some() { rl::render_texture(1, 1).texture } else { paint_sheet()? };
+        let surface = match style {
+            Some(style) => style.surface()?,
+            None => rl::program(SURFACE_VERTEX, SURFACE_FRAGMENT)?,
+        };
         let post = rl::program(POST_VERTEX, POST_FRAGMENT)?;
         let slot = |name| rl::uniform(surface, name);
         let slots = Slots {
@@ -248,18 +267,32 @@ impl Renderer {
         let pieces = std::mem::take(&mut plan.pieces).into_iter().map(|p| place_piece(p, &built[p.model * 3])).collect();
         let models = built.chunks(3).map(|m| [upload(&m[0]), upload(&m[1]), upload(&m[2])]).collect();
         drop(built);
-        let near = build_bodies(FINE);
+        let near = build_bodies(if style.is_some() { RICH } else { FINE });
         let far = build_bodies(PLAIN);
+        let living = style.and_then(|_| Living::new(&near));
         let bodies = near
             .iter()
             .zip(&far)
-            .map(|(a, b)| GpuBody { meshes: [upload(&a.mesh), upload(&b.mesh)], wounds: a.wounds })
+            .map(|(a, b)| GpuBody {
+                meshes: [upload(if style.is_some() { &b.mesh } else { &a.mesh }), upload(&b.mesh)],
+                wounds: a.wounds,
+            })
             .collect();
         drop((near, far));
         let chunks = std::mem::take(&mut plan.chunks)
             .iter()
             .map(|c| GpuChunk { mesh: upload(&c.mesh), lo: c.mesh.lo, hi: c.mesh.hi, layers: c.layers, reach: c.reach })
             .collect();
+        let styled = match style {
+            Some(style) => Some(Box::new(Styled::new(style, surface, living?)?)),
+            None => None,
+        };
+        let catalogue = |detail| match style {
+            Some(_) if detail == FINE => rich_catalogue(plan),
+            _ => build_catalogue(plan, detail),
+        };
+        let catalogue = [FINE, PLAIN].map(|detail| catalogue(detail).iter().map(upload).collect());
+        let (width, height) = style.map_or((VIEW_WIDTH, VIEW_HEIGHT), |style| style.size);
         // All of that went to the video memory: gives back what it took to build.
         rl::return_memory();
         Some(Renderer {
@@ -270,8 +303,8 @@ impl Renderer {
             post_lit: rl::uniform(post, c"u_lit"),
             slots,
             atlas,
-            scene: rl::render_texture(VIEW_WIDTH, VIEW_HEIGHT),
-            screen: rl::render_texture(VIEW_WIDTH, VIEW_HEIGHT),
+            scene: rl::render_texture(width, height),
+            screen: rl::render_texture(width, height),
             things: [(); PACK_SLOTS].map(|_| rl::render_texture(THING_PIXELS, THING_PIXELS)),
             phone: rl::render_texture(PHONE_SCREEN.0 as i32, PHONE_SCREEN.1 as i32),
             chunks,
@@ -281,10 +314,10 @@ impl Renderer {
             barriers: plan.barriers.clone(),
             shut: Vec::new(),
             movers: build_movers(),
-            shadow: build_shadow()?,
+            shadow: build_shadow(style.map_or(SHADOW_SIZE, |style| style.shadow))?,
             casting: false,
             eye: Vec3::ZERO,
-            catalogue: [FINE, PLAIN].map(|detail| build_catalogue(plan, detail).iter().map(upload).collect()),
+            catalogue,
             font: plan.font.clone(),
             written: Vec::new(),
             boards: Vec::new(),
@@ -294,11 +327,13 @@ impl Renderer {
             sent: Vec::new(),
             visible: Vec::new(),
             drawn: 0,
+            detail_reach: DETAIL_REACH.map(|reach| reach * style.map_or(1.0, |style| style.reach)),
+            styled,
         })
     }
 
-    /// Draws the attempt as seen by the camera. `danger` reddens the edges.
-    pub fn draw(&mut self, o: &Office, camera: Camera, danger: f32) {
+    /// Works out what the picture of this moment needs, before anything is drawn.
+    fn prepare(&mut self, o: &Office, camera: Camera) -> Aim {
         let flat = forward_of(camera.yaw);
         let ahead = v3(flat.x * camera.pitch.cos(), camera.pitch.sin(), flat.z * camera.pitch.cos());
         let right = v3(-flat.z, 0.0, flat.x);
@@ -316,8 +351,19 @@ impl Renderer {
         self.drawn = 0;
         let torch_view = Mat4::perspective(radians(camera.torch_angle * 2.0 + 2.0), 1.0, 0.05, camera.torch_reach)
             .mul(Mat4::look_to(torch, ahead, Vec3::Y));
+        Aim { ahead, right, view, from, torch, torch_view }
+    }
+
+    /// Draws the attempt as seen by the camera. `danger` reddens the edges.
+    pub fn draw(&mut self, o: &Office, camera: Camera, danger: f32) {
+        if self.styled.is_some() {
+            return self.draw_styled(o, camera, danger);
+        }
+        let aim = self.prepare(o, camera);
+        let Aim { ahead, right, view, from, torch, torch_view } = aim;
         if camera.torch > 0.0 {
-            self.cast_shadow(o, &torch_view, View::of_light(torch, ahead, camera.torch_reach, radians(camera.torch_angle)));
+            let light = View::of_light(torch, ahead, camera.torch_reach, radians(camera.torch_angle));
+            self.cast_shadow(o, &torch_view, light, self.shadow);
         }
         rl::begin_texture(self.scene);
         rl::clear(Color { r: 10, g: 13, b: 13, a: 255 });
@@ -379,10 +425,10 @@ impl Renderer {
 
     /// The floor and what is on it as the flashlight sees them. Glass and letters cast nothing, and
     /// the furniture does it without its smallest parts.
-    fn cast_shadow(&mut self, o: &Office, view: &Mat4, torch: View) {
+    fn cast_shadow(&mut self, o: &Office, view: &Mat4, torch: View, onto: Shadow) {
         rl::flush();
-        rl::enable_framebuffer(self.shadow.buffer);
-        rl::viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
+        rl::enable_framebuffer(onto.buffer);
+        rl::viewport(0, 0, onto.size, onto.size);
         rl::enable_depth_test();
         rl::enable_depth_mask();
         rl::clear_buffers();
@@ -515,7 +561,7 @@ impl Renderer {
             let p = &self.pieces[i - self.chunks.len()];
             let (lo, hi, at, layers) = (p.lo, p.hi, p.at, p.layers);
             let gap = if hi.sub(lo).length() > 4.0 { gap } else { eye.distance(p.middle) };
-            let detail = DETAIL_REACH.iter().filter(|reach| gap > **reach).count().max(usize::from(self.casting));
+            let detail = self.detail_reach.iter().filter(|reach| gap > **reach).count().max(usize::from(self.casting));
             let mesh = self.models[p.model][detail];
             is_home = false;
             self.light_up(lo, hi, layers);
@@ -533,6 +579,7 @@ impl Renderer {
     fn draw_movers(&mut self, o: &Office, from: View) {
         let m = self.movers;
         let middle = v3(0.0, 1.1, 0.0);
+        self.draw_papers(from);
         for d in &o.doors {
             if self.reaches(from, d.spot.at.add(middle), 1.8, 21.0) {
                 self.mover(m.door, hinged(d.spot.at, d.spot.yaw, DOOR_WIDTH * -0.5, 0.0, d.angle), 1.0);
@@ -555,12 +602,7 @@ impl Renderer {
             let at = hinged(place.at, place.yaw, LOCKER_WIDTH * -0.5 + 0.02, LOCKER_DEPTH * 0.5 - 0.02, h.front);
             self.mover(m.locker_front, at, 1.0);
         }
-        for lamp in &o.lamps {
-            if self.reaches(from, lamp.spot.at, 3.2, 40.0) {
-                let tube = if lamp.spot.strip { m.strip_tube } else { m.panel_tube };
-                self.mover(tube, placed_yaw(lamp.spot.at, 0.0), lamp.level * (0.25 + lamp.spot.energy * 0.6));
-            }
-        }
+        self.draw_lamps(o, from);
         for p in &o.pickups {
             if p.taken || !self.reaches(from, p.spot.at, 0.5, 15.0) {
                 continue;
@@ -595,7 +637,21 @@ impl Renderer {
             }
         }
         self.draw_showdown(o, from);
-        if o.arrived && self.reaches(from, o.daniel.pose.at.add(middle), 1.5, 30.0) {
+        self.draw_him(o, from);
+    }
+
+    fn draw_lamps(&mut self, o: &Office, from: View) {
+        let m = self.movers;
+        for lamp in &o.lamps {
+            if self.reaches(from, lamp.spot.at, 3.2, 40.0) {
+                let tube = if lamp.spot.strip { m.strip_tube } else { m.panel_tube };
+                self.mover(tube, placed_yaw(lamp.spot.at, 0.0), lamp.level * (0.25 + lamp.spot.energy * 0.6));
+            }
+        }
+    }
+
+    fn draw_him(&mut self, o: &Office, from: View) {
+        if o.arrived && self.reaches(from, o.daniel.pose.at.add(v3(0.0, 1.1, 0.0)), 1.5, 30.0) {
             self.draw_daniel(o.daniel.pose, o.showdown.hits);
         }
     }
@@ -774,7 +830,7 @@ impl Renderer {
         for (c, props) in scenery.clusters() {
             // How far it goes was already seen to.
             if self.reaches(from, c.center, c.radius, f32::MAX) {
-                let level = usize::from(self.casting || from.eye.distance(c.center) > DETAIL_REACH[0]);
+                let level = usize::from(self.casting || from.eye.distance(c.center) > self.detail_reach[0]);
                 for p in props {
                     // Flames give light: they cast no shadow.
                     if self.casting && (P_FLAMES..P_BALLOONS).contains(&p.mesh) {
@@ -830,9 +886,10 @@ impl Renderer {
             let fall = pose.stride * pose.stride;
             root = root.mul(placed(v3(0.0, FALLEN_LIFT * fall, 0.0), v3(88.0 * fall, 0.0, 0.0)));
         }
-        let is_far = self.casting || self.eye.distance(pose.at) > DETAIL_REACH[1];
+        let is_far = self.casting || self.eye.distance(pose.at) > self.detail_reach[1];
         let body = &self.bodies[body_of(pose)];
         let (mesh, stains) = (body.meshes[usize::from(is_far)], body.wounds);
+        let mesh = self.living_mesh().unwrap_or(mesh);
         if self.casting {
             self.mover(mesh, root, 1.0);
             return;
@@ -857,3 +914,8 @@ fn place_piece(p: Fixture, mesh: &Mesh) -> GpuPiece {
     }
     GpuPiece { model: p.model, at: p.at, middle: b.lo.add(b.hi).scale(0.5), lo: b.lo, hi: b.hi, layers: p.layers }
 }
+
+// The samples draw with the same parts, and are inside this module to reach them.
+#[path = "../sample/render.rs"]
+mod render;
+pub use render::*;

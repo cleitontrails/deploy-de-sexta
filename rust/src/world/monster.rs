@@ -8,9 +8,9 @@ const BLAZER: Look = stuff(T_SUIT, WHITE, 1.5);
 const LAPEL: Look = stuff(T_SUIT, grey(0.62), 2.0);
 const CLOTH: Look = stuff(T_TROUSERS, WHITE, 1.2);
 const SHOE: Look = stuff(T_PLASTIC, grey(0.24), 3.0);
-const NAIL: Look = stuff(T_PLASTIC, v3(0.34, 0.26, 0.18), 4.0);
-const DARK_HAIR: Look = stuff(T_HAIR, v3(0.24, 0.22, 0.22), 6.0);
-const GREY_HAIR: Look = stuff(T_HAIR, v3(1.5, 1.5, 1.55), 5.0);
+pub const NAIL: Look = stuff(T_PLASTIC, v3(0.34, 0.26, 0.18), 4.0);
+pub const DARK_HAIR: Look = stuff(T_HAIR, v3(0.24, 0.22, 0.22), 6.0);
+pub const GREY_HAIR: Look = stuff(T_HAIR, v3(1.5, 1.5, 1.55), 5.0);
 const RIBBON: Look = stuff(T_WEAVE, v3(0.3, 0.75, 2.0), 3.0);
 
 /// What changes from one pose to another.
@@ -55,7 +55,7 @@ const UPRIGHT: Posture = Posture {
 pub const FALLEN_LIFT: f32 = 0.18;
 
 /// How many poses a pair of steps has.
-const STEPS: usize = 8;
+pub const STEPS: usize = 8;
 const STANCES: [Stance; 7] =
     [Stance::Walk, Stance::Chase, Stance::Reach, Stance::Stoop, Stance::Hurt, Stance::Kneel, Stance::Fallen];
 
@@ -186,17 +186,17 @@ fn joint(a: Vec3, c: Vec3, first: f32, second: f32, pole: Vec3) -> Vec3 {
     a.add(way.scale(along)).add(out.scale((first * first - along * along).max(0.0).sqrt()))
 }
 
-fn bump(a: f32, b: f32) -> f32 {
+pub fn bump(a: f32, b: f32) -> f32 {
     (-(a * a + b * b)).exp()
 }
 
-fn rise(from: f32, to: f32, value: f32) -> f32 {
+pub fn rise(from: f32, to: f32, value: f32) -> f32 {
     let t = ((value - from) / (to - from)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
 /// The skin of the head by the turn from the front and the height from -1 to 1.
-fn head_point(turn: f32, high: f32) -> Vec3 {
+pub fn head_point(turn: f32, high: f32) -> Vec3 {
     let r = (1.0 - high.abs().powf(2.5)).max(0.0).powf(0.5);
     let side = turn.abs();
     let mut wide = 0.094 * r;
@@ -265,6 +265,9 @@ pub fn head_cuts(f: &Mesh) -> (Vec<f32>, Vec<f32>, Vec<f32>) {
 }
 
 fn head(f: &mut Mesh, at: Transform) {
+    if f.detail == RICH {
+        return rich_head(f, at);
+    }
     let first = f.vertices.len();
     let begin = f.indices.len();
     let (heights, front, back) = head_cuts(f);
@@ -315,6 +318,9 @@ fn head(f: &mut Mesh, at: Transform) {
 
 /// A hand with fingers that are too long. `thumb` and `palm` are where those look.
 fn hand(f: &mut Mesh, wrist: Vec3, way: Vec3, thumb: Vec3, palm: Vec3, curl: f32) {
+    if f.detail == RICH {
+        return rich_hand(f, wrist, way, thumb, palm, curl);
+    }
     let way = way.normalize_or_zero();
     let thumb = thumb.sub(way.scale(thumb.dot(way))).normalize_or_zero();
     let at = |along: f32, across: f32| wrist.add(way.scale(along)).add(thumb.scale(across));
@@ -390,7 +396,9 @@ impl Body {
             (up(lean * (y - 1.0), y, z), w + more, d + more)
         };
         let chest: Vec<_> = (0..8).map(|i| row(i, 0.0)).collect();
+        let before = f.mark();
         f.limb(&chest, Vec3::X, round(14), 1.0, stuff(T_SHIRT, WHITE, 1.35));
+        f.crease(before, SHIRT_FOLDS);
         f.limb(&[row(7, 0.006), row(8, 0.0)], Vec3::X, round(12), 3.0, CLOTH);
         // The blazer is too small now: one button holds it over the belly. It is torn below.
         let first = f.vertices.len();
@@ -404,23 +412,29 @@ impl Body {
         const OPEN: [f32; 10] = [0.5, 0.5, 0.52, 0.53, 0.5, 0.36, 0.07, 0.34, 0.56, 0.66];
         let sides = f.sides_of(18);
         let open = Wrap { sides: 18, from: PI + 0.5, to: PI * 3.0 - 0.5, square: 1.0, closed: false };
-        f.limb(&coat, Vec3::X, open, 3.0, BLAZER);
+        let (cut, opening) = coat_rows(f.detail, &coat, &OPEN);
+        f.limb(&cut, Vec3::X, open, 3.0, BLAZER);
         let mut rng = Rng::seeded(19);
         let end = f.vertices.len();
-        for (i, half) in OPEN.into_iter().enumerate() {
-            let middle = coat[i].0;
+        for (i, half) in opening.into_iter().enumerate() {
+            let middle = cut[i].0;
             let line = first + i * (sides + 1);
             // The edge begins half a radian from the front; from it comes the way ahead.
             let edge = f.vertices[line].at.sub(middle);
             let ahead = v3(0.0, edge.y, edge.z).scale(1.0 / 0.5_f32.cos());
             for k in 0..=sides {
                 let turn = half + (TAU - 2.0 * half) * k as f32 / sides as f32;
-                f.vertices[line + k].at = middle.add(v3(-turn.sin() * coat[i].1, 0.0, 0.0)).add(ahead.scale(turn.cos()));
+                f.vertices[line + k].at = middle.add(v3(-turn.sin() * cut[i].1, 0.0, 0.0)).add(ahead.scale(turn.cos()));
             }
         }
         f.smooth(first, begin);
-        for c in &mut f.vertices[end - sides - 1..] {
-            c.at.y += rng.range_f32(-0.07, 0.075);
+        if detail == RICH {
+            f.tear_hem(first, sides + 1, &mut rng);
+            f.crease((first, begin), COAT_FOLDS)
+        } else {
+            for c in &mut f.vertices[end - sides - 1..] {
+                c.at.y += rng.range_f32(-0.07, 0.075);
+            }
         }
         line_with_dark(&mut f, first, begin);
         for side in [-1.0, 1.0] {
@@ -505,6 +519,7 @@ impl Body {
             let pole = v3(side * 0.8, -0.5, if holds { 0.4 } else { 1.0 });
             let elbow = joint(shoulder, wrist, 0.47, 0.54, pole);
             let mid = |a: Vec3, b: Vec3, t: f32| a.lerp(b, t);
+            let before = f.mark();
             f.limb(
                 &[
                     (shoulder.add(v3(side * -0.05, 0.035, 0.0)), 0.068, 0.076),
@@ -521,6 +536,7 @@ impl Body {
                 1.6,
                 BLAZER,
             );
+            f.crease(before, SLEEVE_FOLDS);
             f.limb(
                 &[
                     (mid(elbow, wrist, 0.6), 0.045, 0.047),
@@ -595,6 +611,7 @@ impl Body {
             let pole = if p.drop > 0.4 && side > 0.0 { v3(0.1, -1.0, -0.35) } else { v3(side * (0.12 + p.drop), 0.0, -1.0) };
             let knee = joint(hip, ankle, 0.53, 0.52, pole);
             let mid = |a: Vec3, b: Vec3, t: f32| a.lerp(b, t);
+            let before = f.mark();
             f.limb(
                 &[
                     (hip.add(v3(0.0, 0.05, 0.0)), 0.118, 0.135),
@@ -611,6 +628,7 @@ impl Body {
                 2.0,
                 CLOTH,
             );
+            f.crease(before, LEG_FOLDS);
             let toe = |y: f32, z: f32| ankle.add(v3(side * -z * 0.18, y - 0.085, z));
             f.limb(
                 &[

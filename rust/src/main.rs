@@ -6,6 +6,8 @@
 //!   deploy-de-sexta bench           measures a walk through the floor, as fast as it goes
 //!   deploy-de-sexta measure <scene> <fps> <seconds>
 //!                                   plays a scene by itself at the pace of a real game
+//!   deploy-de-sexta amostra <atual|a|b|c> <fotos|medir|andar|abrir> ...
+//!                                   the same, with one of the looks of `sample/`
 //!
 //! A `nomes.cfg` beside the program changes the names of the company and of the people.
 
@@ -22,6 +24,7 @@ mod names_tests;
 #[cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))]
 mod oldlibc;
 mod rules;
+mod sample;
 mod world;
 
 /// Every module sees the others.
@@ -32,6 +35,7 @@ mod prelude {
     pub use crate::math::*;
     pub use crate::names::*;
     pub use crate::rules::*;
+    pub use crate::sample::*;
     pub use crate::world::*;
     pub use std::collections::BinaryHeap;
     pub use std::ops::{Add, Mul, Sub};
@@ -42,6 +46,7 @@ use prelude::*;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    let started = std::time::Instant::now();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let arg = |i: usize| args.get(i).map_or("", String::as_str);
     if let Some(text) = names_file() {
@@ -56,7 +61,8 @@ fn main() -> ExitCode {
         eprintln!("deploy: não consegui abrir a janela; precisa de uma tela (DISPLAY, no Linux) e de OpenGL 3.3");
         return ExitCode::FAILURE;
     }
-    let Some(mut game) = Game::new(seed, settings, path) else {
+    let style = if arg(0) == "amostra" { Style::named(arg(1)) } else { None };
+    let Some(mut game) = Game::new(seed, settings, path, style) else {
         eprintln!("deploy: a placa de vídeo recusou os shaders (OpenGL 3.3)");
         return ExitCode::FAILURE;
     };
@@ -75,6 +81,7 @@ fn main() -> ExitCode {
             true
         }
         "measure" => game.measure(arg(1), arg(2).parse().unwrap_or(30), arg(3).parse().unwrap_or(20.0)),
+        "amostra" => game.sample(arg(2), &args[args.len().min(3)..], started),
         other => {
             eprintln!("deploy: não conheço \"{other}\"; sem nada, abre o jogo");
             false

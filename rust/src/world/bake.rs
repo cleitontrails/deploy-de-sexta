@@ -83,7 +83,7 @@ impl Mesh {
     pub fn openness(&self, strength: f32) -> Vec<f32> {
         let is_crowded = self.blockers.len() * self.vertices.len() > CROWDED;
         // From afar nobody counts the steps of a shadow.
-        let ways = directions(if is_crowded || self.detail != FINE { 16 } else { 32 });
+        let ways = directions(if is_crowded || !self.is_fine() { 16 } else { 32 });
         let darkens = if is_crowded { DARKENS_CROWDED } else { DARKENS };
         let mut near: Vec<&Blocker> = Vec::new();
         let mut last = v3(f32::MAX, 0.0, 0.0);

@@ -104,6 +104,8 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 
 `shots` salva uma imagem de cada situação. `plan planta.png` desenha o andar construído, visto de cima. `bench` percorre as mesas, as salas do norte e o incêndio o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado`, `celular`, `mochila`, `daniel`, `confronto` ou `fogo`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
 
+`amostra <atual|a|b|c> <fotos|video|medir|andar|abrir>` desenha os mesmos lugares com cada uma das propostas de gráfico de PlayStation 2 (`src/sample/`), que o jogo normal não usa: `fotos <pasta>`, `video <arquivo.mp4>` (precisa do `ffmpeg`), `medir <cena> <quadros> <segundos>`. `amostra c andar` é o `bench` com a proposta C.
+
 ## Controles
 
 | Tecla | Ação |

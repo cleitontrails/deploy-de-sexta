@@ -59,7 +59,7 @@ pub const HERE: Transform = Transform::IDENTITY;
 pub const NO_TURN: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 0.0 };
 
 /// Of the head of somebody, as `head_point` is of his: from the neck, 0.29 m high.
-fn human_point(turn: f32, high: f32) -> Vec3 {
+pub fn human_point(turn: f32, high: f32) -> Vec3 {
     let r = (1.0 - high.abs().powf(2.6)).max(0.0).sqrt();
     let side = turn.abs();
     let bump = |a: f32, b: f32| (-(a * a + b * b)).exp();
@@ -84,7 +84,7 @@ const fn hair(tint: Vec3) -> Look {
 
 impl Mesh {
     /// A tube through points of (x, y, z), half width and half depth, with its width along X.
-    fn tube(&mut self, points: &[(f32, f32, f32, f32, f32)], sides: usize, look: Look) {
+    pub fn tube(&mut self, points: &[(f32, f32, f32, f32, f32)], sides: usize, look: Look) {
         let points: Vec<_> = points.iter().map(|(x, y, z, w, d)| (v3(*x, *y, *z), *w, *d)).collect();
         self.limb(&points, Vec3::X, round(sides), 1.0, look)
     }
@@ -126,6 +126,9 @@ impl Mesh {
         let wide = if who == Who::Contract { 1.18 } else { 1.0 };
         let arm = [(0.035, 0.052, 0.058), (0.0, 0.066, 0.07), (-0.14, 0.056, 0.06), (-0.3, 0.05, 0.053)]
             .map(|(y, w, d)| (0.0, y, 0.0, w * wide, d * wide));
+        if self.detail == RICH {
+            return self.rich_arm(&arm, SLEEVES[who.index()]);
+        }
         self.tube(&arm, 9, SLEEVES[who.index()])
     }
 
@@ -147,6 +150,9 @@ impl Mesh {
 
     /// A hand half closed. `across` goes from one knuckle to the other.
     fn fist(&mut self, wrist: Vec3, way: Vec3, across: Vec3) {
+        if self.detail == RICH {
+            return self.rich_fist(wrist, way, across);
+        }
         let palm = way.cross(across).normalize_or_zero();
         let at = |along: f32, out: f32| wrist.add(way.scale(along)).add(palm.scale(out));
         self.limb(
@@ -343,6 +349,9 @@ impl Mesh {
     }
 
     fn face_of(&mut self, face: u32) {
+        if self.detail == RICH {
+            return self.rich_face(face);
+        }
         let (first, begin) = (self.vertices.len(), self.indices.len());
         let (heights, front, back) = head_cuts(self);
         head_patch(self, human_point, HERE, &front, &heights, 0.0, stuff(face, WHITE, 1.0), true);

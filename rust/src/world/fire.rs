@@ -283,6 +283,15 @@ impl Fire {
         near
     }
 
+    /// The middle of the flames nearest to a place, and how strong they are.
+    pub fn places(&self, from: Vec3, most: usize) -> Vec<[f32; 4]> {
+        let middle = |i: usize| {
+            let a = self.pieces[i].area;
+            [a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5, self.strength(i)]
+        };
+        self.flaming(from).into_iter().take(most).map(|(_, i)| middle(i)).collect()
+    }
+
     /// Where the crackling comes from.
     pub fn nearest_flames(&self, from: Vec3) -> Option<Vec3> {
         let (_, i) = *self.flaming(from).first()?;

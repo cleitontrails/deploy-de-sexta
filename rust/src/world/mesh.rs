@@ -19,6 +19,8 @@ pub struct Corner {
 pub const FINE: u8 = 0;
 pub const PLAIN: u8 = 1;
 pub const ROUGH: u8 = 2;
+/// Only for the bodies of the samples in `sample/`.
+pub const RICH: u8 = 3;
 
 #[derive(Clone)]
 pub struct Mesh {

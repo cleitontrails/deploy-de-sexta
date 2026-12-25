@@ -74,7 +74,7 @@ pub const MOUTH: (f32, f32) = (0.0, -0.56);
 /// Half of the mouth.
 pub const GAPE: (f32, f32) = (0.72, 0.24);
 
-fn hash(x: i32, y: i32, seed: u32) -> f32 {
+pub fn hash(x: i32, y: i32, seed: u32) -> f32 {
     let mut h = (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77) ^ seed.wrapping_mul(0xC2B2_AE3D);
     h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
     h = (h ^ (h >> 12)).wrapping_mul(0x297A_2D39);
@@ -82,7 +82,7 @@ fn hash(x: i32, y: i32, seed: u32) -> f32 {
 }
 
 /// Smooth noise that repeats at the edges of the texture; `x` and `y` from 0 to 1.
-fn noise(x: f32, y: f32, across: i32, down: i32, seed: u32) -> f32 {
+pub fn noise(x: f32, y: f32, across: i32, down: i32, seed: u32) -> f32 {
     let (px, py) = (x * across as f32, y * down as f32);
     let (cx, cy) = (px.floor(), py.floor());
     let ease = |t: f32| t * t * (3.0 - 2.0 * t);
@@ -91,7 +91,7 @@ fn noise(x: f32, y: f32, across: i32, down: i32, seed: u32) -> f32 {
     at(0, 0).lerp(at(1, 0), fx).lerp(at(0, 1).lerp(at(1, 1), fx), fy)
 }
 
-fn cloud(x: f32, y: f32, cells: i32, seed: u32) -> f32 {
+pub fn cloud(x: f32, y: f32, cells: i32, seed: u32) -> f32 {
     let mut sum = 0.0;
     for (i, weight) in [0.5, 0.27, 0.15, 0.08].into_iter().enumerate() {
         sum += noise(x, y, cells << i, cells << i, seed + i as u32) * weight;
@@ -99,45 +99,52 @@ fn cloud(x: f32, y: f32, cells: i32, seed: u32) -> f32 {
     sum
 }
 
-fn step(from: f32, to: f32, value: f32) -> f32 {
+pub fn step(from: f32, to: f32, value: f32) -> f32 {
     let t = ((value - from) / (to - from)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
-struct Art {
-    pixels: Vec<Vec3>,
+pub struct Art {
+    pub pixels: Vec<Vec3>,
+    /// How many pixels each side has. The painters count in the 128 of the game whatever it is.
+    pub side: usize,
+    /// How much of the dirt is left; 1 in the game.
+    pub dirt: f32,
 }
 
 impl Art {
     /// Changes every pixel, given where it is from 0 to 1 and what it was.
-    fn each(&mut self, paint: impl Fn(f32, f32, Vec3) -> Vec3) {
+    pub fn each(&mut self, paint: impl Fn(f32, f32, Vec3) -> Vec3) {
         for (i, p) in self.pixels.iter_mut().enumerate() {
-            *p = paint((i % SIDE) as f32 / S, (i / SIDE) as f32 / S, *p);
+            *p = paint((i % self.side) as f32 / self.side as f32, (i / self.side) as f32 / self.side as f32, *p);
         }
     }
 
     /// The same, only inside a rectangle in pixels.
-    fn within(&mut self, lo: (f32, f32), hi: (f32, f32), paint: impl Fn(f32, f32, Vec3) -> Vec3) {
-        let cell = |c: f32| c.clamp(0.0, S) as usize;
+    pub fn within(&mut self, lo: (f32, f32), hi: (f32, f32), paint: impl Fn(f32, f32, Vec3) -> Vec3) {
+        let side = self.side as f32;
+        let cell = |c: f32| (c.clamp(0.0, S) * side / S) as usize;
         for y in cell(lo.1)..cell(hi.1 + 1.0) {
             for x in cell(lo.0)..cell(hi.0 + 1.0) {
-                let p = &mut self.pixels[y * SIDE + x];
-                *p = paint(x as f32 / S, y as f32 / S, *p);
+                let p = &mut self.pixels[y * self.side + x];
+                *p = paint(x as f32 / side, y as f32 / side, *p);
             }
         }
     }
 
-    fn grain(&mut self, amount: f32, seed: u32) {
-        self.each(|x, y, p| p.scale(1.0 + (hash((x * S) as i32, (y * S) as i32, seed) - 0.5) * amount));
+    pub fn grain(&mut self, amount: f32, seed: u32) {
+        let side = self.side as f32;
+        self.each(|x, y, p| p.scale(1.0 + (hash((x * side) as i32, (y * side) as i32, seed) - 0.5) * amount));
     }
 
     /// Dirt in clouds: `cover` from 0 to 1 is how much of the texture it takes.
-    fn stains(&mut self, color: Vec3, cells: i32, cover: f32, strength: f32, seed: u32) {
+    pub fn stains(&mut self, color: Vec3, cells: i32, cover: f32, strength: f32, seed: u32) {
+        let strength = strength * self.dirt;
         self.each(|x, y, p| p.lerp(color, step(1.0 - cover - 0.12, 1.0 - cover + 0.12, cloud(x, y, cells, seed)) * strength))
     }
 
     /// An uneven round spot, in pixels.
-    fn spot(&mut self, at: (f32, f32), size: (f32, f32), color: Vec3, strength: f32) {
+    pub fn spot(&mut self, at: (f32, f32), size: (f32, f32), color: Vec3, strength: f32) {
         // The rough edge takes a quarter off or adds it.
         let (w, h) = (size.0 * 1.31, size.1 * 1.31);
         self.within((at.0 - w, at.1 - h), (at.0 + w, at.1 + h), |x, y, p| {
@@ -156,14 +163,14 @@ impl Art {
         })
     }
 
-    fn block(&mut self, x: f32, y: f32, w: f32, h: f32, color: Vec3, strength: f32) {
+    pub fn block(&mut self, x: f32, y: f32, w: f32, h: f32, color: Vec3, strength: f32) {
         self.within((x, y), (x + w, y + h), |u, v, p| {
             let (px, py) = (u * S, v * S);
             if px >= x && px < x + w && py >= y && py < y + h { p.lerp(color, strength) } else { p }
         })
     }
 
-    fn stroke(&mut self, a: (f32, f32), b: (f32, f32), thick: f32, color: Vec3, strength: f32) {
+    pub fn stroke(&mut self, a: (f32, f32), b: (f32, f32), thick: f32, color: Vec3, strength: f32) {
         let far = thick * 0.5 + 1.0;
         let (lo, hi) = ((a.0.min(b.0) - far, a.1.min(b.1) - far), (a.0.max(b.0) + far, a.1.max(b.1) + far));
         self.within(lo, hi, |u, v, p| {
@@ -372,7 +379,7 @@ fn paper(a: &mut Art) {
 }
 
 /// Grey, thin, with the veins showing.
-fn skin_at(x: f32, y: f32) -> Vec3 {
+pub fn skin_at(x: f32, y: f32) -> Vec3 {
     let base = v3(0.66, 0.60, 0.52).lerp(v3(0.5, 0.48, 0.46), cloud(x, y, 4, 141));
     let vein = 1.0 - step(0.0, 0.03, (cloud(x, y, 5, 145) - 0.5).abs());
     base.lerp(v3(0.33, 0.3, 0.38), vein * 0.5)
@@ -386,7 +393,7 @@ fn skin(a: &mut Art) {
 }
 
 /// A pixel of the face from a turn and a height.
-fn on_face(turn: f32, high: f32) -> (f32, f32) {
+pub fn on_face(turn: f32, high: f32) -> (f32, f32) {
     (S * 0.5 + turn / (PI * 0.5) * S * 0.5, (1.0 - high) * 0.5 * S)
 }
 
@@ -813,7 +820,7 @@ pub const HUMAN_EYE: (f32, f32) = (0.40, 0.1);
 pub const HUMAN_MOUTH: f32 = -0.52;
 
 /// `full` is how much of the skin it hides; it leaves the mouth.
-fn beard(a: &mut Art, hair: Vec3, full: f32, seed: u32) {
+pub fn beard(a: &mut Art, hair: Vec3, full: f32, seed: u32) {
     let (middle, top) = (on_face(0.0, HUMAN_MOUTH), on_face(0.0, -0.3).1);
     a.each(|x, y, p| {
         let (px, py) = (x * S, y * S);
@@ -895,14 +902,19 @@ fn flame(a: &mut Art, moment: i32) {
 /// The font has its own colours and holes: see `paint_sheet`.
 fn letters(_: &mut Art) {}
 
+/// Every texture, with so many pixels on each side.
+pub fn paint_all(side: usize, dirt: f32) -> Vec<Art> {
+    in_parallel(PAINTERS.len(), |i| {
+        let mut art = Art { pixels: vec![Vec3::ZERO; side * side], side, dirt };
+        PAINTERS[i](&mut art);
+        art
+    })
+}
+
 /// All of them in one picture, in the video memory. None when the font cannot be read.
 pub fn paint_sheet() -> Option<Texture> {
     const { assert!(PAINTERS.len() <= ACROSS * DOWN) };
-    let painted = in_parallel(PAINTERS.len(), |i| {
-        let mut art = Art { pixels: vec![Vec3::ZERO; SIDE * SIDE] };
-        PAINTERS[i](&mut art);
-        art
-    });
+    let painted = paint_all(SIDE, 1.0);
     let mut sheet = vec![[0, 0, 0, 255u8]; SIDE * SIDE * ACROSS * DOWN];
     let start = |i: usize, row: usize| ((i / ACROSS) * SIDE + row) * SIDE * ACROSS + i % ACROSS * SIDE;
     for (i, art) in painted.iter().enumerate() {
