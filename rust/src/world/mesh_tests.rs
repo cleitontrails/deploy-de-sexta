@@ -77,3 +77,13 @@ fn every_piece_of_furniture_is_sound_and_simpler_from_afar() {
         assert!(built[p.model * 3].lo.y > -0.02, "{}", plan.models[p.model].name);
     }
 }
+
+/// The glass that hangs from a dead lamp stays over the heads, Daniel's too.
+#[test]
+fn dead_lamps_hang_over_the_heads() {
+    let plan = empty_plan();
+    let tallest = build_bodies(FINE)[body_of(Pose { stance: Stance::Walk, moving: true, ..Pose::default() })].mesh.hi.y;
+    let lamps = plan.pieces.iter().filter(|p| plan.models[p.model].name == "luminária morta");
+    let lows: Vec<f32> = lamps.map(|p| p.at.translation.y + plan.models[p.model].mesh(FINE).lo.y).collect();
+    assert!(lows.len() > 20 && lows.iter().all(|low| *low > tallest), "{tallest} {lows:?}");
+}

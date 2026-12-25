@@ -265,7 +265,13 @@ fn showdown_the_badge_can_be_taken_wherever_he_falls() {
     places.extend(known);
     o.showdown.stage = Stage::Fallen(9.0);
     o.daniel.active = false;
-    let (mut falls, mut cramped) = (0, 0);
+    let (mut falls, mut cramped, mut inside, mut worst) = (0, 0, 0, 0.0_f32);
+    let solids: Vec<Solid> =
+        o.solids.iter().filter(|s| s.layer & BLOCKS_BODY != 0 && s.lo.y < 0.45 && s.hi.y > 0.2).copied().collect();
+    let near = |at: Vec3| -> Vec<Solid> {
+        let far = |s: &&Solid| (at.x - at.x.clamp(s.lo.x, s.hi.x)).hypot(at.z - at.z.clamp(s.lo.z, s.hi.z)) < 3.0;
+        solids.iter().filter(far).copied().collect()
+    };
     let count = places.len();
     for (n, at) in places.into_iter().enumerate() {
         let turns = if n + known.len() >= count { 0..16 } else { n % 16..n % 16 + 1 };
@@ -273,13 +279,16 @@ fn showdown_the_badge_can_be_taken_wherever_he_falls() {
             let away = turn_y(v3(0.0, 0.0, -1.0), turn as f32 * TAU / 16.0);
             let rest = o.rest_for(at, away, &reached);
             falls += 1;
-            cramped += usize::from(flat_distance(rest.badge, at.sub(forward_of(rest.yaw).scale(1.05))) > 0.01);
+            let buried = Office::buried(&near(at), rest.at, rest.yaw);
+            inside += usize::from(buried > 0.041);
+            worst = worst.max(buried);
+            cramped += usize::from(flat_distance(rest.badge, rest.at.sub(forward_of(rest.yaw).scale(1.05))) > 0.01);
             o.showdown.badge = rest.badge;
             assert!(flat_distance(rest.badge, at) < 1.6, "longe dele: {at:?} {:?}", rest.badge);
             assert!(can_take_badge(&mut o, &reached, rest.stand), "caiu em {}, {} e o crachá em {:?}", at.x, at.z, rest.badge);
         }
     }
-    eprintln!("{falls} quedas; em {cramped} o crachá saiu do bolso");
+    eprintln!("{falls} quedas; em {cramped} o crachá saiu do bolso; em {inside} parte dele entrou em algo, até {worst:.2} m");
     assert!(falls > 60000);
 }
 

@@ -46,3 +46,37 @@ fn daniel_on_the_floor_the_badge_lies_on_his_belly() {
     let top = points.filter(|p| p.x.abs() < 0.12 && (p.z - 1.05).abs() < 0.08).map(|p| p.y).fold(0.0, f32::max);
     assert!((0.0..0.09).contains(&(BADGE_HEIGHT - top)), "{top}");
 }
+
+/// Looks at what is drawn, and not at the outline with which the place to fall is chosen.
+#[test]
+fn daniel_on_the_floor_is_not_inside_of_walls_or_furniture() {
+    let fallen = &build_bodies(PLAIN)[body_of(Pose { stance: Stance::Fallen, ..Pose::default() })];
+    let down = placed(v3(0.0, FALLEN_LIFT, 0.0), v3(88.0, 0.0, 0.0));
+    let points: Vec<Vec3> = fallen.mesh.vertices.iter().map(|c| down.transform_point3(c.at)).collect();
+    let o = quiet_office(8);
+    let reached = o.grid.reached(MANAGER_ENTRY);
+    let (mut falls, mut inside, mut worst, mut slid) = (0, 0, 0.0_f32, 0);
+    for (n, at) in places_for_the_player(&o).into_iter().enumerate().filter(|(n, _)| n % 37 == 0) {
+        let rest = o.rest_for(at, turn_y(Vec3::Z, n as f32), &reached);
+        let place = placed_yaw(rest.at, rest.yaw * 180.0 / PI);
+        let solid = |s: &&Solid| s.layer & BLOCKS_BODY != 0 && s.hi.x > at.x - 3.0 && s.lo.x < at.x + 3.0 && s.hi.z > at.z - 3.0;
+        let near: Vec<&Solid> = o.solids.iter().filter(solid).filter(|s| s.lo.z < at.z + 3.0).collect();
+        let depth = |p: Vec3| {
+            let of = |s: &&Solid| {
+                if p.y > s.lo.y && p.y < s.hi.y {
+                    (p.x - s.lo.x).min(s.hi.x - p.x).min(p.z - s.lo.z).min(s.hi.z - p.z)
+                } else {
+                    0.0
+                }
+            };
+            near.iter().map(of).fold(0.0, f32::max)
+        };
+        let deepest = points.iter().map(|p| depth(place.transform_point3(*p))).fold(0.0, f32::max);
+        falls += 1;
+        inside += usize::from(deepest > 0.04);
+        slid += usize::from(rest.at != at);
+        worst = worst.max(deepest);
+    }
+    eprintln!("{falls} quedas; {slid} com o corpo empurrado; {inside} com mais de 4 cm dentro de algo, até {worst:.2} m");
+    assert!(falls > 2000 && inside * 100 <= falls && worst < 0.1);
+}

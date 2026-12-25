@@ -131,7 +131,8 @@ impl Mesh {
         let mouse = at.mul(placed_yaw(v3(0.28, 0.775, 0.14), rng.range_f32(-30.0, 30.0)));
         self.ball(mouse, v3(0.03, 0.02, 0.052), 8, PLASTIC_DARK);
         if rng.unit_f32() < 0.55 {
-            let place = at_point(at, rng.range_f32(0.4, 0.58), 0.763, rng.range_f32(-0.1, 0.22));
+            // The corner nearer the chair is for what can be picked up: see `loose_things`.
+            let place = at_point(at, rng.range_f32(0.4, 0.58), 0.763, rng.range_f32(-0.16, 0.0));
             self.cup(place, stuff(T_PLASTIC, v3(1.5, 1.42, 1.25), 3.0))
         }
     }
@@ -616,8 +617,10 @@ impl Mesh {
             if variant == 0 { DIFFUSER } else { HOLE },
         );
         if variant != 0 {
-            let fallen = placed(v3(-w * 0.5 + 0.05, -0.05, 0.0), v3(0.0, 0.0, -74.0));
-            self.box_of(fallen, v3(w - 0.1, 0.012, d - 0.1), v3(w * 0.5 - 0.05, 0.0, 0.0), DIFFUSER);
+            // Broken in the middle: whole, it would come down to the height of a face.
+            let long = 0.5;
+            let fallen = placed(v3(-w * 0.5 + 0.05, -0.05, 0.0), v3(0.0, 0.0, -62.0));
+            self.box_of(fallen, v3(long, 0.012, d - 0.1), v3(long * 0.5, 0.0, 0.0), DIFFUSER);
             self.wire(HERE, &[(0.2, 0.0, 0.1), (0.24, -0.14, 0.12), (0.18, -0.34, 0.1)], 0.007, 4, PLASTIC_DARK);
             for z in [-0.12, 0.12] {
                 self.wire(HERE, &[(-0.5, -0.03, z), (0.5, -0.03, z)], 0.016, 6, stuff(T_PLAIN, grey(0.6), 1.0))

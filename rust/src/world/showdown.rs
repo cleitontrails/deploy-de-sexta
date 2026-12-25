@@ -25,8 +25,27 @@ pub const MAX_SPECKS: usize = 44;
 const GRAVITY: f32 = 9.8;
 /// What can be hit of him, a little more than what is drawn.
 const BODY: Vec3 = Vec3 { x: 0.72, y: 2.05, z: 0.72 };
-/// What he takes of the floor, lying on his back.
-const LENGTH: f32 = 2.1;
+/// What he takes of the floor, lying on his back: how far from his feet, and from there how far to each
+/// side, arms included.
+const OUTLINE: [(f32, f32, f32); 12] = [
+    (0.1, -0.32, 0.28),
+    (0.4, -0.3, 0.27),
+    (0.72, -0.73, 0.27),
+    (0.8, -0.73, 0.63),
+    (0.92, -0.71, 0.64),
+    (1.05, -0.7, 0.64),
+    (1.25, -0.66, 0.63),
+    (1.42, -0.6, 0.6),
+    (1.6, -0.55, 0.44),
+    (1.8, -0.35, 0.3),
+    (2.0, -0.2, 0.12),
+    (2.15, -0.18, 0.05),
+];
+const LENGTH: f32 = 2.17;
+/// So much of him inside of something hardly shows.
+const HIDDEN: f32 = 0.04;
+/// How far he may slide on the floor as he falls, where he would not fit otherwise.
+const SLIDES: [f32; 3] = [0.15, 0.3, 0.45];
 /// From his feet to the pocket, and how far over the floor it is.
 const POCKET: f32 = 1.05;
 pub const BADGE_HEIGHT: f32 = 0.45;
@@ -35,6 +54,8 @@ const TURNS: usize = 48;
 
 /// How he ends up on the floor, and from where the player can take the badge.
 pub struct Rest {
+    /// Where his feet are.
+    pub at: Vec3,
     pub yaw: f32,
     pub badge: Vec3,
     pub stand: Vec3,
@@ -80,6 +101,8 @@ pub struct Showdown {
     pub kneels: bool,
     /// Where the badge can be taken, once he is down.
     pub badge: Vec3,
+    /// Where his feet end up as he falls.
+    pub feet: Vec3,
     /// Until each box is there again.
     pub boxes: [f32; STAPLE_BOXES.len()],
     pub specks: Vec<Speck>,
@@ -97,6 +120,7 @@ impl Default for Showdown {
             stun_left: 0.0,
             kneels: false,
             badge: Vec3::ZERO,
+            feet: Vec3::ZERO,
             boxes: [0.0; STAPLE_BOXES.len()],
             specks: Vec::new(),
         }
@@ -177,7 +201,9 @@ impl Office {
             Stage::Fallen(time) => {
                 let time = time + delta;
                 self.showdown.stage = Stage::Fallen(time);
-                self.daniel.pose.stride = (time / self.showdown.tuning.fall_seconds).min(1.0);
+                let fall = (time / self.showdown.tuning.fall_seconds).min(1.0);
+                self.daniel.pose.stride = fall;
+                self.daniel.pose.at = self.daniel.at.lerp(self.showdown.feet, fall);
             }
         }
     }
@@ -311,8 +337,9 @@ impl Office {
         self.daniel.active = false;
         self.daniel.velocity = Vec3::ZERO;
         let reached = self.grid.reached(MANAGER_ENTRY);
-        let Rest { yaw, badge, stand } = self.rest_for(self.daniel.at, away, &reached);
+        let Rest { at: feet, yaw, badge, stand } = self.rest_for(self.daniel.at, away, &reached);
         self.showdown.badge = badge;
+        self.showdown.feet = feet;
         // The fire begins with the badge: thinking of it from now on, a bit at a time, costs no picture.
         self.fire_plan = Some(FirePlan::new(stand, FireTuning::default(), self.rng.draw()));
         self.daniel.yaw = yaw;
@@ -323,47 +350,81 @@ impl Office {
         self.notice(&format!("{} caiu! O crachá está no bolso dele.", names().manager))
     }
 
+    /// How much of him would be inside of something, in metres, lying there on his back.
+    pub fn buried(near: &[Solid], at: Vec3, yaw: f32) -> f32 {
+        let lying = |x: f32, z: f32| at.add(turn_y(v3(x, 0.0, z), yaw)).add(v3(0.0, 0.2, 0.0));
+        let beyond = |from: Vec3, to: Vec3| {
+            let free = near.iter().filter_map(|s| s.hit(from, to)).fold(1.0, f32::min);
+            (1.0 - free) * from.distance(to)
+        };
+        let sides = OUTLINE.iter().flat_map(|(z, left, right)| [(*z, *left), (*z, *right)]);
+        let widest = sides.map(|(z, x)| beyond(lying(0.0, z), lying(x, z))).fold(0.0, f32::max);
+        // What is narrower than the gap between two of those has a corner in his way.
+        let along = [-0.28, 0.0, 0.25].map(|x| beyond(lying(x, 0.0), lying(x, 1.7)));
+        let parts = [(-0.7, 0.72, 1.0), (-0.6, 0.72, 1.4), (0.56, 0.8, 1.4), (-0.16, 1.7, LENGTH)];
+        let parts = parts.map(|(x, from, to)| beyond(lying(x, from), lying(x, to)));
+        let spine = beyond(lying(0.0, 0.0), lying(0.0, LENGTH));
+        along.into_iter().chain(parts).fold(widest.max(spine), f32::max)
+    }
+
     /// On his back, away from the shot or to the nearest side with room for all of him, and with the badge
-    /// where the player gets. Between chairs and desks there may be no such side: then the one with the
-    /// most room, and the badge slips out of the pocket to the nearest place that can be reached.
+    /// where the player gets. Between chairs and desks there may be no such side: then he slides a little,
+    /// or ends up where the least of him is inside of something, and the badge slips out of the pocket to
+    /// the nearest place that can be reached.
     pub fn rest_for(&self, at: Vec3, away: Vec3, reached: &[bool]) -> Rest {
         let straight = yaw_of(away.scale(-1.0));
         let turn = |k: usize| k.div_ceil(2) as f32 * TAU / TURNS as f32 * if k.is_multiple_of(2) { 1.0 } else { -1.0 };
-        let from = at.add(v3(0.0, 0.3, 0.0));
-        let room = |yaw: f32| {
-            let along = |side: f32| {
-                let start = from.add(forward_of(yaw + PI * 0.5).scale(side));
-                let end = start.sub(forward_of(yaw).scale(LENGTH));
-                let hits = self.solids.iter().filter(|s| s.layer & BLOCKS_BODY != 0).filter_map(|s| s.hit(start, end));
-                hits.fold(1.0, f32::min)
-            };
-            along(-0.25).min(along(0.0)).min(along(0.25))
+        let far = LENGTH + SLIDES[SLIDES.len() - 1];
+        let is_near = |s: &&Solid| {
+            s.layer & BLOCKS_BODY != 0
+                && s.lo.y < 0.45
+                && s.hi.y > 0.05
+                && flat_distance(at, v3(at.x.clamp(s.lo.x, s.hi.x), 0.0, at.z.clamp(s.lo.z, s.hi.z))) < far
         };
-        let pocket = |yaw: f32, far: f32| at.sub(forward_of(yaw).scale(far)).add(v3(0.0, BADGE_HEIGHT, 0.0));
-        let mut most = (0.0, straight);
-        for yaw in (0..TURNS).map(|k| straight + turn(k)) {
-            let room = room(yaw);
-            if room == 1.0
-                && let Some(stand) = self.stand_for_badge(pocket(yaw, POCKET), reached)
+        let near: Vec<Solid> = self
+            .solids
+            .iter()
+            .filter(is_near)
+            .map(|s| Solid { lo: v3(s.lo.x, 0.0, s.lo.z), hi: v3(s.hi.x, 1.0, s.hi.z), ..*s })
+            .collect();
+        let pocket = |feet: Vec3, yaw: f32, far: f32| feet.sub(forward_of(yaw).scale(far)).add(v3(0.0, BADGE_HEIGHT, 0.0));
+        let slides = SLIDES.into_iter().flat_map(|far| (0..8).map(move |k| turn_y(v3(0.0, 0.0, far), k as f32 * TAU / 8.0)));
+        let mut least = (f32::INFINITY, at, straight);
+        for slide in [Vec3::ZERO].into_iter().chain(slides) {
+            let feet = at.add(slide);
+            // His legs do not go through anything on the way.
+            let is_free =
+                |s: &Solid| flat_distance(feet, v3(feet.x.clamp(s.lo.x, s.hi.x), 0.0, feet.z.clamp(s.lo.z, s.hi.z))) > 0.2;
+            if slide != Vec3::ZERO
+                && !(near.iter().all(is_free)
+                    && line_clear(&near, at.add(Vec3::Y.scale(0.2)), feet.add(Vec3::Y.scale(0.2)), BLOCKS_BODY))
             {
-                return Rest { yaw, badge: pocket(yaw, POCKET), stand };
+                continue;
             }
-            if room > most.0 {
-                most = (room, yaw)
+            for yaw in (0..TURNS).map(|k| straight + turn(k)) {
+                let buried = Office::buried(&near, feet, yaw);
+                if buried <= HIDDEN
+                    && let Some(stand) = self.stand_for_badge(pocket(feet, yaw, POCKET), reached)
+                {
+                    return Rest { at: feet, yaw, badge: pocket(feet, yaw, POCKET), stand };
+                }
+                if buried < least.0 {
+                    least = (buried, feet, yaw)
+                }
             }
         }
-        let yaw = most.1;
+        let (_, feet, yaw) = least;
         for far in [POCKET, 0.8, 0.6, 0.4, 0.2, 0.0] {
-            let badge = pocket(yaw, far);
+            let badge = pocket(feet, yaw, far);
             if let Some(stand) = self.stand_for_badge(badge, reached) {
-                return Rest { yaw, badge, stand };
+                return Rest { at: feet, yaw, badge, stand };
             }
         }
         // Where somebody can stand, whoever is there can also take it.
         let gap = |cell: &usize| flat_distance(self.grid.center(*cell), at);
         let nearest = (0..reached.len()).filter(|cell| reached[*cell]).min_by(|a, b| gap(a).total_cmp(&gap(b)));
         let stand = nearest.map_or(at, |cell| self.grid.center(cell));
-        Rest { yaw, badge: stand.add(v3(0.0, BADGE_HEIGHT, 0.0)), stand }
+        Rest { at: feet, yaw, badge: stand.add(v3(0.0, BADGE_HEIGHT, 0.0)), stand }
     }
 
     /// The nearest place to stand from which the badge is in sight and within reach.

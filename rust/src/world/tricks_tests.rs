@@ -495,3 +495,17 @@ fn light_the_first_message_says_the_same_to_whoever_crouches() {
     let standing = told(false);
     assert!(standing == told(true) && standing.contains("10 m") && standing.contains("5 m"), "{standing}");
 }
+
+/// What lies on a desk is not inside of what is drawn there.
+#[test]
+fn thrown_things_begin_clear_of_what_is_on_the_desks() {
+    let plan = empty_plan();
+    for l in &quiet_office(3).loose {
+        for p in plan.pieces.iter().filter(|p| p.at.translation.distance(l.at) < 2.0) {
+            let mesh = plan.models[p.model].mesh(FINE);
+            let corners = mesh.vertices.iter().map(|c| p.at.transform_point3(c.at).sub(l.at));
+            let over = corners.filter(|c| c.x.hypot(c.z) < 0.1 && (0.01..0.3).contains(&c.y)).count();
+            assert!(over == 0, "{} {} em {:?}", plan.models[p.model].name, l.thing.name(), l.at);
+        }
+    }
+}
