@@ -1,5 +1,5 @@
 //! Daniel after too many Fridays: the grey blazer, the lanyard, the moustache and the grin of the
-//! game on a body that is too long. One smooth skin for each pose, made when the sample opens.
+//! game on a body that is too long, with a belly that the blazer hardly holds. One smooth skin for each pose, made when the sample opens.
 //! Origin at the feet, facing -Z.
 
 use super::bake::*;
@@ -214,21 +214,21 @@ impl Body {
         for side in [-1.0, 1.0] {
             let step = swing * side;
             let lift = (turn.cos() * side).max(0.0) * p.pace * 0.11;
-            let hip = up(side * 0.09, 1.07, 0.09);
+            let hip = up(side * 0.112, 1.07, 0.085);
             // Standing, one foot is dragged behind.
             let drag = (1.0 - p.pace) * if side > 0.0 { 0.1 } else { -0.09 };
-            let ankle = v3(side * 0.12, 0.085 + lift, 0.04 + drag - step * 0.3);
+            let ankle = v3(side * 0.145, 0.085 + lift, 0.04 + drag - step * 0.3);
             let knee = joint(hip, ankle, 0.53, 0.52, v3(side * 0.12, 0.0, -1.0));
             let mid = |a: Vec3, b: Vec3, t: f32| a.lerp(b, t);
             f.limb(
                 &[
-                    (hip.add(v3(0.0, 0.05, 0.0)), 0.09, 0.1),
-                    (mid(hip, knee, 0.3), 0.083, 0.092),
-                    (mid(hip, knee, 0.75), 0.058, 0.066),
-                    (knee, 0.056, 0.066),
-                    (mid(knee, ankle, 0.25), 0.05, 0.06),
-                    (mid(knee, ankle, 0.7), 0.056, 0.064),
-                    (mid(knee, ankle, 0.95), 0.066, 0.078),
+                    (hip.add(v3(0.0, 0.05, 0.0)), 0.118, 0.135),
+                    (mid(hip, knee, 0.3), 0.113, 0.128),
+                    (mid(hip, knee, 0.75), 0.084, 0.094),
+                    (knee, 0.076, 0.086),
+                    (mid(knee, ankle, 0.25), 0.073, 0.084),
+                    (mid(knee, ankle, 0.7), 0.071, 0.08),
+                    (mid(knee, ankle, 0.95), 0.076, 0.088),
                     (ankle.sub(v3(0.0, 0.015, 0.0)), 0.058, 0.07),
                 ],
                 Vec3::X,
@@ -251,48 +251,60 @@ impl Body {
                 1.0,
                 SHOE,
             );
-            balls.extend([(mid(hip, knee, 0.35), 0.07), (mid(hip, knee, 0.75), 0.05), (mid(knee, ankle, 0.5), 0.045)]);
+            balls.extend([(mid(hip, knee, 0.35), 0.095), (mid(hip, knee, 0.75), 0.07), (mid(knee, ankle, 0.5), 0.06)]);
         }
 
-        // --- Trunk: narrow at the waist, a hump at the back, the neck thrown ahead.
+        // --- Trunk: a belly that hangs over the belt, a hump at the back, the neck thrown ahead.
         let lean = 0.05 * swing;
         let trunk = [
-            (1.845, -0.21, 0.07, 0.066),
-            (1.8, -0.15, 0.135, 0.105),
-            (1.735, -0.09, 0.215, 0.135),
-            (1.62, -0.03, 0.212, 0.142),
-            (1.47, 0.04, 0.172, 0.122),
-            (1.32, 0.09, 0.13, 0.095),
-            (1.2, 0.1, 0.138, 0.1),
-            (1.08, 0.09, 0.155, 0.112),
-            (1.0, 0.08, 0.13, 0.1),
+            (1.845, -0.21, 0.088, 0.08),
+            (1.8, -0.15, 0.158, 0.122),
+            (1.735, -0.09, 0.238, 0.155),
+            (1.62, -0.035, 0.248, 0.174),
+            (1.47, 0.012, 0.24, 0.186),
+            (1.32, 0.008, 0.28, 0.228),
+            (1.19, -0.008, 0.294, 0.248),
+            (1.07, 0.035, 0.262, 0.198),
+            (0.97, 0.08, 0.2, 0.15),
         ];
         let row = |i: usize, more: f32| {
             let (y, z, w, d) = trunk[i];
             (up(lean * (y - 1.0), y, z), w + more, d + more)
         };
-        let chest: Vec<_> = (0..7).map(|i| row(i, 0.0)).collect();
+        let chest: Vec<_> = (0..8).map(|i| row(i, 0.0)).collect();
         f.limb(&chest, Vec3::X, round(14), 1.0, stuff(A_SHIRT, WHITE, 1.35));
-        f.limb(&[row(6, 0.004), row(7, 0.004), row(8, 0.0)], Vec3::X, round(12), 3.0, CLOTH);
+        f.limb(&[row(7, 0.006), row(8, 0.0)], Vec3::X, round(12), 3.0, CLOTH);
         for (i, (y, z, _, d)) in trunk.iter().enumerate().skip(1) {
-            for x in [-0.4, 0.0, 0.4] {
-                balls.push((up(lean * (y - 1.0) + x * trunk[i].2, *y, *z), d * 0.82))
+            for x in [-0.3, 0.0, 0.3] {
+                balls.push((up(lean * (y - 1.0) + x * trunk[i].2, *y, *z), d * 0.74))
             }
         }
-        // The blazer hangs open over it, torn below.
+        // The blazer is too small now: one button holds it over the belly. It is torn below.
         let first = f.corners.len();
         let begin = f.indices.len();
         let mut coat: Vec<_> = (0..7).map(|i| row(i, 0.02)).collect();
-        coat[0] = (coat[0].0.sub(v3(0.0, 0.0, -0.01)), 0.084, 0.074);
-        coat[5].1 += 0.018;
-        coat[6].1 += 0.03;
-        coat.push((up(0.0, 1.07, 0.1), 0.2, 0.15));
-        coat.push((up(0.0, 0.94, 0.12), 0.222, 0.17));
-        coat.push((up(0.0, 0.83, 0.13), 0.235, 0.18));
+        coat[0] = (coat[0].0.sub(v3(0.0, 0.0, -0.01)), 0.102, 0.088);
+        coat.push((up(0.0, 1.07, 0.03), 0.3, 0.23));
+        coat.push((up(0.0, 0.94, 0.075), 0.288, 0.21));
+        coat.push((up(0.0, 0.83, 0.095), 0.282, 0.21));
+        // Half of the opening at each height, in radians.
+        const OPEN: [f32; 10] = [0.5, 0.5, 0.52, 0.53, 0.5, 0.36, 0.07, 0.34, 0.56, 0.66];
         let open = Wrap { sides: 18, from: PI + 0.5, to: PI * 3.0 - 0.5, square: 1.0, closed: false };
         f.limb(&coat, Vec3::X, open, 3.0, BLAZER);
         let mut rng = Rng::seeded(19);
         let end = f.corners.len();
+        for (i, half) in OPEN.into_iter().enumerate() {
+            let middle = coat[i].0;
+            let line = first + i * 19;
+            // The edge begins half a radian from the front; from it comes the way ahead.
+            let edge = f.corners[line].at.sub(middle);
+            let ahead = v3(0.0, edge.y, edge.z).scale(1.0 / 0.5_f32.cos());
+            for k in 0..19 {
+                let turn = half + (TAU - 2.0 * half) * k as f32 / 18.0;
+                f.corners[line + k].at = middle.add(v3(-turn.sin() * coat[i].1, 0.0, 0.0)).add(ahead.scale(turn.cos()));
+            }
+        }
+        f.smooth(first, begin);
         for c in &mut f.corners[end - 19..] {
             c.at.y += rng.range_f32(-0.07, 0.075);
         }
@@ -301,11 +313,26 @@ impl Body {
             // Along the edge of the opening.
             let edge = |i: usize, off: f32| {
                 let (at, w, d) = coat[i];
-                at.add(v3(side * 0.5_f32.sin() * w * 1.12, 0.0, -(0.5_f32.cos()) * d - off))
+                at.add(v3(side * OPEN[i].sin() * w * 1.12, 0.0, -OPEN[i].cos() * d - off))
             };
             let lapel = [(0, 0.012), (1, 0.03), (2, 0.046), (3, 0.043), (4, 0.026), (5, 0.006)];
             let lapel = lapel.map(|(i, wide)| (edge(i, 0.006), wide, 0.007));
             f.limb(&lapel, Vec3::X, round(6), 1.0, LAPEL)
+        }
+
+        // The button, and the creases that it pulls.
+        let on_coat = |turn: f32, i: usize, t: f32| {
+            let (a, b) = (coat[i], coat[i + 1]);
+            let (at, w, d) = (a.0.lerp(b.0, t), a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t);
+            at.add(v3(turn.sin() * w, 0.0, -turn.cos() * d))
+        };
+        f.ball(placed(on_coat(0.0, 6, 0.0).sub(v3(0.0, 0.0, 0.012)), Vec3::ZERO), v3(0.017, 0.017, 0.01), 8, SHOE);
+        for side in [-1.0, 1.0] {
+            for (i, near, far) in [(5, 0.86, 0.35), (5, 0.97, 0.8), (6, 0.1, 0.3), (6, 0.2, 0.75)] {
+                let crease = [(0.12, near, 0.003), (0.42, (near + far) * 0.5, 0.008), (0.85, far, 0.001)]
+                    .map(|(turn, t, r)| (on_coat(side * turn, i, t), r, r));
+                f.limb(&crease, Vec3::Y, round(4), 1.0, LAPEL)
+            }
         }
 
         // --- Neck and head.
@@ -317,32 +344,32 @@ impl Body {
         }
         let nape = skull.transform_point3(v3(0.0, -0.1, 0.05));
         let neck = [
-            (up(lean, 1.79, -0.14), 0.072, 0.066),
-            (up(lean, 1.835, -0.22), 0.05, 0.05),
-            (nape, 0.047, 0.05),
-            (skull.transform_point3(v3(0.0, 0.0, 0.03)), 0.05, 0.05),
+            (up(lean, 1.79, -0.14), 0.108, 0.096),
+            (up(lean, 1.835, -0.22), 0.088, 0.082),
+            (nape, 0.08, 0.078),
+            (skull.transform_point3(v3(0.0, 0.0, 0.03)), 0.066, 0.066),
         ];
         f.limb(&neck, Vec3::X, round(9), 1.0, SKIN);
         // Tendons.
         for side in [-1.0, 1.0] {
             let cord =
-                [(up(lean + side * 0.035, 1.79, -0.22), 0.011, 0.011), (nape.add(v3(side * 0.05, 0.02, -0.02)), 0.009, 0.009)];
+                [(up(lean + side * 0.05, 1.79, -0.24), 0.011, 0.011), (nape.add(v3(side * 0.072, 0.02, -0.025)), 0.009, 0.009)];
             f.limb(&cord, Vec3::Z, round(5), 1.0, SKIN)
         }
         head(&mut f, skull);
         balls.extend([
             (skull.transform_point3(v3(0.0, 0.05, 0.0)), 0.08),
             (skull.transform_point3(v3(0.0, -0.09, 0.0)), 0.055),
-            (nape, 0.038),
+            (nape, 0.058),
         ]);
 
-        // --- The lanyard falls straight from the neck, away from the belly.
-        let card = up(lean * 0.5 + 0.02 + 0.03 * sway, 1.33, -0.215);
+        // --- The lanyard falls from the neck and rests on the belly.
+        let card = up(lean * 0.5 + 0.02 + 0.03 * sway, 1.335, -0.285);
         for side in [-1.0, 1.0] {
             let ribbon = [
-                (up(lean + side * 0.055, 1.845, -0.18), 0.011, 0.003),
-                (up(lean + side * 0.07, 1.77, -0.262), 0.011, 0.003),
-                (up(lean + side * 0.05, 1.62, -0.25), 0.011, 0.003),
+                (up(lean + side * 0.085, 1.845, -0.18), 0.011, 0.003),
+                (up(lean + side * 0.085, 1.77, -0.275), 0.011, 0.003),
+                (up(lean + side * 0.055, 1.62, -0.262), 0.011, 0.003),
                 (card.add(v3(0.0, 0.075, 0.0)), 0.011, 0.003),
             ];
             f.limb(&ribbon, Vec3::X, round(4), 1.0, RIBBON)
@@ -360,22 +387,22 @@ impl Body {
         let mut phone = Vec3::ZERO;
         for side in [-1.0, 1.0] {
             let holds = side > 0.0;
-            let shoulder = up(lean + side * 0.215, 1.715, -0.09);
-            let hanging = up(side * 0.33, 0.78, -0.16 + 0.17 * swing * side);
-            let wrist = if holds { up(0.3, 1.3, -0.43) } else { hanging.lerp(up(-0.3, 1.56, -0.86), p.reach) };
+            let shoulder = up(lean + side * 0.238, 1.715, -0.09);
+            let hanging = up(side * 0.41, 0.78, -0.16 + 0.17 * swing * side);
+            let wrist = if holds { up(0.32, 1.3, -0.46) } else { hanging.lerp(up(-0.3, 1.56, -0.86), p.reach) };
             let pole = v3(side * 0.8, -0.5, if holds { 0.4 } else { 1.0 });
             let elbow = joint(shoulder, wrist, 0.47, 0.54, pole);
             let mid = |a: Vec3, b: Vec3, t: f32| a.lerp(b, t);
             f.limb(
                 &[
-                    (shoulder.add(v3(side * -0.05, 0.035, 0.0)), 0.05, 0.058),
-                    (mid(shoulder, elbow, 0.08), 0.066, 0.07),
-                    (mid(shoulder, elbow, 0.45), 0.053, 0.06),
-                    (mid(shoulder, elbow, 0.9), 0.043, 0.049),
-                    (mid(elbow, wrist, 0.08), 0.045, 0.049),
-                    (mid(elbow, wrist, 0.35), 0.042, 0.046),
-                    (mid(elbow, wrist, 0.6), 0.046, 0.05),
-                    (mid(elbow, wrist, 0.64), 0.04, 0.043),
+                    (shoulder.add(v3(side * -0.05, 0.035, 0.0)), 0.068, 0.076),
+                    (mid(shoulder, elbow, 0.08), 0.09, 0.094),
+                    (mid(shoulder, elbow, 0.45), 0.079, 0.088),
+                    (mid(shoulder, elbow, 0.9), 0.062, 0.068),
+                    (mid(elbow, wrist, 0.08), 0.064, 0.069),
+                    (mid(elbow, wrist, 0.35), 0.06, 0.065),
+                    (mid(elbow, wrist, 0.6), 0.055, 0.059),
+                    (mid(elbow, wrist, 0.64), 0.049, 0.052),
                 ],
                 v3(1.0, 0.0, 0.3),
                 round(9),
@@ -384,9 +411,9 @@ impl Body {
             );
             f.limb(
                 &[
-                    (mid(elbow, wrist, 0.6), 0.036, 0.038),
-                    (mid(elbow, wrist, 0.69), 0.037, 0.039),
-                    (mid(elbow, wrist, 0.7), 0.03, 0.03),
+                    (mid(elbow, wrist, 0.6), 0.045, 0.047),
+                    (mid(elbow, wrist, 0.69), 0.045, 0.047),
+                    (mid(elbow, wrist, 0.7), 0.036, 0.036),
                 ],
                 v3(1.0, 0.0, 0.3),
                 round(8),
@@ -394,16 +421,16 @@ impl Body {
                 stuff(A_SHIRT, WHITE, 1.0),
             );
             f.limb(
-                &[(mid(elbow, wrist, 0.55), 0.028, 0.026), (mid(elbow, wrist, 0.85), 0.02, 0.022), (wrist, 0.023, 0.02)],
+                &[(mid(elbow, wrist, 0.55), 0.036, 0.034), (mid(elbow, wrist, 0.85), 0.029, 0.03), (wrist, 0.027, 0.024)],
                 v3(1.0, 0.0, 0.3),
                 round(7),
                 1.0,
                 SKIN,
             );
             balls.extend([
-                (mid(shoulder, elbow, 0.4), 0.045),
-                (mid(shoulder, elbow, 0.85), 0.038),
-                (mid(elbow, wrist, 0.35), 0.036),
+                (mid(shoulder, elbow, 0.4), 0.066),
+                (mid(shoulder, elbow, 0.85), 0.052),
+                (mid(elbow, wrist, 0.35), 0.05),
             ]);
             if holds {
                 // The screen looks up at his own face.
