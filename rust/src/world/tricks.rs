@@ -25,6 +25,8 @@ pub struct LooseSpot {
     pub thing: Thing,
     pub at: Vec3,
     pub yaw: f32,
+    /// It was thrown there, and did not come with the floor.
+    pub thrown: bool,
 }
 
 /// Something in the air.
@@ -62,7 +64,12 @@ impl Plan {
         for (i, (row, bank, desk, side)) in slots.into_iter().enumerate() {
             let place = slot_place(Slot { row, bank, desk, side });
             let thing = if i % 3 == 1 { Thing::Stapler } else { Thing::Mug };
-            self.loose.push(LooseSpot { thing, at: place.transform_point3(v3(0.5, 0.765, 0.2)), yaw: i as f32 * 50.0 })
+            self.loose.push(LooseSpot {
+                thing,
+                at: place.transform_point3(v3(0.5, 0.765, 0.2)),
+                yaw: i as f32 * 50.0,
+                thrown: false,
+            })
         }
         let tables: [(Thing, f32, f32, f32); 7] = [
             (Thing::Mug, 15.7, 0.965, -39.3),
@@ -74,7 +81,7 @@ impl Plan {
             (Thing::Stapler, 33.8, 1.285, -7.6),
         ];
         for (thing, x, y, z) in tables {
-            self.loose.push(LooseSpot { thing, at: v3(x, y, z), yaw: x * 40.0 })
+            self.loose.push(LooseSpot { thing, at: v3(x, y, z), yaw: x * 40.0, thrown: false })
         }
     }
 }
@@ -124,7 +131,7 @@ impl Office {
                 .distance(self.daniel.at.add(v3(0.0, f.at.y.min(1.9), 0.0)));
             if gap < 0.35 {
                 self.flight = None;
-                self.land(Flight { at: self.daniel.at.add(v3(0.0, 0.3, 0.0)), ..f });
+                self.land(Flight { at: self.daniel.at.add(v3(0.0, 0.02, 0.0)), ..f });
                 self.daniel.noise = Some(f.from);
                 self.notice(&format!("Acertou {}. Agora ele sabe de onde veio.", names().manager));
                 return;
@@ -186,8 +193,57 @@ impl Office {
             self.crash(f)
         }
         if f.thing == Thing::Stapler {
-            self.loose.push(LooseSpot { thing: f.thing, at: f.at.sub(v3(0.0, 0.02, 0.0)), yaw: f.at.x * 90.0 })
+            let at = self.within_reach(f.at.sub(v3(0.0, 0.02, 0.0)));
+            self.loose.push(LooseSpot { thing: f.thing, at, yaw: f.at.x * 90.0, thrown: true })
         }
+    }
+
+    /// The same place, or the floor beside it when nobody could get it from there: behind a piece of
+    /// furniture, on top of a tall one or in the thickness of a wall.
+    fn within_reach(&self, at: Vec3) -> Vec3 {
+        let (row, column) = (self.grid.row_of(at.z), self.grid.column_of(at.x));
+        // Beside a colleague, E would always be for them.
+        let taken = |p: Vec3| {
+            let mut boxes = self.coworkers.iter().filter(|c| c.is_here).map(|c| c.who.body_box(0.75, 0.75, 0));
+            boxes.any(|b| p.x > b.lo.x && p.x < b.hi.x && p.z > b.lo.z && p.z < b.hi.z)
+        };
+        let is_taken = taken(at);
+        // Two metres around, in cells.
+        let around = 10;
+        let mut beside: Option<Vec3> = None;
+        let mut nearest = f32::MAX;
+        // One lucky spot is not enough: nobody would find it.
+        let mut stands = 0;
+        for r in row.saturating_sub(around)..=(row + around).min(self.grid.rows - 1) {
+            for c in column.saturating_sub(around)..=(column + around).min(self.grid.columns - 1) {
+                let cell = r * self.grid.columns + c;
+                let stand = self.grid.center(cell);
+                let gap = flat_distance(stand, at);
+                if !self.grid.open[cell] {
+                    continue;
+                }
+                let how = self.player.tuning;
+                let aim = at.add(v3(0.0, 0.07, 0.0));
+                // Standing or crouching.
+                for height in [how.stand_height, how.crouch_height] {
+                    let eye = stand.add(v3(0.0, height - how.eye_offset, 0.0));
+                    if !is_taken && eye.distance(aim) < how.use_reach && line_clear(&self.solids, eye, aim, BLOCKS_BODY) {
+                        stands += 1;
+                        if stands >= 6 {
+                            return at;
+                        }
+                        break;
+                    }
+                }
+                // Over the furniture but not through the walls.
+                let over = |p: Vec3| v3(p.x, 2.05, p.z);
+                if gap < nearest && !taken(stand) && line_clear(&self.solids, over(stand), over(at), BLOCKS_WALKER) {
+                    nearest = gap;
+                    beside = Some(stand);
+                }
+            }
+        }
+        beside.unwrap_or_else(|| self.grid.nearest_point(at))
     }
 
     /// He puts away the stapler he came to look at: the same trick does not work for ever.
@@ -195,8 +251,13 @@ impl Office {
         if self.daniel.brain.mood != Mood::Investigate || !self.daniel.arrived {
             return;
         }
-        let him = self.daniel.at;
-        self.loose.retain(|l| l.at.y > 0.3 || flat_distance(l.at, him) > 1.2)
+        // In the step in which he hears it, he has arrived only at where he was going before.
+        if flat_distance(self.daniel.at, self.daniel.brain.target) > 2.5 {
+            return;
+        }
+        // On a wide table it may be out of his arm's reach, but it is what he came for.
+        let (him, noise) = (self.daniel.at, self.daniel.brain.target);
+        self.loose.retain(|l| !l.thrown || (flat_distance(l.at, him) > 1.2 && flat_distance(l.at, noise) > 1.2))
     }
 
     // --- Slamming doors
@@ -217,11 +278,16 @@ impl Office {
         best
     }
 
-    /// Worth telling on the screen: he is after the player, or near.
+    /// A shut door only holds him when it is between the two.
+    fn is_between(&self, i: usize) -> bool {
+        self.doors[i].side_of(self.daniel.at) != self.doors[i].side_of(self.player.at)
+    }
+
+    /// Worth telling on the screen: he is after the player, or near, and on the other side.
     pub fn can_slam_now(&self) -> bool {
         self.daniel.active
             && (self.daniel.brain.is_hunting() || self.daniel.at.distance(self.player.at) < 10.0)
-            && self.door_to_slam().is_some_and(|i| self.doors[i].latch_left <= 0.0)
+            && self.door_to_slam().is_some_and(|i| self.doors[i].latch_left <= 0.0 && self.is_between(i))
     }
 
     pub fn slam_door(&mut self) {
@@ -238,6 +304,13 @@ impl Office {
             self.swing_door(i, false);
             self.make_noise(at, self.tuning.slam_noise);
             self.notice("O trinco soltou: essa porta fechou, mas não segura.");
+            return;
+        }
+        // On the same side it would only shut the player in with him: the latch is kept for later.
+        if self.daniel.active && !self.is_between(i) {
+            self.swing_door(i, false);
+            self.make_noise(at, self.tuning.slam_noise);
+            self.notice(&format!("Porta fechada. Ela só segura {} do outro lado.", names().manager));
             return;
         }
         let seconds = self.tuning.slam_seconds;

@@ -121,6 +121,15 @@ impl Player {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Danger {
+    Low,
+    Usual,
+    High,
+    /// He is coming to get the player.
+    Found,
+}
+
 impl Office {
     pub fn eye(&self) -> Vec3 {
         if let Some(i) = self.player.spot {
@@ -142,6 +151,26 @@ impl Office {
             dark: self.player.dark,
         };
         sight_range(self.daniel.tuning, how)
+    }
+
+    /// What the screen says about being seen, and how bad it is.
+    pub fn exposure(&self) -> (String, Danger) {
+        // He saw the player get in, and is coming to pull them out.
+        if self.player.spot.is_some() && self.daniel.brain.hiding_place_known {
+            return ("Ele sabe que você está aí: saia!".to_string(), Danger::Found);
+        }
+        let reach = self.seen_from();
+        if reach <= 0.0 {
+            return ("Escondido".to_string(), Danger::Low);
+        }
+        let danger = if reach > 9.0 {
+            Danger::High
+        } else if reach > 5.0 {
+            Danger::Usual
+        } else {
+            Danger::Low
+        };
+        (format!("Visto a {reach:.0} m"), danger)
     }
 
     /// Daniel hears it if it reaches him.
@@ -204,7 +233,12 @@ impl Office {
         self.sting(S_FLASHLIGHT, 0.0);
         if self.player.battery.is_on && !self.player.spare_on && !self.player.light_announced {
             self.player.light_announced = true;
-            self.notice(&format!("Lanterna acesa: {} vê você de até {:.0} m.", names().manager, self.seen_from()))
+            // Said only once, so it does not depend on how the player is right now.
+            let reach =
+                |crouching| sight_range(self.daniel.tuning, Exposure { flashlight_on: true, crouching, ..Default::default() });
+            let (standing, low) = (reach(false), reach(true));
+            let him = &names().manager;
+            self.notice(&format!("Lanterna acesa: {him} vê você a {standing:.0} m; agachado, a {low:.0} m."))
         }
     }
 

@@ -221,6 +221,41 @@ impl Shots<'_> {
         self.save("53-mesa-embaixo");
     }
 
+    /// A colleague's two lines with the door to slam under them, and a locker he saw the player get into.
+    fn warnings(&mut self) {
+        let who = coworker_stand(Who::Contract).at;
+        for k in 0..48 {
+            let gap = 0.8 + 0.4 * (k / 16) as f32;
+            let near = self.office().grid.nearest_point(who.add(turn_y(v3(0.0, 0.0, gap), k as f32 * TAU / 16.0)));
+            self.pose(near, who.add(v3(0.0, 1.3, 0.0)), true);
+            let o = self.office();
+            for i in 0..o.doors.len() {
+                if flat_distance(o.doors[i].spot.at, near) < o.tuning.slam_reach {
+                    o.swing_door(i, true);
+                }
+            }
+            for _ in 0..40 {
+                o.tick_doors(TICK);
+            }
+            if let Some(i) = o.door_to_slam() {
+                o.summon(o.doors[i].spot.at.scale(2.0).sub(near), 0.0);
+            }
+            if o.can_slam_now() && o.prompt().contains('\n') {
+                break;
+            }
+        }
+        self.session().hud = Hud::default();
+        self.save("54-colega-e-porta");
+        let entrance = self.office().hideouts[0].place.entrance;
+        self.pose(entrance, entrance, false);
+        let o = self.office();
+        o.summon(o.grid.nearest_point(entrance.add(v3(0.0, 0.0, 3.0))), PI);
+        o.daniel.brain.start_chase(Reason::Sight);
+        o.enter_hiding(0);
+        self.session().hud = Hud::default();
+        self.save("55-visto-entrando");
+    }
+
     /// Puts on the screen what the simulation has just told.
     fn pass_cues(&mut self) {
         self.session().take_cues();
@@ -318,6 +353,7 @@ impl Game {
         shots.colleagues();
         shots.lights();
         shots.tricks();
+        shots.warnings();
         shots.menus();
         shots.all_saved
     }

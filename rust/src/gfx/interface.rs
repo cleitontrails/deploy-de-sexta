@@ -18,6 +18,14 @@ pub enum Anchor {
     Middle,
 }
 
+const PROMPT_TOP: f32 = 136.0;
+const PROMPT_WIDTH: f32 = 280.0;
+
+/// Under the last line of the prompt, which may take more than one.
+pub fn slam_hint_top(font: &Font, prompt: &str) -> f32 {
+    PROMPT_TOP + font.layout(prompt, PROMPT_WIDTH, true).height + 2.0
+}
+
 /// A colour from 0 to 1.
 pub fn ink(r: f32, g: f32, b: f32, a: f32) -> Color {
     let byte = |level: f32| (level * 255.0) as u8;
@@ -113,10 +121,12 @@ impl Interface {
             let text = format!("{}: [R] arremessa", capital(thing.name()));
             self.text(&text, 312.0 - self.font.layout(&text, 0.0, false).width + sway, 222.0, 0.0, Anchor::Left, 1.0, pale);
         }
+        let prompt = o.prompt();
+        self.line(&prompt, 160.0 + sway, PROMPT_TOP, PROMPT_WIDTH, pale);
         if o.can_slam_now() {
-            self.line("[Q] Bater a porta", 160.0 + sway, 150.0, 280.0, ink(1.0, 0.8, 0.4, 1.0));
+            let y = slam_hint_top(&self.font, &prompt);
+            self.line("[Q] Bater a porta", 160.0 + sway, y, PROMPT_WIDTH, ink(1.0, 0.8, 0.4, 1.0));
         }
-        self.line(&o.prompt(), 160.0 + sway, 136.0, 280.0, pale);
         if h.subtitle_left > 0.0 && !paused {
             self.text_above(&h.subtitle, 160.0 + sway, 214.0, 300.0, ink(0.95, 0.72, 0.6, 1.0));
         }
@@ -142,15 +152,13 @@ impl Interface {
         if !o.daniel.active && !o.player.battery.is_on {
             return;
         }
-        let reach = o.seen_from();
-        let color = if reach > 9.0 {
-            ink(1.0, 0.7, 0.25, 1.0)
-        } else if reach > 5.0 {
-            ink(0.7, 0.7, 0.66, 0.9)
-        } else {
-            ink(0.45, 0.75, 0.55, 1.0)
+        let (text, danger) = o.exposure();
+        let color = match danger {
+            Danger::Found => ink(1.0, 0.35, 0.25, 1.0),
+            Danger::High => ink(1.0, 0.7, 0.25, 1.0),
+            Danger::Usual => ink(0.7, 0.7, 0.66, 0.9),
+            Danger::Low => ink(0.45, 0.75, 0.55, 1.0),
         };
-        let text = if reach <= 0.0 { "Escondido".to_string() } else { format!("Visto a {reach:.0} m") };
         self.text(&text, 8.0 + sway, 207.0, 0.0, Anchor::Left, 1.0, color);
         if let Some(i) = sector_of(o.player.at)
             && o.breakers[i].dark_left > 0.0

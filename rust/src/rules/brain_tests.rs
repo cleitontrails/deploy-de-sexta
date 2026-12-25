@@ -223,6 +223,19 @@ fn brain_a_search_ends_by_time_by_running_out_of_places_by_noise_or_by_sight() {
     assert!(b.mood == Mood::Chase);
 }
 
+/// Pushing the door that was slammed on him, he forgets nothing; then he looks as long as always.
+#[test]
+fn brain_a_slammed_door_starts_his_patience_again() {
+    let mut b = chasing();
+    let t = b.tuning;
+    advance(&mut b, t.chase_timeout - 0.2, senses(false, false));
+    advance(&mut b, t.chase_timeout * 2.0, Senses { at_slammed_door: true, ..senses(false, false) });
+    advance(&mut b, t.chase_timeout - 0.2, senses(false, false));
+    assert!(b.mood == Mood::Chase);
+    advance(&mut b, 0.4, senses(false, false));
+    assert!(b.mood == Mood::Search);
+}
+
 #[test]
 fn hiding_he_only_knows_the_place_if_he_saw_the_player_get_in() {
     let entrance = v3(4.0, 0.0, 4.0);

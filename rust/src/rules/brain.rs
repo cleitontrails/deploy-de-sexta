@@ -298,8 +298,10 @@ impl ManagerBrain {
             self.target = senses.player_position;
             return;
         }
-        // Losing sight of whoever shut the door on him does not make him forget them.
+        // Whoever shut the door on him is right behind it: once it opens, he looks for them as if he had
+        // just lost sight of them.
         if senses.at_slammed_door {
+            self.unseen_time = 0.0;
             return;
         }
         self.unseen_time += delta;

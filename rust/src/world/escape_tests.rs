@@ -16,6 +16,8 @@ enum Conduct {
     Flees,
     /// Flees without ever getting into a hiding place.
     OnlyRuns,
+    /// Flees, and slams behind them every door they go through when the screen offers it.
+    SlamsDoors,
     Stands,
     /// Walks away from him in a straight line, until something is in the way.
     WalksStraight,
@@ -62,6 +64,8 @@ struct Runaway {
     rethink: f32,
     unseen: f32,
     door_rest: f32,
+    /// The door they have just gone through, and when.
+    crossed: Option<(usize, f32)>,
 }
 
 impl Runaway {
@@ -119,7 +123,7 @@ impl Runaway {
                 chosen = spot;
             }
         };
-        if self.plan == Conduct::Flees {
+        if matches!(self.plan, Conduct::Flees | Conduct::SlamsDoors) {
             for (i, h) in o.hideouts.iter().take(o.closed_hideouts).enumerate() {
                 if self.spot != Some(i) {
                     consider(h.place.entrance, Some(i))
@@ -141,6 +145,23 @@ impl Runaway {
         let to = next.sub(o.player.at);
         let ahead = o.player.at.add(to.normalize_or_zero().scale(to.length().min(3.0)));
         flat_distance(o.daniel.at, ahead) < flat_distance(o.player.at, ahead)
+    }
+
+    /// Right after going through, before anything else is nearer.
+    fn slams(&mut self, o: &Office) -> bool {
+        if self.plan != Conduct::SlamsDoors {
+            return false;
+        }
+        if let Some(i) = o.doors.iter().position(|d| d.has_in_doorway(o.player.at)) {
+            self.crossed = Some((i, o.elapsed));
+        }
+        let slams = self.crossed.is_some_and(|(i, at)| {
+            o.elapsed - at < 1.5 && o.can_slam_now() && o.door_to_slam() == Some(i) && o.is_doorway_clear(i)
+        });
+        if slams {
+            self.crossed = None;
+        }
+        slams
     }
 
     fn controls(&mut self, o: &Office, time: f32) -> Controls {
@@ -239,11 +260,11 @@ fn chase(plan: &Plan, balance: Balance, m: Meeting, what: Conduct, seed: usize) 
     o.daniel.tuning = balance.manager;
     o.daniel.brain.retune(balance.manager, DirectorTuning::default());
     o.daniel.brain.start_chase(Reason::Sight);
-    let mut r = Runaway { plan: what, way: Vec::new(), spot: None, rethink: 0.0, unseen: 0.0, door_rest: 0.0 };
+    let mut r = Runaway { plan: what, way: Vec::new(), spot: None, rethink: 0.0, unseen: 0.0, door_rest: 0.0, crossed: None };
     let mut lost = FOLLOWED;
     // Back to his patrol, he gave up: whatever comes next is another meeting.
     while o.running && o.elapsed < FOLLOWED && o.daniel.brain.mood != Mood::Patrol {
-        let c = r.controls(&o, o.elapsed);
+        let c = Controls { slam_pressed: r.slams(&o), ..r.controls(&o, o.elapsed) };
         o.tick(STEP, c);
         if lost == FOLLOWED && o.daniel.brain.mood != Mood::Chase {
             lost = o.elapsed;
@@ -348,7 +369,18 @@ fn told(name: &str, balance: Balance, what: Conduct) -> Score {
 #[test]
 fn escape_most_of_those_who_react_and_run_get_away() {
     assert!(told("agora", new_balance(), Conduct::Flees).escapes() > 0.6);
+}
+
+#[test]
+fn escape_running_is_enough_without_any_hiding_place() {
     assert!(told("agora", new_balance(), Conduct::OnlyRuns).escapes() > 0.6);
+}
+
+/// The doors help, but they do not make it a formality: it was 92% when he forgot whoever slammed one.
+#[test]
+fn escape_slamming_the_doors_helps_but_not_too_much() {
+    let slamming = told("agora", new_balance(), Conduct::SlamsDoors).escapes();
+    assert!((0.79..0.895).contains(&slamming), "{slamming}");
 }
 
 /// The same robot, so that what changed is the balance.

@@ -337,3 +337,148 @@ fn walls_that_hide_never_hide_what_is_in_sight() {
     }
     assert!(hidden > points.len() * points.len() / 4, "só {hidden}");
 }
+
+// --- What the second review found
+#[test]
+fn screen_does_not_say_hidden_when_he_saw_the_player_get_in() {
+    let open = an_open_desk(&quiet_office(3));
+    for i in [0, open] {
+        let mut o = quiet_office(3);
+        let entrance = o.hideouts[i].place.entrance;
+        put(&mut o, entrance);
+        o.enter_hiding(i);
+        // Nobody saw it.
+        assert!(o.exposure().1 == Danger::Low, "{}", o.exposure().0);
+        o.use_target(false);
+        put(&mut o, entrance);
+        o.summon(o.grid.nearest_point(entrance.add(v3(0.0, 0.0, 5.0))), PI);
+        o.daniel.brain.start_chase(Reason::Sight);
+        o.enter_hiding(i);
+        assert!(o.daniel.brain.hiding_place_known);
+        while o.running {
+            assert!(o.exposure().1 == Danger::Found, "{}", o.exposure().0);
+            assert!(o.elapsed < 60.0, "não veio");
+            o.tick(STEP, Controls::default());
+        }
+    }
+}
+
+#[test]
+fn slammed_with_him_on_the_same_side_it_is_not_offered_and_keeps_the_latch() {
+    let (mut o, i) = at_the_finance_door();
+    assert!(o.can_slam_now());
+    let at = o.doors[i].spot.at;
+    o.summon(at.add(v3(4.0, 0.0, 1.0)), 0.0);
+    o.daniel.brain.start_chase(Reason::Sight);
+    assert!(o.door_to_slam() == Some(i) && !o.can_slam_now());
+    o.slam_door();
+    assert!(!o.doors[i].is_open && !o.doors[i].is_held() && o.doors[i].latch_left == 0.0);
+}
+
+/// Ben Hur says two lines, and there is a door beside him.
+#[test]
+fn screen_the_hint_of_the_door_stays_under_the_whole_prompt() {
+    let font = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
+    let mut o = quiet_office(3);
+    let who = coworker_stand(Who::Contract).at;
+    let mut both = 0;
+    for i in 0..o.doors.len() {
+        let locked = o.doors[i].locked;
+        o.set_door(i, !locked);
+    }
+    for k in 0..48 {
+        let gap = 0.8 + 0.4 * (k / 16) as f32;
+        let near = o.grid.nearest_point(who.add(turn_y(v3(0.0, 0.0, gap), k as f32 * TAU / 16.0)));
+        put(&mut o, near);
+        o.tick(STEP, Bot::look_at(&o, who.add(v3(0.0, 1.3, 0.0))));
+        let Some(i) = o.door_to_slam() else { continue };
+        let across = o.doors[i].spot.at.scale(2.0).sub(o.player.at);
+        o.summon(across, 0.0);
+        let prompt = o.prompt();
+        if o.can_slam_now() && prompt.contains('\n') {
+            both += 1;
+            let bottom = slam_hint_top(&font, "") - LINE_HEIGHT + font.layout(&prompt, 280.0, true).height;
+            assert!(slam_hint_top(&font, &prompt) >= bottom && font.layout(&prompt, 280.0, true).height >= 24.0);
+        }
+        o.without_daniel();
+    }
+    assert!(both > 0);
+    assert!(slam_hint_top(&font, "a\nb") == slam_hint_top(&font, "a") + LINE_HEIGHT);
+}
+
+#[test]
+fn thrown_onto_a_table_he_puts_the_stapler_away_and_leaves_the_others() {
+    // On a desk, and in the middle of the table of the big meeting room.
+    for at in [quiet_office(3).loose[1].at.add(v3(0.25, 0.0, 0.0)), v3(25.2, 0.77, -37.4)] {
+        let mut o = quiet_office(3);
+        let left = o.loose.len();
+        o.flight = Some(Flight {
+            thing: Thing::Stapler,
+            at: at.add(v3(0.0, 0.3, 0.0)),
+            velocity: Vec3::ZERO,
+            from: AISLE,
+            has_landed: false,
+        });
+        let from = o.grid.nearest_point(at.add(v3(0.0, 0.0, 6.0)));
+        o.summon(from, 0.0);
+        put(&mut o, v3(42.6, 0.0, -44.0));
+        assert!(wait_for(&mut o, 2.0, |x| x.flight.is_none()));
+        assert!(o.loose.len() == left + 1 && o.loose[left].at.y > 0.3, "{}", o.loose[left].at.y);
+        o.make_noise(o.loose[left].at, 30.0);
+        assert!(wait_for(&mut o, 30.0, |x| x.loose.len() == left), "ficou em {}, {}", at.x, at.z);
+        assert!(o.loose.iter().all(|l| !l.thrown));
+    }
+}
+
+/// From all over the floor and in every direction, also up close to walls and furniture.
+#[test]
+fn thrown_the_stapler_always_ends_where_somebody_can_get_it() {
+    let mut o = quiet_office(3);
+    let open: Vec<usize> = (0..o.grid.open.len()).filter(|&c| o.grid.open[c]).collect();
+    for n in 0..1500 {
+        let from = o.grid.center(open[n * 7919 % open.len()]);
+        o.loose.clear();
+        o.player.at = from;
+        o.carried = Some(Thing::Stapler);
+        let way = turn_y(v3(0.0, 0.0, 5.0), n as f32 * 1.1).add(v3(0.0, (n % 7) as f32 * 0.6 - 0.5, 0.0));
+        throw(&mut o, from.add(way).add(v3(0.0, 1.0, 0.0)));
+        assert!(wait_for(&mut o, 6.0, |x| x.flight.is_none()));
+        let at = o.loose[0].at;
+        assert!(can_be_picked_up(&mut o), "do ponto {}, {} foi para {}, {}, {}", from.x, from.z, at.x, at.y, at.z);
+    }
+}
+
+/// Whether somebody near the only loose thing gets it with E.
+fn can_be_picked_up(o: &mut Office) -> bool {
+    let at = o.loose[0].at;
+    let cells = (0..o.grid.open.len()).filter(|&c| o.grid.open[c] && flat_distance(o.grid.center(c), at) < 1.9);
+    for stand in cells.map(|c| o.grid.center(c)).collect::<Vec<_>>() {
+        for height in [o.player.tuning.stand_height, o.player.tuning.crouch_height] {
+            o.player.at = stand;
+            o.player.height = height;
+            let look = Bot::look_at(o, at.add(v3(0.0, 0.07, 0.0)));
+            o.turn_player(look.turn, look.tilt);
+            if matches!(o.target(), Some(Target::Loose(0))) {
+                o.player.height = o.player.tuning.stand_height;
+                return true;
+            }
+        }
+    }
+    false
+}
+
+#[test]
+fn light_the_first_message_says_the_same_to_whoever_crouches() {
+    let told = |crouch: bool| {
+        let mut o = quiet_office(3);
+        put(&mut o, AISLE);
+        if crouch {
+            crouch_for(&mut o, 0.5);
+        }
+        o.cues.clear();
+        o.tick(STEP, Controls { light_pressed: true, crouch, ..Controls::default() });
+        o.cues.iter().find_map(|c| if let Cue::Notice(text) = c { Some(text.clone()) } else { None }).unwrap()
+    };
+    let standing = told(false);
+    assert!(standing == told(true) && standing.contains("12 m") && standing.contains("6 m"), "{standing}");
+}
