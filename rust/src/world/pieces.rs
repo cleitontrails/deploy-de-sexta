@@ -38,9 +38,9 @@ pub struct Fixture {
     pub layers: u32,
 }
 
-const NONE: Vec3 = Vec3::ZERO;
+pub const NONE: Vec3 = Vec3::ZERO;
 
-fn at_point(at: Transform, x: f32, y: f32, z: f32) -> Transform {
+pub fn at_point(at: Transform, x: f32, y: f32, z: f32) -> Transform {
     at.mul(placed(v3(x, y, z), NONE))
 }
 
@@ -90,7 +90,10 @@ impl Mesh {
             if self.is_fine() {
                 let z = 0.238 + out;
                 let y = y + 0.03;
-                self.wire(at, &[(0.38, y, z), (0.395, y, z + 0.02), (0.485, y, z + 0.02), (0.5, y, z)], 0.006, 5, IRON)
+                self.wire(at, &[(0.38, y, z), (0.395, y, z + 0.02), (0.485, y, z + 0.02), (0.5, y, z)], 0.006, 5, IRON);
+                if i == 2 {
+                    self.lock(at_point(at, 0.585, y + 0.01, z), 0.009)
+                }
             }
         }
         let is_straight = variant == 0;
@@ -99,14 +102,18 @@ impl Mesh {
         let stand = at.mul(placed_yaw(v3(0.0, 0.763, -0.16), turn));
         let head = stand.mul(placed(v3(0.0, 0.31, 0.02), lean));
         self.rounded(head, v3(0.6, 0.37, 0.04), 0.018, PLASTIC_DARK);
-        self.face_with(at_point(head, 0.0, 0.005, 0.0208), 0.55, 0.315, stuff(T_SCREEN_OFF, WHITE, 1.0));
+        let glass = at_point(head, 0.0, 0.005, 0.0208);
+        self.face_with(glass, 0.55, 0.315, stuff(T_SCREEN_OFF, WHITE, 1.0));
+        self.screen_rim(glass, (0.55, 0.315));
         if self.detail == ROUGH {
             return;
         }
         self.wire(stand, &[(0.0, 0.0, -0.02), (0.0, 0.12, -0.035), (0.0, 0.31, -0.015)], 0.022, 6, PLASTIC_DARK);
         let board = at.mul(placed(v3(-0.04, 0.773, 0.12), v3(3.0, rng.range_f32(-9.0, 9.0), 0.0)));
         self.rounded(board, v3(0.44, 0.02, 0.15), 0.008, PLASTIC_DARK);
-        self.face_with(board.mul(placed(v3(0.0, 0.0115, 0.0), v3(-90.0, 0.0, 0.0))), 0.42, 0.13, stuff(T_KEYS, WHITE, 1.0));
+        let keys = board.mul(placed(v3(0.0, 0.0115, 0.0), v3(-90.0, 0.0, 0.0)));
+        self.face_with(keys, 0.42, 0.13, stuff(T_KEYS, WHITE, 1.0));
+        self.keys(keys, (0.42, 0.13), (15, 5), stuff(T_KEYS, grey(1.25), 1.0));
         for i in 0..rng.range(0, 4) {
             let place = v3(rng.range_f32(-0.58, -0.36), 0.766 + 0.003 * i as f32, rng.range_f32(-0.12, 0.2));
             self.face_with(at.mul(placed(place, v3(-90.0, rng.range_f32(-40.0, 40.0), 0.0))), 0.21, 0.297, SHEET)
@@ -128,8 +135,10 @@ impl Mesh {
         // Its cable falls behind the desk.
         let cable = [(0.1, 0.95, -0.2), (0.16, 0.8, -0.27), (0.2, 0.768, -0.3), (0.3, 0.768, -0.31), (0.34, 0.765, -0.2)];
         self.wire(at, &cable, 0.006, 4, PLASTIC_DARK);
+        self.grommet(at_point(at, -0.3, 0.763, -0.28));
         let mouse = at.mul(placed_yaw(v3(0.28, 0.775, 0.14), rng.range_f32(-30.0, 30.0)));
         self.ball(mouse, v3(0.03, 0.02, 0.052), 8, PLASTIC_DARK);
+        self.finer_mouse(mouse);
         if rng.unit_f32() < 0.55 {
             // The corner nearer the chair is for what can be picked up: see `loose_things`.
             let place = at_point(at, rng.range_f32(0.4, 0.58), 0.763, rng.range_f32(-0.16, 0.0));
@@ -140,6 +149,7 @@ impl Mesh {
     /// The top, the divider and the legs.
     fn desk_frame(&mut self) {
         let back = -DESK_DEPTH * 0.5;
+        self.finer_desk_frame();
         self.soft(HERE, v3(DESK_WIDTH - 0.012, 0.045, DESK_DEPTH), v3(0.0, 0.74, 0.0), 0.018, LAMINATE);
         self.box_of(HERE, v3(DESK_WIDTH - 0.02, 0.3, 0.025), v3(0.0, 0.9, back + 0.013), FELT);
         for x in [-0.66, 0.66] {
@@ -190,10 +200,13 @@ impl Mesh {
         for i in 0..5 {
             let leg = placed_yaw(NONE, 72.0 * i as f32 + 20.0);
             self.wire(leg, &[(0.0, 0.12, -0.03), (0.0, 0.1, -0.16), (0.0, 0.075, -0.27)], 0.019, 5, PLASTIC_DARK);
-            if self.is_fine() {
+            if self.is_rich() {
+                self.caster(at_point(leg, 0.0, 0.033, -0.27))
+            } else if self.is_fine() {
                 self.ball(at_point(leg, 0.0, 0.032, -0.27), v3(0.022, 0.033, 0.033), 6, PLASTIC_DARK)
             }
         }
+        self.finer_chair();
         if variant == 2 {
             // The foam comes out.
             self.ball(at_point(at, 0.09, 0.51, -0.06), v3(0.09, 0.022, 0.06), 7, stuff(T_PLAIN, v3(0.72, 0.6, 0.38), 3.0));
@@ -374,9 +387,16 @@ impl Mesh {
             let y = 0.22 + 0.16 * (i as f32);
             self.box_of(HERE, v3(0.6, 0.12, 0.02), v3(0.0, y, 0.355), stuff(T_METAL, v3(0.6, 0.62, 0.68), 1.4));
             if self.is_fine() {
-                self.box_of(HERE, v3(0.16, 0.05, 0.012), v3(0.2, y, 0.366), HOLE)
+                self.box_of(HERE, v3(0.16, 0.05, 0.012), v3(0.2, y, 0.366), HOLE);
+                let face = at_point(HERE, 0.0, y, 0.365);
+                self.corner_screws(face, (0.6, 0.12), 0.016, 0.007);
+                self.slits(at_point(face, -0.02, 0.0, 0.0), (0.2, 0.08), 5);
+                for x in [-0.25, -0.16] {
+                    self.grip(at_point(face, x, 0.0, 0.0).mul(placed(NONE, v3(0.0, 0.0, 90.0))), 0.07, 0.005, METAL)
+                }
             }
         }
+        self.border(at_point(HERE, 0.0, 1.0, 0.352), (0.64, 1.86), 0.012, IRON);
         // Cables somebody pulled out.
         if self.detail != ROUGH {
             for (x, top, bottom) in [(-0.2, 1.66, 0.7), (-0.12, 1.34, 0.3), (0.04, 1.5, 0.86)] {
@@ -394,7 +414,10 @@ impl Mesh {
         self.soft(HERE, v3(0.66, 0.6, 0.08), v3(0.0, 1.26, -0.04), 0.03, PLASTIC_DARK);
         self.soft(HERE, v3(0.14, 0.03, 0.12), v3(0.16, 0.93, 0.05), 0.012, stuff(T_PLASTIC, v3(0.4, 0.8, 1.6), 1.0));
         self.wire(HERE, &[(-0.1, 0.9, -0.1), (-0.16, 0.5, -0.12), (-0.13, 0.04, -0.14)], 0.01, 4, PLASTIC_DARK);
-        self.face_with(at_point(HERE, 0.0, 1.26, 0.004), 0.58, 0.52, SCREEN_BLANK)
+        self.face_with(at_point(HERE, 0.0, 1.26, 0.004), 0.58, 0.52, SCREEN_BLANK);
+        self.border(at_point(HERE, 0.0, 1.26, 0.002), (0.59, 0.53), 0.009, PLASTIC_DARK);
+        self.corner_screws(at_point(HERE, 0.0, 0.5, 0.02), (0.2, 0.93), 0.025, 0.007);
+        self.keys(placed(v3(-0.02, 0.93, 0.02), v3(-30.0, 0.0, 0.0)), (0.12, 0.09), (3, 4), stuff(T_KEYS, grey(1.8), 1.0))
     }
 
     /// Three switches in a row on a wall box; their lamps are drawn apart, because they go off.
@@ -402,8 +425,11 @@ impl Mesh {
         self.soft(HERE, v3(0.86, 0.5, 0.07), v3(0.0, 1.45, 0.035), 0.02, DRAWERS);
         for x in [-0.27_f32, 0.0, 0.27] {
             self.box_of(HERE, v3(0.2, 0.3, 0.02), v3(x, 1.4, 0.075), IRON);
-            self.block(HERE, v3(0.09, 0.14, 0.05), v3(x, 1.42, 0.1), v3(0.85, 0.85, 0.8), PAINT, v3(12.0, 0.0, 0.0))
+            self.block(HERE, v3(0.09, 0.14, 0.05), v3(x, 1.42, 0.1), v3(0.85, 0.85, 0.8), PAINT, v3(12.0, 0.0, 0.0));
+            self.corner_screws(at_point(HERE, x, 1.4, 0.085), (0.2, 0.3), 0.018, 0.007);
+            self.border(at_point(HERE, x, 1.42, 0.085), (0.105, 0.155), 0.006, METAL)
         }
+        self.corner_screws(at_point(HERE, 0.0, 1.45, 0.07), (0.86, 0.5), 0.03, 0.01);
         self.wire(HERE, &[(0.3, 1.7, 0.04), (0.32, 2.2, 0.04), (0.32, 2.7, 0.04)], 0.018, 5, IRON)
     }
 
@@ -422,7 +448,20 @@ impl Mesh {
         ]
         .map(|(y, z, r)| (v3(-0.07, y, z), r, r));
         self.limb(&handset, Vec3::X, round(8), 1.0, dark);
-        self.box_of(HERE, v3(0.09, 0.14, 0.02), v3(0.06, 1.35, 0.075), stuff(T_KEYS, v3(1.6, 1.5, 1.3), 4.0));
+        if self.is_rich() {
+            let pad = at_point(HERE, 0.06, 1.35, 0.075);
+            self.box_of(pad, v3(0.09, 0.14, 0.02), NONE, PLASTIC_DARK);
+            self.keys(at_point(pad, 0.0, 0.0, 0.01), (0.084, 0.132), (3, 4), stuff(T_KEYS, v3(2.2, 2.1, 1.9), 1.0));
+            // The cradle of the handset, and the plate with the number.
+            for y in [1.52, 1.28] {
+                self.soft(HERE, v3(0.075, 0.03, 0.05), v3(-0.07, y, 0.078), 0.01, dark)
+            }
+            self.box_of(HERE, v3(0.1, 0.035, 0.004), v3(0.06, 1.5, 0.071), SHEET);
+            self.border(at_point(HERE, 0.06, 1.5, 0.071), (0.1, 0.035), 0.003, METAL);
+            self.corner_screws(at_point(HERE, 0.0, 1.4, 0.069), (0.24, 0.34), 0.022, 0.006)
+        } else {
+            self.box_of(HERE, v3(0.09, 0.14, 0.02), v3(0.06, 1.35, 0.075), stuff(T_KEYS, v3(1.6, 1.5, 1.3), 4.0))
+        }
         if self.is_fine() {
             // The cord, in loops.
             let cord: Vec<_> = (0..=24)
@@ -442,7 +481,19 @@ impl Mesh {
         self.box_of(HERE, v3(0.34, 0.4, 0.02), v3(0.0, 1.4, 0.085), IRON);
         self.block(HERE, v3(0.07, 0.2, 0.05), v3(0.0, 1.4, 0.12), v3(0.85, 0.16, 0.1), PAINT, v3(14.0, 0.0, 0.0));
         self.box_of(HERE, v3(0.44, 0.06, 0.01), v3(0.0, 1.1, 0.03), stuff(T_PLAIN, v3(0.85, 0.7, 0.1), 2.0));
+        let plate = at_point(HERE, 0.0, 1.4, 0.095);
+        self.corner_screws(plate, (0.34, 0.4), 0.02, 0.008);
+        self.border(plate, (0.1, 0.24), 0.007, METAL);
+        self.corner_screws(at_point(HERE, 0.0, 1.45, 0.08), (0.42, 0.6), 0.024, 0.009);
+        for y in [1.24, 1.66] {
+            self.hinge(at_point(HERE, -0.21, y, 0.078), 0.07, 0.009)
+        }
         for (x, r) in [(-0.12, 0.022), (0.02, 0.014), (0.1, 0.018)] {
+            if self.is_rich() {
+                // Where it goes into the box, and what holds it to the wall.
+                self.turned(at_point(HERE, x, 1.745, 0.035), &[(r + 0.008, 0.0), (r + 0.008, 0.03), (r, 0.036)], 8, METAL);
+                self.box_of(HERE, v3(r * 2.0 + 0.04, 0.018, 0.012), v3(x, 2.25, 0.05), METAL)
+            }
             self.wire(HERE, &[(x, 1.72, 0.035), (x, 2.2, 0.035), (x, 2.7, 0.035)], r, 5, IRON)
         }
     }
@@ -480,6 +531,20 @@ impl Mesh {
                 IRON,
             )
         }
+        if self.is_rich() {
+            for side in [-1.0, 1.0] {
+                let x = middle + side * (w * 0.25 - 0.01);
+                self.border(at_point(at, x, 0.62, 0.016), (w * 0.5 - 0.1, 1.08), 0.005, door);
+                self.border(at_point(at, x, 1.82, 0.016), (w * 0.5 - 0.1, 0.15), 0.004, door);
+                self.lock(at_point(at, middle + side * 0.05, 0.94, 0.015), 0.011);
+                for y in [0.2, 1.0, 1.8] {
+                    self.hinge(at_point(at, middle + side * (w * 0.5 - 0.022), y, 0.017), 0.09, 0.008)
+                }
+            }
+            // Whose it was.
+            self.box_of(at, v3(0.1, 0.04, 0.002), v3(middle - 0.2, 1.25, 0.017), SHEET);
+            self.border(at_point(at, middle - 0.2, 1.25, 0.017), (0.1, 0.04), 0.003, METAL)
+        }
         self.box_of(at, v3(0.022, LOCKER_HEIGHT - 0.03, 0.034), v3(middle, LOCKER_HEIGHT * 0.5, -0.003), IRON);
         for i in 0..3 {
             self.block(
@@ -507,7 +572,11 @@ impl Mesh {
             let s = if turn == 0.0 { 1.0 } else { -1.0 };
             self.box_of(side, v3(0.05, 0.2, 0.014), v3(x, -0.04, 0.03), IRON);
             let lever = [(x, 0.0, 0.03), (x, 0.0, 0.07), (x - 0.03 * s, 0.0, 0.085), (x - 0.13 * s, -0.015, 0.08)];
-            self.wire(side, &lever, 0.012, 6, stuff(T_METAL, v3(1.3, 1.2, 1.0), 2.0))
+            self.wire(side, &lever, 0.012, 6, stuff(T_METAL, v3(1.3, 1.2, 1.0), 2.0));
+            self.finer_door(side, x)
+        }
+        for y in [0.25, 1.1, 1.95] {
+            self.hinge(at_point(at, 0.012, y, 0.026), 0.1, 0.009)
         }
     }
 
@@ -516,7 +585,19 @@ impl Mesh {
         for side in [-1.0, 1.0] {
             self.box_of(HERE, v3(0.1, 2.25, 0.27), v3(side * 0.645, 1.125, 0.0), FRAME)
         }
-        self.box_of(HERE, v3(1.39, 0.1, 0.27), v3(0.0, 2.25, 0.0), FRAME)
+        self.box_of(HERE, v3(1.39, 0.1, 0.27), v3(0.0, 2.25, 0.0), FRAME);
+        if self.is_rich() {
+            for z in [-0.136, 0.136] {
+                for (out, r) in [(0.605, 0.01), (0.68, 0.014)] {
+                    let top = out + 1.6;
+                    self.wire(HERE, &[(-out, 0.01, z), (-out, top, z)], r, 5, FRAME);
+                    self.wire(HERE, &[(out, 0.01, z), (out, top, z)], r, 5, FRAME);
+                    self.wire(HERE, &[(-out - r, top, z), (out + r, top, z)], r, 5, FRAME)
+                }
+            }
+            // The plate where the latch goes in.
+            self.box_of(HERE, v3(0.003, 0.14, 0.05), v3(0.5945, 1.05, 0.0), METAL)
+        }
     }
 
     pub fn steel_frame(&mut self, variant: u64) {
@@ -537,7 +618,15 @@ impl Mesh {
         // The bar that opens it.
         self.wire(middle, &[(-0.5, -0.05, 0.1), (0.5, -0.05, 0.1)], 0.028, 7, METAL);
         for x in [-0.44, 0.44] {
-            self.box_of(middle, v3(0.07, 0.12, 0.08), v3(x, -0.05, 0.07), IRON)
+            self.box_of(middle, v3(0.07, 0.12, 0.08), v3(x, -0.05, 0.07), IRON);
+            self.screws(at_point(middle, x, -0.05, 0.11), &[(0.0, 0.045), (0.0, -0.045)], 0.008)
+        }
+        for y in [-0.62, 0.52] {
+            self.border(at_point(middle, 0.0, y, 0.044), (0.88, 0.68), 0.008, red);
+            self.corner_screws(at_point(middle, 0.0, y, 0.044), (0.88, 0.68), 0.04, 0.01)
+        }
+        for y in [-0.85, 0.0, 0.85] {
+            self.hinge(at_point(middle, -0.585, y, 0.04), 0.13, 0.013)
         }
     }
 
@@ -545,7 +634,15 @@ impl Mesh {
         let middle = at_point(at, 0.0, DOOR_HEIGHT * 0.5, 0.0);
         self.rounded(middle, v3(0.7, DOOR_HEIGHT, 0.05), 0.0, METAL);
         for z in [-0.028, 0.028] {
-            self.box_of(middle, v3(0.52, DOOR_HEIGHT - 0.3, 0.008), v3(0.0, 0.0, z), stuff(T_METAL, v3(0.84, 0.84, 0.88), 0.6))
+            self.box_of(middle, v3(0.52, DOOR_HEIGHT - 0.3, 0.008), v3(0.0, 0.0, z), stuff(T_METAL, v3(0.84, 0.84, 0.88), 0.6));
+            if self.is_rich() {
+                let turn = if z > 0.0 { 0.0 } else { 180.0 };
+                let face = middle.mul(placed(v3(0.0, 0.0, z * 1.14), v3(0.0, turn, 0.0)));
+                self.border(face, (0.52, DOOR_HEIGHT - 0.3), 0.006, METAL);
+                for x in [-0.13, 0.0, 0.13] {
+                    self.wire(face, &[(x, -0.92, 0.0), (x, 0.92, 0.0)], 0.004, 4, METAL)
+                }
+            }
         }
     }
 
@@ -590,6 +687,11 @@ impl Mesh {
         for side in [-0.5, 0.5] {
             self.box_of(HERE, v3(w, 0.07, 0.045), v3(0.0, -0.035, side * (d - 0.045)), PLASTIC_LIGHT);
             self.box_of(HERE, v3(0.045, 0.07, d - 0.09), v3(side * (w - 0.045), -0.035, 0.0), PLASTIC_LIGHT)
+        }
+        if self.is_rich() {
+            let face = placed(v3(0.0, -0.07, 0.0), v3(90.0, 0.0, 0.0));
+            self.border(face, (w - 0.09, d - 0.09), 0.005, METAL);
+            self.corner_screws(face, (w, d), 0.022, 0.008)
         }
     }
 
@@ -660,7 +762,19 @@ impl Mesh {
         self.wire(HERE, &run, 0.045, 8, stuff(T_METAL, v3(0.8, 0.75, 0.7), 0.8));
         for x in [-3.0, 0.0, 3.0] {
             self.turned(placed(v3(x, 0.0, 0.0), v3(0.0, 0.0, 90.0)), &[(0.06, -0.05), (0.066, 0.0), (0.06, 0.05)], 8, IRON);
-            self.box_of(HERE, v3(0.03, 0.2, 0.03), v3(x + 0.2, 0.1, 0.0), IRON)
+            self.box_of(HERE, v3(0.03, 0.2, 0.03), v3(x + 0.2, 0.1, 0.0), IRON);
+            if self.is_rich() {
+                for i in 0..6 {
+                    let (s, c) = (TAU * i as f32 / 6.0).sin_cos();
+                    self.wire(HERE, &[(x - 0.062, s * 0.056, c * 0.056), (x + 0.062, s * 0.056, c * 0.056)], 0.007, 4, METAL)
+                }
+                self.turned(
+                    placed(v3(x + 0.2, 0.0, 0.0), v3(0.0, 0.0, 90.0)),
+                    &[(0.05, -0.02), (0.052, 0.0), (0.05, 0.02)],
+                    9,
+                    METAL,
+                )
+            }
         }
     }
 
@@ -669,7 +783,11 @@ impl Mesh {
         for x in [-0.3, 0.3] {
             self.wire(HERE, &[(x, 0.2, 0.0), (x, 0.42, 0.0)], 0.013, 4, IRON)
         }
-        self.soft(HERE, v3(1.24, 0.5, 0.05), NONE, 0.015, IRON)
+        self.soft(HERE, v3(1.24, 0.5, 0.05), NONE, 0.015, IRON);
+        for turn in [0.0, 180.0] {
+            let face = placed(NONE, v3(0.0, turn, 0.0)).mul(placed(v3(0.0, 0.0, 0.027), NONE));
+            self.border(face, (1.2, 0.475), 0.009, METAL)
+        }
     }
 }
 

@@ -4,6 +4,7 @@
 //! Here are the qualities, the bodies and the textures; `render.rs` draws with them, from inside the renderer.
 
 mod bodies;
+mod details;
 #[cfg(test)]
 mod bodies_tests;
 mod dynamics;
