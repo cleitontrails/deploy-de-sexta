@@ -5,6 +5,7 @@ mod font;
 mod font_tests;
 mod hud;
 mod interface;
+mod map;
 mod packed;
 #[cfg(test)]
 mod packed_tests;
@@ -15,5 +16,7 @@ mod shaders;
 pub use font::*;
 pub use hud::*;
 pub use interface::*;
+#[cfg(test)]
+pub use map::*;
 pub use packed::*;
 pub use renderer::*;

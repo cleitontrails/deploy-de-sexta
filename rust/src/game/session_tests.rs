@@ -424,3 +424,55 @@ fn frames_a_thrown_mug_leaves_the_hand_only_once() {
     s.advance(TICK * 0.7, Input::default());
     assert!(s.office.flight.is_some() && s.office.carried.is_none() && !s.pending.throw_pressed);
 }
+
+// --- The map
+fn press_tab(s: &mut Session) {
+    s.advance(TICK, Input { map: true, ..Default::default() });
+}
+
+#[test]
+fn map_opens_and_closes_with_tab_and_the_game_goes_on_underneath() {
+    let mut s = playing_session();
+    press_tab(&mut s);
+    assert!(s.map_open && s.screen == Screen::Playing);
+    let (clock, from) = (s.office.elapsed, s.office.player.at);
+    let controls = Controls { ahead: 1.0, ..Default::default() };
+    for _ in 0..30 {
+        s.advance(TICK, Input { controls, ..Default::default() });
+    }
+    assert!(s.map_open && s.office.elapsed > clock + 0.4 && flat_distance(from, s.office.player.at) > 0.3);
+    press_tab(&mut s);
+    assert!(!s.map_open);
+    // Whoever is caught with it open starts again with it closed and with nothing known.
+    press_tab(&mut s);
+    catch_player(&mut s, Reason::Sight);
+    s.choose(Action::Retry);
+    assert!(!s.map_open);
+}
+
+#[test]
+fn map_shows_only_what_was_visited_with_its_names() {
+    let mut s = playing_session();
+    s.advance(TICK, Input::default());
+    let names = |s: &Session| known_names(&s.office).into_iter().map(|(_, name)| name).collect::<Vec<_>>();
+    assert!(names(&s) == ["Área de Trabalho"]);
+    for (at, name) in [(v3(12.0, 0.0, -28.0), "RH"), (v3(-6.0, 0.0, -52.0), "Recepção"), (v3(5.8, 0.0, -100.0), "Cozinha")] {
+        s.office.player.at = at;
+        s.advance(TICK, Input::default());
+        assert!(names(&s).iter().any(|known| known == name), "{name}");
+    }
+    assert!(names(&s).len() == 4 && s.office.visited.iter().filter(|v| **v).count() == 4);
+}
+
+/// Everything fits, and north is up, as in the approved plan.
+#[test]
+fn map_the_whole_floor_fits_on_the_screen() {
+    for z in &ZONES {
+        let (left, top) = on_map(v3(z.area.x, 0.0, z.area.z));
+        let (right, bottom) = on_map(v3(z.area.x + z.area.width, 0.0, z.area.z + z.area.depth));
+        assert!(left >= 0.0 && top >= 0.0 && left > 190.0 && right < 318.0 && bottom <= 238.0 && left < right && top < bottom);
+    }
+    let mut o = playing_session().office;
+    o.visited = [true; ZONES.len()];
+    assert!(known_names(&o).len() == 15);
+}

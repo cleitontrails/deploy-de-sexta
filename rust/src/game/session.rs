@@ -58,6 +58,8 @@ pub struct Input {
     /// The key that uses things also tries again.
     pub use_key: bool,
     pub escape: bool,
+    /// Tab: opens and closes the map.
+    pub map: bool,
     pub pointer_x: f32,
     pub pointer_y: f32,
     pub pointer_moved: bool,
@@ -78,6 +80,7 @@ impl Default for Input {
             confirm: false,
             use_key: false,
             escape: false,
+            map: false,
             pointer_x: 0.0,
             pointer_y: 0.0,
             pointer_moved: false,
@@ -99,6 +102,8 @@ pub struct Session {
     pub hud: Hud,
     pub screen: Screen,
     pub in_options: bool,
+    /// The plan of the floor over the picture. The game does not wait.
+    pub map_open: bool,
     /// The row of the menu that is chosen.
     pub cursor: usize,
     /// A bar follows the mouse only when the button went down on it.
@@ -133,6 +138,7 @@ impl Session {
             hud: Hud::default(),
             screen: Screen::Title,
             in_options: false,
+            map_open: false,
             cursor: 0,
             grabbed: false,
             settings: Settings::default(),
@@ -169,6 +175,7 @@ impl Session {
         self.office.begin();
         self.attempts += 1;
         self.hud = Hud::default();
+        self.map_open = false;
         self.left_over = 0.0;
         self.pending = Controls::default();
         self.shown_step = self.office.mission.step();
@@ -262,6 +269,7 @@ impl Session {
             if input.escape || !input.focused {
                 self.go(Screen::Paused)
             } else {
+                self.map_open ^= input.map;
                 self.play(delta, input.controls)
             }
             return;
@@ -417,6 +425,10 @@ impl Session {
         }
         self.pending = c;
         self.hud.update(delta);
+        // The phone is behind the map: what it says waits.
+        if self.map_open {
+            self.hud.message_left += delta;
+        }
         self.take_cues()
     }
 

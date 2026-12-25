@@ -177,6 +177,8 @@ pub struct Office {
     pub daniel: Daniel,
     pub director: TensionDirector,
     pub mission: Mission,
+    /// The zones the player has been in, for the map.
+    pub visited: [bool; ZONES.len()],
     pub colleagues: Colleagues,
     pub evacuees: Vec<Evacuee>,
     pub balloons: Vec<Balloons>,
@@ -294,6 +296,7 @@ impl Office {
             tuning: SliceTuning::default(),
             director: TensionDirector::default(),
             mission: Mission::default(),
+            visited: [false; ZONES.len()],
             colleagues: Colleagues::default(),
             later: Vec::new(),
             with_daniel: true,
@@ -342,6 +345,9 @@ impl Office {
         }
         self.elapsed += delta;
         self.tick_player(delta, controls);
+        if let Some(zone) = zone_of(self.player.at) {
+            self.visited[zone] = true;
+        }
         self.tick_messages();
         self.tick_arrival();
         self.tick_later();

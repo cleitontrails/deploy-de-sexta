@@ -116,7 +116,7 @@ impl Interface {
     }
 
     /// The pause shows the objective by itself, where the subtitles would be.
-    pub fn draw_hud(&self, h: &Hud, o: &Office, paused: bool) {
+    pub fn draw_hud(&self, h: &Hud, o: &Office, paused: bool, map_open: bool) {
         let sway = if h.shake_left > 0.0 { (h.shake_left * 62.8).sin().round() * (h.shake_left * 1.6).ceil() } else { 0.0 };
         let pale = ink(0.86, 0.86, 0.8, 1.0);
         if o.player.spot.is_none() {
@@ -160,7 +160,8 @@ impl Interface {
         if h.notice_left > 0.0 {
             self.line(&h.notice, 160.0 + sway, 16.0, 280.0, pale);
         }
-        if h.phone > 0.0 {
+        // It would cover the map: waits for it to close.
+        if h.phone > 0.0 && !map_open {
             let Rect { x, y, width, height } = phone_panel(h.phone);
             self.fill(x + sway, y, width, height, ink(0.25, 0.26, 0.28, 1.0));
             self.fill(187.0 + sway, y + 1.0, 124.0, 95.0, ink(0.07, 0.07, 0.08, 1.0));

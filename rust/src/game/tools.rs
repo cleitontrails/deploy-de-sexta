@@ -405,6 +405,26 @@ impl Shots<'_> {
         self.all_saved &= self.session().screen == Screen::Caught;
     }
 
+    /// The plan with a few places known, and with all of them during the fire.
+    fn map(&mut self) {
+        self.pose(v3(-4.0, 0.0, -53.5), v3(-14.0, 1.5, -53.5), true);
+        self.session().hud = Hud::default();
+        self.session().map_open = true;
+        for zone in [0, 2, 9, 16] {
+            self.office().visited[zone] = true;
+        }
+        self.save("80-mapa");
+        self.pose(v3(7.4, 0.0, -30.0), v3(7.4, 1.5, -40.0), true);
+        self.office().without_daniel();
+        self.office().start_fire();
+        self.wait(1000);
+        self.office().visited = [true; ZONES.len()];
+        self.session().hud = Hud::default();
+        self.session().map_open = true;
+        self.save("81-mapa-com-fogo");
+        self.session().map_open = false;
+    }
+
     /// Puts on the screen what the simulation has just told.
     fn pass_cues(&mut self) {
         self.session().take_cues();
@@ -528,6 +548,7 @@ impl Game {
         shots.warnings();
         shots.showdown();
         shots.fire();
+        shots.map();
         shots.menus();
         shots.all_saved
     }

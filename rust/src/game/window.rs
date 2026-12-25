@@ -17,6 +17,7 @@ const KEY_S: i32 = 83;
 const KEY_W: i32 = 87;
 const KEY_ESCAPE: i32 = 256;
 const KEY_ENTER: i32 = 257;
+const KEY_TAB: i32 = 258;
 const KEY_RIGHT: i32 = 262;
 const KEY_LEFT: i32 = 263;
 const KEY_DOWN: i32 = 264;
@@ -221,6 +222,7 @@ impl Game {
             confirm: use_key || pressed(&[KEY_ENTER, KEY_SPACE]),
             use_key,
             escape: pressed(&[KEY_ESCAPE]),
+            map: pressed(&[KEY_TAB]),
             pointer_x: (at.0 - left) / scale,
             pointer_y: (at.1 - top) / scale,
             pointer_moved: !self.captured && moved != (0.0, 0.0),
@@ -298,7 +300,11 @@ impl Game {
         let title = |text: &str, y, color| ui.text(text, 160.0, y, 0.0, Anchor::Middle, 2.0, color);
         let line = |text: &str, y, limit, color| ui.text(text, 160.0, y, limit, Anchor::Middle, 1.0, color);
         if matches!(s.screen, Screen::Playing | Screen::Paused) {
-            ui.draw_hud(&s.hud, &s.office, s.screen == Screen::Paused);
+            let map_open = s.map_open && s.screen == Screen::Playing;
+            if map_open {
+                ui.draw_map(&s.office)
+            }
+            ui.draw_hud(&s.hud, &s.office, s.screen == Screen::Paused, map_open);
         }
         if s.screen == Screen::Paused {
             ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.0, 0.0, 0.0, 0.72));
@@ -313,7 +319,7 @@ impl Game {
                 title("DEPLOY DE SEXTA", 38.0, red);
                 let n = names();
                 line(&format!("{}. Sexta, 22h47. O {} caiu.", n.company_long, n.deploy_system), 68.0, 300.0, pale);
-                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Q bate a porta\nR ou clique arremessa   Esc pausa\nCom a arma, no final: clique atira\nAgachado + E: embaixo das mesas";
+                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Tab mapa   Q bate a porta\nR ou clique arremessa   Esc pausa\nCom a arma, no final: clique atira\nAgachado + E: embaixo das mesas";
                 line(keys, 176.0, 0.0, grey);
             }
             Screen::Playing => {}
