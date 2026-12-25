@@ -13,6 +13,9 @@ game="$place/pasta com espaço/deploy-de-sexta-rust/deploy-de-sexta"
 echo "Bibliotecas do sistema pedidas pelo programa:"
 readelf -d "$game" | sed -n 's/.*NEEDED.*\[\(.*\)\]/  \1/p'
 if ldd "$game" | grep "not found"; then exit 1; fi
+# Sem -noreset o Xvfb se reinicia quando o jogo fecha e avisa o xvfb-run com um sinal, que às vezes cai no
+# meio da limpeza dele e troca a saída do jogo por 5.
+plain="-screen 0 640x480x24 -noreset"
 # De outra pasta, sem HOME nem nada do repositório.
 cd /
 # Uso: run <saída> <comando...>; mostra a saída só se der errado.
@@ -25,7 +28,7 @@ run() {
 shots() {
 	mkdir "$2"
 	run "$2.log" env -i PATH=/usr/bin:/bin LIBGL_ALWAYS_SOFTWARE=1 \
-		timeout 100 xvfb-run -a -s "-screen 0 960x720x24" "$1" shots "$2"
+		timeout 100 xvfb-run -a -s "-screen 0 960x720x24 -noreset" "$1" shots "$2"
 }
 # Os nomes de um nomes.cfg ao lado do programa valem no jogo todo; aqui, na tela de título.
 for kind in utf8 ansi; do
@@ -64,14 +67,14 @@ refuse() {
 	fi
 }
 refuse "não consegui abrir a janela" env -i PATH=/usr/bin:/bin "$game"
-refuse "maiores que zero" env LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$game" measure titulo 30 0
-refuse "maiores que zero" env LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$game" measure parado 0 2
+refuse "maiores que zero" env LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "$plain" "$game" measure titulo 30 0
+refuse "maiores que zero" env LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "$plain" "$game" measure parado 0 2
 echo "ok: sem tela e com medidas zeradas, avisa e sai"
 # Uso: screen <largura>x<altura>
 screen() {
 	mkdir "$place/$1"
 	run "$place/$1.log" env LIBGL_ALWAYS_SOFTWARE=1 PYTHONDONTWRITEBYTECODE=1 \
-		timeout 100 xvfb-run -a -s "-screen 0 $1x24" python3 "$tests/test_screen.py" "$game" "$place/$1"
+		timeout 100 xvfb-run -a -s "-screen 0 $1x24 -noreset" python3 "$tests/test_screen.py" "$game" "$place/$1"
 	grep "^ok" "$place/$1.log"
 }
 screen 1920x1080 & first=$!
@@ -79,4 +82,4 @@ screen 1366x768 & second=$!
 wait "$first"
 wait "$second"
 # Sozinho, porque mede o processador.
-LIBGL_ALWAYS_SOFTWARE=1 timeout 150 xvfb-run -a -s "-screen 0 960x720x24" python3 "$tests/test_window.py" "$game" "$place/casa" 2> "$place/log" || { cat "$place/log"; exit 1; }
+LIBGL_ALWAYS_SOFTWARE=1 timeout 150 xvfb-run -a -s "-screen 0 960x720x24 -noreset" python3 "$tests/test_window.py" "$game" "$place/casa" 2> "$place/log" || { cat "$place/log"; exit 1; }
