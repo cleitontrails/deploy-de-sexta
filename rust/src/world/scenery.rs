@@ -12,7 +12,8 @@ pub const P_DOOR_MARK: usize = 40;
 pub const P_RECEIPT: usize = 41;
 pub const P_TREE_STRINGS: usize = 42;
 pub const P_RACK_STRINGS: usize = 44;
-pub const P_BALLOONS: usize = 46;
+pub const P_FLAMES: usize = 46;
+pub const P_BALLOONS: usize = 49;
 pub const TREE_AT: Vec3 = Vec3 { x: 3.9, y: 0.0, z: -50.6 };
 pub const TREE_SWAP: f32 = 0.9;
 pub const RACK_SWAP: f32 = 0.37;
@@ -76,7 +77,7 @@ pub struct Scene {
 
 impl Scene {
     /// Whatever is added next belongs to this cluster. False when it would not show.
-    fn open(&mut self, center: Vec3, radius: f32, reach: f32) -> bool {
+    pub fn open(&mut self, center: Vec3, radius: f32, reach: f32) -> bool {
         // With some room for what casts a shadow from just outside the picture.
         let shows = self.view.is_none_or(|v| v.eye.distance(center) <= reach && v.holds(center, radius + 0.3));
         if shows {
@@ -85,7 +86,7 @@ impl Scene {
         shows
     }
 
-    fn put(&mut self, mesh: usize, at: Transform) {
+    pub fn put(&mut self, mesh: usize, at: Transform) {
         self.props.push(Prop { mesh, at });
     }
 
@@ -148,6 +149,11 @@ pub fn build_catalogue(p: &Plan) -> Vec<Mesh> {
         }
         all.push(leds)
     }
+    for moment in 0..3 {
+        let mut flames = Mesh::default();
+        flames.flames(moment);
+        all.push(flames)
+    }
     for b in &p.balloons {
         let mut bunch = Mesh::default();
         bunch.balloons(HERE, b.seed);
@@ -175,6 +181,7 @@ impl Office {
             all.body(e.who, e.pose);
         }
         self.set_screens(all);
+        self.set_flames(all);
         self.set_lamps(all);
         if all.open(TREE_AT.add(v3(0.0, 1.1, 0.0)), 1.5, 21.0) {
             let string = usize::from(!is_first_string(self.elapsed, TREE_SWAP));
@@ -260,6 +267,7 @@ impl Office {
                 light.color = Vec3::ZERO;
             }
         }
+        self.fire_lights(all)
     }
 
     fn lights_of_things(&self, all: &mut Vec<Light>) {

@@ -142,6 +142,9 @@ impl Interface {
         if o.showdown.is_on() {
             self.draw_fight(o, h.phone, sway)
         }
+        if let Some(fire) = &o.fire {
+            self.draw_fire(fire, sway)
+        }
         let prompt = o.prompt();
         self.line(&prompt, 160.0 + sway, PROMPT_TOP, PROMPT_WIDTH, pale);
         if o.can_slam_now() {
@@ -165,6 +168,17 @@ impl Interface {
             let cold = ink(0.55, 0.85, 0.95, 1.0);
             self.text(&h.sender, 194.0 + sway, y + 7.0, 110.0, Anchor::Left, 1.0, cold);
             self.text(&h.message, 194.0 + sway, y + 20.0, 110.0, Anchor::Left, 1.0, pale);
+        }
+    }
+
+    /// How long the stairs still take to burn, and how much the player still takes.
+    fn draw_fire(&self, fire: &Fire, sway: f32) {
+        let left = fire.seconds_left();
+        let color = if left < 10.0 { ink(1.0, 0.3, 0.2, 1.0) } else { ink(1.0, 0.7, 0.25, 1.0) };
+        self.line(&format!("O fogo chega à saída em {:.0} s", left.ceil()), 160.0 + sway, 3.0, PROMPT_WIDTH, color);
+        if fire.heat > 0.0 {
+            self.fill(130.0 + sway, 226.0, 60.0, 2.0, ink(0.1, 0.1, 0.1, 0.7));
+            self.fill(130.0 + sway, 226.0, 60.0 * fire.heat, 2.0, ink(1.0, 0.45, 0.1, 1.0));
         }
     }
 
@@ -204,7 +218,7 @@ impl Interface {
 
     /// From how far he would see the player, over the battery; and how long a dark sector still lasts.
     fn draw_exposure(&self, o: &Office, sway: f32) {
-        if !o.daniel.active && !o.player.battery.is_on {
+        if o.showdown.has_fallen() || (!o.daniel.active && !o.player.battery.is_on) {
             return;
         }
         let (text, danger) = o.exposure();

@@ -74,6 +74,7 @@ struct Slots {
     torch_shape: i32,
     shadow_view: i32,
     glow: i32,
+    smoke: i32,
 }
 
 /// The flashlight as a second camera, which only sees how far things are.
@@ -272,6 +273,7 @@ impl Renderer {
             torch_shape: slot(c"u_torch_shape"),
             shadow_view: slot(c"u_shadow_view"),
             glow: slot(c"u_glow"),
+            smoke: slot(c"u_smoke"),
         };
         rl::enable_program(surface);
         rl::set_uniform(slot(c"u_tiles"), &tiles);
@@ -337,6 +339,7 @@ impl Renderer {
         rl::disable_blend();
         rl::enable_program(self.surface);
         rl::set_uniform(self.slots.view, &view.0);
+        rl::set_uniform(self.slots.smoke, &[[o.fire.as_ref().map_or(0.0, Fire::smoke)]]);
         rl::set_uniform(self.slots.eye, &[[camera.eye.x, camera.eye.y, camera.eye.z]]);
         rl::set_uniform(self.slots.torch_at, &[[torch.x, torch.y, torch.z, camera.torch]]);
         rl::set_uniform(self.slots.torch_axis, &[[ahead.x, ahead.y, ahead.z]]);

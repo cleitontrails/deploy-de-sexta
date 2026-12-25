@@ -165,6 +165,8 @@ pub struct Office {
     /// One for each of the `SECTORS`.
     pub breakers: [Breaker; SECTORS.len()],
     pub showdown: Showdown,
+    /// From the moment the badge is taken.
+    pub fire: Option<Fire>,
     pub exit: Exit,
     pub elevator: Elevator,
     pub player: Player,
@@ -270,6 +272,7 @@ impl Office {
             flight: None,
             breakers: Default::default(),
             showdown: Showdown::default(),
+            fire: None,
             pickups: plan.items.iter().map(|spot| Pickup { spot: *spot, taken: false }).collect::<Vec<_>>(),
             exit,
             elevator,
@@ -343,6 +346,9 @@ impl Office {
         self.tick_colleagues(delta);
         self.tick_evacuees(delta);
         self.tick_exit(delta);
+        if self.running {
+            self.tick_fire(delta)
+        }
         self.tick_bright_room();
         if self.running {
             self.tick_showdown(delta)

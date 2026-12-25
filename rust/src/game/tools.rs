@@ -353,6 +353,58 @@ impl Shots<'_> {
         self.all_saved &= self.session().screen == Screen::Won;
     }
 
+    /// From the first flames to the door of the stairs, and what happens to whoever stays.
+    fn fire(&mut self) {
+        let begin = |s: &mut Self, at: Vec3, look: Vec3, torch: bool| {
+            s.pose(at, look, torch);
+            let o = s.office();
+            o.without_daniel();
+            o.save_the_four();
+            o.evacuees = EVERYBODY.map(|who| Evacuee { state: Leaving::Gone, ..Evacuee::new(who) }).into();
+            o.mission.fell_daniel();
+            o.later.clear();
+            o.cues.clear();
+            o.take_badge();
+            s.pass_cues();
+        };
+        let calm = |s: &mut Self| {
+            s.session().hud.message_left = 0.0;
+            s.session().hud.phone = 0.0;
+        };
+        begin(self, v3(7.4, 0.0, -24.0), v3(7.4, 1.2, -14.0), true);
+        self.wait(300);
+        self.session().hud.update(1.0);
+        self.save("70-fogo-comeca");
+        begin(self, v3(7.4, 0.0, -14.0), v3(7.4, 1.2, -40.0), false);
+        let fire = self.office().fire.as_mut().unwrap();
+        for piece in fire.pieces.iter_mut().filter(|p| p.zone == 2) {
+            piece.starts = if (-31.0..-20.0).contains(&piece.area.z) { 0.0 } else { 60.0 };
+        }
+        self.wait(420);
+        calm(self);
+        self.save("71-caminho-fechado");
+        begin(self, v3(2.0, 0.0, -30.0), v3(-6.0, 1.2, -16.0), false);
+        let fire = self.office().fire.as_mut().unwrap();
+        for piece in fire.pieces.iter_mut().filter(|p| p.zone == 0) {
+            piece.starts = if piece.area.z > -24.5 { 4.0 } else { 60.0 };
+        }
+        self.wait(600);
+        calm(self);
+        self.save("72-fogo-nas-mesas");
+        begin(self, v3(-6.0, 0.0, -53.0), EXIT.point(v3(0.4, 1.4, 0.0)), true);
+        let fire = self.office().fire.as_mut().unwrap();
+        fire.age = fire.deadline - 6.0;
+        self.wait(20);
+        calm(self);
+        self.save("73-saida-em-chamas");
+        self.wait(700);
+        self.pass_cues();
+        self.session().locked_left = 0.0;
+        self.session().hud = Hud::default();
+        self.save("74-morte-no-fogo");
+        self.all_saved &= self.session().screen == Screen::Caught;
+    }
+
     /// Puts on the screen what the simulation has just told.
     fn pass_cues(&mut self) {
         self.session().take_cues();
@@ -387,6 +439,8 @@ enum Scenario {
     Chased,
     /// The same with the gun in the hand and all the blood there can be.
     Fight,
+    /// The whole floor on fire around somebody that it does not kill.
+    Fire,
 }
 
 const ROUND: [Vec3; 4] = [v3(1.5, 0.0, -45.6), v3(7.4, 0.0, -40.0), v3(7.4, 0.0, -13.0), v3(-6.4, 0.0, -8.6)];
@@ -413,6 +467,18 @@ fn begin_fight(s: &mut Session) {
     }
 }
 
+/// Everything burns within a few seconds.
+fn begin_fire(s: &mut Session) {
+    s.start_attempt();
+    let o = &mut s.office;
+    o.without_daniel();
+    o.player.battery.toggle(false);
+    o.start_fire();
+    for piece in &mut o.fire.as_mut().unwrap().pieces {
+        piece.starts = 0.0;
+    }
+}
+
 impl Pilot {
     /// None when the time is over.
     pub fn input(&mut self, s: &mut Session, delta: f32) -> Option<Input> {
@@ -420,12 +486,15 @@ impl Pilot {
         if self.left <= 0.0 {
             return None;
         }
-        if matches!(self.scene, Scenario::Chased | Scenario::Fight) {
+        if matches!(self.scene, Scenario::Chased | Scenario::Fight | Scenario::Fire) {
+            if let Some(fire) = &mut s.office.fire {
+                fire.heat = 0.0;
+            }
             if s.screen != Screen::Playing {
-                if self.scene == Scenario::Fight {
-                    begin_fight(s)
-                } else {
-                    begin_round(s)
+                match self.scene {
+                    Scenario::Fight => begin_fight(s),
+                    Scenario::Fire => begin_fire(s),
+                    _ => begin_round(s),
                 }
                 self.goal = 0;
             }
@@ -458,6 +527,7 @@ impl Game {
         shots.tricks();
         shots.warnings();
         shots.showdown();
+        shots.fire();
         shots.menus();
         shots.all_saved
     }
@@ -470,8 +540,9 @@ impl Game {
             "parado" => Scenario::Still,
             "daniel" => Scenario::Chased,
             "confronto" => Scenario::Fight,
+            "fogo" => Scenario::Fire,
             _ => {
-                eprintln!("deploy: as cenas são titulo, pausa, parado, daniel e confronto");
+                eprintln!("deploy: as cenas são titulo, pausa, parado, daniel, confronto e fogo");
                 return false;
             }
         };
@@ -485,6 +556,7 @@ impl Game {
             Scenario::Pause | Scenario::Still => self.session.start_attempt(),
             Scenario::Chased => begin_round(&mut self.session),
             Scenario::Fight => begin_fight(&mut self.session),
+            Scenario::Fire => begin_fire(&mut self.session),
         }
         if scene == Scenario::Pause {
             self.session.go(Screen::Paused);

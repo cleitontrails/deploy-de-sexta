@@ -486,6 +486,7 @@ pub fn reason_text(reason: Reason) -> String {
         Reason::Proximity => "Você passou perto demais dele.".to_string(),
         Reason::Hiding => format!("{} viu você entrar no esconderijo.", names().manager),
         Reason::Showdown => format!("{} alcançou você. Atire de longe e corra para recarregar.", names().manager),
+        Reason::Fire => "O fogo fechou o caminho. Corra direto para a escada da Recepção.".to_string(),
         Reason::Inspection => format!("{} perdeu você ali perto e revistou o esconderijo.", names().manager),
     }
 }

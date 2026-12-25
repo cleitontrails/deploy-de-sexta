@@ -20,6 +20,7 @@ pub const S_DOOR_CLOSE: usize = 7;
 pub const S_DOOR_LOCKED: usize = 8;
 pub const S_LOCKER: usize = 9;
 pub const S_DENIED: usize = 10;
+pub const S_ALARM: usize = 11;
 pub const S_EXIT_OPEN: usize = 12;
 pub const S_ELEVATOR: usize = 13;
 pub const S_CRACKLE: usize = 14;
@@ -62,6 +63,7 @@ pub const S_SHOT: usize = 70;
 pub const S_SHOT_HIT: usize = 71;
 pub const S_BODY_FALL: usize = 72;
 pub const S_VICTORY: usize = 73;
+pub const S_FIRE: usize = 74;
 
 /// The players of the crackle, shared by all the lamps.
 pub const CRACKLES: [usize; 3] = [S_CRACKLE, S_CRACKLE_2, S_CRACKLE_3];
@@ -77,7 +79,7 @@ pub const V_HOLD: usize = 21;
 pub const V_SHOUT: usize = 22;
 
 /// Without a reach, it plays inside the player's head.
-pub const SOUNDS: [SoundSpec; 74] = [
+pub const SOUNDS: [SoundSpec; 75] = [
     spec("step_player_1", 10.0, 60.0),
     spec("step_player_2", 10.0, 60.0),
     spec("step_player_3", 10.0, 60.0),
@@ -152,6 +154,7 @@ pub const SOUNDS: [SoundSpec; 74] = [
     spec("staple_hit", 9.0, 40.0),
     spec("body_fall", 9.0, 40.0),
     spec("victory", 0.0, 0.0),
+    spec("fire", 6.0, 26.0),
 ];
 
 /// Which of the `CRACKLES` plays for the lamp at `at`, given the lamps that they still play for.
@@ -221,6 +224,7 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
                 "staple_hit" => Some(include_bytes!("../../sounds/staple_hit.wav")),
                 "body_fall" => Some(include_bytes!("../../sounds/body_fall.wav")),
                 "victory" => Some(include_bytes!("../../sounds/victory.wav")),
+                "fire" => Some(include_bytes!("../../sounds/fire.wav")),
                 _ => None,
             }
         };

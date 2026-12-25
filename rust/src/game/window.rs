@@ -271,7 +271,10 @@ impl Game {
     /// Draws the scene and the interface, without showing them yet.
     pub fn draw(&mut self) {
         let danger = match self.session.screen {
-            Screen::Playing | Screen::Paused => self.session.office.tension * 0.8,
+            Screen::Playing | Screen::Paused => {
+                let o = &self.session.office;
+                (o.tension * 0.8).max(o.fire.as_ref().map_or(0.0, |fire| fire.heat))
+            }
             Screen::Caught => 1.0,
             _ => 0.0,
         };
@@ -317,7 +320,7 @@ impl Game {
                 line(&s.office.objective(), 204.0, 296.0, green);
             }
             Screen::Caught => {
-                title("Tem um minutinho?", 18.0, red);
+                title(if s.reason == Reason::Fire { "FIM DO EXPEDIENTE" } else { "Tem um minutinho?" }, 18.0, red);
                 line(&reason_text(s.reason), 172.0, 296.0, pale);
             }
             // What is left of him stays in sight behind the text.

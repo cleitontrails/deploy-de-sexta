@@ -527,3 +527,41 @@ impl Default for ShowdownTuning {
         }
     }
 }
+
+/// The fire at the end.
+#[derive(Clone, Copy)]
+pub struct FireTuning {
+    /// Seconds before the front moves.
+    pub head_start: f32,
+    /// Slower than walking: whoever goes straight to the stairs stays ahead of it.
+    pub front_speed: f32,
+    /// When the pieces farther than the player burn: between these two moments.
+    pub behind_seconds: (f32, f32),
+    /// How far ahead on the way out the first flames may be.
+    pub blocked_ahead: (f32, f32),
+    /// The way around them is at most this much longer.
+    pub longest_detour: f32,
+    /// Of whoever goes to see them and comes back.
+    pub look_speed: f32,
+    /// This near the stairs nothing burns before its time.
+    pub clear_of_door: f32,
+    pub seconds_to_die: f32,
+    /// Of the heat, per second away from the flames.
+    pub cooling: f32,
+}
+
+impl Default for FireTuning {
+    fn default() -> FireTuning {
+        FireTuning {
+            head_start: 10.0,
+            front_speed: 2.0,
+            behind_seconds: (3.0, 8.0),
+            blocked_ahead: (9.0, 25.0),
+            longest_detour: 30.0,
+            look_speed: 3.4,
+            clear_of_door: 12.0,
+            seconds_to_die: 1.5,
+            cooling: 0.35,
+        }
+    }
+}

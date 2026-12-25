@@ -24,7 +24,7 @@ impl Bot {
     pub fn walk_to(&mut self, o: &Office, goal: Vec3, run: bool, delta: f32) -> Controls {
         if self.goal != Some(goal) {
             self.goal = Some(goal);
-            self.path = o.grid.path(o.player.at, goal);
+            self.path = o.path(o.player.at, goal);
         }
         self.door_rest -= delta;
         if self.path.is_empty() {

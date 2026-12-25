@@ -384,7 +384,7 @@ impl Office {
             return;
         }
         self.sting(S_PICKUP, 0.0);
-        self.notice("Crachá! Ele abre a saída.")
+        self.start_fire()
     }
 }
 

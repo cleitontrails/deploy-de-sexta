@@ -399,7 +399,7 @@ impl Office {
             Goal::Fight if self.showdown.is_on() => format!("Derrube {him}. Caixas amarelas têm grampos."),
             Goal::Fight => format!("Todos saíram. Pegue a arma na caixa vermelha do corredor principal e acabe com {him}."),
             Goal::Badge => format!("Pegue o crachá no bolso de {him}."),
-            Goal::Exit => "Use o crachá no leitor da saída e desça a escada.".to_string(),
+            Goal::Exit => "Fogo! Corra até a escada, ao lado da Recepção, e use o crachá.".to_string(),
             Goal::Done => "Vá para casa.".to_string(),
         }
     }

@@ -14,6 +14,9 @@ mod daniel;
 mod errands;
 #[cfg(test)]
 mod escape_tests;
+mod fire;
+#[cfg(test)]
+mod fire_tests;
 mod fixtures;
 mod floor;
 #[cfg(test)]
@@ -69,6 +72,7 @@ pub use collision::*;
 pub use crew::*;
 pub use daniel::*;
 pub use errands::*;
+pub use fire::*;
 pub use fixtures::*;
 pub use floor::*;
 pub use furniture::*;

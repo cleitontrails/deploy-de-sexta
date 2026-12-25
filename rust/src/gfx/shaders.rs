@@ -78,6 +78,7 @@ uniform vec3 u_eye;
 uniform vec4 u_torch_at;
 uniform vec3 u_torch_axis;
 uniform float u_glow;
+uniform float u_smoke;
 uniform vec2 u_torch_shape;
 uniform vec4 u_shadow_view[4];
 uniform sampler2D u_shadow;
@@ -133,8 +134,10 @@ void main() {
     }
     vec3 surface = finish == 1 ? v_albedo : texel * v_albedo;
     vec3 color = surface * light + texel * v_glow * u_glow;
-    float fog = pow(smoothstep(2.0, 16.0, distance_), 0.8) * 0.92;
-    color = mix(color, FOG, fog);
+    // The smoke of the fire comes down from the ceiling, lit from below.
+    float smoke = u_smoke * smoothstep(0.6, 3.0, v_pos.y);
+    float fog = pow(smoothstep(2.0 - smoke, 16.0 - smoke * 8.0, distance_), 0.8) * 0.92;
+    color = mix(color, mix(FOG, vec3(0.030, 0.011, 0.005), u_smoke), fog);
     float alpha = finish == 1 ? texel.r * 0.8 : 1.0;
     o_color = vec4(pow(color, vec3(1.0 / 2.2)), alpha);
 }

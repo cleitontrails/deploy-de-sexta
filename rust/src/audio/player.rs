@@ -250,6 +250,10 @@ impl Audio {
         self.sustain(mixer, S_SERVER_HUM, true, gain_of(2.0), Origin::Point(v3(-11.8, 1.4, -64.4)));
         self.sustain(mixer, S_SERVER_EAST, true, gain_of(-2.0), Origin::Point(v3(-9.0, 1.4, -62.0)));
         self.sustain(mixer, S_VENDING, true, gain_of(-13.0), Origin::Point(v3(-6.6, 1.0, -95.6)));
+        let burning = o.fire.as_ref().filter(|_| o.running);
+        self.sustain(mixer, S_ALARM, burning.is_some(), gain_of(-17.0), Origin::Head);
+        let flames = burning.and_then(|fire| fire.nearest_flames(ear.at));
+        self.sustain(mixer, S_FIRE, flames.is_some(), gain_of(1.0), Origin::Point(flames.unwrap_or(ear.at)));
         // Every lamp hums; more than the three nearest would not be heard.
         for (id, lamp) in [S_LAMP_HUM, S_LAMP_HUM_2, S_LAMP_HUM_3].into_iter().zip(nearest_lamps(o, ear.at)) {
             if let Some(at) = lamp {

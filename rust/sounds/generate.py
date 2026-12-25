@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Gera os sons que só a versão em Rust tem, com a biblioteca padrão: a caneca que quebra, o
-grampeador que cai e os do confronto com a pistola de grampos. Uso: python3 sounds/generate.py (grava ao lado deste arquivo)."""
+grampeador que cai, os do confronto com a pistola de grampos e o fogo. Uso: python3 sounds/generate.py (grava ao lado deste arquivo)."""
 import math
 import os
 import random
@@ -10,12 +10,23 @@ import wave
 RATE = 22050
 
 
-def save(name: str, samples: list[float]) -> None:
+def save(name: str, samples: list[float], loops: bool = False) -> None:
     peak = max(map(abs, samples))
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".wav")
     with wave.open(path, "wb") as file:
         file.setparams((1, 2, RATE, 0, "NONE", ""))
         file.writeframes(b"".join(struct.pack("<h", int(s / peak * 0.85 * 32767)) for s in samples))
+    if loops:
+        mark_as_loop(path, len(samples))
+
+
+def mark_as_loop(path: str, count: int) -> None:
+    """O bloco smpl diz que o som se repete inteiro."""
+    chunk = struct.pack("<9I6I", 0, 0, 0, 60, 0, 0, 0, 1, 0, 0, 0, 0, count - 1, 0, 0)
+    with open(path, "r+b") as file:
+        data = file.read() + b"smpl" + struct.pack("<I", len(chunk)) + chunk
+        file.seek(0)
+        file.write(data[:4] + struct.pack("<I", len(data) - 8) + data[8:])
 
 
 def mug() -> list[float]:
@@ -102,6 +113,25 @@ def victory() -> list[float]:
     return out
 
 
+def fire() -> list[float]:
+    """Um ronco grave que ondula e estalos por cima; o fim se emenda com o começo."""
+    rng = random.Random(31)
+    count, blend = int(RATE * 3.0), int(RATE * 0.3)
+    raw, low, lower = [], 0.0, 0.0
+    for i in range(count + blend):
+        low += (rng.uniform(-1, 1) - low) * 0.09
+        lower += (low - lower) * 0.05
+        raw.append((1.5 * low + 3.0 * lower) * (0.8 + 0.2 * math.sin(math.tau * i / RATE)))
+    out = raw[:count]
+    for i in range(blend):
+        out[i] = raw[i] * i / blend + raw[count + i] * (1 - i / blend)
+    for _ in range(46):
+        start, loud, fall = rng.randrange(count), rng.uniform(0.15, 0.8), rng.uniform(150, 700)
+        for i in range(int(RATE * 0.03)):
+            out[(start + i) % count] += loud * rng.uniform(-1, 1) * math.exp(-i / RATE * fall)
+    return out
+
+
 if __name__ == "__main__":
     save("mug_break", mug())
     save("stapler_drop", stapler())
@@ -109,3 +139,4 @@ if __name__ == "__main__":
     save("staple_hit", hit())
     save("body_fall", fall())
     save("victory", victory())
+    save("fire", fire(), loops=True)

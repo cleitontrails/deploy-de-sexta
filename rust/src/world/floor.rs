@@ -57,6 +57,33 @@ pub fn zone_of(at: Vec3) -> Option<usize> {
     ZONES.iter().position(|z| z.area.holds(at))
 }
 
+/// Which lights fall on a zone.
+pub fn layers_of(zone: usize) -> u32 {
+    match zone {
+        6 => L_IT,
+        7 => L_LEGAL,
+        8 => L_STORAGE,
+        9 => L_HR,
+        10 => L_HALL,
+        11 => L_WOMEN,
+        12 => L_MEN,
+        13 => L_SERVERS,
+        _ => L_OPEN,
+    }
+}
+
+const SHORT_WORDS: [&str; 4] = ["DA", "DE", "DO", "E"];
+
+/// The name of a zone as it is written in a sentence.
+pub fn place_name(zone: usize) -> String {
+    let word = |w: &str| match w {
+        "TI" | "RH" => w.to_string(),
+        _ if SHORT_WORDS.contains(&w) => w.to_lowercase(),
+        _ => capital(&w.to_lowercase()),
+    };
+    ZONES[zone].name.split(' ').map(word).collect::<Vec<_>>().join(" ")
+}
+
 const fn inside(zone: usize) -> Area {
     let a = ZONES[zone].area;
     Area { x: a.x + 0.1, z: a.z + 0.1, width: a.width - 0.2, depth: a.depth - 0.2 }
@@ -221,12 +248,7 @@ impl Plan {
             (13, TILES),
         ];
         for (i, ground) in grounds {
-            let layers = match i {
-                6 => L_IT,
-                7 => L_LEGAL,
-                13 => L_SERVERS,
-                _ => L_OPEN,
-            };
+            let layers = layers_of(i);
             // The reception without the servers.
             if i == 14 {
                 self.floor(Area { x: -15.0, z: -58.5, width: 21.0, depth: 10.5 }, ground, layers);

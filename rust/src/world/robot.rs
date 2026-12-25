@@ -360,7 +360,7 @@ impl Robot {
 }
 
 pub fn forward_way(o: &Office, from: Vec3, to: Vec3) -> Vec<Vec3> {
-    let corners = o.grid.path(from, to);
+    let corners = o.path(from, to);
     let mut way: Vec<Vec3> = vec![from];
     for i in 0..corners.len() {
         way.push(corners[corners.len() - 1 - i])
