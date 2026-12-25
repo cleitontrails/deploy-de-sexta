@@ -25,6 +25,8 @@ const LAYER: usize = 7;
 /// Pixels da figura das letras para cada um da fonte: em 1080 linhas cada um ocupa 4,5 da tela.
 const FINE: usize = 8;
 const SHEET: f32 = jogo::FONT_WIDTH;
+/// Pixels da fonte.
+const SPARE: f32 = 0.2;
 /// Um canto da figura das letras que é todo cheio, para os retângulos.
 const FULL: (f32, f32) = (124.0, 124.0);
 
@@ -148,6 +150,16 @@ fn runs(marks: &[Mark], size_of: impl Fn(u32) -> f32, place: impl Fn(f32, f32) -
             all.push((sheet, Run::default()))
         }
         let Area { x, y, width, height } = m.to;
+        // As letras se tocam na figura: sem esta folga, a borda de uma mostra um fio da vizinha.
+        let (uv, x, y, width, height) = if m.cover == Cover::Letter && m.from.width > 1.0 && m.from.height > 1.0 {
+            let [left, top, right, bottom] = uv;
+            let (across, down) = (SPARE * width / m.from.width, SPARE * height / m.from.height);
+            let cut = SPARE / SHEET;
+            let inner = [left + cut, top + cut, right - cut, bottom - cut];
+            (inner, x + across, y + down, width - across * 2.0, height - down * 2.0)
+        } else {
+            (uv, x, y, width, height)
+        };
         let corners = [place(x, y), place(x + width, y), place(x + width, y + height), place(x, y + height)];
         let run = all.last_mut().expect("acabou de ser posto");
         run.1.face(corners, uv, screen_color(m.color))

@@ -133,7 +133,8 @@ impl Interface {
         let left = if anchor == Anchor::Middle { x - layout.width * scale * 0.5 } else { x };
         let shade = ink(0.0, 0.0, 0.0, 0.8);
         // Uma sombra deixa o texto legível sobre qualquer coisa.
-        for (shift, color) in [(0.6 * scale, Color { a: (f32::from(shade.a) * f32::from(color.a) / 255.0) as u8, ..shade }), (0.0, color)]
+        for (shift, color) in
+            [(0.6 * scale, Color { a: (f32::from(shade.a) * f32::from(color.a) / 255.0) as u8, ..shade }), (0.0, color)]
         {
             for l in &layout.letters {
                 let g = l.glyph;
@@ -437,7 +438,13 @@ impl Screens {
             Screen::Title => {
                 ui.text("DEPLOY DE SEXTA", 160.0, 38.0, 0.0, Anchor::Middle, 2.0, red);
                 let n = names();
-                ui.line(&format!("{}. Sexta, seis da tarde. O {} caiu.", n.company_long, n.deploy_system), 160.0, 68.0, 300.0, pale);
+                ui.line(
+                    &format!("{}. Sexta, seis da tarde. O {} caiu.", n.company_long, n.deploy_system),
+                    160.0,
+                    68.0,
+                    300.0,
+                    pale,
+                );
                 ui.line(KEYS, 160.0, 176.0, 0.0, grey)
             }
             Screen::Playing => {}
@@ -488,9 +495,7 @@ impl Screens {
             ui.line(label, 160.0, row.y, 0.0, color);
             let ratio = match row.action {
                 Action::Volume => s.settings.volume,
-                Action::Sensitivity => {
-                    (s.settings.mouse_sensitivity - MIN_SENSITIVITY) / (MAX_SENSITIVITY - MIN_SENSITIVITY)
-                }
+                Action::Sensitivity => (s.settings.mouse_sensitivity - MIN_SENSITIVITY) / (MAX_SENSITIVITY - MIN_SENSITIVITY),
                 _ => continue,
             };
             ui.fill(SLIDER_LEFT, row.y + 17.0, SLIDER_WIDTH, 2.0, ink(0.3, 0.3, 0.3, 1.0));

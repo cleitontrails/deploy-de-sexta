@@ -23,6 +23,8 @@ mod interface;
 mod luzes;
 mod materiais;
 mod partida;
+#[cfg(test)]
+mod partida_testes;
 mod personagens;
 mod som;
 mod vitrine;

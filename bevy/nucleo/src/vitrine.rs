@@ -38,8 +38,26 @@ impl Shape {
     pub fn fixed() -> Vec<Shape> {
         use Shape::*;
         let mut all = vec![
-            Door, Exit, ElevatorLeaf, LockerFront, Badge, Fist, Puff, Gun, Phone, GunShutter, StapleBox, BloodDrop, BloodPool,
-            StuckStaple, BreakerOn, BreakerOff, Batteries, PanelTube, StripTube, Paper,
+            Door,
+            Exit,
+            ElevatorLeaf,
+            LockerFront,
+            Badge,
+            Fist,
+            Puff,
+            Gun,
+            Phone,
+            GunShutter,
+            StapleBox,
+            BloodDrop,
+            BloodPool,
+            StuckStaple,
+            BreakerOn,
+            BreakerOff,
+            Batteries,
+            PanelTube,
+            StripTube,
+            Paper,
         ];
         all.extend((0..THINGS.len()).map(Thing));
         all
@@ -188,9 +206,7 @@ fn openings(o: &Office, all: &mut Vec<Shown>) {
     all.extend(o.doors.iter().map(|d| one(Shape::Door, leaf(d.spot.at, d.spot.yaw, d.angle))));
     all.push(one(Shape::Exit, leaf(EXIT_AT, EXIT.yaw, o.exit.angle)));
     let x = 0.35 + 0.62 * o.elevator.ratio;
-    all.extend([-1.0, 1.0].map(|side| {
-        one(Shape::ElevatorLeaf, ELEVATOR.place().mul(placed_yaw(v3(side * x, 0.0, 0.0), 0.0)))
-    }));
+    all.extend([-1.0, 1.0].map(|side| one(Shape::ElevatorLeaf, ELEVATOR.place().mul(placed_yaw(v3(side * x, 0.0, 0.0), 0.0)))));
     for h in o.hideouts.iter().filter(|h| !h.place.low) {
         let at = hinged(h.place.at, h.place.yaw, LOCKER_WIDTH * -0.5 + 0.02, LOCKER_DEPTH * 0.5 - 0.02, h.front);
         all.push(one(Shape::LockerFront, at))

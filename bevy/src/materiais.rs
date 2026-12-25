@@ -28,6 +28,8 @@ pub struct Look {
     pub kind: u32,
     /// Em passos de 6%: o que pisca não faz um material novo a cada quadro.
     glow: [i16; 3],
+    /// Na mão, com a lanterna acesa ao lado: recebe só um pouco da luz dela.
+    shaded: bool,
 }
 
 const GLOW_STEP: f32 = 0.06;
@@ -35,7 +37,7 @@ const GLOW_STEP: f32 = 0.06;
 impl Look {
     pub fn new(kind: u32, glow: [f32; 3]) -> Look {
         let step = |g: f32| if g < 0.002 { i16::MIN } else { (g.ln() / GLOW_STEP).round() as i16 };
-        Look { kind, glow: glow.map(step) }
+        Look { kind, glow: glow.map(step), shaded: false }
     }
 
     fn glow(self) -> [f32; 3] {
@@ -44,7 +46,11 @@ impl Look {
 
     /// O mesmo com a lâmpada mais forte ou mais fraca.
     pub fn times(self, more: f32) -> Look {
-        Look::new(self.kind, self.glow().map(|g| g * more))
+        Look { shaded: self.shaded, ..Look::new(self.kind, self.glow().map(|g| g * more)) }
+    }
+
+    pub fn shaded(self, shaded: bool) -> Look {
+        Look { shaded, ..self }
     }
 
     pub fn finish(self) -> u32 {
@@ -215,6 +221,9 @@ fn gloss_of(tile: u32) -> f32 {
 
 const WORN_FROM: f32 = 0.4;
 
+/// A lanterna fica a um palmo do que está na mão, e a luz dela cai com o quadrado da distância.
+const BESIDE_TORCH: f32 = 0.1;
+
 fn ways_of(look: Look) -> &'static [Way] {
     match look.finish() {
         1 => &[Way::Glass],
@@ -289,22 +298,39 @@ impl Paint {
                 ..default()
             },
             2 => StandardMaterial { emissive_texture: own(Way::Colour), fog_enabled: false, ..dark },
+            // Molhado: a figura diz só onde há sangue, e a cor é a de cada ponto.
+            3 if tile == jogo::T_BLOOD => StandardMaterial {
+                base_color: Color::linear_rgb(0.13, 0.13, 0.13),
+                base_color_texture: own(Way::Letters),
+                alpha_mode: AlphaMode::Mask(0.5),
+                perceptual_roughness: 0.22,
+                reflectance: 0.6,
+                ..default()
+            },
             3 => StandardMaterial {
                 base_color: Color::WHITE,
                 base_color_texture: own(Way::Letters),
                 alpha_mode: AlphaMode::Mask(0.5),
                 ..dark
             },
-            4 => StandardMaterial { emissive_texture: own(Way::Colour), alpha_mode: AlphaMode::Add, cull_mode: None, ..dark },
+            4 => StandardMaterial {
+                emissive_texture: own(Way::Colour),
+                alpha_mode: AlphaMode::Add,
+                cull_mode: None,
+                fog_enabled: false,
+                ..dark
+            },
             _ => {
                 let worn = own(Way::Worn);
+                let strong = if look.shaded { BESIDE_TORCH } else { 1.0 };
                 StandardMaterial {
+                    base_color: Color::linear_rgb(strong, strong, strong),
                     base_color_texture: own(Way::Colour),
                     normal_map_texture: own(Way::Relief),
                     perceptual_roughness: if worn.is_some() { 1.0 } else { 0.95 - gloss * 0.9 },
                     metallic_roughness_texture: worn,
                     metallic: 0.0,
-                    reflectance: 0.35 + gloss * 0.55,
+                    reflectance: (0.35 + gloss * 0.55) * if look.shaded { 0.4 } else { 1.0 },
                     emissive,
                     emissive_texture: if r + g + b > 0.0 { own(Way::Colour) } else { None },
                     ..default()

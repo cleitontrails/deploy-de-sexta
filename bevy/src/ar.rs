@@ -27,6 +27,8 @@ pub enum Kind {
     Dust,
     Smoke,
     Embers,
+    /// A espuma do extintor. Esta tem lugar próprio, dado pelas regras.
+    Foam,
 }
 
 #[derive(Clone, Copy, ShaderType, Default)]
@@ -66,7 +68,11 @@ impl Material for Air {
     }
 
     fn alpha_mode(&self) -> AlphaMode {
-        if self.state.kind == Kind::Smoke as u32 { AlphaMode::Blend } else { AlphaMode::Add }
+        if self.state.kind == Kind::Smoke as u32 || self.state.kind == Kind::Foam as u32 {
+            AlphaMode::Blend
+        } else {
+            AlphaMode::Add
+        }
     }
 
     fn enable_prepass() -> bool {
@@ -87,13 +93,17 @@ impl Plugin for AirPlugin {
     }
 }
 
-/// Quadrados soltos: em cada ponto vai só o canto e o número da partícula.
-fn squares(count: u32) -> Mesh {
+/// Quadrados soltos: em cada ponto vai só o canto e o número da partícula. `places` é o lugar e o tamanho de
+/// cada uma, para as que não se põem sozinhas.
+fn squares(count: u32, places: &[Vec4]) -> Mesh {
     let corners = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]];
     let at: Vec<[f32; 3]> = (0..count).flat_map(|i| corners.map(|[x, y]| [x, y, i as f32])).collect();
+    let own: Vec<[f32; 4]> =
+        (0..count as usize).flat_map(|i| [places.get(i).copied().unwrap_or_default().to_array(); 4]).collect();
     let indices = (0..count).flat_map(|i| [0, 1, 2, 0, 2, 3].map(|k| i * 4 + k)).collect();
     Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, own)
         .with_inserted_indices(Indices::U32(indices))
 }
 
@@ -104,11 +114,11 @@ fn raise(
     mut airs: ResMut<Assets<Air>>,
 ) {
     let clouds = images.add(cloud_picture());
-    for (kind, count) in [(Kind::Dust, MOTES), (Kind::Smoke, PUFFS), (Kind::Embers, EMBERS)] {
+    for (kind, count) in [(Kind::Dust, MOTES), (Kind::Smoke, PUFFS), (Kind::Embers, EMBERS), (Kind::Foam, 1)] {
         let state = AirState { kind: kind as u32, ..default() };
         commands.spawn((
             kind,
-            Mesh3d(meshes.add(squares(count))),
+            Mesh3d(meshes.add(squares(count, &[]))),
             MeshMaterial3d(airs.add(Air { state, clouds: clouds.clone() })),
             NoFrustumCulling,
             NotShadowCaster,
@@ -120,7 +130,8 @@ fn raise(
 pub fn blow(
     now: Res<Match>,
     mut airs: ResMut<Assets<Air>>,
-    mut kinds: Query<(&Kind, &MeshMaterial3d<Air>, &mut Visibility)>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut kinds: Query<(&Kind, &MeshMaterial3d<Air>, &Mesh3d, &mut Visibility)>,
     mut lights: Local<Vec<jogo::Light>>,
 ) {
     let camera = &now.camera;
@@ -148,8 +159,19 @@ pub fn blow(
     for (place, fire) in state.fires.iter_mut().zip(&fires) {
         *place = Vec4::from_array(*fire)
     }
-    for (kind, air, mut seen) in &mut kinds {
-        let is_seen = *kind == Kind::Dust || !fires.is_empty();
+    // As mais distantes primeiro: elas se misturam por cima umas das outras.
+    let mut foam: Vec<Vec4> = now.office().pack.foam.iter().map(|p| vec(p.at).extend(0.07 + 0.42 * p.age)).collect();
+    foam.sort_by(|a, b| b.truncate().distance(eye).total_cmp(&a.truncate().distance(eye)));
+    for (kind, air, mesh, mut seen) in &mut kinds {
+        let is_seen = match kind {
+            Kind::Dust => true,
+            Kind::Smoke | Kind::Embers => !fires.is_empty(),
+            Kind::Foam => !foam.is_empty(),
+        };
+        if *kind == Kind::Foam && is_seen {
+            // A malha existe enquanto esta entidade existir.
+            let _ = meshes.insert(&mesh.0, squares(foam.len() as u32, &foam));
+        }
         *seen = if is_seen { Visibility::Inherited } else { Visibility::Hidden };
         if is_seen && let Some(mut air) = airs.get_mut(&air.0) {
             air.state = AirState { kind: *kind as u32, ..state }

@@ -24,6 +24,7 @@ struct Air {
 
 const DUST = 0u;
 const SMOKE = 1u;
+const FOAM = 3u;
 
 struct Speck {
     @builtin(position) clip: vec4<f32>,
@@ -42,7 +43,7 @@ fn wrapped(a: vec3<f32>, b: vec3<f32>) -> vec3<f32> {
 }
 
 @vertex
-fn vertex(@location(0) corner: vec3<f32>) -> Speck {
+fn vertex(@location(0) corner: vec3<f32>, @location(5) own: vec4<f32>) -> Speck {
     let i = corner.z;
     let t = air.time;
     let eye = view.world_position;
@@ -50,16 +51,20 @@ fn vertex(@location(0) corner: vec3<f32>) -> Speck {
     var age = 0.0;
     var at: vec3<f32>;
     var size: f32;
-    if air.kind == DUST {
+    if air.kind == FOAM {
+        at = own.xyz;
+        size = own.w;
+        age = clamp((own.w - 0.07) / 0.42, 0.0, 1.0);
+    } else if air.kind == DUST {
         // Uma caixa em volta de quem olha: o que sai por um lado entra pelo outro.
         let box = vec3(7.0, 2.8, 7.0);
-        var own = vec3(h(i), h(i + 311.0), h(i + 617.0)) * box;
-        own += vec3(
+        var place = vec3(h(i), h(i + 311.0), h(i + 617.0)) * box;
+        place += vec3(
             sin(t * 0.31 + i) * 0.35 + t * 0.05,
             sin(t * 0.23 + i * 1.7) * 0.2 - t * 0.025,
             cos(t * 0.27 + i * 2.3) * 0.35,
         );
-        at = eye + wrapped(own - eye, box) - box * 0.5;
+        at = eye + wrapped(place - eye, box) - box * 0.5;
         size = 0.0022 + 0.004 * h(i + 41.0) * h(i + 43.0);
     } else {
         let count = max(air.burning, 1u);
@@ -133,6 +138,11 @@ fn fragment(in: Speck) -> @location(0) vec4<f32> {
         let strong = round_ * round_ * near * (0.45 + 0.55 * sin(air.time * (0.6 + in.seed) + in.seed * 40.0));
         return vec4(min(light * 0.10, vec3(0.5)), max(strong, 0.0) * step(0.0, gap));
     }
+    if air.kind == FOAM {
+        let puff = textureSample(clouds, clouds_sampler, vec3(in.uv * 0.22 + in.seed * 7.0, in.seed + in.age * 0.2)).r;
+        let alpha = round_ * smoothstep(0.1, 0.7, puff + round_ * 0.4) * (1.0 - in.age * in.age * in.age) * smoothstep(0.0, 0.25, gap);
+        return vec4(vec3(0.03) + light * 0.30, alpha * 0.75);
+    }
     if air.kind == SMOKE {
         let puff = textureSample(clouds, clouds_sampler, vec3(in.uv * 0.32 + in.seed * 7.0, air.time * 0.03 + in.seed)).r;
         var alpha = round_ * smoothstep(0.15, 0.75, puff + round_ * 0.35);
@@ -143,5 +153,5 @@ fn fragment(in: Speck) -> @location(0) vec4<f32> {
         return vec4(mix(air.fog.rgb, color, clear), alpha);
     }
     let hot = mix(vec3(1.0, 0.62, 0.2), vec3(0.8, 0.12, 0.02), in.age);
-    return vec4(hot * 2.5 * clear, round_ * (1.0 - in.age) * step(0.0, gap));
+    return vec4(hot * 2.5 * clear, round_ * round_ * (1.0 - in.age) * step(0.0, gap));
 }

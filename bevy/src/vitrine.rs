@@ -16,6 +16,7 @@ use nucleo::prelude::{Shape, Shown};
 struct Placed {
     at: jogo::Transform,
     glow: f32,
+    shaded: bool,
     root: Entity,
     parts: Vec<Entity>,
 }
@@ -30,6 +31,8 @@ pub struct Showcase {
 
 /// Compara a lista com o mundo, sob uma entidade.
 struct Dresser<'a, 'w, 's> {
+    /// O que está na mão, com a lanterna acesa.
+    shaded: bool,
     commands: &'a mut Commands<'w, 's>,
     models: &'a Models,
     paint: &'a mut Paint,
@@ -62,12 +65,13 @@ impl Dresser<'_, '_, '_> {
             self.commands.entity(known.root).insert(placed(one.at));
             known.at = one.at
         }
-        if known.glow != one.glow {
+        if known.glow != one.glow || known.shaded != self.shaded {
             for (part, piece) in known.parts.iter().zip(model) {
-                let look = self.paint.material(piece.look.times(one.glow), self.materials);
+                let look = self.paint.material(piece.look.times(one.glow).shaded(self.shaded), self.materials);
                 self.commands.entity(*part).insert(MeshMaterial3d(look));
             }
-            known.glow = one.glow
+            known.glow = one.glow;
+            known.shaded = self.shaded
         }
         known
     }
@@ -82,7 +86,7 @@ impl Dresser<'_, '_, '_> {
                 self.commands.entity(*part).insert((NotShadowCaster, NoFrustumCulling));
             }
         }
-        Placed { at: one.at, glow: one.glow, root, parts }
+        Placed { at: one.at, glow: one.glow, shaded: false, root, parts }
     }
 }
 
@@ -145,11 +149,20 @@ pub fn show(
     let o = now.office();
     let mut all = jogo::shown(o, &mut showcase.scene, &papers.all);
     // Quem tem um modelo com esqueleto não aparece também feito por código.
+    // A espuma do extintor é desenhada com a fumaça.
+    all.retain(|one| one.shape != Shape::Puff);
     all.retain(|one| one.shape.body_of().is_none_or(|who| !cast.has(who)));
     all.extend(stains(&him, &cast, o));
-    let mut dresser = Dresser { commands: &mut commands, models: &models, paint: &mut paint, materials: &mut materials };
+    let mut dresser =
+        Dresser { shaded: false, commands: &mut commands, models: &models, paint: &mut paint, materials: &mut materials };
     dresser.show(&mut showcase.placed, *floor, &all, false);
     let held = if now.session.screen == jogo::Screen::Title { Vec::new() } else { jogo::held(o) };
+    // O fogo a um passo queima a imagem do mesmo jeito que a lanterna ao lado.
+    let near_fire = o
+        .fire
+        .as_ref()
+        .is_some_and(|fire| fire.nearest_flames(o.player.at).is_some_and(|at| jogo::flat_distance(at, o.player.at) < 3.5));
+    dresser.shaded = now.camera.torch > 0.15 || near_fire;
     dresser.show(&mut showcase.held, *eyes, &held, true)
 }
 
