@@ -13,6 +13,9 @@ from test_window import KEYS, Window
 KEYS |= {"f": 0x66}
 TAP = 0.005  # bem menos que um quadro a 30, que leva 0,033 s
 WIDTH, HEIGHT = 320, 240
+# Linhas onde a lanterna bate e nada da interface aparece: o objetivo e os avisos ficam acima; o celular, que
+# sobe sozinho aos 2 s de partida e clareia a tela mais do que a lanterna, fica abaixo.
+LIT = slice(76, 136)
 
 
 class ImageHead(ctypes.Structure):
@@ -90,8 +93,10 @@ def difference(a: list[bytes], b: list[bytes]) -> float:
     return sum(abs(x - y) for x, y in zip(one, other)) / (WIDTH * HEIGHT * 3)
 
 
-def brightness(picture: list[bytes]) -> float:
-    return sum(map(sum, picture)) / (WIDTH * HEIGHT * 3)
+def torchlight(picture: list[bytes]) -> float:
+    """O brilho médio, de 0 a 255, de onde só a lanterna muda a imagem."""
+    lit = picture[LIT]
+    return sum(map(sum, lit)) / (WIDTH * len(lit) * 3)
 
 
 def play(screen: Screen, process: subprocess.Popen) -> None:
@@ -128,12 +133,12 @@ def play(screen: Screen, process: subprocess.Popen) -> None:
     screen.click(left + 160 * scale, top + 135 * scale)  # Entrar
     before = screen.picture(scale)
     assert difference(title, before) > 3.0, "o clique em Entrar se perdeu"
-    levels = [brightness(before)]
+    levels = [torchlight(before)]
     for _ in range(12):
         screen.press("f", TAP)
-        levels.append(brightness(screen.picture(scale)))
+        levels.append(torchlight(screen.picture(scale)))
     changes = [after - before for before, after in zip(levels, levels[1:])]
-    assert all((change > 1.0) if i % 2 == 0 else (change < -1.0) for i, change in enumerate(changes)), \
+    assert all((change > 3.0) if i % 2 == 0 else (change < -3.0) for i, change in enumerate(changes)), \
         f"toques em F perdidos: {[round(change, 1) for change in changes]}"
     screen.press("Escape", TAP)
     for key in ("Down", "Down", "Return"):  # sair do jogo
