@@ -117,7 +117,7 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 
 `shots` salva uma imagem de cada situação, ou só das que tiverem no nome um dos pedaços dados depois da pasta. `plan planta.png` desenha o andar construído, visto de cima. `bench` percorre as mesas, as salas do norte e o incêndio o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado`, `celular`, `mochila`, `daniel`, `confronto` ou `fogo`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
 
-`--graficos <leve|baixa|media|alta>`, antes de qualquer um desses comandos ou sozinho, escolhe os gráficos sem mexer nas opções. Sem placa de vídeo, o padrão é o Leve. `amostra <fotos|video|medir|andar|abrir|trocar>` desenha sempre os mesmos lugares, para comparar: `fotos <pasta>`, `video <arquivo.mp4>` (precisa do `ffmpeg`), `medir <cena> <quadros> <segundos>`; `abrir` e `trocar` mostram o tempo e a memória.
+`--graficos <leve|baixa|media|alta>`, antes de qualquer um desses comandos ou sozinho, escolhe os gráficos sem mexer nas opções. Sem placa de vídeo, o padrão é o Leve. `amostra <fotos|video|medir|andar|abrir|trocar>` desenha sempre os mesmos lugares, para comparar: `fotos <pasta>`, `video <arquivo>` (quadros crus, para `ffmpeg -f rawvideo -pix_fmt rgba -s 960x720 -r 30 -i <arquivo> video.mp4`), `medir <cena> <quadros> <segundos>`; `abrir` e `trocar` mostram o tempo e a memória.
 
 ## Controles
 

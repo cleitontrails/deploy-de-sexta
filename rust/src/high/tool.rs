@@ -4,7 +4,6 @@ use crate::gfx::rl::{self, Image};
 use crate::prelude::*;
 use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
 use std::time::Instant;
 
 /// Pictures of the size of the window, so that each one shows as it is played.
@@ -34,7 +33,7 @@ impl Game {
         let number = |i: usize, other: f32| rest.get(i).and_then(|n| n.parse().ok()).unwrap_or(other);
         match what {
             "fotos" => self.sample_pictures(Path::new(rest.first().map_or(".", String::as_str))),
-            "video" => self.sample_video(Path::new(rest.first().map_or("amostra.mp4", String::as_str))),
+            "video" => self.sample_video(Path::new(rest.first().map_or("amostra.rgba", String::as_str))),
             "abrir" => {
                 eprintln!(
                     "abriu em {:.2} s; {:.0} MB depois de abrir, {:.0} MB no pico",
@@ -149,17 +148,13 @@ impl Game {
     }
 
     /// Twelve seconds that are the same in all the looks: Daniel comes along the corridor, the player goes
-    /// through the desks, and everything burns. `ffmpeg` writes them.
+    /// through the desks, and everything burns. Goes to the file as it is, 30 pictures of RGBA for each second:
+    /// `ffmpeg` can read it. Calling it from here would ask for functions that older systems do not have.
     fn sample_video(&mut self, path: &Path) -> bool {
-        let size = format!("{}x{}", WINDOW.0, WINDOW.1);
-        let input = ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &size, "-r", "30", "-i", "-"];
-        let output = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
-        let writer = Command::new("ffmpeg").args(input).args(output).arg(path).stdin(Stdio::piped()).spawn();
-        let Ok(mut writer) = writer else {
-            eprintln!("deploy: o vídeo precisa do ffmpeg");
+        let Ok(mut film) = std::fs::File::create(path) else {
+            eprintln!("deploy: não consegui gravar {}", path.display());
             return false;
         };
-        let Some(mut film) = writer.stdin.take() else { return false };
         let mut is_whole = true;
         let mut take =
             |game: &mut Game| is_whole &= game.sample_window().is_some_and(|i| film.write_all(i.as_flattened()).is_ok());
@@ -212,8 +207,7 @@ impl Game {
             self.sample_tick(FIRE_FROM.add(v3(0.5 * t, 0.0, -0.9 * t)), FIRE_TO.add(v3(1.2 * t, 0.0, 0.0)));
             take(self)
         }
-        drop(film);
-        is_whole && writer.wait().is_ok_and(|end| end.success())
+        is_whole
     }
 
     /// One thirtieth of a second with the player at a place, looking at another.
