@@ -159,16 +159,16 @@ Sem a lanterna só aparecem telas, placas, o celular e poucas lâmpadas. Portas,
 | Recarga | 7 caixas amarelas pelo andar; basta passar por cima. Devolvem também o fôlego e voltam depois de 15 s |
 | Ser pego | recomeça do zero, como sempre |
 
-O sangue são no máximo 44 quadradinhos e uma poça. Os números ficam em `ShowdownTuning` (`src/rules/tuning.rs`). `cargo test --locked showdown_ -- --nocapture` mostra quantas lutas os robôs vencem.
+O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTuning` (`src/rules/tuning.rs`). `cargo test --locked showdown_ -- --nocapture` mostra quantas lutas os robôs vencem.
 
 ## Onde está cada coisa
 
 | Pasta | Conteúdo |
 | --- | --- |
 | `src/rules/` | regras puras: sentidos, fôlego, bateria, patrulha, diretor de tensão, missões e a cabeça do Daniel |
-| `src/world/` | o andar gerado por código, colisão, navegação, jogador, Daniel, colegas, robôs que jogam e a simulação sem janela |
+| `src/world/` | o andar, os móveis e os personagens gerados por código, a sombra calculada ao abrir, colisão, navegação, jogador, Daniel, colegas, robôs que jogam e a simulação sem janela |
 | `src/audio/` | leitura das gravações e o misturador: eco, distância, paredes e lados |
-| `src/gfx/` | ligação com a raylib, shaders, renderizador, fonte e interface |
+| `src/gfx/` | ligação com a raylib, shaders, texturas pintadas por código, renderizador, fonte e interface |
 | `src/game/` | menus e fluxo, opções em arquivo, a janela, as fotos e as medições |
 
 ## Como gasta pouco
@@ -176,6 +176,7 @@ O sangue são no máximo 44 quadradinhos e uma poça. Os números ficam em `Show
 - **Quadros:** 30 por segundo, ou 60 nas opções. Entre um e outro o programa dorme, e cada imagem espera o monitor (vsync) para não rasgar. A simulação dá sempre 60 passos por segundo, para o jogo ser o mesmo nos dois.
 - **Menus e pausa:** a cena só é desenhada de novo quando algo muda na tela.
 - **Desenho:** o andar é um conjunto de malhas prontas. Vai para a placa só o que está à vista, antes da neblina e fora do outro lado de uma parede comprida ou de uma porta fechada, do mais perto para o mais longe; a sombra da lanterna só considera o que ela alcança. A imagem de 320x240 é copiada direto para a janela.
+- **Visual:** cada móvel é feito uma vez por tipo, em três níveis de detalhe, e desenhado onde aparecer; de longe vai o mais simples. As texturas, de 128x128, são pintadas por código numa folha só. A sombra entre as peças é calculada ao abrir, por tipo de móvel e por postura do Daniel, com os processadores que houver: abrir leva cerca de meio segundo a mais que antes, sem placa de vídeo.
 - **Daniel:** o que há na frente dos olhos dele é conferido 15 vezes por segundo; distância, ângulo, luz e captura contam em todos os passos. Na perseguição, a rota é refeita 4 vezes por segundo.
 - **Sons:** as gravações são lidas de dentro do próprio programa enquanto tocam. Eco e abafamento são calculados na hora, só para o que está soando.
 - **Memória:** as malhas saem da memória comum depois de irem para a placa, e as listas de cada quadro são reaproveitadas.
@@ -191,6 +192,7 @@ O sangue são no máximo 44 quadradinhos e uma poça. Os números ficam em `Show
 - **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,5 m em vez de 7,5; a tela mostra a distância do momento. A bateria dura 300 s (eram 170).
 - **Som:** a caneca, o grampeador e os sons do confronto e do fogo são gerados por `sounds/generate.py`. Zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.
 - **Perseguição:** o Daniel passa um pouco mais perto dos móveis e alcança todo lugar onde o jogador cabe. No Godot, o fundo do nicho entre os racks dos servidores às vezes escapa.
+- **Visual:** formas arredondadas de poucos polígonos, texturas gastas, vértices que tremem, neblina e poeira, no jeito dos jogos do primeiro PlayStation. O do Godot é de blocos.
 - **Luz:** as contas são as de um shader próprio, parecidas com as do Godot. Só a lanterna faz sombra.
 - **Menus:** desenhados à mão, com uma opção a mais: os quadros por segundo.
 - **Título e captura:** a imagem de fundo fica parada. No Godot as lâmpadas piscam e os balões balançam ali. Animar só o título levaria o gasto dele, sem placa de vídeo, de menos de 1% para cerca de 30% de um núcleo.

@@ -27,7 +27,7 @@ O que fazer:
 Ser pego ou queimar recomeça tudo do zero.
 
 A arma: o botão esquerdo do mouse atira. São 4 grampos por vez e 6 acertos para derrubar o Daniel;
-passe por cima de uma caixa amarela para recarregar. Tem sangue, em quadradinhos.
+passe por cima de uma caixa amarela para recarregar. Tem sangue.
 
 Sem a lanterna quase tudo é preto, e no escuro as portas e os itens não respondem; armários e mesas, só
 bem de perto. O Daniel vê você de
