@@ -1,0 +1,46 @@
+[package]
+name = "sala-bevy"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Um projeto só dele: não é parte do jogo em ../rust.
+[workspace]
+
+[dependencies]
+# Só o que a sala usa: sem som, sem controle de videogame (pediriam bibliotecas do sistema), sem glTF.
+bevy = { version = "=0.20.1", default-features = false, features = [
+    "std",
+    "async_executor",
+    "multi_threaded",
+    "bevy_log",
+    "bevy_asset",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_pbr",
+    "bevy_light",
+    "bevy_anti_alias",
+    "bevy_post_process",
+    "bevy_mikktspace",
+    "pbr_clustered_decals",
+    "pbr_light_textures",
+    "experimental_pbr_pcss",
+    "bluenoise_texture",
+    "tonemapping_luts",
+    "smaa_luts",
+    "ktx2",
+    "zstd_rust",
+    "png",
+    "bevy_winit",
+    "x11",
+] }
+
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 2
+strip = true
+panic = "abort"
