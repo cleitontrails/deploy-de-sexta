@@ -1,0 +1,147 @@
+// Poeira, fumaça e brasas: cada quadrado é posto pelo número dele e pela hora.
+
+import bevy_pbr::render::mesh_view_bindings::view;
+import bevy_pbr::render::view_transformations::{position_world_to_clip, depth_ndc_to_view_z};
+@if(DEPTH_PREPASS)
+import bevy_pbr::prepass::utils::prepass_depth;
+
+struct Air {
+    light_at: array<vec4<f32>, 8>,
+    light_color: array<vec4<f32>, 8>,
+    fires: array<vec4<f32>, 6>,
+    torch_at: vec4<f32>,
+    torch_axis: vec4<f32>,
+    fog: vec4<f32>,
+    lights: u32,
+    burning: u32,
+    kind: u32,
+    time: f32,
+}
+
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> air: Air;
+@group(constants::MATERIAL_BIND_GROUP) @binding(1) var clouds: texture_3d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var clouds_sampler: sampler;
+
+const DUST = 0u;
+const SMOKE = 1u;
+
+struct Speck {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) at: vec3<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(2) age: f32,
+    @location(3) seed: f32,
+}
+
+fn h(n: f32) -> f32 {
+    return fract(sin(n * 127.1) * 43758.5453);
+}
+
+fn wrapped(a: vec3<f32>, b: vec3<f32>) -> vec3<f32> {
+    return a - b * floor(a / b);
+}
+
+@vertex
+fn vertex(@location(0) corner: vec3<f32>) -> Speck {
+    let i = corner.z;
+    let t = air.time;
+    let eye = view.world_position;
+    let seed = h(i + 0.5);
+    var age = 0.0;
+    var at: vec3<f32>;
+    var size: f32;
+    if air.kind == DUST {
+        // Uma caixa em volta de quem olha: o que sai por um lado entra pelo outro.
+        let box = vec3(7.0, 2.8, 7.0);
+        var own = vec3(h(i), h(i + 311.0), h(i + 617.0)) * box;
+        own += vec3(
+            sin(t * 0.31 + i) * 0.35 + t * 0.05,
+            sin(t * 0.23 + i * 1.7) * 0.2 - t * 0.025,
+            cos(t * 0.27 + i * 2.3) * 0.35,
+        );
+        at = eye + wrapped(own - eye, box) - box * 0.5;
+        size = 0.0022 + 0.004 * h(i + 41.0) * h(i + 43.0);
+    } else {
+        let count = max(air.burning, 1u);
+        let fire = air.fires[u32(i) % count];
+        let is_smoke = air.kind == SMOKE;
+        let speed = select(0.35 + 0.4 * seed, 0.16 + 0.1 * seed, is_smoke);
+        let turns = t * speed + h(i + 5.0);
+        age = fract(turns);
+        let life = floor(turns) * 17.0 + i;
+        let spot = vec2(h(life + 1.0), h(life + 2.0)) - 0.5;
+        if is_smoke {
+            // Até o teto, e depois por ele.
+            let up = 1.0 - pow(1.0 - age, 2.2);
+            let wide = smoothstep(0.35, 1.0, age);
+            at = fire.xyz + vec3(spot.x * (1.2 + wide * 5.0), 0.9 + up * 1.65, spot.y * (1.2 + wide * 5.0));
+            size = (0.45 + age * 1.1) * fire.w;
+        } else {
+            at = fire.xyz + vec3(
+                spot.x * 1.6 + sin(t * 2.1 + i) * 0.3 * age,
+                0.3 + age * 2.3,
+                spot.y * 1.6 + cos(t * 1.7 + i * 3.0) * 0.3 * age,
+            );
+            size = 0.009 * (1.0 - age * 0.6) * fire.w;
+        }
+    }
+    let turn = select(0.0, seed * 6.28 + t * (seed - 0.5) * 0.5, air.kind == SMOKE);
+    let turned = vec2(corner.x * cos(turn) - corner.y * sin(turn), corner.x * sin(turn) + corner.y * cos(turn));
+    var out: Speck;
+    out.at = at + (view.world_from_view[0].xyz * turned.x + view.world_from_view[1].xyz * turned.y) * size;
+    out.clip = position_world_to_clip(out.at);
+    out.uv = corner.xy;
+    out.age = age;
+    out.seed = seed;
+    return out;
+}
+
+fn falloff(d: f32, reach: f32, decay: f32) -> f32 {
+    let part = d / reach;
+    let edge = max(1.0 - part * part * part * part, 0.0);
+    return edge * edge * pow(d, -decay);
+}
+
+/// A luz que chega a um ponto do ar, nas unidades do jogo.
+fn light_at(at: vec3<f32>) -> vec3<f32> {
+    var light = vec3(0.0);
+    for (var i = 0u; i < air.lights; i++) {
+        let d = distance(air.light_at[i].xyz, at);
+        light += air.light_color[i].rgb * falloff(max(d, 0.35), air.light_at[i].w, air.light_color[i].a);
+    }
+    let gap = at - air.torch_at.xyz;
+    let d = max(length(gap), 0.05);
+    let edge = smoothstep(air.torch_axis.w, mix(air.torch_axis.w, 1.0, 0.6), dot(gap / d, air.torch_axis.xyz));
+    return light + vec3(1.0, 0.76, 0.44) * air.torch_at.w * edge * 1.6 / (1.0 + d * d * 0.35);
+}
+
+@fragment
+fn fragment(in: Speck) -> @location(0) vec4<f32> {
+    // Macia contra o que é sólido.
+    var gap = 1.0;
+    @if(DEPTH_PREPASS)
+    {
+        gap = depth_ndc_to_view_z(in.clip.z) - depth_ndc_to_view_z(prepass_depth(in.clip, 0u));
+    }
+    let round_ = max(1.0 - dot(in.uv, in.uv), 0.0);
+    let away = distance(in.at, view.world_position);
+    let light = light_at(in.at);
+    let far = away * air.fog.w;
+    let clear = exp(-far * far);
+    if air.kind == DUST {
+        let near = smoothstep(0.6, 1.3, away) * (1.0 - smoothstep(2.6, 3.5, away));
+        let strong = round_ * round_ * near * (0.45 + 0.55 * sin(air.time * (0.6 + in.seed) + in.seed * 40.0));
+        return vec4(min(light * 0.10, vec3(0.5)), max(strong, 0.0) * step(0.0, gap));
+    }
+    if air.kind == SMOKE {
+        let puff = textureSample(clouds, clouds_sampler, vec3(in.uv * 0.32 + in.seed * 7.0, air.time * 0.03 + in.seed)).r;
+        var alpha = round_ * smoothstep(0.15, 0.75, puff + round_ * 0.35);
+        alpha *= smoothstep(0.0, 0.12, in.age) * (1.0 - smoothstep(0.55, 1.0, in.age));
+        alpha *= smoothstep(0.0, 0.5, gap) * smoothstep(0.3, 1.3, away) * 0.8;
+        // A fumaça nova ainda tem o fogo por baixo.
+        let color = vec3(0.012, 0.011, 0.011) + light * 0.075 + vec3(0.30, 0.09, 0.02) * pow(1.0 - in.age, 5.0);
+        return vec4(mix(air.fog.rgb, color, clear), alpha);
+    }
+    let hot = mix(vec3(1.0, 0.62, 0.2), vec3(0.8, 0.12, 0.02), in.age);
+    return vec4(hot * 2.5 * clear, round_ * (1.0 - in.age) * step(0.0, gap));
+}

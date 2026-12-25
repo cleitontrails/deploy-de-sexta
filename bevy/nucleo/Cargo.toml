@@ -1,0 +1,19 @@
+[package]
+name = "nucleo"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "O Deploy de Sexta sem motor: regras, andar, falas e som, compilados de ../../rust/src"
+
+[lib]
+doctest = false
+
+[dependencies]
+png = "0.18"
+
+[lints.clippy]
+# As mesmas de ../../rust/Cargo.toml: o código é o de lá.
+needless_range_loop = "allow"
+# Lá é um programa, aqui é um pacote: estas duas só valem para pacotes.
+len_without_is_empty = "allow"
+new_without_default = "allow"

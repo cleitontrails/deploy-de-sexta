@@ -1,0 +1,312 @@
+//! A lanterna, as lâmpadas do teto, as telas e o fogo.
+//!
+//! O jogo diz quais luzes estão acesas; aqui elas ganham a queda com o quadrado da distância, que é a do
+//! Bevy, e se escolhe quem faz sombra. Só quem faz sombra respeita as paredes.
+
+use crate::materiais::vec;
+use crate::partida::Match;
+use bevy::asset::RenderAssetUsages;
+use bevy::light::{SpotLightTexture, VolumetricLight};
+use bevy::prelude::*;
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use nucleo::prelude as jogo;
+use std::f32::consts::PI;
+
+/// A que distância uma lâmpada daqui, que cai com o quadrado, é tão forte quanto a do jogo.
+const SAME_AT: f32 = 1.7;
+/// O mesmo para as luzes pequenas, como as das telas, que só alcançam o que está perto.
+const SAME_AT_SMALL: f32 = 0.7;
+const SMALL: f32 = 4.0;
+const LAMP_GAIN: f32 = 0.86;
+const SHAFT_GAIN: f32 = 1.3;
+const SHAFT_UP: f32 = 0.4;
+const TORCH_COLOR: Color = Color::linear_rgb(1.0, 0.76, 0.44);
+const TORCH_GAIN: f32 = 330.0;
+/// O que volta das paredes, sem sombra, em volta de quem segura a lanterna.
+const BOUNCE_GAIN: f32 = 0.7;
+const BEAM_GAIN: f32 = 2.8;
+/// A luz do Bevy cai com o quadrado: de tão perto, queimaria o que está na frente e não chegaria ao fundo.
+/// Ela sai um pouco de trás de quem segura, e só faz sombra do que está adiante.
+const TORCH_BACK: f32 = 0.9;
+const BEAM_BACK: f32 = 0.6;
+/// Quantas luzes, além da lanterna, fazem sombra ao mesmo tempo.
+const CASTERS: usize = 8;
+/// Quantas delas aparecem no ar como um facho.
+const SHAFTS: usize = 4;
+/// Uma luz sem sombra atravessa a parede: mais longe que isto, a névoa esconde o que ela mostraria.
+const FAR: f32 = 24.0;
+
+#[derive(Component)]
+pub struct Torch;
+
+/// A névoa do Bevy não sabe o quanto cada luz deve aparecer nela: uma segunda lanterna, fraca, fica só para a
+/// poeira do ar. O mapa de sombra dela tem de começar em 0,1, que é o padrão: a 0.20.1 tem esse número escrito
+/// em `volumetric_fog.wesl` e não olha o `shadow_map_near_z` da luz.
+#[derive(Component)]
+pub struct Beam;
+
+#[derive(Component)]
+pub struct Bounce;
+
+/// As lâmpadas do teto com sombra: um cone bem aberto, com uma vista só em vez das seis de uma luz pontual.
+#[derive(Component)]
+pub struct Ceiling;
+
+/// Metade do cone delas. O pouco que escapa por cima quem ilumina é a pontual, sem sombra e curta.
+const WIDE: f32 = 1.38;
+const HUNG: f32 = 2.0;
+/// Quantas das outras, como o telão e o fogo, fazem sombra para todos os lados.
+const ROUND: usize = 2;
+/// O brilho em volta de uma lâmpada do teto.
+const HALO: f32 = 1.3;
+
+/// As lâmpadas e os fachos já criados, usados de novo a cada quadro.
+#[derive(Resource, Default)]
+pub struct Lamps {
+    points: Vec<Entity>,
+    shafts: Vec<Entity>,
+    ceiling: Vec<Entity>,
+    lights: Vec<jogo::Light>,
+}
+
+pub fn raise(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
+    commands.spawn((
+        Torch,
+        SpotLight {
+            color: TORCH_COLOR,
+            intensity: 0.0,
+            shadow_maps_enabled: true,
+            contact_shadows_enabled: true,
+            soft_shadows_enabled: true,
+            radius: 0.03,
+            shadow_depth_bias: 0.01,
+            shadow_map_near_z: TORCH_BACK,
+            ..default()
+        },
+        SpotLightTexture { image: images.add(torch_picture()) },
+    ));
+    let beam = SpotLight { color: TORCH_COLOR, intensity: 0.0, shadow_maps_enabled: true, ..default() };
+    commands.spawn((Beam, beam, VolumetricLight));
+    commands.spawn((Bounce, PointLight { color: TORCH_COLOR, intensity: 0.0, range: 9.0, ..default() }));
+}
+
+/// O desenho do facho: miolo forte, borda macia e um anel mais escuro.
+fn torch_picture() -> Image {
+    const SIDE: usize = 256;
+    let half = 27.0_f32.to_radians();
+    let smooth = |a: f32, b: f32, x: f32| {
+        let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let one = |i: usize| {
+        let at = |n: usize| (n as f32 + 0.5) / SIDE as f32 * 2.0 - 1.0;
+        let edge = (at(i % SIDE).hypot(at(i / SIDE)) * half.tan()).atan().cos();
+        let rim = (1.0 - edge) / (1.0 - half.cos());
+        let ring = (rim - 0.4) * 9.0;
+        let strong = 0.75 * (-rim * 6.0).exp() + 0.42 * (1.0 - smooth(0.42, 1.0, rim)) - 0.045 * (-ring * ring).exp();
+        let grey = (strong.clamp(0.0, 1.0) * 255.0) as u8;
+        [grey, grey, grey, 255]
+    };
+    let data: Vec<[u8; 4]> = (0..SIDE * SIDE).map(one).collect();
+    let size = Extent3d { width: SIDE as u32, height: SIDE as u32, depth_or_array_layers: 1 };
+    let usage = RenderAssetUsages::RENDER_WORLD;
+    Image::new(size, TextureDimension::D2, data.as_flattened().to_vec(), TextureFormat::Rgba8Unorm, usage)
+}
+
+/// A lanterna acompanha os olhos.
+#[allow(clippy::type_complexity)]
+pub fn point_torch(
+    now: Res<Match>,
+    mut torch: Single<(&mut SpotLight, &mut Transform), (With<Torch>, Without<Beam>)>,
+    mut beam: Single<(&mut SpotLight, &mut Transform), (With<Beam>, Without<Torch>)>,
+    mut bounce: Single<(&mut PointLight, &mut Transform), (With<Bounce>, Without<Torch>, Without<Beam>)>,
+) {
+    let camera = &now.camera;
+    let (eye, ahead, right) = (vec(camera.eye), vec(camera.ahead()), vec(camera.right()));
+    let hand = eye + right * 0.18 - right.cross(ahead) * 0.16;
+    let half = camera.torch_angle.to_radians().clamp(0.05, 1.5);
+    // O feixe sai do olho: ao lado dele, a névoa de perto se junta em um canto da imagem.
+    let aims = [(&mut torch, hand, TORCH_GAIN, TORCH_BACK, 0.85)];
+    for (one, from, gain, back, inner) in aims {
+        one.0.intensity = camera.torch * gain;
+        one.0.range = camera.torch_reach + back;
+        one.0.outer_angle = half;
+        one.0.inner_angle = half * inner;
+        *one.1 = Transform::from_translation(from - ahead * back).looking_to(ahead, Vec3::Y)
+    }
+    beam.0.intensity = camera.torch * BEAM_GAIN;
+    beam.0.range = camera.torch_reach + BEAM_BACK;
+    beam.0.outer_angle = half;
+    beam.0.inner_angle = 0.0;
+    *beam.1 = Transform::from_translation(eye - ahead * BEAM_BACK).looking_to(ahead, Vec3::Y);
+    bounce.0.intensity = camera.torch * BOUNCE_GAIN;
+    bounce.1.translation = eye - ahead * 0.8
+}
+
+fn point_light(light: &jogo::Light, casts: bool) -> PointLight {
+    let color = light.color;
+    let strong = color.x.max(color.y).max(color.z);
+    let same_at: f32 = if light.reach > SMALL { SAME_AT } else { SAME_AT_SMALL };
+    PointLight {
+        color: Color::linear_rgb(color.x / strong, color.y / strong, color.z / strong),
+        intensity: strong * LAMP_GAIN * 4.0 * PI.powi(2) * same_at.powf(2.0 - light.decay),
+        range: light.reach,
+        radius: 0.05,
+        shadow_maps_enabled: casts,
+        contact_shadows_enabled: casts,
+        soft_shadows_enabled: casts,
+        ..default()
+    }
+}
+
+/// As placas de saída também ficam no alto, mas o vermelho delas no ar taparia a sala.
+fn is_lamp(light: &jogo::Light) -> bool {
+    let c = light.color;
+    c.x.min(c.y).min(c.z) > c.x.max(c.y).max(c.z) * 0.3
+}
+
+fn hanging(light: &jogo::Light, point: &PointLight) -> (SpotLight, Transform) {
+    let cone = SpotLight {
+        color: point.color,
+        intensity: point.intensity,
+        range: point.range,
+        radius: point.radius,
+        outer_angle: WIDE,
+        inner_angle: WIDE * 0.86,
+        shadow_maps_enabled: true,
+        contact_shadows_enabled: true,
+        soft_shadows_enabled: true,
+        ..default()
+    };
+    (cone, Transform::from_translation(vec(light.at)).looking_to(Vec3::NEG_Y, Vec3::Z))
+}
+
+/// As luzes deste momento, com as que fazem sombra primeiro.
+fn chosen(lights: &mut Vec<jogo::Light>, eye: Vec3, ahead: Vec3) -> usize {
+    lights.retain(|l| l.color.x.max(l.color.y).max(l.color.z) > 0.0 && vec(l.at).distance(eye) < FAR + l.reach);
+    let focus = eye + Vec3::new(ahead.x, 0.0, ahead.z).normalize_or_zero() * 2.2;
+    let casts = |l: &jogo::Light| l.reach > SMALL && l.at.y > 1.0;
+    // Uma lâmpada atrás de quem olha ainda ilumina o que está na frente, mas conta menos.
+    let gap = |l: &jogo::Light| vec(l.at).distance(focus);
+    lights.sort_by(|a, b| casts(b).cmp(&casts(a)).then(gap(a).total_cmp(&gap(b))));
+    lights.iter().take_while(|l| casts(l)).count().min(CASTERS)
+}
+
+pub fn light_up(
+    mut commands: Commands,
+    now: Res<Match>,
+    mut lamps: ResMut<Lamps>,
+    mut points: Query<(&mut PointLight, &mut Transform, &mut Visibility), (Without<Bounce>, Without<SpotLight>)>,
+    mut shafts: Query<(&mut SpotLight, &mut Transform, &mut Visibility), (Without<Torch>, Without<Beam>, With<VolumetricLight>)>,
+    mut ceiling: Query<
+        (&mut SpotLight, &mut Transform, &mut Visibility),
+        (With<Ceiling>, Without<VolumetricLight>, Without<Torch>),
+    >,
+) {
+    let lamps = &mut *lamps;
+    lamps.lights.clear();
+    now.office().lights(&mut lamps.lights);
+    let casting = chosen(&mut lamps.lights, vec(now.camera.eye), vec(now.camera.ahead()));
+    let mut hung = 0;
+    let mut round = 0;
+    for (i, light) in lamps.lights.iter().enumerate() {
+        let casts = i < casting;
+        let is_hung = casts && light.at.y > HUNG;
+        let mut made = point_light(light, casts && !is_hung && round < ROUND);
+        if is_hung {
+            let (cone, at) = hanging(light, &made);
+            match lamps.ceiling.get(hung).map(|known| ceiling.get_mut(*known)) {
+                Some(Ok((mut spot, mut place, mut seen))) => {
+                    *spot = cone;
+                    *place = at;
+                    *seen = Visibility::Inherited
+                }
+                _ => lamps.ceiling.push(commands.spawn((Ceiling, cone, at)).id()),
+            }
+            hung += 1;
+            made.range = HALO;
+        } else if casts {
+            round += 1
+        }
+        let at = Transform::from_translation(vec(light.at));
+        match lamps.points.get(i).map(|known| points.get_mut(*known)) {
+            Some(Ok((mut point, mut place, mut seen))) => {
+                *point = made;
+                *place = at;
+                *seen = Visibility::Inherited
+            }
+            _ => lamps.points.push(commands.spawn((made, at)).id()),
+        }
+    }
+    for unused in lamps.points.iter().skip(lamps.lights.len()) {
+        if let Ok((mut point, _, mut seen)) = points.get_mut(*unused) {
+            point.shadow_maps_enabled = false;
+            *seen = Visibility::Hidden
+        }
+    }
+    for unused in lamps.ceiling.iter().skip(hung) {
+        if let Ok((mut spot, _, mut seen)) = ceiling.get_mut(*unused) {
+            spot.shadow_maps_enabled = false;
+            *seen = Visibility::Hidden
+        }
+    }
+    // Na névoa, uma luz pontual vira uma bola branca no ar: o facho de cada lâmpada é outra luz, que sai do
+    // vidro dela. Sem sombra, atravessaria as paredes.
+    let shining: Vec<&jogo::Light> =
+        lamps.lights[..casting].iter().filter(|l| l.at.y > HUNG && is_lamp(l)).take(SHAFTS).collect();
+    for i in 0..SHAFTS {
+        let shaft = shining.get(i).map(|light| {
+            let point = point_light(light, true);
+            let shaft = SpotLight {
+                color: point.color,
+                intensity: point.intensity * SHAFT_GAIN,
+                range: 4.6,
+                outer_angle: 0.85,
+                inner_angle: 0.0,
+                shadow_maps_enabled: true,
+                ..default()
+            };
+            (shaft, Transform::from_translation(vec(light.at) + Vec3::Y * SHAFT_UP).looking_to(Vec3::NEG_Y, Vec3::Z))
+        });
+        match (lamps.shafts.get(i).map(|known| shafts.get_mut(*known)), shaft) {
+            (Some(Ok((mut spot, mut place, mut seen))), Some((made, at))) => {
+                *spot = made;
+                *place = at;
+                *seen = Visibility::Inherited
+            }
+            (Some(Ok((mut spot, _, mut seen))), None) => {
+                spot.shadow_maps_enabled = false;
+                *seen = Visibility::Hidden
+            }
+            (_, Some((made, at))) => lamps.shafts.push(commands.spawn((made, at, VolumetricLight)).id()),
+            _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn light(x: f32, y: f32, reach: f32, strong: f32) -> jogo::Light {
+        jogo::Light { at: jogo::v3(x, y, 0.0), color: jogo::v3(strong, strong, strong), reach, layers: u32::MAX, decay: 1.0 }
+    }
+
+    #[test]
+    fn the_nearest_big_lamps_cast_and_the_unlit_do_not_count() {
+        let mut all: Vec<jogo::Light> = (0..20).map(|i| light(i as f32, 2.4, 5.5, 1.0)).collect();
+        all.push(light(0.1, 1.2, 1.6, 1.0));
+        all.push(light(0.2, 2.4, 5.5, 0.0));
+        let casting = chosen(&mut all, Vec3::ZERO, Vec3::NEG_Z);
+        assert!(casting == CASTERS && all.len() == 21);
+        assert!(all[..casting].iter().all(|l| l.at.x < CASTERS as f32 && l.reach > SMALL))
+    }
+
+    #[test]
+    fn a_lamp_is_as_strong_as_that_of_the_game_where_they_meet() {
+        let ours = point_light(&light(0.0, 2.4, 5.5, 0.6), true);
+        // Lúmens em volta de uma bola viram candelas; a do jogo cai com a distância à potência `decay`.
+        let here = ours.intensity / (4.0 * PI) / SAME_AT.powi(2) / PI;
+        assert!((here - 0.6 * LAMP_GAIN / SAME_AT).abs() < 0.01, "{here}")
+    }
+}

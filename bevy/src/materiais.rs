@@ -4,13 +4,23 @@
 //! brilha. O `StandardMaterial` não tem nada disso por vértice, fora a cor: cada modelo é cortado em
 //! partes, uma para cada textura e brilho.
 
-use crate::rl::{Model, Sheet, Vertex};
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::mesh::{Indices, PrimitiveTopology};
-use bevy::platform::collections::HashMap;
+use bevy::platform::collections::{HashMap, HashSet};
 use bevy::prelude::*;
-use bevy::render::render_resource::{Extent3d, Face, TextureDimension, TextureFormat};
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use nucleo::prelude as jogo;
+
+/// Do jogo para o Bevy.
+pub fn vec(v: jogo::Vec3) -> Vec3 {
+    Vec3::new(v.x, v.y, v.z)
+}
+
+pub fn placed(at: jogo::Transform) -> Transform {
+    let axes = Mat3::from_cols(vec(at.x), vec(at.y), vec(at.z));
+    Transform::from_matrix(Mat4::from_translation(vec(at.translation)) * Mat4::from_mat3(axes))
+}
 
 /// Textura, acabamento e brilho de uma parte de um modelo.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -23,7 +33,7 @@ pub struct Look {
 const GLOW_STEP: f32 = 0.06;
 
 impl Look {
-    fn new(kind: u32, glow: [f32; 3]) -> Look {
+    pub fn new(kind: u32, glow: [f32; 3]) -> Look {
         let step = |g: f32| if g < 0.002 { i16::MIN } else { (g.ln() / GLOW_STEP).round() as i16 };
         Look { kind, glow: glow.map(step) }
     }
@@ -36,27 +46,39 @@ impl Look {
     pub fn times(self, more: f32) -> Look {
         Look::new(self.kind, self.glow().map(|g| g * more))
     }
+
+    pub fn finish(self) -> u32 {
+        self.kind / 100
+    }
+
+    pub fn tile(self) -> u32 {
+        self.kind % 100
+    }
+
+    /// Vidro, letras e o que dá luz não fazem sombra.
+    pub fn casts(self) -> bool {
+        self.finish() == 0
+    }
 }
 
 /// Uma parte de um modelo: a aparência, e que vértices do modelo são os dela, para os corpos que mudam.
-pub struct Part {
+pub struct Cut {
     pub look: Look,
-    pub mesh: Handle<Mesh>,
     pub from: Vec<u16>,
     pub indices: Vec<u32>,
+    pub mesh: Mesh,
 }
 
-/// Aparência, vértices do jogo, índices, e onde cada vértice do jogo foi parar.
-type Cut = (Look, Vec<u16>, Vec<u32>, HashMap<u16, u32>);
-
 /// Corta um modelo pelas aparências dos seus triângulos.
-pub fn cut(model: &Model, meshes: &mut Assets<Mesh>) -> Vec<Part> {
-    let mut parts: Vec<Cut> = Vec::new();
+pub fn cut(model: &jogo::Mesh) -> Vec<Cut> {
+    type Piece = (Look, Vec<u16>, Vec<u32>, HashMap<u16, u32>);
+    let mut parts: Vec<Piece> = Vec::new();
     let mut known: HashMap<Look, usize> = HashMap::default();
     for three in model.indices.as_chunks::<3>().0 {
-        let corners = three.map(|i| model.vertices[usize::from(i)]);
-        let glow = std::array::from_fn(|c| corners.iter().map(|v| v.glow[c]).sum::<f32>() / 3.0);
-        let look = Look::new(corners[0].kind, glow);
+        let corners = three.map(|i| &model.vertices[usize::from(i)]);
+        let mean = |of: fn(&jogo::Corner) -> f32| corners.iter().map(|c| of(c)).sum::<f32>() / 3.0;
+        let glow = [mean(|c| c.glow.x), mean(|c| c.glow.y), mean(|c| c.glow.z)];
+        let look = Look::new(corners[0].kind.round() as u32, glow);
         let place = *known.entry(look).or_insert_with(|| {
             parts.push((look, Vec::new(), Vec::new(), HashMap::default()));
             parts.len() - 1
@@ -69,59 +91,66 @@ pub fn cut(model: &Model, meshes: &mut Assets<Mesh>) -> Vec<Part> {
             }))
         }
     }
-    let build = |(look, from, indices, _): (Look, Vec<u16>, Vec<u32>, _)| {
-        let mesh = meshes.add(built(&model.vertices, look, &from, &indices));
-        Part { look, mesh, from, indices }
+    let build = |(look, from, indices, _): Piece| {
+        let mesh = built(&model.vertices, look, &from, &indices);
+        Cut { look, from, indices, mesh }
     };
     parts.into_iter().map(build).collect()
 }
 
-/// A malha de uma parte. As tangentes são as da textura: sem elas o relevo não aparece.
-pub fn built(all: &[Vertex], look: Look, from: &[u16], indices: &[u32]) -> Mesh {
-    let vertices: Vec<Vertex> = from.iter().map(|i| all[usize::from(*i)]).collect();
+/// A malha de uma parte.
+fn built(all: &[jogo::Corner], look: Look, from: &[u16], indices: &[u32]) -> Mesh {
+    let vertices: Vec<&jogo::Corner> = from.iter().map(|i| &all[usize::from(*i)]).collect();
     // Letras e telas ficam um pouco à frente da parede em que estão.
-    let gap = match look.kind / 100 {
+    let gap = match look.finish() {
         2 => 0.004,
         3 => 0.006,
         _ => 0.0,
     };
-    let at = |v: &Vertex| Vec3::from(v.at) + Vec3::from(v.normal) * gap;
-    let mut along = vec![(Vec3::ZERO, Vec3::ZERO); vertices.len()];
+    let at: Vec<Vec3> = vertices.iter().map(|v| vec(v.at) + vec(v.normal) * gap).collect();
+    let normal: Vec<Vec3> = vertices.iter().map(|v| vec(v.normal)).collect();
+    let uv: Vec<[f32; 2]> = vertices.iter().map(|v| [v.uv.x, v.uv.y]).collect();
+    let tangents = tangents(&at, &normal, &uv, indices);
+    let color: Vec<[f32; 4]> = vertices.iter().map(|v| [v.color.x, v.color.y, v.color.z, 1.0]).collect();
+    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normal)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uv)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_TANGENT, tangents)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, color)
+        .with_inserted_indices(Indices::U32(indices.to_vec()))
+}
+
+/// As da textura: sem elas o relevo não aparece.
+pub fn tangents(at: &[Vec3], normal: &[Vec3], uv: &[[f32; 2]], indices: &[u32]) -> Vec<[f32; 4]> {
+    let mut along = vec![(Vec3::ZERO, Vec3::ZERO); at.len()];
     for three in indices.as_chunks::<3>().0 {
-        let [a, b, c] = three.map(|i| &vertices[i as usize]);
-        let (e1, e2) = (at(b) - at(a), at(c) - at(a));
-        let (u1, v1) = (b.uv[0] - a.uv[0], b.uv[1] - a.uv[1]);
-        let (u2, v2) = (c.uv[0] - a.uv[0], c.uv[1] - a.uv[1]);
+        let [a, b, c] = three.map(|i| i as usize);
+        let (e1, e2) = (at[b] - at[a], at[c] - at[a]);
+        let (u1, v1) = (uv[b][0] - uv[a][0], uv[b][1] - uv[a][1]);
+        let (u2, v2) = (uv[c][0] - uv[a][0], uv[c][1] - uv[a][1]);
         let area = u1 * v2 - u2 * v1;
         if area.abs() < 1e-10 {
             continue;
         }
         let across = ((e1 * v2 - e2 * v1) / area).normalize_or_zero();
         let down = ((e2 * u1 - e1 * u2) / area).normalize_or_zero();
-        for i in three {
-            along[*i as usize].0 += across;
-            along[*i as usize].1 += down
+        for i in [a, b, c] {
+            along[i].0 += across;
+            along[i].1 += down
         }
     }
-    let tangent = |(v, (across, down)): (&Vertex, &(Vec3, Vec3))| {
-        let n = Vec3::from(v.normal).normalize_or(Vec3::Y);
+    let tangent = |(n, (across, down)): (&Vec3, &(Vec3, Vec3))| {
+        let n = n.normalize_or(Vec3::Y);
         let flat = (*across - n * n.dot(*across)).normalize_or(n.any_orthonormal_vector());
         let hand = if n.cross(flat).dot(*down) < 0.0 { -1.0 } else { 1.0 };
         [flat.x, flat.y, flat.z, hand]
     };
-    let tangents: Vec<[f32; 4]> = vertices.iter().zip(&along).map(tangent).collect();
-    let color = |v: &Vertex| [v.albedo[0], v.albedo[1], v.albedo[2], 1.0];
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vertices.iter().map(|v| at(v).to_array()).collect::<Vec<_>>())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vertices.iter().map(|v| v.normal).collect::<Vec<_>>())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vertices.iter().map(|v| v.uv).collect::<Vec<_>>())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_TANGENT, tangents)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, vertices.iter().map(color).collect::<Vec<_>>())
-        .with_inserted_indices(Indices::U32(indices.to_vec()))
+    normal.iter().zip(&along).map(tangent).collect()
 }
 
 /// Uma textura com as cópias menores, que o Bevy não faz sozinho para o que nasce na memória.
-fn with_mips(mut level: Vec<[u8; 4]>, side: usize, format: TextureFormat) -> Image {
+pub fn with_mips(mut level: Vec<[u8; 4]>, side: usize, format: TextureFormat) -> Image {
     let mut data = level.as_flattened().to_vec();
     let (mut now, mut count) = (side, 1);
     while now > 1 {
@@ -153,106 +182,135 @@ fn with_mips(mut level: Vec<[u8; 4]>, side: usize, format: TextureFormat) -> Ima
     image
 }
 
-/// Todas as texturas do jogo, e o que já virou material.
+/// O que se tira de cada pintura do jogo.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Way {
+    Colour,
+    /// O claro é o quanto o vidro tapa.
+    Glass,
+    /// Brancas onde a pintura é clara, e nada no resto.
+    Letters,
+    Relief,
+    /// Onde o verniz está gasto, brilha menos.
+    Worn,
+}
+
+/// De 0 a 1, o quanto cada textura do jogo brilha. Pisos acima de 0,4 também refletem a sala.
+fn gloss_of(tile: u32) -> f32 {
+    use jogo::*;
+    match tile {
+        T_PLANKS => 0.62,
+        T_TILE => 0.75,
+        T_TILE_WALL => 0.6,
+        T_SCREEN_OFF | T_VENDING => 0.8,
+        T_METAL | T_LAMINATE => 0.38,
+        T_PLASTIC | T_WOOD | T_DOOR | T_PANELLING => 0.28,
+        T_SKIN | T_ALIVE | T_FACE | T_FACE_HOODED | T_FACE_STUBBLE | T_FACE_LONGBEARD | T_FACE_YOUNG => 0.3,
+        T_HAIR => 0.22,
+        T_BLOOD => 0.9,
+        T_PLAIN | T_WHITEBOARD => 0.2,
+        _ => 0.03,
+    }
+}
+
+const WORN_FROM: f32 = 0.4;
+
+fn ways_of(look: Look) -> &'static [Way] {
+    match look.finish() {
+        1 => &[Way::Glass],
+        2 | 4 => &[Way::Colour],
+        3 => &[Way::Letters],
+        _ if gloss_of(look.tile()) > WORN_FROM => &[Way::Colour, Way::Relief, Way::Worn],
+        _ => &[Way::Colour, Way::Relief],
+    }
+}
+
+fn picture(sheet: &jogo::Sheet, tile: u32, way: Way) -> Image {
+    let (own, side) = (sheet.tile(tile), sheet.side);
+    let (pixels, format) = match way {
+        Way::Colour => (own.to_vec(), TextureFormat::Rgba8UnormSrgb),
+        Way::Glass => {
+            (own.iter().map(|p| [255, 255, 255, (f32::from(p[0]) * 0.8) as u8]).collect(), TextureFormat::Rgba8UnormSrgb)
+        }
+        Way::Letters => (own.iter().map(|p| [255, 255, 255, p[0]]).collect(), TextureFormat::Rgba8UnormSrgb),
+        Way::Relief => (slopes(own, side), TextureFormat::Rgba8Unorm),
+        Way::Worn => (roughness(own, gloss_of(tile)), TextureFormat::Rgba8Unorm),
+    };
+    with_mips(pixels, side, format)
+}
+
+pub type Pictures = Vec<((u32, Way), Image)>;
+
+/// As texturas de que estas aparências precisam, feitas por todos os processadores.
+pub fn pictures(sheet: &jogo::Sheet, looks: impl Iterator<Item = Look>) -> Pictures {
+    let wanted: HashSet<(u32, Way)> = looks.flat_map(|look| ways_of(look).iter().map(move |way| (look.tile(), *way))).collect();
+    let wanted: Vec<(u32, Way)> = wanted.into_iter().collect();
+    let made = jogo::in_parallel(wanted.len(), |i| picture(sheet, wanted[i].0, wanted[i].1));
+    wanted.into_iter().zip(made).collect()
+}
+
+/// As texturas na placa, e o que já virou material.
+#[derive(Resource, Default)]
 pub struct Paint {
-    sheet: Sheet,
-    gloss: Vec<f32>,
+    pictures: HashMap<(u32, Way), Handle<Image>>,
     made: HashMap<Look, Handle<StandardMaterial>>,
-    pictures: HashMap<(u32, u8), Handle<Image>>,
 }
 
 impl Paint {
-    pub fn new(sheet: Sheet, gloss: Vec<f32>) -> Paint {
-        Paint { sheet, gloss, made: HashMap::default(), pictures: HashMap::default() }
+    pub fn new(pictures: Pictures, images: &mut Assets<Image>) -> Paint {
+        let pictures = pictures.into_iter().map(|(key, image)| (key, images.add(image))).collect();
+        Paint { pictures, made: HashMap::default() }
     }
 
-    fn picture(
-        &mut self,
-        tile: u32,
-        way: u8,
-        images: &mut Assets<Image>,
-        format: TextureFormat,
-        make: impl FnOnce(&[[u8; 4]], usize) -> Vec<[u8; 4]>,
-    ) -> Handle<Image> {
-        let side = self.sheet.side;
-        let first = tile as usize * side * side;
-        let own = &self.sheet.pixels[first..first + side * side];
-        self.pictures.entry((tile, way)).or_insert_with(|| images.add(with_mips(make(own, side), side, format))).clone()
-    }
-
-    pub fn material(
-        &mut self,
-        look: Look,
-        images: &mut Assets<Image>,
-        materials: &mut Assets<StandardMaterial>,
-    ) -> Handle<StandardMaterial> {
+    pub fn material(&mut self, look: Look, materials: &mut Assets<StandardMaterial>) -> Handle<StandardMaterial> {
         if let Some(known) = self.made.get(&look) {
             return known.clone();
         }
-        let (finish, tile) = (look.kind / 100, look.kind % 100);
+        let made = materials.add(self.dress(look));
+        self.made.insert(look, made.clone());
+        made
+    }
+
+    fn dress(&self, look: Look) -> StandardMaterial {
+        let tile = look.tile();
+        let own = |way| self.pictures.get(&(tile, way)).cloned();
         let [r, g, b] = look.glow();
         let emissive = LinearRgba::rgb(r, g, b);
-        let gloss = self.gloss.get(tile as usize).copied().unwrap_or(0.03);
-        let color = TextureFormat::Rgba8UnormSrgb;
-        let shines = r + g + b > 0.0;
+        let gloss = gloss_of(tile);
         // O que dá luz e não recebe: preto por baixo.
         let dark =
             StandardMaterial { base_color: Color::BLACK, emissive, perceptual_roughness: 1.0, reflectance: 0.0, ..default() };
-        let made = match finish {
-            // Vidro: o claro da textura é o quanto ele tapa.
+        match look.finish() {
             1 => StandardMaterial {
-                base_color_texture: Some(self.picture(tile, 1, images, color, |own, _| {
-                    own.iter().map(|p| [255, 255, 255, (f32::from(p[0]) * 0.8) as u8]).collect()
-                })),
+                base_color_texture: own(Way::Glass),
                 alpha_mode: AlphaMode::Blend,
                 perceptual_roughness: 0.12,
                 reflectance: 0.5,
                 ..default()
             },
-            2 => StandardMaterial {
-                emissive_texture: Some(self.picture(tile, 0, images, color, |own, _| own.to_vec())),
-                fog_enabled: false,
-                ..dark
-            },
-            // Letras: brancas onde a textura é clara, e nada no resto.
+            2 => StandardMaterial { emissive_texture: own(Way::Colour), fog_enabled: false, ..dark },
             3 => StandardMaterial {
                 base_color: Color::WHITE,
-                base_color_texture: Some(
-                    self.picture(tile, 2, images, color, |own, _| own.iter().map(|p| [255, 255, 255, p[0]]).collect()),
-                ),
+                base_color_texture: own(Way::Letters),
                 alpha_mode: AlphaMode::Mask(0.5),
                 ..dark
             },
-            4 => {
-                let flame = self.picture(tile, 3, images, color, |own, _| own.iter().map(|p| [p[0], p[1], p[2], p[0]]).collect());
-                StandardMaterial {
-                    base_color_texture: Some(flame.clone()),
-                    emissive_texture: Some(flame),
-                    alpha_mode: AlphaMode::Mask(0.2),
-                    cull_mode: None,
-                    ..dark
-                }
-            }
+            4 => StandardMaterial { emissive_texture: own(Way::Colour), alpha_mode: AlphaMode::Add, cull_mode: None, ..dark },
             _ => {
-                let picture = self.picture(tile, 0, images, color, |own, _| own.to_vec());
-                let relief = self.picture(tile, 4, images, TextureFormat::Rgba8Unorm, slopes);
-                // Onde o verniz está gasto, brilha menos.
-                let worn = (gloss > 0.4)
-                    .then(|| self.picture(tile, 5, images, TextureFormat::Rgba8Unorm, |own, _| roughness(own, gloss)));
+                let worn = own(Way::Worn);
                 StandardMaterial {
-                    base_color_texture: Some(picture.clone()),
-                    normal_map_texture: Some(relief),
+                    base_color_texture: own(Way::Colour),
+                    normal_map_texture: own(Way::Relief),
                     perceptual_roughness: if worn.is_some() { 1.0 } else { 0.95 - gloss * 0.9 },
                     metallic_roughness_texture: worn,
                     metallic: 0.0,
                     reflectance: 0.35 + gloss * 0.55,
                     emissive,
-                    emissive_texture: shines.then_some(picture),
+                    emissive_texture: if r + g + b > 0.0 { own(Way::Colour) } else { None },
                     ..default()
                 }
             }
-        };
-        self.made.entry(look).insert(materials.add(made)).get().clone()
+        }
     }
 }
 
@@ -260,10 +318,11 @@ fn brightness(p: [u8; 4]) -> f32 {
     (f32::from(p[0]) * 0.3 + f32::from(p[1]) * 0.59 + f32::from(p[2]) * 0.11) / 255.0
 }
 
-/// O relevo da amostra C sai do claro e do escuro da pintura; aqui, do mesmo jeito, em um mapa de normais.
+/// O relevo da proposta C sai do claro e do escuro da pintura; aqui, do mesmo jeito, em um mapa de normais.
 fn slopes(own: &[[u8; 4]], side: usize) -> Vec<[u8; 4]> {
     let strong = 1.6 * side as f32 / 512.0;
-    let high = |x: usize, y: usize| brightness(own[y % side * side + x % side]);
+    let high: Vec<f32> = own.iter().map(|p| brightness(*p)).collect();
+    let high = |x: usize, y: usize| high[y % side * side + x % side];
     (0..side * side)
         .map(|i| {
             let (x, y) = (i % side + side, i / side + side);
@@ -283,4 +342,36 @@ fn roughness(own: &[[u8; 4]], gloss: f32) -> Vec<[u8; 4]> {
         [0, ((0.5 - gloss * 0.5 + worn * 0.24).clamp(0.08, 1.0) * 255.0) as u8, 0, 255]
     };
     own.iter().map(one).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cut_model_keeps_every_triangle() {
+        for shape in jogo::Shape::fixed() {
+            let model = shape.build().expect("não é do catálogo");
+            let parts = cut(&model);
+            assert_eq!(parts.iter().map(|p| p.indices.len()).sum::<usize>(), model.indices.len(), "{shape:?}");
+            for p in &parts {
+                assert!(p.indices.iter().all(|i| (*i as usize) < p.from.len()))
+            }
+        }
+    }
+
+    #[test]
+    fn a_transform_of_the_game_takes_points_to_the_same_place() {
+        let at = jogo::placed(jogo::v3(3.0, 1.0, -7.0), jogo::v3(20.0, 130.0, -8.0));
+        let at = at.mul(jogo::stretched(jogo::Vec3::ZERO, jogo::v3(0.8, 1.2, 0.5)));
+        let p = jogo::v3(0.3, -0.4, 0.9);
+        assert!(placed(at).transform_point(vec(p)).distance(vec(at.transform_point3(p))) < 1e-4);
+        use std::ops::Mul;
+    }
+
+    #[test]
+    fn a_dark_lamp_and_a_lit_one_look_different() {
+        let look = Look::new(205, [1.0, 0.8, 0.6]);
+        assert!(look.times(0.0).glow() == [0.0; 3] && look.times(1.0) == look && look.times(0.5) != look);
+    }
 }

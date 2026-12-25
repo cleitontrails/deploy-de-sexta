@@ -1,100 +1,264 @@
-//! Uma sala do Deploy de Sexta desenhada pelo Bevy, para comparar com a amostra C da raylib.
+//! Deploy de Sexta no Bevy.
 //!
-//!   sala-bevy fotos <pasta>        as mesmas cenas e câmeras de `deploy-de-sexta amostra c fotos`
-//!   sala-bevy video <arquivo.mp4>  o mesmo roteiro de doze segundos
-//!   sala-bevy medir <cena> <fps> <segundos>
-//!   sala-bevy abrir                quanto demora até o primeiro quadro, e a memória
-//!   sala-bevy janela               o roteiro em uma janela, na velocidade que a máquina der
+//!   deploy-de-sexta-bevy                          joga
+//!   deploy-de-sexta-bevy janela <cena> <segundos> joga sozinho em uma janela e diz a velocidade
+//!   deploy-de-sexta-bevy fotos [pasta]            uma foto de cada situação, sem janela
+//!   deploy-de-sexta-bevy medir <cena> <segundos>  uma cena sem janela, na velocidade que der
+//!   deploy-de-sexta-bevy percurso                 uma volta pelo andar, passo a passo
 //!
-//! O jogo é o de `../rust`, compilado aqui sem mudar nada: só `gfx/rl.rs` é outra (veja `src/rl.rs`).
+//! `DEPLOY_TELA=1920x1080` muda o tamanho das imagens sem janela. As regras são as de `../rust`, sem cópia:
+//! veja `nucleo/`. Um `nomes.cfg` ao lado do programa muda os nomes, e um `modelos/daniel.glb`, o corpo.
 
-#![allow(dead_code, unused_imports)]
+#![cfg_attr(windows, windows_subsystem = "windows")]
+// Os sistemas do Bevy dizem do que precisam pelos argumentos e pelos tipos deles.
+#![allow(clippy::too_many_arguments, clippy::type_complexity)]
 
-#[path = "../../rust/src/audio/mod.rs"]
-mod audio;
-mod cena;
-#[path = "../../rust/src/game/mod.rs"]
-mod game;
-mod gfx;
+mod andar;
+mod ar;
+mod camera;
+mod entrada;
+mod estoque;
+mod fotos;
+mod interface;
+mod luzes;
 mod materiais;
-#[path = "../../rust/src/math.rs"]
-mod math;
-#[path = "../../rust/src/names.rs"]
-mod names;
-#[path = "../../rust/src/rules/mod.rs"]
-mod rules;
-#[path = "../../rust/src/sample/mod.rs"]
-mod sample;
-#[path = "../../rust/src/world/mod.rs"]
-mod world;
+mod partida;
+mod personagens;
+mod som;
+mod vitrine;
 
-/// O mesmo de `rust/src/main.rs`.
-mod prelude {
-    pub use crate::audio::*;
-    pub use crate::game::*;
-    pub use crate::gfx::*;
-    pub use crate::math::*;
-    pub use crate::names::*;
-    pub use crate::rules::*;
-    pub use crate::sample::*;
-    pub use crate::world::*;
-    pub use std::collections::BinaryHeap;
-    pub use std::ops::{Add, Mul, Sub};
-}
-
-use gfx::rl;
+use bevy::app::AppExit;
+use bevy::light::{DirectionalLightShadowMap, PointLightShadowMap};
+use bevy::log::LogPlugin;
+use bevy::pbr::DefaultOpaqueRendererMethod;
+use bevy::prelude::*;
+use bevy::render::settings::{RenderCreation, WgpuFeatures, WgpuSettings};
+use bevy::window::{ExitCondition, PresentMode, WindowResolution};
+use bevy::winit::WinitPlugin;
+use estoque::Making;
+use nucleo::prelude as jogo;
+use nucleo::prelude::{Game, Palco, Pilot, Plan, Session};
+use partida::{Match, Turn};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::Mutex;
-use std::sync::mpsc::sync_channel;
 
 fn main() -> ExitCode {
-    let started = std::time::Instant::now();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let what = args.first().cloned().unwrap_or_else(|| "janela".into());
-    if !["fotos", "video", "medir", "abrir", "janela"].contains(&what.as_str()) {
-        eprintln!("sala-bevy <fotos|video|medir|abrir|janela>, e não \"{what}\"");
-        return ExitCode::FAILURE;
+    let arg = |i: usize| args.get(i).map_or("", String::as_str);
+    if let Some(text) = names_file() {
+        jogo::use_names(&text)
     }
-    let (ask, asked) = sync_channel(0);
-    let (reply, answer) = sync_channel(1);
-    let link = rl::Link { ask, answer: Mutex::new(answer) };
-    assert!(rl::LINK.set(link).is_ok(), "só se abre uma vez");
-    let in_window = what == "janela";
-    // O jogo tem a linha dele; o Bevy, que no Linux e no Windows abre a janela, fica com a principal.
-    // É o jogo que encerra o programa: `rl::LINK` é global e nunca se fecha, e o Bevy esperaria para sempre
-    // pelo próximo quadro.
-    let game = std::thread::Builder::new()
-        .stack_size(16 << 20)
-        .spawn(move || std::process::exit(if play(&what, &args, started) { 0 } else { 1 }));
-    if game.is_err() {
-        return ExitCode::FAILURE;
+    match arg(0) {
+        "" => play(),
+        "janela" => watched(arg(1), arg(2).parse().unwrap_or(20.0)),
+        "fotos" => {
+            let folder = PathBuf::from(if args.len() > 1 { arg(1) } else { "." });
+            if let Err(why) = std::fs::create_dir_all(&folder) {
+                eprintln!("deploy: não consegui criar {}: {why}", folder.display());
+                return ExitCode::FAILURE;
+            }
+            unseen(true, |game| game.shots(&folder))
+        }
+        "medir" => unseen(false, |game| game.measure(arg(1), 1000, arg(2).parse().unwrap_or(20.0))),
+        "percurso" => unseen(false, |game| {
+            game.bench();
+            true
+        }),
+        other => {
+            eprintln!("deploy: não conheço \"{other}\"; sem nada, abre o jogo");
+            ExitCode::FAILURE
+        }
     }
-    if in_window {
-        cena::in_window(asked, reply)
-    } else {
-        cena::unseen(asked, reply)
-    }
-    ExitCode::SUCCESS
 }
 
-/// Faz as vezes do `main` do jogo.
-fn play(what: &str, args: &[String], started: std::time::Instant) -> bool {
-    let style = sample::Style::named("c");
-    let Some(mut game) = game::Game::new(7, Default::default(), None, style) else { return false };
-    let rest = &args[args.len().min(1)..];
-    match what {
-        "janela" => loop {
-            // Só interessa o que passa na janela: o ffmpeg recusa este arquivo, e o roteiro segue sem ele.
-            // Em uma máquina sem ffmpeg, o roteiro nem começa, e fica a cena do Daniel.
-            if !game.sample("video", &["/dev/null".into()], started) {
-                game.sample("medir", &["daniel".into(), "240".into(), "5".into()], started);
+fn folder_of_program() -> PathBuf {
+    std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)).unwrap_or_default()
+}
+
+/// Os nomes que quem tem o jogo escolheu, se escolheu.
+fn names_file() -> Option<String> {
+    let path = folder_of_program().join("nomes.cfg");
+    match std::fs::read(&path) {
+        Ok(file) => Some(jogo::decode_names(&file)),
+        Err(why) => {
+            if why.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("deploy: não consegui ler {}: {why}", path.display())
             }
-        },
-        "abrir" => {
-            // Só conta como aberto com um quadro na tela.
-            let shown = game.sample("medir", &["parado".into(), "30".into(), "0.01".into()], started);
-            shown && game.sample(what, rest, started)
+            None
         }
-        _ => game.sample(what, rest, started),
     }
+}
+
+/// As preferências daqui não se misturam com as da versão oficial.
+fn settings_path() -> Option<PathBuf> {
+    let official = jogo::settings_path()?;
+    Some(official.parent()?.with_file_name("deploy-de-sexta-bevy").join(official.file_name()?))
+}
+
+/// Outro escritório a cada vez que o jogo abre.
+fn clock_seed() -> usize {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.map_or(1, |now| now.as_millis() as usize)
+}
+
+fn play() -> ExitCode {
+    let path = settings_path();
+    let saved = path.as_deref().filter(|path| path.exists()).map(jogo::load_settings);
+    let settings = saved.unwrap_or_else(|| jogo::Settings { fullscreen: true, ..jogo::Settings::default() });
+    let plan = Plan::build(interface::game_font());
+    let mut session = Session::new(&plan, clock_seed());
+    session.settings = settings;
+    let mut app = in_window(plan, session, PresentMode::AutoVsync, true);
+    app.insert_resource(partida::Kept(path));
+    let ended = app.run();
+    som::Sound::close();
+    if ended == AppExit::Success { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+fn in_window(plan: Plan, session: Session, present_mode: PresentMode, with_sound: bool) -> App {
+    let window = Window {
+        title: "Deploy de Sexta".into(),
+        name: Some("deploy-de-sexta-bevy".into()),
+        resolution: WindowResolution::new(1280, 720),
+        mode: entrada::window_mode(session.settings.fullscreen),
+        present_mode,
+        ..default()
+    };
+    let mut app = build(plan, session, Some(window));
+    app.init_resource::<partida::Kept>()
+        .init_resource::<entrada::Entered>()
+        .insert_non_send(som::Sound::new(with_sound))
+        .add_systems(Update, (entrada::read.in_set(Turn::Read), partida::play.in_set(Turn::Play)))
+        .add_systems(Update, entrada::set_window.after(Turn::Play))
+        .add_systems(Last, (partida::save_on_exit, partida::pace).chain());
+    app
+}
+
+/// A janela em que um robô joga, para medir.
+struct Stage;
+
+impl Palco for Stage {
+    fn draw(&mut self, _: &mut Session) -> usize {
+        0
+    }
+
+    fn run(&mut self, session: &mut Session, pilot: &mut Pilot) {
+        let plan = Plan::build(interface::game_font());
+        let mut own = Session::new(&plan, 7);
+        std::mem::swap(&mut own, session);
+        own.settings.fullscreen = std::env::var_os("DEPLOY_JANELA").is_none();
+        let mut app = in_window(plan, own, PresentMode::AutoNoVsync, false);
+        // SAFETY: o `App` acaba nesta função, e o piloto é emprestado por mais tempo do que ela.
+        app.insert_non_send(unsafe { partida::Robot::lent(pilot) });
+        app.run();
+    }
+}
+
+fn watched(scene: &str, seconds: f32) -> ExitCode {
+    let mut game = Game::new(&Plan::build(interface::game_font()), 7, Box::new(Stage));
+    if game.measure(scene, 1000, seconds) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+fn unseen(still: bool, what: impl FnOnce(&mut Game) -> bool) -> ExitCode {
+    let size = std::env::var("DEPLOY_TELA").ok().and_then(|text| {
+        let (width, height) = text.split_once('x')?;
+        Some(UVec2::new(width.parse().ok()?, height.parse().ok()?))
+    });
+    let plan = Plan::build(interface::game_font());
+    let session = Session::new(&plan, 7);
+    let again = Plan::build(interface::game_font());
+    let studio = fotos::Studio::open(build(plan, session, None), size.unwrap_or(UVec2::new(1280, 720)), still);
+    let mut game = Game::new(&again, 7, Box::new(studio));
+    if what(&mut game) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+/// O programa todo, menos quem o faz andar.
+fn build(plan: Plan, session: Session, window: Option<Window>) -> App {
+    let mut app = App::new();
+    let features = WgpuSettings { features: WgpuFeatures::empty(), ..default() };
+    let is_seen = window.is_some();
+    let mut plugins = DefaultPlugins
+        .set(WindowPlugin {
+            primary_window: window,
+            exit_condition: if is_seen { ExitCondition::OnPrimaryClosed } else { ExitCondition::DontExit },
+            ..default()
+        })
+        .set(AssetPlugin { file_path: folder_of_program().join("modelos").to_string_lossy().into_owned(), ..default() })
+        .set(LogPlugin { filter: "warn,wgpu=error,naga=error".into(), ..default() })
+        .set(bevy::render::RenderPlugin { render_creation: RenderCreation::Automatic(Box::new(features)), ..default() });
+    if !is_seen {
+        plugins = plugins.disable::<WinitPlugin>().disable::<bevy::render::pipelined_rendering::PipelinedRenderingPlugin>()
+    }
+    app.add_plugins(plugins)
+        .add_plugins((camera::EyesPlugin, ar::AirPlugin))
+        .insert_resource(ClearColor(camera::COLD.into()))
+        .insert_resource(GlobalAmbientLight { color: Color::linear_rgb(0.55, 0.75, 1.0), brightness: 0.09, ..default() })
+        .insert_resource(PointLightShadowMap { size: 1024 })
+        .insert_resource(DirectionalLightShadowMap { size: 2048 })
+        .insert_resource(Match::new(session))
+        .insert_resource(Making::start(plan))
+        .insert_resource(interface::Letters { font: interface::game_font() })
+        .init_resource::<interface::Opening>()
+        .init_resource::<luzes::Lamps>()
+        .init_resource::<vitrine::Papers>()
+        .init_resource::<vitrine::Showcase>()
+        .init_resource::<vitrine::Boards>()
+        .init_resource::<andar::Models>()
+        .init_resource::<materiais::Paint>();
+    if !camera::is_off("adiado") {
+        app.insert_resource(DefaultOpaqueRendererMethod::deferred());
+    }
+    let cast = personagens::ask_for_files(&folder_of_program().join("modelos"), app.world().resource::<AssetServer>());
+    app.insert_resource(cast);
+    fotos::count_waiting(&mut app);
+    if std::env::var_os("DEPLOY_CONTA").is_some() {
+        app.add_plugins(bevy::render::diagnostic::RenderDiagnosticsPlugin);
+    }
+    app.configure_sets(Update, (Turn::Read, Turn::Play, Turn::Show).chain())
+        .add_systems(Startup, (luzes::raise, interface::raise, spawn_floor).after(camera::raise))
+        .add_systems(PreUpdate, (receive_stock, personagens::receive_files))
+        .add_systems(
+            Update,
+            (
+                (camera::look, luzes::point_torch, luzes::light_up, ar::blow),
+                (
+                    vitrine::blow_papers,
+                    vitrine::show,
+                    vitrine::write_boards,
+                    personagens::sculpt,
+                    personagens::direct,
+                    interface::show_things,
+                )
+                    .chain()
+                    .run_if(resource_exists::<personagens::Sculpted>),
+                (interface::watch_opening, interface::draw).chain(),
+            )
+                .in_set(Turn::Show),
+        );
+    app
+}
+
+fn spawn_floor(mut commands: Commands) {
+    commands.spawn(andar::Floor { id: 0 });
+}
+
+/// O que a outra linha de execução fez entra no mundo de uma vez.
+fn receive_stock(
+    mut commands: Commands,
+    making: Option<Res<Making>>,
+    floor: Single<Entity, With<andar::Floor>>,
+    mut models: ResMut<andar::Models>,
+    mut paint: ResMut<materiais::Paint>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let Some(mut stock) = making.and_then(|making| making.take(false)) else { return };
+    *paint = materiais::Paint::new(std::mem::take(&mut stock.pictures), &mut images);
+    andar::raise(&mut stock, *floor, &mut commands, &mut meshes, &mut paint, &mut materials);
+    for (shape, parts) in std::mem::take(&mut stock.shapes) {
+        models.0.insert(shape, andar::upload(parts, &mut meshes));
+    }
+    commands.insert_resource(personagens::Sculpted::new(stock.body, &mut meshes));
+    commands.remove_resource::<Making>()
 }

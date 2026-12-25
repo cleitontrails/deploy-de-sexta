@@ -1,0 +1,352 @@
+//! Tudo o que aparece no andar além das peças fixas, em uma lista: qual modelo, onde e com que brilho.
+//!
+//! É a parte de `rust/src/gfx/renderer.rs` que não depende de placa de vídeo. Quem desenha compara a lista
+//! com a do quadro anterior; nenhuma regra do jogo passa por aqui.
+
+use crate::prelude::*;
+
+/// Um modelo que muda de lugar, aparece ou some.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Shape {
+    Door,
+    Exit,
+    ElevatorLeaf,
+    LockerFront,
+    Badge,
+    Thing(usize),
+    Fist,
+    Puff,
+    Gun,
+    Phone,
+    GunShutter,
+    StapleBox,
+    BloodDrop,
+    BloodPool,
+    StuckStaple,
+    BreakerOn,
+    BreakerOff,
+    Batteries,
+    PanelTube,
+    StripTube,
+    Paper,
+    /// Do catálogo: pessoas, telas, luzinhas, chamas e balões.
+    Prop(usize),
+}
+
+impl Shape {
+    /// Os que o jogo sempre tem. Os do catálogo dependem do andar.
+    pub fn fixed() -> Vec<Shape> {
+        use Shape::*;
+        let mut all = vec![
+            Door, Exit, ElevatorLeaf, LockerFront, Badge, Fist, Puff, Gun, Phone, GunShutter, StapleBox, BloodDrop, BloodPool,
+            StuckStaple, BreakerOn, BreakerOff, Batteries, PanelTube, StripTube, Paper,
+        ];
+        all.extend((0..THINGS.len()).map(Thing));
+        all
+    }
+
+    /// `None` para os do catálogo, que `rich_catalogue` faz de uma vez.
+    pub fn build(self) -> Option<Mesh> {
+        let here = Transform::IDENTITY;
+        let mut m = Mesh::default();
+        match self {
+            Shape::Door => m.door_leaf(here),
+            Shape::Exit => m.exit_leaf(here),
+            Shape::ElevatorLeaf => m.elevator_leaf(here),
+            Shape::LockerFront => m.locker_front(here),
+            Shape::Badge => m.badge(here),
+            Shape::Thing(i) => m.thing_of(THINGS[i]),
+            Shape::Fist => m.hand_that_holds(),
+            Shape::Puff => m.puff(),
+            Shape::Gun => m.staple_gun(here),
+            Shape::Phone => m.phone_in_hand(),
+            Shape::GunShutter => m.gun_shutter(here),
+            Shape::StapleBox => m.staple_box(here),
+            Shape::BloodDrop => m.blood_drop(here),
+            Shape::BloodPool => m.blood_pool(here),
+            Shape::StuckStaple => m.stuck_staple(here),
+            Shape::BreakerOn => m.pilot_light(here, v3(0.35, 1.0, 0.45)),
+            Shape::BreakerOff => m.pilot_light(here, v3(1.0, 0.25, 0.15)),
+            Shape::Batteries => m.batteries(here),
+            Shape::PanelTube => m.lamp_tube(here, false),
+            Shape::StripTube => m.lamp_tube(here, true),
+            Shape::Paper => sheet_of_paper(&mut m),
+            Shape::Prop(_) => return None,
+        }
+        m.bake_parts();
+        Some(m)
+    }
+
+    /// Um pedaço do corpo de um colega, e de quem ele é.
+    pub fn body_of(self) -> Option<Who> {
+        let Shape::Prop(i) = self else { return None };
+        EVERYBODY.into_iter().find(|who| who.index() == i / BODY_PIECES)
+    }
+
+    pub fn is_flame(self) -> bool {
+        matches!(self, Shape::Prop(i) if (P_FLAMES..P_BALLOONS).contains(&i))
+    }
+}
+
+/// Duas faces, um pouco levantadas nas pontas.
+fn sheet_of_paper(m: &mut Mesh) {
+    let (wide, long) = (0.21, 0.297);
+    for side in [1.0_f32, -1.0] {
+        let first = m.vertices.len();
+        let corner = v3(-wide * 0.5 * side, 0.0, long * 0.5);
+        let (across, along) = (v3(wide * side, 0.0, 0.0), v3(0.0, 0.0, -long));
+        m.sheet(corner, across, along, (2, 4), Vec2::new(0.0, 0.999), Vec2::new(0.999, 0.0), SHEET);
+        for c in &mut m.vertices[first..] {
+            c.at.y += 0.035 * (c.at.z / long * 2.0).powi(2) * (0.6 + c.at.x * 3.0) + 0.001 * side
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Shown {
+    pub shape: Shape,
+    pub at: Transform,
+    pub glow: f32,
+}
+
+fn one(shape: Shape, at: Transform) -> Shown {
+    Shown { shape, at, glow: 1.0 }
+}
+
+/// Um modelo de tamanho um, deste tamanho.
+pub fn stretched(at: Vec3, size: Vec3) -> Transform {
+    Transform { x: Vec3::X.scale(size.x), y: Vec3::Y.scale(size.y), z: Vec3::Z.scale(size.z), translation: at }
+}
+
+/// Um inimigo como se vê. As regras de hoje têm um; quem desenha já aceita quantos vierem.
+#[derive(Clone, Copy)]
+pub struct Foe {
+    pub id: usize,
+    pub pose: Pose,
+    /// Quantos grampos já o acertaram.
+    pub wounds: usize,
+}
+
+impl Foe {
+    /// Onde os pés dele estão, já com a queda.
+    pub fn root(&self) -> Transform {
+        let root = placed_yaw(self.pose.at, self.pose.yaw * 180.0 / PI);
+        if self.pose.stance != Stance::Fallen {
+            return root;
+        }
+        // Devagar no começo, como um armário.
+        let fall = self.pose.stride * self.pose.stride;
+        root.mul(placed(v3(0.0, FALLEN_LIFT * fall, 0.0), v3(88.0 * fall, 0.0, 0.0)))
+    }
+}
+
+/// O tamanho da mancha de cada grampo na camisa.
+pub const STAINS: [f32; 6] = [0.1, 0.12, 0.09, 0.13, 0.1, 0.17];
+
+/// Os inimigos que estão no andar.
+pub fn foes(o: &Office) -> Vec<Foe> {
+    let daniel = Foe { id: 0, pose: o.daniel.pose, wounds: o.showdown.hits };
+    o.arrived.then_some(daniel).into_iter().collect()
+}
+
+/// Um colega como se vê: preso no lugar dele ou de pé, andando.
+#[derive(Clone, Copy)]
+pub struct Friend {
+    pub who: Who,
+    /// `None` enquanto está preso.
+    pub pose: Option<BodyPose>,
+    pub root: Transform,
+}
+
+pub fn friends(o: &Office) -> Vec<Friend> {
+    let stuck = o.coworkers.iter().filter(|c| c.is_here);
+    let stuck = stuck.map(|c| Friend { who: c.who, pose: None, root: coworker_stand(c.who).place() });
+    let up = o.evacuees.iter().filter(|e| !matches!(e.state, Leaving::Stuck | Leaving::Gone));
+    let up = up.map(|e| Friend { who: e.who, pose: Some(e.pose), root: placed_yaw(e.pose.at, e.pose.yaw * 180.0 / PI) });
+    stuck.chain(up).collect()
+}
+
+/// O que se mexe ou muda no andar, onde quer que esteja: quem desenha descarta o que não se vê.
+pub fn shown(o: &Office, scene: &mut Scene, papers: &[Paper]) -> Vec<Shown> {
+    let mut all = Vec::with_capacity(512);
+    all.extend(papers.iter().map(|p| one(Shape::Paper, placed(p.at, p.turn))));
+    openings(o, &mut all);
+    for lamp in &o.lamps {
+        let shape = if lamp.spot.strip { Shape::StripTube } else { Shape::PanelTube };
+        all.push(Shown { shape, at: placed_yaw(lamp.spot.at, 0.0), glow: lamp.level * (0.25 + lamp.spot.energy * 0.6) })
+    }
+    loose_things(o, &mut all);
+    showdown(o, &mut all);
+    scene.view = None;
+    o.set_scene(scene);
+    all.extend(scene.clusters().flat_map(|(_, props)| props).map(|p| one(Shape::Prop(p.mesh), p.at)));
+    all
+}
+
+fn openings(o: &Office, all: &mut Vec<Shown>) {
+    let leaf = |at, yaw, angle| hinged(at, yaw, DOOR_WIDTH * -0.5, 0.0, angle);
+    all.extend(o.doors.iter().map(|d| one(Shape::Door, leaf(d.spot.at, d.spot.yaw, d.angle))));
+    all.push(one(Shape::Exit, leaf(EXIT_AT, EXIT.yaw, o.exit.angle)));
+    let x = 0.35 + 0.62 * o.elevator.ratio;
+    all.extend([-1.0, 1.0].map(|side| {
+        one(Shape::ElevatorLeaf, ELEVATOR.place().mul(placed_yaw(v3(side * x, 0.0, 0.0), 0.0)))
+    }));
+    for h in o.hideouts.iter().filter(|h| !h.place.low) {
+        let at = hinged(h.place.at, h.place.yaw, LOCKER_WIDTH * -0.5 + 0.02, LOCKER_DEPTH * 0.5 - 0.02, h.front);
+        all.push(one(Shape::LockerFront, at))
+    }
+    for (s, b) in SECTORS.iter().zip(&o.breakers) {
+        let ready = b.dark_left + b.rest_left <= 0.0;
+        all.push(one(if ready { Shape::BreakerOn } else { Shape::BreakerOff }, s.breaker.place()))
+    }
+}
+
+fn loose_things(o: &Office, all: &mut Vec<Shown>) {
+    for p in o.pickups.iter().filter(|p| !p.taken) {
+        let shape = match p.spot.item {
+            Item::Receipt => Shape::Prop(P_RECEIPT),
+            Item::Batteries => Shape::Batteries,
+        };
+        all.push(one(shape, placed_yaw(p.spot.at, p.spot.yaw)))
+    }
+    all.extend(o.loose.iter().map(|l| one(Shape::Thing(l.thing as usize), placed_yaw(l.at, l.yaw))));
+    if let Some(f) = o.flight {
+        let spin = o.elapsed * 700.0;
+        all.push(one(Shape::Thing(f.thing as usize), placed(f.at, v3(spin, spin * 0.3, 0.0))))
+    }
+    for p in &o.pack.foam {
+        let size = (0.05 + 0.55 * p.age) * (1.0 - (p.age / 0.9).powi(4));
+        all.push(one(Shape::Puff, stretched(p.at, v3(size, size, size))))
+    }
+}
+
+/// A arma na caixa dela, os grampos para pegar e o sangue.
+fn showdown(o: &Office, all: &mut Vec<Shown>) {
+    let case = GUN_CASE.place();
+    if o.is_gun_offered() {
+        let at = case.mul(placed(v3(0.05, 1.33, 0.13), v3(0.0, 90.0, 0.0)));
+        all.push(Shown { glow: 1.6, ..one(Shape::Gun, at) })
+    } else if o.showdown.stage == Stage::Peace {
+        all.push(one(Shape::GunShutter, case))
+    }
+    if let Some(at) = o.badge_on_body() {
+        all.push(Shown { glow: 3.0, ..one(Shape::Badge, placed(at, v3(-12.0, 25.0, 6.0))) })
+    }
+    let boxes = STAPLE_BOXES.into_iter().enumerate().filter(|(i, _)| o.is_box_there(*i));
+    all.extend(boxes.map(|(i, at)| one(Shape::StapleBox, placed_yaw(at, i as f32 * 35.0))));
+    for s in &o.showdown.specks {
+        let on_floor = s.rests && s.at.y < 0.02;
+        let (shape, size) = match s.stuff {
+            Stuff::Staple => (Shape::StuckStaple, v3(s.size, s.size * 0.5, s.size)),
+            Stuff::Blood if on_floor => (Shape::BloodDrop, v3(s.size * 1.7, 0.01, s.size * 1.7)),
+            Stuff::Blood => (Shape::BloodDrop, v3(s.size, s.size, s.size)),
+        };
+        all.push(one(shape, stretched(s.at, size)))
+    }
+    if let Some((at, spread)) = o.blood_pool() {
+        all.push(one(Shape::BloodPool, stretched(at, v3(spread * 1.25, 1.0, spread * 1.25))))
+    }
+}
+
+/// Passos sem os degraus de pixel da tela pequena.
+fn sway_of(p: &Player) -> (f32, f32) {
+    let pace = (p.velocity.length() / p.tuning.walk_speed).min(1.0);
+    (p.bob.sin() * 2.0 * pace, -(p.bob.sin().abs()) * 2.0 * pace)
+}
+
+/// O que está nas mãos, visto dos olhos: x para a direita, y para cima, -z para a frente.
+pub fn held(o: &Office) -> Vec<Shown> {
+    let p = &o.player;
+    let mut all = Vec::new();
+    if p.handset.is_in_hand() {
+        all.push(one(Shape::Phone, phone_pose(p.handset.raise, sway_of(p))));
+        return all;
+    }
+    if o.showdown.is_on() && p.spot.is_none() && p.passage.is_none() {
+        let kick = o.showdown.recoil();
+        let at = v3(0.15 + p.bob.sin() * 0.006, -0.16 + 0.02 * kick, -0.47 + 0.07 * kick);
+        let held = placed(at, NO_TURN).mul(stretched(Vec3::ZERO, v3(0.8, 0.8, 0.8)));
+        all.push(one(Shape::Gun, held.mul(placed(Vec3::ZERO, v3(14.0 * kick, 3.0, 0.0)))))
+    }
+    if let Some(thing) = o.pack.shown.filter(|_| o.pack.raise > 0.0) {
+        let at = hand_pose(&o.pack, (p.bob.sin(), -p.bob.sin().abs()));
+        all.push(one(Shape::Fist, at));
+        all.push(one(Shape::Thing(thing as usize), at.mul(grip_of(thing))))
+    }
+    all
+}
+
+/// Onde fica a tela do aparelho, vista dos olhos: o meio dela e o tamanho. `None` com ele no bolso.
+pub fn phone_glass(o: &Office) -> Option<(Transform, f32, f32)> {
+    let p = &o.player;
+    let at = phone_pose(p.handset.raise, sway_of(p));
+    p.handset.is_in_hand().then_some((at, PHONE_SCREEN.0 * PHONE_PIXEL, PHONE_SCREEN.1 * PHONE_PIXEL))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session() -> (Plan, Session) {
+        let plan = Plan::build(Font { glyphs: Vec::new() });
+        let session = Session::new(&plan, 7);
+        (plan, session)
+    }
+
+    #[test]
+    fn everything_shown_has_a_model() {
+        let (plan, mut s) = session();
+        let catalogue = rich_catalogue(&plan).len();
+        s.start_attempt();
+        let mut scene = Scene::default();
+        let fixed = Shape::fixed();
+        for shape in &fixed {
+            assert!(!shape.build().expect("não é do catálogo").vertices.is_empty(), "{shape:?} está vazio")
+        }
+        for _ in 0..600 {
+            s.office.tick(TICK, Controls::default());
+            for one in shown(&s.office, &mut scene, &scattered_papers()).iter().chain(&held(&s.office)) {
+                match one.shape {
+                    Shape::Prop(i) => assert!(i < catalogue),
+                    shape => assert!(fixed.contains(&shape), "{shape:?} não tem modelo"),
+                }
+                let far = one.at.translation.length();
+                assert!(far.is_finite() && far < 200.0, "{one:?}")
+            }
+        }
+    }
+
+    #[test]
+    fn the_four_are_in_their_places_when_the_night_begins() {
+        let (_, mut s) = session();
+        s.start_attempt();
+        let friends = friends(&s.office);
+        assert!(friends.len() == EVERYBODY.len() && friends.iter().all(|f| f.pose.is_none()));
+        let mut scene = Scene::default();
+        let all = shown(&s.office, &mut scene, &[]);
+        for who in EVERYBODY {
+            assert!(all.iter().any(|one| one.shape.body_of() == Some(who)), "falta o corpo de {}", who.name())
+        }
+    }
+
+    #[test]
+    fn he_only_shows_after_he_arrives() {
+        let (_, mut s) = session();
+        s.start_attempt();
+        assert!(foes(&s.office).is_empty());
+        s.office.summon(v3(7.5, 0.0, -30.0), 0.0);
+        assert!(foes(&s.office).len() == 1)
+    }
+
+    #[test]
+    fn the_hand_only_shows_what_it_has() {
+        let (_, mut s) = session();
+        s.start_attempt();
+        assert!(held(&s.office).is_empty() && phone_glass(&s.office).is_none());
+        s.office.take_phone_out();
+        for _ in 0..60 {
+            s.office.tick(TICK, Controls::default())
+        }
+        assert!(held(&s.office).iter().any(|one| one.shape == Shape::Phone) && phone_glass(&s.office).is_some())
+    }
+}

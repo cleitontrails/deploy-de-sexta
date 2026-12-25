@@ -1,14 +1,18 @@
 [package]
-name = "sala-bevy"
+name = "deploy-de-sexta-bevy"
 version = "0.1.0"
 edition = "2024"
 publish = false
 
 # Um projeto só dele: não é parte do jogo em ../rust.
 [workspace]
+members = ["nucleo"]
 
 [dependencies]
-# Só o que a sala usa: sem som, sem controle de videogame (pediriam bibliotecas do sistema), sem glTF.
+nucleo = { path = "nucleo" }
+# A placa de som, sem passar pelo som do Bevy: quem mistura é o jogo.
+cpal = "0.18"
+# Só o que o jogo usa.
 bevy = { version = "=0.20.1", default-features = false, features = [
     "std",
     "async_executor",
@@ -22,6 +26,11 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "bevy_anti_alias",
     "bevy_post_process",
     "bevy_mikktspace",
+    "bevy_sprite_render",
+    "bevy_animation",
+    "bevy_gltf",
+    "gltf_animation",
+    "bevy_world_serialization",
     "pbr_clustered_decals",
     "pbr_light_textures",
     "experimental_pbr_pcss",
@@ -29,15 +38,22 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "tonemapping_luts",
     "smaa_luts",
     "ktx2",
+    "dds",
+    "jpeg",
     "zstd_rust",
     "png",
     "bevy_winit",
     "x11",
+    "wayland",
 ] }
 
 [profile.dev]
 opt-level = 1
 [profile.dev.package."*"]
+opt-level = 2
+
+# As partidas inteiras dos testes do núcleo.
+[profile.test]
 opt-level = 2
 
 [profile.release]
