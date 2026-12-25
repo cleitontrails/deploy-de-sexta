@@ -102,6 +102,29 @@ impl Shots<'_> {
         self.all_saved &= self.session().screen == Screen::Caught;
     }
 
+    /// Daniel in everything he does, three metres away, from the front and from the side.
+    fn poses(&mut self) {
+        let at = v3(7.5, 0.0, -26.6);
+        for (name, stance, stride) in [
+            ("anda", Stance::Walk, 0.4),
+            ("persegue", Stance::Chase, 0.5),
+            ("alcanca", Stance::Reach, 0.0),
+            ("abaixa", Stance::Stoop, 0.0),
+            ("ferido", Stance::Hurt, 0.0),
+            ("ajoelha", Stance::Kneel, 0.0),
+            ("cai", Stance::Fallen, 1.0),
+        ] {
+            for (side, yaw) in [("frente", 0.0), ("lado", 100.0)] {
+                self.pose(v3(7.5, 0.0, -29.3), at.add(v3(0.0, 1.0, 0.0)), true);
+                self.session().hud = Hud::default();
+                let o = self.office();
+                o.arrived = true;
+                o.daniel.pose = Pose { at, yaw: radians(yaw), stance, stride, moving: stance != Stance::Reach };
+                self.save(&format!("12-{name}-{side}"));
+            }
+        }
+    }
+
     /// The four of them stuck, then free, and what the rescue changes on the floor.
     fn colleagues(&mut self) {
         for who in EVERYBODY {
@@ -542,6 +565,7 @@ impl Game {
         let mut shots = Shots { game: self, folder, all_saved: true };
         shots.floor();
         shots.daniel();
+        shots.poses();
         shots.colleagues();
         shots.lights();
         shots.tricks();
