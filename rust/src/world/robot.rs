@@ -125,6 +125,9 @@ impl Robot {
     pub fn use_it(&mut self, o: &mut Office, point: Vec3) {
         self.look(o, point);
         self.step(o);
+        if o.is_groping() {
+            self.light(o, true)
+        }
         self.look(o, point);
         self.step(o);
         self.keys.use_pressed = true;
@@ -316,10 +319,8 @@ impl Robot {
                 self.keys.crouch = true;
             } else {
                 self.keys.crouch = false;
-                // The strong light is worth being seen from afar only while nobody is heard.
-                if self.use_helps && o.player.spare_light > 0.0 {
-                    self.light(o, true)
-                }
+                // Without it there is no way to walk around; it goes off as soon as he is heard.
+                self.light(o, !self.hears(o))
             }
             self.steer(o, target);
             self.step(o);
@@ -349,7 +350,10 @@ impl Robot {
         if self.door_rest > 0 {
             self.door_rest -= 1;
         }
-        if self.door_rest == 0
+        if self.door_rest == 0 && o.is_groping() && !o.player.battery.is_on {
+            self.keys.light_pressed = true;
+            self.door_rest = 3;
+        } else if self.door_rest == 0
             && let Some(Target::Door(i)) = o.target()
             && !o.doors[i].is_open
         {
@@ -650,8 +654,7 @@ impl Robot {
     pub fn light(&mut self, o: &mut Office, on: bool) {
         // From its own to the stronger one, and only then off.
         for _ in 0..2 {
-            let empty = o.player.battery.charge <= 0.0 && o.player.spare_light <= 0.0;
-            if !o.running || o.player.spot.is_some() || o.player.battery.is_on == on || (on && empty) {
+            if !o.running || o.player.spot.is_some() || o.player.battery.is_on == on {
                 return;
             }
             self.keys.light_pressed = true;
@@ -766,6 +769,9 @@ impl Gunslinger {
             return Controls::default();
         };
         let look = Bot::look_at(o, v3(next.x, o.eye().y, next.z));
+        if o.is_groping() && !o.player.battery.is_on {
+            return Controls { light_pressed: true, ..turned(look) };
+        }
         self.door_rest -= STEP;
         if let Some(Target::Door(i)) = o.target()
             && !o.doors[i].is_open

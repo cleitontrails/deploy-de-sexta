@@ -38,6 +38,9 @@ impl Bot {
         }
         let next = self.path[self.path.len() - 1];
         let mut c = Bot::look_at(o, v3(next.x, o.eye().y, next.z));
+        if o.is_groping() && !o.player.battery.is_on {
+            return Controls { light_pressed: true, ..c };
+        }
         // A closed door ahead: opens it and gives it time to swing.
         if let Some(Target::Door(i)) = o.target()
             && !o.doors[i].is_open

@@ -202,7 +202,7 @@ fn breakers_in_the_dark_he_sees_half_as_far_and_the_flashlight_undoes_it() {
     let tuning = ManagerTuning::default();
     let range = |dark, flashlight_on| sight_range(tuning, Exposure { dark, flashlight_on, ..Default::default() });
     assert!(range(true, false) <= range(false, false) * 0.55);
-    assert!(range(true, true) == range(false, true) && range(false, true) > range(false, false) * 1.5);
+    assert!(range(true, true) == range(false, true) && range(false, true) > range(false, false) * 1.35);
     // On the floor: six metres in front of his eyes.
     for dark in [false, true] {
         let mut o = quiet_office(3);
@@ -225,7 +225,7 @@ fn light_the_screen_tells_how_far_the_player_is_seen() {
     let off = o.seen_from();
     o.tick(STEP, Controls { light_pressed: true, ..Controls::default() });
     let on = o.seen_from();
-    assert!(off == o.daniel.tuning.vision_range && on > off * 1.5);
+    assert!(off == o.daniel.tuning.vision_range && on > off * 1.35);
     assert!(o.player.light_announced);
     for (gap, seen) in [(on - 0.6, true), (on + 0.6, false)] {
         o.summon(AISLE.add(v3(0.0, 0.0, -gap)), PI);
@@ -493,5 +493,5 @@ fn light_the_first_message_says_the_same_to_whoever_crouches() {
         o.cues.iter().find_map(|c| if let Cue::Notice(text) = c { Some(text.clone()) } else { None }).unwrap()
     };
     let standing = told(false);
-    assert!(standing == told(true) && standing.contains("12 m") && standing.contains("6 m"), "{standing}");
+    assert!(standing == told(true) && standing.contains("10 m") && standing.contains("5 m"), "{standing}");
 }

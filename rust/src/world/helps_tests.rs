@@ -64,7 +64,7 @@ fn light_with_the_player_s_own_already_on_f_changes_to_the_strong_one() {
 }
 
 #[test]
-fn light_without_battery_the_strong_one_still_turns_on_and_then_there_is_nothing_left() {
+fn light_without_battery_the_strong_one_still_turns_on_and_then_there_is_only_the_phone() {
     let mut o = helped_office(&[Who::Expenses]);
     numb(&mut o);
     o.player.battery.restore(0.0);
@@ -72,7 +72,7 @@ fn light_without_battery_the_strong_one_still_turns_on_and_then_there_is_nothing
     assert!(o.player.is_spare_light_on());
     o.player.spare_light = 0.05;
     stay(&mut o, 0.2);
-    assert!(!o.player.battery.is_on);
+    assert!(o.player.battery.is_on && o.player.battery.is_empty() && o.player.light_level() < 0.3);
     press_light(&mut o);
     assert!(!o.player.battery.is_on);
 }

@@ -236,7 +236,7 @@ fn capture_loses_the_whole_match_and_the_next_one_begins_from_nothing() {
         }
         s.office.use_switch(0);
         s.office.use_door(0);
-        s.office.player.battery.toggle(false);
+        s.office.player.battery.toggle();
         run_for(&mut s, 2.0);
         assert!(state_of(&s.office) != first && s.office.colleagues.roster.count() == saved + 1);
         catch_player(&mut s, Reason::Sight);

@@ -153,6 +153,10 @@ pub struct Office {
     pub grid: NavGrid,
     pub doors: Vec<Door>,
     pub lamps: Vec<Lamp>,
+    pub fixed_lights: Vec<Light>,
+    /// For the tests of everything else.
+    #[cfg(test)]
+    pub sees_in_the_dark: bool,
     /// First the lockers and the closed desks, then every other desk.
     pub hideouts: Vec<Hideout>,
     /// How many of them are lockers or closed desks: the ones he looks into.
@@ -264,6 +268,9 @@ impl Office {
                     interference: 0.0,
                 })
                 .collect::<Vec<_>>(),
+            fixed_lights: plan.lights.iter().map(|l| Light { color: l.color.scale(FIXED_GAIN), ..*l }).collect(),
+            #[cfg(test)]
+            sees_in_the_dark: false,
             hideouts: places.map(|place| Hideout { place: *place, front: 0.0, open_left: 0.0 }).collect::<Vec<_>>(),
             closed_hideouts: plan.places.len(),
             grid,
@@ -395,7 +402,13 @@ impl Office {
             )
         } else if self.intro_sent == 1 && self.elapsed >= self.tuning.intro_message_delay + self.tuning.message_seconds + 1.0 {
             self.intro_sent = 2;
-            self.send("Portaria", &format!("Saída: só com crachá. O seu está no bolso do {}.", names().manager))
+            self.send(
+                "Portaria",
+                &format!(
+                    "Sem energia no andar: use a lanterna (F). Saída só com crachá. O seu está no bolso do {}.",
+                    names().manager
+                ),
+            )
         }
     }
 

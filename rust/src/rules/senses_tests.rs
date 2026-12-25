@@ -42,31 +42,32 @@ pub fn near(a: f32, b: f32) -> bool {
 }
 
 #[test]
-fn battery_drains_only_while_on_dims_when_low_and_turns_off_when_empty() {
+fn battery_drains_only_while_on_dims_when_low_and_leaves_the_phone_when_empty() {
     let tuning = PlayerTuning::default();
     let mut b = Battery::new(tuning);
     assert!(!b.tick(10.0));
     assert!(b.ratio() == 1.0 && b.brightness() == 0.0);
-    b.toggle(false);
+    b.toggle();
     let _ = b.tick(tuning.battery_seconds * 0.5);
     assert!(b.is_on && near(b.ratio(), 0.5));
     assert!(b.brightness() == 1.0);
     let _ = b.tick(tuning.battery_seconds * 0.4);
     assert!(b.is_low() && b.brightness() < 1.0);
     let depleted = b.tick(tuning.battery_seconds);
-    assert!(!b.is_on && depleted);
-    b.toggle(false);
-    assert!(!b.is_on);
+    assert!(b.is_on && depleted && b.is_empty() && b.brightness() > 0.1 && b.brightness() < 0.3);
+    // For as long as it takes.
+    assert!(!b.tick(999.0) && b.is_on);
+    b.toggle();
+    assert!(!b.is_on && b.brightness() == 0.0);
 }
 
 #[test]
 fn spare_batteries_recharge_up_to_a_ceiling() {
     let tuning = PlayerTuning::default();
     let mut b = Battery::new(tuning);
-    b.toggle(false);
+    b.toggle();
     let _ = b.tick(tuning.battery_seconds);
     b.recharge(tuning.battery_pickup_ratio);
-    b.toggle(false);
     assert!(b.is_on && near(b.ratio(), 0.5));
     b.recharge(5.0);
     assert!(b.ratio() == 1.0);

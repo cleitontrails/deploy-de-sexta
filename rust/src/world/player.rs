@@ -188,8 +188,8 @@ impl Office {
     pub fn tick_player(&mut self, delta: f32, c: Controls) {
         if self.player.is_spare_light_on() {
             self.tick_spare_light(delta)
-        } else {
-            let _ = self.player.battery.tick(delta);
+        } else if self.player.battery.tick(delta) {
+            self.notice("Pilha no fim. Só sobrou a luz do celular: ache pilhas.")
         }
         self.turn_player(c.turn, c.tilt);
         if c.use_pressed {
@@ -225,7 +225,8 @@ impl Office {
         self.player.flicker_left -= delta;
         if self.player.flicker_left <= 0.0 {
             self.player.flicker_left = self.rng.range_f32(0.04, 0.14);
-            let unstable = (self.player.interference * 0.5).max(if self.player.battery.is_low() { 0.25 } else { 0.0 });
+            let unstable = (self.player.interference * 0.5)
+                .max(if self.player.battery.is_low() && !self.player.battery.is_empty() { 0.25 } else { 0.0 });
             self.player.flicker = if self.rng.unit_f32() < unstable { self.rng.range_f32(0.1, 0.7) } else { 1.0 };
         }
     }
@@ -234,7 +235,7 @@ impl Office {
     pub fn press_flashlight(&mut self) {
         let has_spare = self.player.spare_light > 0.0;
         if !self.player.battery.is_on || self.player.spare_on || !has_spare {
-            self.player.battery.toggle(has_spare)
+            self.player.battery.toggle()
         }
         self.choose_light();
         self.sting(S_FLASHLIGHT, 0.0);
@@ -449,8 +450,9 @@ impl Office {
         Solid::turned(h.at, radians(h.yaw), center, size, 0)
     }
 
-    /// The nearest thing within reach along the view, unless something solid comes first.
-    pub fn target(&self) -> Option<Target> {
+    /// The nearest thing within reach along the view, unless something solid comes first, and where the
+    /// view meets it. Whether there is light on it is for `target` to say.
+    pub fn aimed_at(&self) -> Option<(Target, Vec3)> {
         let from = self.eye();
         let to = from.add(self.player.gaze().scale(self.player.tuning.use_reach));
         let mut best: Option<Target> = None;
@@ -543,11 +545,11 @@ impl Office {
                         .hit(from, to)
                         .is_some_and(|t| t < nearest)
                 {
-                    return Some(Target::Place(i));
+                    return Some((Target::Place(i), from.lerp(to, nearest.min(1.0) * 0.6)));
                 }
             }
         }
-        best
+        best.map(|target| (target, from.lerp(to, nearest)))
     }
 
     /// The boxes of the rescue that answer right now.
@@ -621,6 +623,9 @@ impl Office {
             return;
         }
         let Some(target) = self.target() else {
+            if self.is_groping() {
+                self.notice("Escuro demais. Acenda a lanterna: F.")
+            }
             return;
         };
         match target {

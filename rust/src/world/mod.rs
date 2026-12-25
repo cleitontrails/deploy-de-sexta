@@ -24,6 +24,9 @@ mod floor_tests;
 mod furniture;
 #[cfg(test)]
 mod helps_tests;
+mod light;
+#[cfg(test)]
+mod light_tests;
 mod look;
 #[cfg(test)]
 mod masking_tests;
@@ -76,6 +79,7 @@ pub use fire::*;
 pub use fixtures::*;
 pub use floor::*;
 pub use furniture::*;
+pub use light::*;
 pub use look::*;
 pub use mesh::*;
 pub use navigation::*;

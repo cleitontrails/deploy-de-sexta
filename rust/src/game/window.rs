@@ -256,8 +256,11 @@ impl Game {
         let p = &o.player;
         let bob = if p.spot.is_none() { p.bob.sin().abs() * p.tuning.head_bob } else { 0.0 };
         let strong = ColleagueTuning::default();
-        let (torch_reach, torch_angle) =
-            if p.is_spare_light_on() { (strong.spare_light_range, strong.spare_light_angle) } else { (13.0, 27.0) };
+        let (torch_reach, torch_angle) = match () {
+            () if p.is_spare_light_on() => (strong.spare_light_range, strong.spare_light_angle),
+            () if p.battery.is_empty() => (6.0, 36.0),
+            () => (13.0, 27.0),
+        };
         Camera {
             eye: o.eye().sub(v3(0.0, bob, 0.0)),
             yaw: p.yaw,

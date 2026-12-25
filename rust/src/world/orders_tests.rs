@@ -36,6 +36,7 @@ pub fn pass(o: &mut Office, steps: usize) {
 
 pub fn floor_alone(plan: &Plan) -> Office {
     let mut o = Office::new(plan, 9);
+    o.sees_in_the_dark = true;
     o.without_daniel();
     o.begin();
     o

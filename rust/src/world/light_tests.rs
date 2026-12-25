@@ -1,0 +1,126 @@
+//! Without the flashlight the floor is black, and what is not lit does not answer.
+
+use crate::prelude::*;
+
+fn dark_office(seed: usize) -> Office {
+    let mut o = quiet_office(seed);
+    o.sees_in_the_dark = false;
+    o
+}
+
+fn look(o: &mut Office, at: Vec3) {
+    let c = Bot::look_at(o, at);
+    o.tick(STEP, c)
+}
+
+/// The first closed door, seen from its room.
+fn before_a_door(o: &mut Office) -> usize {
+    let d = o.doors[2].spot;
+    put(o, placed_yaw(d.at, d.yaw).transform_point3(v3(0.0, 0.0, 1.2)));
+    look(o, d.at.add(v3(0.0, 1.2, 0.0)));
+    2
+}
+
+#[test]
+fn light_a_door_neither_shows_nor_opens_until_the_flashlight_is_on_it() {
+    let mut o = dark_office(3);
+    let i = before_a_door(&mut o);
+    assert!(o.prompt().is_empty() && o.is_groping());
+    o.tick(STEP, Controls { use_pressed: true, ..Default::default() });
+    assert!(!o.doors[i].is_open && notices(&o).contains("lanterna: F"));
+    o.tick(STEP, Controls { light_pressed: true, ..Default::default() });
+    assert!(o.prompt() == "[E] Abrir porta");
+    o.tick(STEP, Controls { use_pressed: true, ..Default::default() });
+    assert!(o.doors[i].is_open);
+}
+
+#[test]
+fn light_things_in_the_dark_are_found_only_with_the_flashlight() {
+    let mut o = dark_office(3);
+    let mut in_the_dark = 0;
+    for i in 0..o.pickups.len() {
+        let at = o.pickups[i].spot.at;
+        let sees = |o: &mut Office| {
+            (0..32).any(|k| {
+                let away = turn_y(v3(0.0, 0.0, 0.8 + 0.3 * (k / 16) as f32), k as f32 * TAU / 16.0);
+                let near = o.grid.nearest_point(at.add(away));
+                put(o, near);
+                look(o, at.add(v3(0.0, 0.05, 0.0)));
+                o.target() == Some(Target::Item(i))
+            })
+        };
+        let found = sees(&mut o);
+        in_the_dark += usize::from(!found);
+        o.player.battery.toggle();
+        assert!(sees(&mut o), "nem com a lanterna: {i}");
+        o.player.battery.toggle();
+    }
+    assert!(in_the_dark >= 4, "{in_the_dark}");
+}
+
+/// The reader, the case of the gun, the screens and the switches do not need it.
+#[test]
+fn light_what_shines_by_itself_answers_without_the_flashlight() {
+    let mut o = dark_office(3);
+    for e in [Errand::Reader, Errand::Rollback] {
+        let at = e.stand(&o);
+        put(&mut o, at);
+        let aim = e.aim(&o);
+        look(&mut o, aim);
+        assert!(!o.prompt().is_empty(), "{e:?}");
+    }
+    o.save_the_four();
+    o.colleagues.roster.use_help(Who::Expenses);
+    let at = Errand::Gun.stand(&o);
+    put(&mut o, at);
+    look(&mut o, GUN_CASE.point(v3(0.0, 1.35, 0.12)));
+    assert!(o.target() == Some(Target::Gun));
+    for s in &SECTORS {
+        let near = o.grid.nearest_point(s.breaker.point(v3(0.0, 0.0, 0.9)));
+        put(&mut o, near);
+        look(&mut o, s.breaker.point(v3(0.0, 1.45, 0.1)));
+        assert!(matches!(o.target(), Some(Target::Breaker(_))), "{}", s.name);
+    }
+}
+
+/// Of all the places where he walks, few have any light of their own.
+#[test]
+fn light_most_of_the_floor_is_black() {
+    let o = dark_office(3);
+    let points = patrol_points();
+    let lit = points.iter().filter(|p| o.light_at(p.add(v3(0.0, 1.0, 0.0))) > 0.03).count();
+    eprintln!("{lit} de {} pontos com alguma luz", points.len());
+    assert!(lit * 3 < points.len() && lit > 3, "{lit}");
+}
+
+#[test]
+fn light_the_fire_lights_what_is_around_it() {
+    let mut o = dark_office(3);
+    before_a_door(&mut o);
+    assert!(o.prompt().is_empty());
+    o.save_the_four();
+    fell_him(&mut o);
+    o.take_badge();
+    before_a_door(&mut o);
+    let fire = o.fire.as_mut().unwrap();
+    let here = fire.piece_at(o.player.at).unwrap();
+    for (i, p) in fire.pieces.iter_mut().enumerate() {
+        p.starts = if i == here { 1.0 } else { 90.0 };
+    }
+    stay(&mut o, 0.5);
+    assert!(!o.prompt().is_empty(), "{}", o.light_at(o.player.at));
+}
+
+/// With every battery of the floor already used, the phone still opens doors.
+#[test]
+fn light_without_batteries_the_phone_still_shows_the_way() {
+    let mut o = dark_office(3);
+    let seconds = o.player.battery.charge;
+    o.player.battery.toggle();
+    stay(&mut o, seconds + 1.0);
+    assert!(o.player.battery.is_empty() && o.player.battery.is_on && notices(&o).contains("celular"));
+    before_a_door(&mut o);
+    assert!(!o.prompt().is_empty());
+    o.take(0);
+    assert!(!o.player.battery.is_empty() && o.player.light_level() > 0.3);
+}

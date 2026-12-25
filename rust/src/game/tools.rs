@@ -35,7 +35,7 @@ impl Shots<'_> {
         self.office().player.at = at;
         self.look(look);
         if torch {
-            self.office().player.battery.toggle(false);
+            self.office().player.battery.toggle();
         }
         self.office().player.flicker = 1.0;
     }
@@ -70,7 +70,7 @@ impl Shots<'_> {
         self.save("13-letreiro");
         self.pose(v3(-3.6, 0.0, -18.8), v3(2.6, 1.0, -21.6), true);
         self.office().player.spare_light = 60.0;
-        self.office().player.battery.toggle(false);
+        self.office().player.battery.toggle();
         self.office().tick(TICK, Controls { light_pressed: true, ..Controls::default() });
         self.save("14-luz-forte");
     }
@@ -452,7 +452,7 @@ const NORTH_ROUND: [Vec3; 5] =
 /// A new attempt with the flashlight on and Daniel already on the floor.
 fn begin_round(s: &mut Session) {
     s.start_attempt();
-    s.office.player.battery.toggle(false);
+    s.office.player.battery.toggle();
     s.office.summon(v3(-9.0, 0.0, -15.0), 0.0);
 }
 
@@ -472,7 +472,7 @@ fn begin_fire(s: &mut Session) {
     s.start_attempt();
     let o = &mut s.office;
     o.without_daniel();
-    o.player.battery.toggle(false);
+    o.player.battery.toggle();
     o.start_fire();
     for piece in &mut o.fire.as_mut().unwrap().pieces {
         piece.starts = 0.0;

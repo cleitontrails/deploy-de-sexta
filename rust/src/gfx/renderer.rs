@@ -87,11 +87,6 @@ struct Shadow {
     depth: u32,
 }
 
-/// The lamps of the ceiling are on their emergency power: a pool of light under each one.
-const LAMP_GAIN: f32 = 0.42;
-/// The lights that never go out by themselves: vending machine, desk lamp, exit.
-const FIXED_GAIN: f32 = 0.6;
-
 const SHADOW_SIZE: i32 = 512;
 
 #[derive(Clone, Copy)]
@@ -139,7 +134,6 @@ pub struct Renderer {
     pub screen: RenderTexture,
     scene: RenderTexture,
     chunks: Vec<GpuChunk>,
-    fixed_lights: Vec<Light>,
     barriers: Vec<Barrier>,
     /// The doors that hide what is behind them in this picture.
     shut: Vec<bool>,
@@ -294,7 +288,6 @@ impl Renderer {
             scene: rl::render_texture(VIEW_WIDTH, VIEW_HEIGHT),
             screen: rl::render_texture(VIEW_WIDTH, VIEW_HEIGHT),
             chunks,
-            fixed_lights: plan.lights.iter().map(|l| Light { color: l.color.scale(FIXED_GAIN), ..*l }).collect(),
             barriers: plan.barriers.clone(),
             shut: Vec::new(),
             movers: build_movers(),
@@ -322,7 +315,8 @@ impl Renderer {
         let from = View::of_player(camera.eye, ahead);
         self.shut.clear();
         self.shut.extend(o.doors.iter().map(|d| d.angle.abs() < 0.5));
-        self.set_lights(o);
+        self.lights.clear();
+        o.lights(&mut self.lights);
         self.scenery.view = Some(from);
         o.set_scene(&mut self.scenery);
         self.set_boards(o);
@@ -403,84 +397,6 @@ impl Renderer {
         rl::disable_program();
         rl::disable_depth_test();
         rl::disable_framebuffer();
-    }
-
-    /// The lights that are on at this moment.
-    fn set_lights(&mut self, o: &Office) {
-        let lights = &mut self.lights;
-        lights.clear();
-        lights.extend(self.fixed_lights.iter().filter(|l| !o.is_light_out(l)));
-        o.scenery_lights(lights);
-        for lamp in o.lamps.iter().filter(|lamp| lamp.level >= 0.01) {
-            lights.push(Light {
-                at: lamp.spot.at.sub(v3(0.0, 0.45, 0.0)),
-                color: to_linear(v3(0.78, 0.92, 0.9)).scale(lamp.spot.energy * lamp.level * LAMP_GAIN),
-                reach: if lamp.spot.strip { 6.0 } else { 5.5 },
-                layers: lamp.spot.layers,
-                decay: 1.1,
-            });
-        }
-        if o.elevator.ratio > 0.0 {
-            lights.push(Light {
-                at: ELEVATOR.point(v3(0.0, 2.1, -0.9)),
-                color: to_linear(v3(1.0, 0.86, 0.62)).scale(2.2),
-                reach: 6.0,
-                layers: L_CABIN | L_HALL | L_MOVING,
-                decay: 1.0,
-            });
-        }
-        if o.exit.lock != Lock::Unlocking || o.exit.unlock_left.max(0.0).rem_euclid(0.4) > 0.2 {
-            let color = match o.exit.lock {
-                Lock::Locked => v3(1.0, 0.12, 0.08),
-                Lock::Unlocking => v3(1.0, 0.7, 0.2),
-                Lock::Open => v3(0.2, 1.0, 0.4),
-            };
-            lights.push(Light {
-                at: EXIT.point(v3(0.9, 1.25, 0.34)),
-                color: to_linear(color).scale(0.9),
-                reach: 1.6,
-                layers: L_OPEN | L_MOVING,
-                decay: 1.0,
-            });
-        }
-        if o.is_gun_offered() {
-            lights.push(Light {
-                at: GUN_CASE.point(v3(0.0, 1.7, 0.6)),
-                color: to_linear(v3(1.0, 0.75, 0.3)).scale(1.6),
-                reach: 3.0,
-                layers: L_OPEN | L_MOVING,
-                decay: 1.0,
-            });
-        }
-        for (i, at) in STAPLE_BOXES.into_iter().enumerate().filter(|(i, _)| o.is_box_there(*i)) {
-            lights.push(Light {
-                at: at.add(v3(0.0, 0.7, 0.0)),
-                color: to_linear(v3(1.0, 0.8, 0.2)).scale(if i % 2 == 0 { 1.0 } else { 1.1 }),
-                reach: 2.5,
-                layers: L_ALL,
-                decay: 1.0,
-            });
-        }
-        if o.showdown.recoil() > 0.85 {
-            lights.push(Light {
-                at: o.eye().add(o.player.gaze().scale(0.7)),
-                color: to_linear(v3(1.0, 0.85, 0.5)).scale(2.0),
-                reach: 7.0,
-                layers: L_ALL,
-                decay: 1.0,
-            });
-        }
-        // The phone's cold light on his face is what makes Daniel readable in the dark.
-        if o.arrived {
-            let pose = o.daniel.pose;
-            lights.push(Light {
-                at: pose.at.add(turn_y(v3(0.12, 1.74, -0.5), pose.yaw)),
-                color: to_linear(v3(0.6, 0.8, 1.0)).scale(0.55),
-                reach: 1.6,
-                layers: L_ALL,
-                decay: 1.2,
-            });
-        }
     }
 
     /// Sends the strongest lights that reach the box.

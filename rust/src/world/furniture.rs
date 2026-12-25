@@ -156,36 +156,36 @@ impl Plan {
     fn lamps_and_signs(&mut self) {
         use Condition::{Dead, Faulty, Steady};
         let strips: [(f32, f32, Condition, f32); 17] = [
-            (7.5, -4.0, Faulty, 0.6),
+            (7.5, -4.0, Dead, 0.6),
             (7.5, -14.0, Dead, 0.8),
             (7.5, -24.0, Steady, 0.45),
             (7.5, -36.0, Dead, 0.8),
-            (7.5, -47.0, Faulty, 0.6),
+            (7.5, -47.0, Dead, 0.6),
             (7.5, -58.0, Dead, 0.8),
             (7.5, -70.0, Steady, 0.4),
             (7.5, -81.5, Dead, 0.8),
-            (7.5, -92.0, Faulty, 0.7),
+            (7.5, -92.0, Dead, 0.7),
             (-13.5, -8.0, Dead, 0.8),
             (-13.5, -20.0, Faulty, 0.6),
             (-13.5, -33.0, Dead, 0.8),
-            (-13.5, -45.0, Steady, 0.4),
+            (-13.5, -45.0, Dead, 0.4),
             (-26.0, -66.5, Faulty, 0.6),
             (-6.0, -66.5, Dead, 0.8),
             (-15.5, -75.0, Dead, 0.8),
-            (-15.5, -88.0, Faulty, 0.6),
+            (-15.5, -88.0, Dead, 0.6),
         ];
         for (x, z, condition, energy) in strips {
             self.lamp(v3(x, HEIGHT, z), condition, energy, L_OPEN, true)
         }
         let panels: [(f32, f32, Condition, f32, u32); 22] = [
-            (-7.0, -39.2, Steady, 0.5, L_OPEN),
+            (-7.0, -39.2, Dead, 0.5, L_OPEN),
             (1.4, -35.0, Dead, 0.8, L_OPEN),
-            (1.4, -27.0, Faulty, 0.5, L_OPEN),
+            (1.4, -27.0, Dead, 0.5, L_OPEN),
             (-7.0, -19.0, Dead, 0.8, L_OPEN),
             (1.4, -9.0, Faulty, 0.6, L_OPEN),
             (-28.0, -39.2, Faulty, 0.6, L_OPEN),
             (-20.0, -31.0, Dead, 0.8, L_OPEN),
-            (-24.0, -16.2, Steady, 0.45, L_IT),
+            (-24.0, -16.2, Dead, 0.45, L_IT),
             (-24.0, -7.7, Faulty, 0.5, L_LEGAL),
             (11.0, -36.0, Faulty, 0.6, L_STORAGE),
             (12.5, -29.0, Dead, 0.8, L_HR),
@@ -195,10 +195,10 @@ impl Plan {
             (-7.0, -60.2, Dead, 0.7, L_SERVERS),
             (-7.0, -53.0, Dead, 0.8, L_OPEN),
             (-25.0, -103.0, Dead, 0.8, L_OPEN),
-            (-9.0, -103.0, Faulty, 0.6, L_OPEN),
+            (-9.0, -103.0, Dead, 0.6, L_OPEN),
             (5.8, -102.0, Faulty, 0.7, L_OPEN),
             (-24.5, -88.0, Dead, 0.8, L_OPEN),
-            (-9.0, -90.5, Faulty, 0.5, L_OPEN),
+            (-9.0, -90.5, Dead, 0.5, L_OPEN),
             (1.0, -81.5, Dead, 0.8, L_OPEN),
         ];
         for (x, z, condition, energy, layers) in panels {

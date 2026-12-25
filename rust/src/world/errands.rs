@@ -109,6 +109,9 @@ impl Bot {
         if look.turn.abs() > 0.02 || look.tilt.abs() > 0.02 {
             return look;
         }
+        if o.is_groping() && !o.player.battery.is_on {
+            return Controls { light_pressed: true, ..look };
+        }
         self.press_left -= delta;
         if self.press_left > 0.0 {
             return Controls { use_held: true, ..look };
