@@ -40,6 +40,17 @@ impl Office {
                 decay: 1.1,
             });
         }
+        // The screen of the phone, on the face and on the hand that holds it.
+        let raise = self.player.handset.raise;
+        if raise > 0.0 {
+            lights.push(Light {
+                at: self.eye().add(self.player.gaze().scale(0.02)),
+                color: to_linear(v3(0.62, 0.8, 0.9)).scale(0.3 * raise),
+                reach: 1.6,
+                layers: u32::MAX,
+                decay: 1.0,
+            })
+        }
         if self.elevator.ratio > 0.0 {
             lights.push(Light {
                 at: ELEVATOR.point(v3(0.0, 2.1, -0.9)),

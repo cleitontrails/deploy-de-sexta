@@ -469,20 +469,53 @@ impl Shots<'_> {
     fn map(&mut self) {
         self.pose(v3(-4.0, 0.0, -53.5), v3(-14.0, 1.5, -53.5), true);
         self.session().hud = Hud::default();
-        self.session().map_open = true;
+        self.office().player.handset = Handset::held(1.0);
         for zone in [0, 2, 9, 16] {
             self.office().visited[zone] = true;
         }
         self.save("80-mapa");
+        self.office().player.handset.page = PhonePage::Notes;
+        self.save("80-notas");
         self.pose(v3(7.4, 0.0, -30.0), v3(7.4, 1.5, -40.0), true);
         self.office().without_daniel();
         self.office().start_fire();
         self.wait(1000);
         self.office().visited = [true; ZONES.len()];
         self.session().hud = Hud::default();
-        self.session().map_open = true;
+        self.office().player.handset = Handset::held(1.0);
         self.save("81-mapa-com-fogo");
-        self.session().map_open = false;
+        self.office().player.handset = Handset::default();
+    }
+
+    /// The movements of the hands and of the body, picture by picture.
+    fn movements(&mut self) {
+        self.pose(v3(-4.0, 0.0, -53.5), v3(-14.0, 1.5, -53.5), true);
+        self.office().visited[2] = true;
+        self.session().hud = Hud::default();
+        for (i, raise) in [0.2, 0.35, 0.5, 0.65, 0.8, 0.92].into_iter().enumerate() {
+            self.office().player.battery.turn_off();
+            self.office().player.handset = Handset::held(raise);
+            self.save(&format!("82-celular-{i}"));
+        }
+        let desk = self.office().closed_hideouts + 4;
+        for (name, i) in [("83-armario", nearest_hideout(self.office(), v3(7.8, 0.0, -44.5))), ("84-mesa", desk)] {
+            let place = self.office().hideouts[i].place;
+            let start = placed_yaw(place.at, place.yaw).transform_point3(v3(0.35, 0.0, 1.5));
+            self.pose(start, place.at.add(v3(0.0, 1.0, 0.0)), true);
+            self.session().hud = Hud::default();
+            self.office().start_hiding(i);
+            for part in 0..6 {
+                self.save(&format!("{name}-entra-{part}"));
+                self.wait(14);
+            }
+            self.wait(30);
+            self.office().start_leaving(true);
+            for part in 0..4 {
+                self.wait(11);
+                self.save(&format!("{name}-sai-{part}"));
+            }
+            self.wait(30);
+        }
     }
 
     /// Puts on the screen what the simulation has just told.
@@ -611,6 +644,7 @@ impl Game {
         shots.showdown();
         shots.fire();
         shots.map();
+        shots.movements();
         shots.menus();
         shots.all_saved
     }

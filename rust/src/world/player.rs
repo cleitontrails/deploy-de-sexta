@@ -17,6 +17,8 @@ pub struct Controls {
     /// Shoots with the gun; without it, throws.
     pub fire_pressed: bool,
     pub slam_pressed: bool,
+    /// Takes the phone out, or puts it away.
+    pub phone_pressed: bool,
     pub turn: f32,
     pub tilt: f32,
 }
@@ -34,6 +36,7 @@ impl Default for Controls {
             throw_pressed: false,
             fire_pressed: false,
             slam_pressed: false,
+            phone_pressed: false,
             turn: 0.0,
             tilt: 0.0,
         }
@@ -64,6 +67,9 @@ pub struct Player {
     pub light_announced: bool,
     /// The hiding place the player is in.
     pub spot: Option<usize>,
+    /// On the way in or out of one.
+    pub passage: Option<Passage>,
+    pub handset: Handset,
     /// 0..1: the flashlight fails when Daniel is near.
     pub interference: f32,
     pub flicker: f32,
@@ -94,6 +100,8 @@ impl Player {
             dark: false,
             light_announced: false,
             spot: None,
+            passage: None,
+            handset: Handset::default(),
             interference: 0.0,
             flicker: 1.0,
             flicker_left: 0.0,
@@ -133,6 +141,9 @@ pub enum Danger {
 
 impl Office {
     pub fn eye(&self) -> Vec3 {
+        if let Some(way) = &self.player.passage {
+            return self.eye_on_the_way(way);
+        }
         if let Some(i) = self.player.spot {
             return self.hideouts[i].place.view;
         }
@@ -191,13 +202,18 @@ impl Office {
         } else if self.player.battery.tick(delta) {
             self.notice("Pilha no fim. Só sobrou a luz do celular: ache pilhas.")
         }
-        self.turn_player(c.turn, c.tilt);
-        if c.use_pressed {
+        let c = self.tick_handset(delta, c);
+        if self.player.passage.is_none_or(|way| !way.is_entering) {
+            self.turn_player(c.turn, c.tilt)
+        }
+        if self.player.passage.is_some() {
+            self.tick_passage(delta)
+        } else if c.use_pressed {
             self.use_target(c.crouch)
         } else if c.use_held && self.player.spot.is_none() {
             self.hold_target(delta)
         }
-        if self.player.spot.is_some() {
+        if self.player.spot.is_some() || self.player.passage.is_some() {
             let _ = self.player.stamina.tick(delta, false);
             if c.fire_pressed && self.showdown.is_on() {
                 self.notice("Saia do esconderijo para atirar.")
@@ -291,7 +307,7 @@ impl Office {
             tuning.run_speed
         } else {
             tuning.walk_speed
-        };
+        } * self.player.handset.pace();
         let ahead = forward_of(self.player.yaw);
         let mut wish = ahead.scale(c.ahead).add(v3(-ahead.z, 0.0, ahead.x).scale(c.right));
         if wish.length() > 1.0 {
@@ -366,6 +382,9 @@ pub fn hold_prompt(what: &str, progress: f32) -> String {
 impl Office {
     /// What E does right now, or nothing.
     pub fn prompt(&self) -> String {
+        if self.player.passage.is_some() {
+            return String::new();
+        }
         if self.player.spot.is_some() {
             return "[E] Sair (agachado, sem barulho)".to_string();
         }
@@ -620,7 +639,7 @@ impl Office {
 
     pub fn use_target(&mut self, quietly: bool) {
         if self.player.spot.is_some() {
-            self.leave_hiding(quietly);
+            self.start_leaving(quietly);
             return;
         }
         let Some(target) = self.target() else {
@@ -631,7 +650,7 @@ impl Office {
         };
         match target {
             Target::Door(i) => self.use_door(i),
-            Target::Place(i) => self.enter_hiding(i),
+            Target::Place(i) => self.start_hiding(i),
             Target::Item(i) => self.take(i),
             Target::Loose(i) => self.pick_up(i),
             Target::Breaker(i) => self.use_breaker(i),
@@ -655,43 +674,6 @@ impl Office {
                 self.colleagues.report.take_receipt();
                 self.notice(&format!("Nota fiscal: 1 café, 4 reais e 50. Anexe no monitor de {}.", names().coworkers[0]))
             }
-        }
-    }
-
-    pub fn enter_hiding(&mut self, i: usize) {
-        let place = self.hideouts[i].place;
-        if place.open {
-            self.notice(&format!("Mesa aberta: se {} passar bem na frente, ele vê você.", names().manager))
-        }
-        self.player.spot = Some(i);
-        self.player.at = v3(place.view.x, 0.0, place.view.z);
-        self.player.yaw = radians(place.yaw + 180.0);
-        self.player.pitch = 0.0;
-        self.player.velocity = Vec3::ZERO;
-        self.player.running = false;
-        self.player.crouching = false;
-        self.player.battery.turn_off();
-        self.sound(if place.low { S_STEP_PLAYER } else { S_LOCKER }, place.view, -3.0);
-        self.make_noise(place.entrance, self.player.tuning.hide_noise);
-        if self.daniel.active {
-            self.daniel.brain.player_hid(place.entrance)
-        }
-    }
-
-    /// In a hurry it makes noise; crouching, it does not.
-    pub fn leave_hiding(&mut self, quietly: bool) {
-        let Some(i) = self.player.spot else {
-            return;
-        };
-        let place = self.hideouts[i].place;
-        self.player.spot = None;
-        self.player.at = place.entrance;
-        self.sound(if place.low { S_STEP_PLAYER } else { S_LOCKER }, place.view, -3.0);
-        if !quietly {
-            self.make_noise(place.entrance, self.player.tuning.leave_noise)
-        }
-        if self.daniel.active {
-            self.daniel.brain.player_left_hiding()
         }
     }
 }

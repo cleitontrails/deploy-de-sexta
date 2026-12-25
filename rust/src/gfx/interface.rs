@@ -29,8 +29,8 @@ pub fn subtitle_bottom(fights: bool) -> f32 {
 }
 
 /// Under the last line of the prompt, which may take more than one.
-pub fn slam_hint_top(font: &Font, prompt: &str) -> f32 {
-    PROMPT_TOP + font.layout(prompt, PROMPT_WIDTH, true).height + 2.0
+pub fn slam_hint_top(font: &Font, prompt: &str, limit: f32) -> f32 {
+    PROMPT_TOP + font.layout(prompt, limit, true).height + 2.0
 }
 
 /// The phone, from 0 in the pocket to 1 in front of the eyes. It is drawn over everything else.
@@ -42,9 +42,9 @@ pub fn phone_panel(phone: f32) -> Rect {
 pub const STAPLES_LEFT: f32 = 8.0;
 pub const STAPLES_TOP: f32 = 183.0;
 
-/// Middle and widest line of the way to the nearest box: aside while the phone is up.
-pub fn staples_hint_place(phone: f32) -> (f32, f32) {
-    if phone > 0.0 { (93.0, 178.0) } else { (160.0, PROMPT_WIDTH) }
+/// Middle and widest line of what is told in the middle of the screen: aside while a phone is up.
+pub fn text_column(phone: f32, wide: f32) -> (f32, f32) {
+    if phone > 0.0 { (93.0, 178.0) } else { (160.0, wide) }
 }
 
 /// A colour from 0 to 1.
@@ -123,11 +123,14 @@ impl Interface {
     }
 
     /// The pause shows the objective by itself, where the subtitles would be.
-    pub fn draw_hud(&self, h: &Hud, o: &Office, paused: bool, map_open: bool) {
+    pub fn draw_hud(&self, h: &Hud, o: &Office, paused: bool) {
         let sway = if h.shake_left > 0.0 { (h.shake_left * 62.8).sin().round() * (h.shake_left * 1.6).ceil() } else { 0.0 };
         let pale = ink(0.86, 0.86, 0.8, 1.0);
-        if o.player.spot.is_none() {
-            if o.showdown.is_on() {
+        // The phone in the hand takes the right side of the screen.
+        let hand = o.player.handset.raise;
+        let column = |wide: f32| text_column(hand, wide);
+        if o.player.spot.is_none() && o.player.passage.is_none() {
+            if o.showdown.is_on() && hand <= 0.0 {
                 self.draw_sights(o, sway)
             } else {
                 self.fill(159.0 + sway, 119.0, 2.0, 2.0, ink(0.8, 0.8, 0.75, 0.45));
@@ -142,34 +145,36 @@ impl Interface {
         }
         self.draw_belongings(o, sway);
         self.draw_exposure(o, sway);
-        if let Some(thing) = o.carried {
+        if let Some(thing) = o.carried.filter(|_| hand <= 0.0) {
             let text = format!("{}: [R] arremessa", capital(thing.name()));
             self.text(&text, 312.0 - self.font.layout(&text, 0.0, false).width + sway, 222.0, 0.0, Anchor::Left, 1.0, pale);
         }
         if o.showdown.is_on() {
-            self.draw_fight(o, h.phone, sway)
+            self.draw_fight(o, h.phone.max(hand), sway)
         }
         if let Some(fire) = &o.fire {
-            self.draw_fire(fire, sway)
+            self.draw_fire(fire, column(PROMPT_WIDTH), sway)
         }
         let prompt = o.prompt();
-        self.line(&prompt, 160.0 + sway, PROMPT_TOP, PROMPT_WIDTH, pale);
+        let (middle, limit) = column(PROMPT_WIDTH);
+        self.line(&prompt, middle + sway, PROMPT_TOP, limit, pale);
         if o.can_slam_now() {
-            let y = slam_hint_top(&self.font, &prompt);
-            self.line("[Q] Bater a porta", 160.0 + sway, y, PROMPT_WIDTH, ink(1.0, 0.8, 0.4, 1.0));
+            let y = slam_hint_top(&self.font, &prompt, limit);
+            self.line("[Q] Bater a porta", middle + sway, y, limit, ink(1.0, 0.8, 0.4, 1.0));
         }
         if h.subtitle_left > 0.0 && !paused {
             let bottom = subtitle_bottom(o.showdown.is_on());
-            self.text_above(&h.subtitle, 160.0 + sway, bottom, SUBTITLE_WIDTH, ink(0.95, 0.72, 0.6, 1.0));
+            let (middle, limit) = column(SUBTITLE_WIDTH);
+            self.text_above(&h.subtitle, middle + sway, bottom, limit, ink(0.95, 0.72, 0.6, 1.0));
         }
         if h.objective_left > 0.0 && !paused {
-            self.line(&h.objective, 160.0 + sway, 46.0, 280.0, ink(0.6, 0.85, 0.65, 1.0));
+            self.line(&h.objective, middle + sway, 46.0, limit, ink(0.6, 0.85, 0.65, 1.0));
         }
         if h.notice_left > 0.0 {
-            self.line(&h.notice, 160.0 + sway, 16.0, 280.0, pale);
+            self.line(&h.notice, middle + sway, 16.0, limit, pale);
         }
-        // It would cover the map: waits for it to close.
-        if h.phone > 0.0 && !map_open {
+        // With the phone already in the hand, the message is on its screen.
+        if h.phone > 0.0 && hand <= 0.0 {
             let Rect { x, y, width, height } = phone_panel(h.phone);
             self.fill(x + sway, y, width, height, ink(0.25, 0.26, 0.28, 1.0));
             self.fill(187.0 + sway, y + 1.0, 124.0, 95.0, ink(0.07, 0.07, 0.08, 1.0));
@@ -181,10 +186,10 @@ impl Interface {
     }
 
     /// How long the stairs still take to burn, and how much the player still takes.
-    fn draw_fire(&self, fire: &Fire, sway: f32) {
+    fn draw_fire(&self, fire: &Fire, (middle, limit): (f32, f32), sway: f32) {
         let left = fire.seconds_left();
         let color = if left < 10.0 { ink(1.0, 0.3, 0.2, 1.0) } else { ink(1.0, 0.7, 0.25, 1.0) };
-        self.line(&format!("O fogo chega à saída em {:.0} s", left.ceil()), 160.0 + sway, 3.0, PROMPT_WIDTH, color);
+        self.line(&format!("O fogo chega à saída em {:.0} s", left.ceil()), middle + sway, 3.0, limit, color);
         if fire.heat > 0.0 {
             self.fill(130.0 + sway, 226.0, 60.0, 2.0, ink(0.1, 0.1, 0.1, 0.7));
             self.fill(130.0 + sway, 226.0, 60.0 * fire.heat, 2.0, ink(1.0, 0.45, 0.1, 1.0));
@@ -221,7 +226,7 @@ impl Interface {
         let width = self.font.layout(label, 0.0, false).width;
         self.text(label, STAPLES_LEFT + sway, STAPLES_TOP, 0.0, Anchor::Left, 1.0, yellow);
         row(STAPLES_LEFT + width + 5.0, STAPLES_TOP + 3.0, s.tuning.magazine, s.staples, yellow);
-        let (middle, limit) = staples_hint_place(phone);
+        let (middle, limit) = text_column(phone, PROMPT_WIDTH);
         self.line(&o.staples_hint(), middle + sway, 160.0, limit, yellow);
     }
 

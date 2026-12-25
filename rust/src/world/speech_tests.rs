@@ -302,6 +302,6 @@ fn subtitles_stay_clear_of_the_prompt_and_of_the_corner() {
     let font = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
     let two = font.layout("A\nA", 0.0, false).height;
     let one = font.layout("A", 0.0, false).height;
-    assert!(subtitle_bottom(false) - two >= slam_hint_top(&font, "A") + one);
+    assert!(subtitle_bottom(false) - two >= slam_hint_top(&font, "A", 280.0) + one);
     assert!(subtitle_bottom(false) <= 195.0 && subtitle_bottom(true) <= STAPLES_TOP);
 }

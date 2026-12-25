@@ -132,7 +132,15 @@ impl Robot {
         self.step(o);
         self.keys.use_pressed = true;
         self.step(o);
-        self.step(o)
+        self.step(o);
+        self.finish_passage(o)
+    }
+
+    /// In or out of a hiding place, there is nothing else to do.
+    fn finish_passage(&mut self, o: &mut Office) {
+        while o.running && o.player.passage.is_some() {
+            self.step(o)
+        }
     }
 
     // --- What to do
@@ -485,7 +493,7 @@ impl Robot {
             if !o.running || flat_distance(o.player.at, goal) >= 0.5 {
                 continue;
             }
-            if self.unseen > 1.0
+            if self.unseen > 1.4
                 && let Some(i) = spot
             {
                 self.hide_in(o, i)
@@ -540,7 +548,10 @@ impl Robot {
             let way = forward_way(o, o.player.at, entrance);
             let length = length_of(&way);
             let his = o.daniel.at.distance(entrance);
-            if length < best_length && length / 1.9 < his / 1.45 - 1.0 && way_gap(o, &way, 0) > (gap_to_him(o) - 0.5).min(4.0) {
+            if length < best_length
+                && length / 1.9 + HIDE_SECONDS < his / 1.45 - 1.0
+                && way_gap(o, &way, 0) > (gap_to_him(o) - 0.5).min(4.0)
+            {
                 best_length = length;
                 best = Some(i);
             }
@@ -627,6 +638,8 @@ impl Robot {
         if !o.running {
             return;
         }
+        // With him near, it does not stand up to open the door.
+        self.keys.crouch = o.daniel.active && gap_to_him(o) < 14.0 && !self.was_chased;
         self.use_it(o, hideout_aim(place));
         if o.player.spot.is_some() {
             self.hides += 1;
@@ -647,6 +660,7 @@ impl Robot {
         self.keys.use_pressed = true;
         self.step(o);
         self.step(o);
+        self.finish_passage(o);
         self.release()
     }
 

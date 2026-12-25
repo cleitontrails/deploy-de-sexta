@@ -24,8 +24,13 @@ mod floor;
 mod floor_tests;
 mod forms;
 mod furniture;
+mod hands;
+mod handset;
 #[cfg(test)]
 mod helps_tests;
+mod hiding;
+#[cfg(test)]
+mod hiding_tests;
 mod light;
 #[cfg(test)]
 mod light_tests;
@@ -90,6 +95,9 @@ pub use fixtures::*;
 pub use floor::*;
 pub use forms::*;
 pub use furniture::*;
+pub use hands::*;
+pub use handset::*;
+pub use hiding::*;
 pub use light::*;
 pub use look::*;
 pub use mesh::*;

@@ -10,6 +10,7 @@ mod packed;
 #[cfg(test)]
 mod packed_tests;
 mod paint;
+mod phone;
 mod renderer;
 pub mod rl;
 pub mod shaders;
@@ -21,4 +22,5 @@ pub use interface::*;
 pub use map::*;
 pub use packed::*;
 pub use paint::*;
+pub use phone::*;
 pub use renderer::*;

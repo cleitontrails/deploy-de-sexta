@@ -139,6 +139,12 @@ unsafe extern "C" {
     fn SetAudioStreamCallback(stream: AudioStream, callback: AudioCallback);
     fn PlayAudioStream(stream: AudioStream);
 
+    fn rlSetTexture(id: c_uint);
+    fn rlBegin(mode: c_int);
+    fn rlEnd();
+    fn rlColor4ub(r: c_uchar, g: c_uchar, b: c_uchar, a: c_uchar);
+    fn rlTexCoord2f(u: f32, v: f32);
+    fn rlVertex2f(x: f32, y: f32);
     fn rlDrawRenderBatchActive();
     fn rlEnableDepthTest();
     fn rlDisableDepthTest();
@@ -345,6 +351,23 @@ pub fn mouse() -> ((f32, f32), (f32, f32)) {
     // SAFETY: plain values come back.
     let (at, moved) = unsafe { (GetMousePosition(), GetMouseDelta()) };
     ((at.x, at.y), (moved.x, moved.y))
+}
+
+/// A piece of a texture between any four corners, from the top left one and anticlockwise.
+pub fn draw_warped(texture: Texture, uv: [(f32, f32); 4], at: [(f32, f32); 4], tint: Color) {
+    const QUADS: c_int = 7;
+    // SAFETY: only numbers go in, and the texture is alive.
+    unsafe {
+        rlSetTexture(texture.id);
+        rlBegin(QUADS);
+        rlColor4ub(tint.r, tint.g, tint.b, tint.a);
+        for ((u, v), (x, y)) in uv.into_iter().zip(at) {
+            rlTexCoord2f(u, v);
+            rlVertex2f(x, y);
+        }
+        rlEnd();
+        rlSetTexture(0);
+    }
 }
 
 pub fn draw_texture(texture: Texture, from: Rect, to: Rect, tint: Color) {

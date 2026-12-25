@@ -429,29 +429,80 @@ fn frames_a_thrown_mug_leaves_the_hand_only_once() {
     assert!(s.office.flight.is_some() && s.office.carried.is_none() && !s.pending.throw_pressed);
 }
 
-// --- The map
+// --- The phone and its map
 fn press_tab(s: &mut Session) {
-    s.advance(TICK, Input { map: true, ..Default::default() });
+    let controls = Controls { phone_pressed: true, ..Default::default() };
+    s.advance(TICK, Input { controls, ..Default::default() });
+}
+
+fn walk(s: &mut Session, steps: usize, controls: Controls) {
+    for _ in 0..steps {
+        s.advance(TICK, Input { controls, ..Default::default() });
+    }
 }
 
 #[test]
-fn map_opens_and_closes_with_tab_and_the_game_goes_on_underneath() {
+fn map_comes_out_of_the_pocket_with_tab_and_the_game_goes_on() {
     let mut s = playing_session();
+    s.office.player.battery.toggle();
     press_tab(&mut s);
-    assert!(s.map_open && s.screen == Screen::Playing);
+    let hand = s.office.player.handset;
+    assert!(hand.is_out && hand.raise > 0.0 && hand.raise < 0.1 && !s.office.player.battery.is_on);
     let (clock, from) = (s.office.elapsed, s.office.player.at);
-    let controls = Controls { ahead: 1.0, ..Default::default() };
-    for _ in 0..30 {
-        s.advance(TICK, Input { controls, ..Default::default() });
-    }
-    assert!(s.map_open && s.office.elapsed > clock + 0.4 && flat_distance(from, s.office.player.at) > 0.3);
+    walk(&mut s, 60, Controls { ahead: 1.0, run: true, ..Default::default() });
+    let p = &s.office.player;
+    assert!(p.handset.raise == 1.0 && s.office.elapsed > clock + 0.9);
+    // It walks, slowly, and never runs.
+    assert!(!p.running && flat_distance(from, p.at) > 0.5 && p.velocity.length() < p.tuning.walk_speed * 0.6);
+    // The click changes the page and throws nothing.
+    s.office.carried = Some(Thing::Mug);
+    walk(&mut s, 1, Controls { fire_pressed: true, ..Default::default() });
+    assert!(s.office.player.handset.page == PhonePage::Notes && s.office.carried.is_some() && s.office.flight.is_none());
     press_tab(&mut s);
-    assert!(!s.map_open);
-    // Whoever is caught with it open starts again with it closed and with nothing known.
+    assert!(!s.office.player.handset.is_out && !s.office.player.battery.is_on);
+    walk(&mut s, 40, Controls::default());
+    // Back in the pocket, the flashlight is lit again.
+    assert!(!s.office.player.handset.is_in_hand() && s.office.player.battery.is_on);
     press_tab(&mut s);
     catch_player(&mut s, Reason::Sight);
     s.choose(Action::Retry);
-    assert!(!s.map_open);
+    assert!(!s.office.player.handset.is_out);
+}
+
+#[test]
+fn map_what_needs_the_hand_puts_the_phone_away() {
+    let mut s = playing_session();
+    for controls in
+        [Controls { light_pressed: true, ..Default::default() }, Controls { throw_pressed: true, ..Default::default() }]
+    {
+        s.office.carried = Some(Thing::Mug);
+        press_tab(&mut s);
+        walk(&mut s, 50, Controls::default());
+        assert!(s.office.player.handset.raise == 1.0);
+        walk(&mut s, 1, controls);
+        assert!(!s.office.player.handset.is_out);
+        walk(&mut s, 40, Controls::default());
+        assert!(!s.office.player.handset.is_in_hand());
+        assert!(s.office.player.battery.is_on, "the flashlight that was asked for, and then the one that was lit");
+    }
+}
+
+/// From the pocket to the eyes without jumps, turned to the face at the end and pixel for pixel.
+#[test]
+fn map_the_phone_moves_smoothly_and_ends_where_the_screen_is() {
+    let mut last = phone_pose(0.0, (0.0, 0.0));
+    assert!(on_picture(last.translation).is_none_or(|(_, y)| y > 260.0), "it begins out of sight");
+    let steps = (TAKE_OUT_SECONDS / TICK) as usize;
+    for i in 1..=steps {
+        let now = phone_pose(i as f32 / steps as f32, (0.0, 0.0));
+        assert!(now.translation.distance(last.translation) < 0.03 && now.x.dot(last.x) > 0.98 && now.z.dot(last.z) > 0.98);
+        last = now;
+    }
+    let (width, height) = PHONE_SCREEN;
+    let corner = |u: f32, v: f32| last.transform_point3(v3(u * width * PHONE_PIXEL * 0.5, v * height * PHONE_PIXEL * 0.5, 0.0));
+    let near = |a: Option<(f32, f32)>, b: (f32, f32)| a.is_some_and(|a| (a.0 - b.0).abs() < 0.05 && (a.1 - b.1).abs() < 0.05);
+    assert!(near(on_picture(corner(-1.0, 1.0)), PHONE_CORNER));
+    assert!(near(on_picture(corner(1.0, -1.0)), (PHONE_CORNER.0 + width, PHONE_CORNER.1 + height)));
 }
 
 #[test]
@@ -468,25 +519,31 @@ fn map_shows_only_what_was_visited_with_its_names() {
     assert!(names(&s).len() == 4 && s.office.visited.iter().filter(|v| **v).count() == 4);
 }
 
-/// Everything fits, and north is up, as in the approved plan.
+/// Everything fits across, north is up, and the player is always in the strip.
 #[test]
-fn map_the_whole_floor_fits_on_the_screen() {
-    for z in &ZONES {
-        let (left, top) = on_map(v3(z.area.x, 0.0, z.area.z));
-        let (right, bottom) = on_map(v3(z.area.x + z.area.width, 0.0, z.area.z + z.area.depth));
-        assert!(left >= 0.0 && top >= 0.0 && left > 190.0 && right < 318.0 && bottom <= 238.0 && left < right && top < bottom);
-    }
+fn map_the_whole_floor_fits_on_the_phone() {
     let mut o = playing_session().office;
     o.visited = [true; ZONES.len()];
-    // The names do not touch each other, the plan or what is at the bottom of the screen.
     let font = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
     let known = known_zones(&o);
     assert!(known.len() == ZONES.len());
     for (i, zone) in known.iter().enumerate() {
-        let (name, x, y) = name_on_map(*zone, &known);
-        let right = x + font.layout(&name, 0.0, false).width;
-        assert!(right < if x < LONG_NAMES_LEFT { LONG_NAMES_LEFT } else { NAMES_RIGHT }, "{name}: {right}");
-        assert!(y <= 196.0 && zone_number(*zone) == i + 1, "{name}: {y}");
+        assert!(zone_number(*zone) == i + 1);
+        let wide = font.layout(&name_on_map(*zone), 0.0, false).width;
+        assert!(wide + 2.0 <= PHONE_SCREEN.0, "{}: {wide}", name_on_map(*zone));
+        let tall = font.layout(&place_name(*zone), PHONE_SCREEN.0 - 6.0, false).height;
+        assert!(12.0 + tall <= MAP_TOP, "{}: {tall}", place_name(*zone));
+    }
+    for z in &ZONES {
+        let a = z.area;
+        let at = v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5);
+        o.player.at = at;
+        let ((left, top), (right, bottom)) = (on_map(v3(a.x, 0.0, a.z), at), on_map(v3(a.x + a.width, 0.0, a.z + a.depth), at));
+        assert!(left >= 0.0 && right <= PHONE_SCREEN.0 && left < right && top < bottom);
+        let (x, y) = on_map(at, at);
+        assert!(x > 0.0 && x < PHONE_SCREEN.0 && (MAP_TOP..=MAP_BOTTOM).contains(&y));
+        let named = named_zones(&o);
+        assert!(named.len() == NAMED && !named.contains(&zone_of(at).unwrap()));
     }
 }
 
@@ -498,7 +555,7 @@ fn map_tells_where_the_fire_closes_the_way_even_if_never_visited() {
     let zone = 3;
     fire.blocked = fire.pieces.iter().position(|p| p.zone == zone);
     o.visited = [false; ZONES.len()];
-    assert!(known_zones(&o) == [zone] && closed_piece(&o).unwrap().zone == zone);
+    assert!(known_zones(&o) == [zone] && closed_piece(&o).unwrap().zone == zone && named_zones(&o)[0] == zone);
     o.visited[0] = true;
     assert!(known_zones(&o).len() == 2);
 }

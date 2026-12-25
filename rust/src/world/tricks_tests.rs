@@ -259,13 +259,14 @@ fn desks_any_of_them_takes_whoever_crouches_and_nobody_standing() {
         crouch_for(&mut o, 0.5);
         o.tick(STEP, Controls { crouch: true, ..Bot::look_at(&o, place.at.add(v3(0.0, 0.4, 0.0))) });
         o.tick(STEP, Controls { crouch: true, use_pressed: true, ..Controls::default() });
+        crouch_for(&mut o, HIDE_SECONDS);
         if o.player.spot.is_some_and(|j| j >= o.closed_hideouts) {
             entered += 1;
             crouch_for(&mut o, 0.1);
             o.tick(STEP, Controls { use_pressed: true, ..Controls::default() });
             assert!(o.player.spot.is_none(), "não saiu da mesa {i}");
         }
-        crouch_for(&mut o, 0.05);
+        crouch_for(&mut o, LEAVE_SECONDS);
         o.player.crouching = false;
         stay(&mut o, 0.6);
     }
@@ -397,13 +398,13 @@ fn screen_the_hint_of_the_door_stays_under_the_whole_prompt() {
         let prompt = o.prompt();
         if o.can_slam_now() && !prompt.is_empty() {
             both += 1;
-            let bottom = slam_hint_top(&font, "") - LINE_HEIGHT + font.layout(&prompt, 280.0, true).height;
-            assert!(slam_hint_top(&font, &prompt) >= bottom);
+            let bottom = slam_hint_top(&font, "", 280.0) - LINE_HEIGHT + font.layout(&prompt, 280.0, true).height;
+            assert!(slam_hint_top(&font, &prompt, 280.0) >= bottom);
         }
         o.without_daniel();
     }
     assert!(both > 0);
-    assert!(slam_hint_top(&font, "a\nb") == slam_hint_top(&font, "a") + LINE_HEIGHT);
+    assert!(slam_hint_top(&font, "a\nb", 280.0) == slam_hint_top(&font, "a", 280.0) + LINE_HEIGHT);
 }
 
 #[test]

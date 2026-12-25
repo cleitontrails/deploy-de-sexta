@@ -68,12 +68,14 @@ fn slice_hiding_in_his_sight_does_not_work_hiding_unseen_does() {
         seen.tick(STEP, Controls::default())
     }
     use_at(&mut seen, v3(8.6, 1.4, -44.5));
+    finish_passage(&mut seen);
     assert!(seen.player.spot.is_some());
     stay(&mut seen, 15.0);
     assert!(caught_by(&seen) == Some(Reason::Hiding));
     let mut unseen = new_office(5);
     unseen.player.at = v3(7.7, 0.0, -44.5);
     use_at(&mut unseen, v3(8.6, 1.4, -44.5));
+    finish_passage(&mut unseen);
     unseen.summon(v3(7.4, 0.0, -39.0), 0.0);
     stay(&mut unseen, 60.0);
     assert!(caught_by(&unseen).is_none());

@@ -116,6 +116,7 @@ fn light_every_hiding_place_answers_by_hand_in_the_dark() {
     look(&mut o, place.at.add(v3(0.0, 1.2, 0.0)));
     assert!(!o.prompt().is_empty() && !o.player.battery.is_on);
     o.tick(STEP, Controls { use_pressed: true, ..Default::default() });
+    finish_passage(&mut o);
     assert!(o.player.spot == Some(locker));
 }
 

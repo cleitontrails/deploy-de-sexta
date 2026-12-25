@@ -126,6 +126,7 @@ fn hiding_every_hiding_place_is_entered_with_the_key_standing_or_crouched() {
             }
             o.tick(STEP, Controls { crouch, ..Bot::look_at(&o, hideout_aim(place)) });
             o.tick(STEP, Controls { crouch, use_pressed: true, ..Default::default() });
+            finish_passage(&mut o);
             assert!(o.player.spot == Some(i));
             o.leave_hiding(true)
         }

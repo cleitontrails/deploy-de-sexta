@@ -61,7 +61,7 @@ fn noise_getting_into_a_locker_is_heard_from_beside_it_and_not_from_down_the_cor
         o.tick_player(STEP, Bot::look_at(&o, v3(8.6, 1.4, -44.5)));
         o.daniel.noise = None;
         o.tick_player(STEP, Controls { use_pressed: true, ..Default::default() });
-        assert!(o.player.spot == Some(9) && has_heard(&mut o) == (gap < 2.0));
+        assert!(o.player.passage.is_some_and(|way| way.place == 9) && has_heard(&mut o) == (gap < 2.0));
     }
 }
 

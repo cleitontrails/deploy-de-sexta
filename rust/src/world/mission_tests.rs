@@ -78,6 +78,13 @@ pub fn put(o: &mut Office, at: Vec3) {
     stay(o, 0.05)
 }
 
+/// Until the player is in or out of the hiding place.
+pub fn finish_passage(o: &mut Office) {
+    while o.running && o.player.passage.is_some() {
+        o.tick(STEP, Controls { crouch: true, ..Default::default() })
+    }
+}
+
 /// Looks at the thing and keeps the key down for so long.
 pub fn hold(o: &mut Office, aim: Vec3, seconds: f32) {
     o.tick(STEP, Bot::look_at(o, aim));

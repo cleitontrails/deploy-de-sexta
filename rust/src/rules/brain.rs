@@ -229,6 +229,16 @@ impl ManagerBrain {
         }
     }
 
+    /// He watched the player get in, from however far.
+    pub fn saw_player_hide(&mut self, entrance: Vec3) {
+        if self.hiding_place_known {
+            return;
+        }
+        self.sees_player = true;
+        self.awareness = 1.0;
+        self.player_hid(entrance)
+    }
+
     pub fn player_left_hiding(&mut self) {
         // If he did not know the hiding place, he does not learn that the player left it either.
         if !self.hiding_place_known {

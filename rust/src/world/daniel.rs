@@ -232,7 +232,8 @@ impl Office {
         let Sight { reachable, eyes, waist, .. } = self.daniel.sight;
         let distance = eye.distance(player_eye);
         let mut seen = false;
-        if self.player.spot.is_none() {
+        let is_covered = self.player.passage.is_some_and(|way| way.is_covered());
+        if self.player.spot.is_none() && !is_covered {
             for (point, clear) in [(player_eye, eyes), (self.player_waist(), waist)] {
                 seen = seen || can_see(tuning, eye, forward_of(self.daniel.yaw), point, clear, reachable, how);
             }

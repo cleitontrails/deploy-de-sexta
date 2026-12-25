@@ -23,7 +23,7 @@ fn the_phone_covers_neither_the_staples_nor_the_way_to_the_box() {
     let boxes = ShowdownTuning::default().magazine as f32 * 9.0;
     let end = STAPLES_LEFT + f.layout("Grampos", 0.0, false).width + 5.0 + boxes;
     assert!(end < phone.x, "{end}");
-    let (middle, limit) = staples_hint_place(1.0);
+    let (middle, limit) = text_column(1.0, 280.0);
     assert!(middle - limit * 0.5 >= 0.0 && middle + limit * 0.5 < phone.x);
     // In one line, or it would run into the staples.
     let hint = f.layout("Caixa de grampos: 48 m à esquerda", limit, true);

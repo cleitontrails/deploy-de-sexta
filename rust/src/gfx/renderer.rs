@@ -69,6 +69,7 @@ struct Movers {
     mug: GpuMesh,
     stapler: GpuMesh,
     gun: GpuMesh,
+    phone_in_hand: GpuMesh,
     gun_shutter: GpuMesh,
     staple_box: GpuMesh,
     blood_drop: GpuMesh,
@@ -106,6 +107,8 @@ pub struct Renderer {
     /// The finished picture, where the interface is also drawn.
     pub screen: RenderTexture,
     scene: RenderTexture,
+    /// What the phone in the hand shows.
+    pub phone: RenderTexture,
     chunks: Vec<GpuChunk>,
     /// Each kind of furniture, with less and less detail.
     models: Vec<[GpuMesh; 3]>,
@@ -183,6 +186,7 @@ fn build_movers() -> Movers {
         mug: made(|m| m.mug(origin)),
         stapler: made(|m| m.stapler(origin)),
         gun: made(|m| m.staple_gun(origin)),
+        phone_in_hand: made(Mesh::phone_in_hand),
         gun_shutter: made(|m| m.gun_shutter(origin)),
         staple_box: made(|m| m.staple_box(origin)),
         blood_drop: made(|m| m.blood_drop(origin)),
@@ -263,6 +267,7 @@ impl Renderer {
             atlas,
             scene: rl::render_texture(VIEW_WIDTH, VIEW_HEIGHT),
             screen: rl::render_texture(VIEW_WIDTH, VIEW_HEIGHT),
+            phone: rl::render_texture(PHONE_SCREEN.0 as i32, PHONE_SCREEN.1 as i32),
             chunks,
             models,
             pieces,
@@ -336,6 +341,7 @@ impl Renderer {
         self.draw_clusters(from);
         self.draw_boards(from);
         self.draw_gun(o, camera, ahead, right);
+        self.draw_phone(o, camera, ahead, right);
         rl::enable_blend();
         rl::disable_depth_mask();
         self.draw_floor(from, true);
@@ -628,7 +634,7 @@ impl Renderer {
 
     /// In the player's hand. The flashlight is beside it and would only burn it white.
     fn draw_gun(&mut self, o: &Office, camera: Camera, ahead: Vec3, right: Vec3) {
-        if !o.showdown.is_on() || o.player.spot.is_some() {
+        if !o.showdown.is_on() || o.player.spot.is_some() || o.player.passage.is_some() || o.player.handset.is_in_hand() {
             return;
         }
         let kick = o.showdown.recoil();
@@ -647,6 +653,19 @@ impl Renderer {
         );
         let torch = camera.eye.add(right.scale(0.18)).sub(up.scale(0.16));
         rl::set_uniform(self.slots.torch_at, &[[torch.x, torch.y, torch.z, camera.torch]]);
+    }
+
+    /// The hand and the phone, lit by its own screen.
+    fn draw_phone(&mut self, o: &Office, camera: Camera, ahead: Vec3, right: Vec3) {
+        let hand = &o.player.handset;
+        if !hand.is_in_hand() {
+            return;
+        }
+        let eyes = Transform { x: right, y: right.cross(ahead), z: ahead.scale(-1.0), translation: camera.eye };
+        let at = eyes.mul(phone_pose(hand.raise, phone_sway(&o.player)));
+        let reach = v3(0.2, 0.2, 0.2);
+        self.light_up(at.translation.sub(reach), at.translation.add(reach), L_MOVING);
+        self.mover(self.movers.phone_in_hand, at, 1.0);
     }
 
     /// Whether one of the long walls hides the whole box.

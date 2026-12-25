@@ -222,7 +222,6 @@ impl Game {
             confirm: use_key || pressed(&[KEY_ENTER, KEY_SPACE]),
             use_key,
             escape: pressed(&[KEY_ESCAPE]),
-            map: pressed(&[KEY_TAB]),
             pointer_x: (at.0 - left) / scale,
             pointer_y: (at.1 - top) / scale,
             pointer_moved: !self.captured && moved != (0.0, 0.0),
@@ -273,7 +272,8 @@ impl Game {
         Camera {
             eye: o.eye().sub(v3(0.0, bob, 0.0)),
             yaw: p.yaw,
-            pitch: p.pitch,
+            // A glance down at the hand that goes to the pocket.
+            pitch: p.pitch - 0.07 * (p.handset.raise * PI).sin(),
             torch: p.light_level() * p.tuning.flashlight_energy,
             torch_reach,
             torch_angle,
@@ -292,6 +292,10 @@ impl Game {
             _ => 0.0,
         };
         let camera = self.camera();
+        let o = &self.session.office;
+        if o.player.handset.is_in_hand() && self.session.screen != Screen::Title {
+            self.ui.paint_phone(self.renderer.phone, &self.session.hud, o)
+        }
         self.renderer.draw(&self.session.office, camera, danger);
         rl::begin_texture(self.renderer.screen);
         self.draw_interface();
@@ -308,11 +312,8 @@ impl Game {
         let title = |text: &str, y, color| ui.text(text, 160.0, y, 0.0, Anchor::Middle, 2.0, color);
         let line = |text: &str, y, limit, color| ui.text(text, 160.0, y, limit, Anchor::Middle, 1.0, color);
         if matches!(s.screen, Screen::Playing | Screen::Paused) {
-            let map_open = s.map_open && s.screen == Screen::Playing;
-            if map_open {
-                ui.draw_map(&s.office)
-            }
-            ui.draw_hud(&s.hud, &s.office, s.screen == Screen::Paused, map_open);
+            ui.lay_phone_screen(self.renderer.phone, &s.office.player);
+            ui.draw_hud(&s.hud, &s.office, s.screen == Screen::Paused);
         }
         if s.screen == Screen::Paused {
             ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.0, 0.0, 0.0, 0.72));
@@ -411,6 +412,7 @@ pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i
         throw_pressed: presses.has(&[KEY_R]),
         fire_pressed: presses.click,
         slam_pressed: presses.has(&[KEY_Q]),
+        phone_pressed: presses.has(&[KEY_TAB]),
         turn: -moved.0 * slope,
         tilt: -moved.1 * slope,
     }
