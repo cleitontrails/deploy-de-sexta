@@ -12,14 +12,21 @@ Precisa de:
 No Ubuntu 24.04:
   sudo apt install libx11-6 libxrandr2 libxinerama1 libxcursor1 libxi6 libgl1 libasound2t64
 
-Controles: WASD e mouse, Shift corre, Ctrl ou C agacha, E usa, F lanterna, Tab mapa, Esc pausa.
-O mapa mostra só as áreas já visitadas, e o jogo continua enquanto ele está aberto. No incêndio, mostra
-também o trecho em chamas que fecha o caminho.
+Controles: WASD e mouse, Shift corre, Ctrl ou C agacha, E usa, F lanterna, Esc pausa.
+Tab tira o celular do bolso, com o mapa; o clique troca para as notas, onde ficam os pedaços da senha.
+Com ele na mão o jogo continua, e você anda devagar, sem correr e sem lanterna. O mapa mostra só as
+áreas já visitadas e, no incêndio, o trecho em chamas que fecha o caminho.
+B abre a mochila, de quatro espaços, também com o jogo correndo; 1 a 4 põem uma coisa na mão. Só
+funciona o que está na mão:
+- extintor: segure o clique para apagar um trecho do fogo por alguns segundos;
+- fusível: E num disjuntor religa as luzes do setor;
+- café: o clique bebe e devolve o fôlego; sobra a caneca;
+- chave: E numa porta trancada à chave.
 
 O que fazer:
-1. ache o Brian na mesa dele e solte-o;
-2. faça o rollback do SGL no seu computador, na sala da TI; não precisa de crachá;
-3. solte os outros três: quem é solto sai sozinho;
+1. ache o Brian na mesa dele;
+2. solte os outros três: quem é solto sai sozinho. Cada um dos quatro conta um pedaço da senha;
+3. digite a senha no seu computador, na sala da TI, e segure E para o rollback do SGL. Errar faz barulho;
 4. com os quatro fora, pegue a pistola de grampos na caixa vermelha do corredor principal e derrube o Daniel;
 5. pegue o crachá no bolso dele: o escritório começa a pegar fogo;
 6. corra até a escada, ao lado da Recepção. O fogo fecha um caminho, que não dá para
@@ -34,7 +41,7 @@ bem de perto. O Daniel vê você de
 mais longe com ela acesa; a distância aparece em cima da bateria. Sem pilha, sobra a luz do celular.
 
 Para despistar o Daniel:
-- E pega uma caneca ou um grampeador; R ou o botão esquerdo do mouse arremessa;
+- com uma caneca ou um grampeador na mão, R ou o botão esquerdo do mouse arremessa;
 - Q bate a porta aberta ao seu lado e segura o Daniel por 3 segundos;
 - E num disjuntor apaga as luzes do setor por 25 segundos;
 - agachado, E entra embaixo de qualquer mesa.
@@ -43,4 +50,4 @@ O jogo mostra 30 quadros por segundo; nas opções dá para escolher 60. As opç
 ~/.config/deploy-de-sexta-rust/settings.cfg.
 
 Para trocar os nomes da empresa, dos sistemas e das pessoas, copie nomes-exemplo.cfg como
-nomes.cfg, na mesma pasta do programa, e edite. As falas gravadas não mudam.
+nomes.cfg, na mesma pasta do programa, e edite. Eles mudam também nas falas.

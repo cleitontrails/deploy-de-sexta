@@ -47,7 +47,7 @@ As opções ficam em `~/.config/deploy-de-sexta-rust/settings.cfg` (ou em `$XDG_
 
 ## Trocar os nomes
 
-Os nomes da empresa, dos sistemas e das pessoas ficam em `src/names.cfg`. Para trocar sem compilar, copie esse arquivo como `nomes.cfg` para a pasta do programa e mude só as linhas que quiser. As falas gravadas não mudam. O arquivo pode estar em UTF-8, com ou sem BOM, ou em ANSI (Windows-1252).
+Os nomes da empresa, dos sistemas e das pessoas ficam em `src/names.cfg`. Para trocar sem compilar, copie esse arquivo como `nomes.cfg` para a pasta do programa e mude só as linhas que quiser. Os nomes mudam também nas falas. O arquivo pode estar em UTF-8, com ou sem BOM, ou em ANSI (Windows-1252).
 
 ## Pacote para Linux
 
@@ -102,7 +102,7 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta bench
 xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure daniel 30 20
 ```
 
-`shots` salva uma imagem de cada situação. `plan planta.png` desenha o andar construído, visto de cima. `bench` percorre as mesas, as salas do norte e o incêndio o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado`, `daniel`, `confronto` ou `fogo`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
+`shots` salva uma imagem de cada situação. `plan planta.png` desenha o andar construído, visto de cima. `bench` percorre as mesas, as salas do norte e o incêndio o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado`, `celular`, `mochila`, `daniel`, `confronto` ou `fogo`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
 
 ## Controles
 
@@ -111,13 +111,17 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | WASD e mouse | andar e olhar |
 | Shift, dos dois lados | correr |
 | Ctrl, dos dois lados, ou C | agachar |
-| E | usar portas, itens, esconderijos, terminal, totem, ramais e disjuntores; pegar canecas e grampeadores; confirmar nos menus |
+| E | usar portas, esconderijos, computador, totem, ramais e disjuntores; guardar na mochila o que está solto; passar para a próxima fala; confirmar nos menus |
 | Ctrl ou C + E | entrar embaixo de qualquer mesa |
-| R ou botão esquerdo do mouse | arremessar o que está na mão |
+| Botão esquerdo do mouse | usar o que está na mão: borrifar o extintor (segurando), beber o café, arremessar a caneca ou o grampeador |
+| R | arremessar a caneca ou o grampeador; na mochila, largar no chão |
 | Botão esquerdo do mouse, com a arma do final | atirar, fora do esconderijo; aí só R arremessa |
 | Q | bater a porta aberta ao lado, sem precisar olhar para ela |
 | F | lanterna |
-| Tab | abrir e fechar o mapa; o jogo continua |
+| Tab | tirar o celular do bolso e guardar; com ele na mão, o clique troca entre mapa e notas. O jogo continua: anda-se devagar, sem correr e sem lanterna |
+| B | abrir e fechar a mochila; o jogo continua |
+| 1 a 4 | pôr na mão o que está naquele espaço, ou guardar |
+| Letras, Backspace e Enter | digitar a senha no computador; Esc sai |
 | Esc | pausa; fecha as opções |
 | Setas, WASD ou mouse | escolher nos menus e mover as barras das opções |
 
@@ -125,25 +129,47 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 
 | Jeito | O que faz | Limite |
 | --- | --- | --- |
-| Arremessar | O Daniel vai ver o que caiu. A caneca se ouve a 15 m e quebra; o grampeador, a 11 m, e dá para pegar de novo | uma coisa na mão por vez; ele recolhe o grampeador que foi investigar, no chão ou num móvel; se acertar nele, ele sabe de onde veio |
+| Arremessar | O Daniel vai ver o que caiu. A caneca se ouve a 15 m e quebra; o grampeador, a 11 m, e dá para pegar de novo | ele recolhe o grampeador que foi investigar, no chão ou num móvel; se acertar nele, ele sabe de onde veio |
 | Bater a porta | Segura o Daniel por 3 s, se ele estiver do outro lado | a mesma porta só segura de novo depois de 30 s; quando ela abre, ele procura você como se tivesse acabado de perdê-lo de vista; faz barulho a 8 m |
-| Disjuntor | São 6, um por setor. Apaga as luzes por 25 s, e ele enxerga metade da distância | não vale com a lanterna acesa; descansa 45 s; faz barulho a 6 m |
+| Disjuntor | São 6, um por setor. Apaga as luzes por 25 s, e ele enxerga metade da distância | não vale com a lanterna acesa; descansa 45 s, a menos que o setor tenha fusível; faz barulho a 6 m |
 | Embaixo das mesas | Qualquer mesa serve, agachado | a frente é aberta: a até 2,6 m, de frente e olhando para lá, ele vê você e vai tirá-lo dali |
 
 ## O andar
 
-A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte para cima. Um teste compara o andar construído com ela, e outro confere que se chega a pé a todos os lugares. O Tab mostra só as áreas já visitadas, com os nomes, onde você está e para onde olha; no incêndio, também o trecho que fecha o caminho, mesmo sem ter passado lá. A planta repete "Corredor", "Área de trabalho" e "Sala de vidro"; no jogo cada área tem um nome só dela (`ZONES`, em `src/world/floor.rs`).
+A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte para cima. Um teste compara o andar construído com ela, e outro confere que se chega a pé a todos os lugares. O mapa do celular mostra só as áreas já visitadas, com os nomes, onde você está e para onde olha; no incêndio, também o trecho que fecha o caminho, mesmo sem ter passado lá. A planta repete "Corredor", "Área de trabalho" e "Sala de vidro"; no jogo cada área tem um nome só dela (`ZONES`, em `src/world/floor.rs`).
 
 ## A missão
 
-1. Achar o Brian na mesa dele e soltá-lo.
-2. Fazer o rollback do SGL no seu computador, na sala da TI. Não precisa de crachá.
-3. Soltar os outros três, em qualquer ordem. Quem é solto sai do prédio sozinho.
+1. Achar o Brian na mesa dele.
+2. Soltar os outros três, em qualquer ordem. Quem é solto sai do prédio sozinho. Cada um dos quatro conta um pedaço da senha.
+3. Digitar a senha no seu computador, na sala da TI, e segurar E por 14 s para fazer o rollback do SGL. O Brian vai embora quando o sistema volta.
 4. Com os quatro fora, a caixa vermelha do corredor principal abre: pegar a pistola de grampos e derrubar o Daniel.
 5. Pegar o crachá no bolso dele. O escritório começa a pegar fogo.
 6. Correr até a escada, ao lado da Recepção, e usar o crachá. É o único final.
 
 O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que dá tempo de percorrer. A tela conta os segundos até ele chegar à saída. Ficar nele por 1,5 s é o fim, e a partida recomeça do zero. No trecho que fecha o caminho, passar de 1,2 m para dentro mata em 0,25 s: não dá para atravessar correndo. O elevador não funciona. Os números ficam em `FireTuning` (`src/rules/tuning.rs`), e `cargo test --locked fire_ -- --nocapture` mostra quanto tempo sobra.
+
+## A senha
+
+São oito caracteres, sorteados a cada partida, dois com cada colega. Se a conversa for interrompida, o pedaço chega por mensagem; ninguém sai sem contar. As notas do celular guardam de quem é cada um, na ordem de digitar, e o celular pode ficar na mão ao lado da tela do computador. Errar faz barulho a 16 m.
+
+## A mochila
+
+São quatro espaços. Lanterna, celular e o que é da missão ficam nos bolsos. Só funciona o que está na mão.
+
+| Coisa | Para que serve | Limite |
+| --- | --- | --- |
+| Extintor | apaga um trecho do fogo, até o que fecha o caminho | 6 s de carga; 1,4 s por trecho, que volta a queimar depois de 12 s |
+| Fusível | no disjuntor, religa as luzes do setor: você enxerga sem lanterna, e o Daniel enxerga você melhor | uma vez |
+| Café | devolve o fôlego inteiro e vira caneca, que se arremessa | 1,4 s para beber |
+| Chave | abre o banheiro feminino e a sala 1 | não se gasta |
+| Caneca e grampeador | arremessar | ver abaixo |
+
+O que é largado fica no chão, ao alcance, e o Daniel não recolhe. Atrás das portas com chave não há nada da missão, e por dentro elas abrem sem ela.
+
+## As falas
+
+As falas vêm de `docs/roteiro.json`, por personagem e momento. Cada colega tem uma conversa no primeiro encontro e falas soltas por situação; as mensagens chegam no celular. As legendas trazem o nome de quem fala. As vozes são murmúrios gerados.
 
 ## No escuro
 
@@ -187,7 +213,7 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 - **Missão e final:** o rollback não pede crachá, os colegas soltos saem sozinhos e só se sai depois de derrubar o Daniel e fugir do incêndio. No Godot há um final para cada número de salvos.
 - **Fuga:** quem é visto, reage e corre consegue escapar na maioria das vezes. Na perseguição, o Daniel para 0,7 s antes de correr, corre a 3,2 m/s (eram 3,7), enxerga até 10 m (eram 15; a lanterna acesa e os lugares claros ainda aumentam isso) e desiste 3 s depois de perder você de vista (eram 7). O jogador corre a 4,6 m/s por 8 s (eram 4,5 e 4,5) e recupera o fôlego mais rápido. O barulho mostra a ele para onde ir, mas não prolonga a perseguição. Entrar num esconderijo 0,2 s depois de sumir da vista dele já basta, e a chance de ele revistar um caiu de 65% para 40%. Ficar parado ou andar em linha reta continua dando captura.
 - **Andar:** é outro, feito a partir de uma planta aprovada, com 25 áreas em cerca de 110 m por 48 m.
-- **Mapa:** o do Tab só existe aqui.
+- **Celular, mochila, senha e conversas:** só existem aqui.
 - **Despistar:** arremesso, porta batida, disjuntores e qualquer mesa como esconderijo só existem aqui.
 - **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,5 m em vez de 7,5; a tela mostra a distância do momento. A bateria dura 300 s (eram 170).
 - **Som:** a caneca, o grampeador e os sons do confronto e do fogo são gerados por `sounds/generate.py`. Zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.

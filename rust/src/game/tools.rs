@@ -445,6 +445,15 @@ impl Shots<'_> {
         self.wait(420);
         calm(self);
         self.save("71-caminho-fechado");
+        self.office().player.at = v3(7.4, 0.0, -16.6);
+        self.office().hold_only(Thing::Extinguisher);
+        for (i, ticks) in [1, 30, 50, 60].into_iter().enumerate() {
+            for _ in 0..ticks {
+                self.office().tick(TICK, Controls { fire_held: true, ..Controls::default() });
+            }
+            calm(self);
+            self.save(&format!("71-extintor-{i}"));
+        }
         begin(self, v3(2.0, 0.0, -30.0), v3(-6.0, 1.2, -16.0), false);
         let fire = self.office().fire.as_mut().unwrap();
         for piece in fire.pieces.iter_mut().filter(|p| p.zone == 0) {
@@ -699,16 +708,17 @@ impl Game {
     }
 
     /// Plays a scene in the same loop as the real game. False when there is no such scene.
-    pub fn measure(&mut self, scene: &str, frame_limit: u32, seconds: f32) -> bool {
-        let scene = match scene {
+    pub fn measure(&mut self, name: &str, frame_limit: u32, seconds: f32) -> bool {
+        let scene = match name {
             "titulo" => Scenario::Title,
             "pausa" => Scenario::Pause,
             "parado" => Scenario::Still,
+            "celular" | "mochila" => Scenario::Still,
             "daniel" => Scenario::Chased,
             "confronto" => Scenario::Fight,
             "fogo" => Scenario::Fire,
             _ => {
-                eprintln!("deploy: as cenas são titulo, pausa, parado, daniel, confronto e fogo");
+                eprintln!("deploy: as cenas são titulo, pausa, parado, celular, mochila, daniel, confronto e fogo");
                 return false;
             }
         };
@@ -726,6 +736,16 @@ impl Game {
         }
         if scene == Scenario::Pause {
             self.session.go(Screen::Paused);
+        }
+        let o = &mut self.session.office;
+        if name == "celular" {
+            o.take_phone_out()
+        }
+        if name == "mochila" {
+            o.pack.is_open = true;
+            for thing in [Thing::Extinguisher, Thing::Key, Thing::Coffee, Thing::Fuse] {
+                o.stow(Carried { thing, charge: 1.0 });
+            }
         }
         let mut pilot = Pilot { scene, left: seconds, bot: Bot::default(), goal: 0, times: Vec::with_capacity(8192) };
         self.run(Some(&mut pilot));
