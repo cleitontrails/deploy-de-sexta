@@ -207,6 +207,10 @@ impl Office {
         } else {
             self.chat_any(Speaker::Crew(who), who.pool(FREED))
         }
+        // The goodbye comes after the conversation, however long that is.
+        if self.speech.meeting.is_none_or(|(with, _)| with == who) {
+            self.speech.keep_last()
+        }
     }
 
     // --- The partner

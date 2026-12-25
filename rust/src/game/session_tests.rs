@@ -130,7 +130,7 @@ fn options_the_file_is_written_read_back_and_nothing_breaks_without_it() {
 fn pause_time_stops_and_messages_notices_and_the_objective_wait() {
     let mut s = playing_session();
     s.office.intro_sent = 2;
-    s.hud.take(&Cue::Message { sender: "Portaria".to_string(), text: "Teste".to_string() }, 3.0);
+    s.hud.take(&Cue::Message { sender: "Portaria".to_string(), text: "Teste".to_string(), urgent: false }, 3.0);
     s.hud.take(&Cue::Notice("Teste".to_string()), 3.0);
     run_for(&mut s, 1.0);
     let elapsed = s.office.elapsed;
@@ -294,7 +294,13 @@ fn hud_the_colleagues_lines_say_who_speaks() {
     assert!(h.subtitle.is_empty());
     h.take(&line(true), 3.0);
     assert!(h.subtitle == format!("{}: Oi", names().coworkers[3]) && h.subtitle_left == 2.0);
+    // The call waits for the end of what is being read.
     h.take(&Cue::Shout(Vec3::ZERO), 3.0);
+    assert!(h.subtitle.ends_with(": Oi"));
+    h.update(1.9);
+    assert!(h.subtitle.ends_with(": Oi"));
+    h.update(0.2);
+    assert!(h.subtitle_left == SHOUT_SECONDS);
     assert!(h.subtitle == format!("{}: {}, tem um minutinho?", names().coworkers[1], names().manager));
 }
 
@@ -558,4 +564,36 @@ fn map_tells_where_the_fire_closes_the_way_even_if_never_visited() {
     assert!(known_zones(&o) == [zone] && closed_piece(&o).unwrap().zone == zone && named_zones(&o)[0] == zone);
     o.visited[0] = true;
     assert!(known_zones(&o).len() == 2);
+}
+
+/// E is a letter of the password and also tries again.
+#[test]
+fn capture_while_typing_the_key_of_a_letter_does_not_begin_another_attempt() {
+    let key = Input { use_key: true, confirm: true, ..Default::default() };
+    for (types, seconds) in [(true, 2.4), (false, 0.8)] {
+        let mut s = playing_session();
+        if types {
+            s.office.open_login()
+        }
+        s.office.cues.push(Cue::Caught(Reason::Sight));
+        s.advance(TICK, Input::default());
+        for _ in 0..(seconds / TICK) as usize {
+            s.advance(TICK, key)
+        }
+        assert!(s.screen == Screen::Caught && s.attempts == 1 && s.rows().is_empty());
+        run_for(&mut s, 0.2);
+        s.advance(TICK, key);
+        assert!(s.screen == Screen::Playing && s.attempts == 2);
+    }
+}
+
+#[test]
+fn pack_open_still_tells_the_messages_and_the_notices() {
+    let mut h = Hud { sender: "Portaria".to_string(), message: "Oi".to_string(), message_left: 3.0, ..Hud::default() };
+    assert!(message_over_pack(&h) == Some("Portaria: Oi".to_string()));
+    // Its time stands still under a subtitle, unless it cannot wait.
+    h.subtitle_left = 1.0;
+    assert!(message_over_pack(&h).is_none());
+    h.is_urgent = true;
+    assert!(message_over_pack(&h).is_some());
 }

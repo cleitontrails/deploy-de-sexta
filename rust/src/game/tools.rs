@@ -89,8 +89,9 @@ impl Shots<'_> {
         self.office().summon(v3(6.7, 0.0, -43.9), 0.0);
         self.wait(20);
         self.save("10-armario");
-        // Played until he catches.
+        // Played until he catches, with the phone in the hand.
         self.pose(v3(7.5, 0.0, -20.0), v3(7.5, 1.6, -14.0), true);
+        self.office().take_phone_out();
         self.office().summon(v3(7.5, 0.0, -14.0), 0.0);
         for _ in 0..900 {
             if self.session().screen == Screen::Playing {
@@ -199,6 +200,10 @@ impl Shots<'_> {
         self.session().hud.message_left = 5.0;
         self.session().hud.phone = 1.0;
         self.save("27-grupo-do-time");
+        self.receive(&names().meetings, &format!("{} convocou você. Agora.", names().manager));
+        let text = line_of(LEO_START, 3).to_string();
+        self.session().hud.take(&Cue::Line { who: Speaker::Leo, text, seconds: 4.0, subtitle: true }, 5.0);
+        self.save("27-convocacao-durante-a-fala");
     }
 
     /// The same places with the flashlight off and on.
@@ -518,6 +523,12 @@ impl Shots<'_> {
         self.save("89-senha");
         self.office().player.handset = Handset { page: PhonePage::Notes, ..Handset::held(1.0) };
         self.save("89-senha-e-notas");
+        self.office().speech.told = [true; 4];
+        self.receive(&names().meetings, &format!("{} convocou você. Agora.", names().manager));
+        self.save("89-senha-notas-e-mensagem-curta");
+        self.receive("Diretoria", line_of(FROM_THE_BOARD, 0));
+        self.save("89-senha-notas-e-mensagem-longa");
+        self.session().hud = Hud::default();
         self.office().player.handset = Handset::default();
         self.office().speech.told = [true; 4];
         self.office().tick(TICK, Controls { enter_pressed: true, ..Controls::default() });
@@ -539,6 +550,11 @@ impl Shots<'_> {
             self.office().stow(Carried { thing, charge: 0.6 });
         }
         self.save("87-mochila");
+        let text = "Sem energia no andar: use a lanterna (F). Saída só com crachá. O seu está no bolso do";
+        self.receive("Portaria", &format!("{text} {}.", names().manager));
+        self.session().hud.take(&Cue::Notice("Você está queimando! Saia daí!".to_string()), 5.0);
+        self.save("87-mochila-com-mensagem");
+        self.session().hud = Hud::default();
         self.office().pack = Pack { is_open: true, ..Pack::default() };
         self.office().stow(Carried { thing: Thing::Stapler, charge: 1.0 });
         self.office().stow(Carried { thing: Thing::Mug, charge: 1.0 });
@@ -574,6 +590,13 @@ impl Shots<'_> {
             }
             self.wait(30);
         }
+    }
+
+    /// An urgent message, with the small phone already up.
+    fn receive(&mut self, sender: &str, text: &str) {
+        let message = Cue::Message { sender: sender.to_string(), text: text.to_string(), urgent: true };
+        self.session().hud.take(&message, 5.0);
+        self.session().hud.phone = 1.0
     }
 
     /// Puts on the screen what the simulation has just told.

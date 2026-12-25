@@ -15,6 +15,9 @@ pub enum Stance {
     Fallen,
 }
 
+/// Until he says the same again on his rounds.
+const ROAMING_REST: f32 = 60.0;
+
 /// What is drawn: few poses per second, detached from the smooth body.
 #[derive(Clone, Copy)]
 pub struct Pose {
@@ -318,12 +321,20 @@ impl Office {
         }
         let back = self.mission.rolled_back;
         let (pool, lines): (Pool, &[usize]) = match mood {
-            Mood::Chase if self.showdown.is_on() => (HE_FIGHTS, &[0, 1, 2]),
+            // The lines of the fight have their moments, in `hit_daniel`.
+            Mood::Chase if self.showdown.is_on() => (HE_CHASES, &[0, 1]),
             // About the rollback only while there is one to stop.
             Mood::Chase => (HE_CHASES, if back { &[0, 1] } else { &[0, 1, 2, 3] }),
             Mood::Patrol => (HE_ROAMS, &[0, 1, 2, 3, 5]),
             Mood::Investigate | Mood::Search | Mood::Inspect => (HE_SEARCHES, &[0, 1, 2]),
         };
+        // Better quiet than saying the same again.
+        let rest = match mood {
+            Mood::Chase if self.showdown.is_on() => 20.0,
+            Mood::Patrol => ROAMING_REST,
+            _ => 0.0,
+        };
+        let lines = &self.speech.rested(pool, lines, rest);
         if near {
             self.chat_one_of(who, pool, lines)
         } else if let Some(i) = self.speech.pick(pool, lines) {
@@ -344,8 +355,9 @@ impl Office {
         if !self.daniel.active || self.daniel.anger == 0 || self.daniel.brain.mood == Mood::Chase {
             return;
         }
-        // Who let them go, and then where the agent is.
-        self.chat(Speaker::Daniel, HE_ROAMS, if self.daniel.anger % 2 == 1 { 4 } else { 5 });
+        // Who let them go, and then where the agent is, unless he has just asked it on his rounds.
+        let may_ask = !self.speech.rested(HE_ROAMS, &[5], ROAMING_REST).is_empty();
+        self.chat(Speaker::Daniel, HE_ROAMS, if self.daniel.anger % 2 == 1 || !may_ask { 4 } else { 5 });
         self.has_spoken()
     }
 
@@ -387,7 +399,9 @@ impl Office {
         let to_him = self.daniel.eye().sub(self.eye());
         self.player.yaw = yaw_of(to_him);
         self.player.pitch = to_him.y.atan2(to_him.x.hypot(to_him.z));
-        self.player.battery.turn_off()
+        self.player.battery.turn_off();
+        // In the hand, it would cover half of him.
+        self.player.handset = Handset::default()
     }
 }
 

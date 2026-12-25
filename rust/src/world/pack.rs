@@ -54,6 +54,8 @@ pub struct Pack {
     pub foam: Vec<Puff>,
     /// The kinds the player has already remarked on.
     pub known: Vec<Thing>,
+    /// What there is still to say about them, for lack of silence.
+    pub unsaid: Vec<Thing>,
 }
 
 impl Pack {
@@ -100,7 +102,9 @@ impl Office {
         let LooseSpot { thing, charge, .. } = self.loose[i];
         let Some(slot) = self.stow(Carried { thing, charge }) else {
             self.notice("Mochila cheia: largue alguma coisa. [B] abre.");
-            self.remark_on_things(LEO_THINGS_FULL);
+            if self.may_remark() {
+                self.chat(Speaker::Leo, LEO_THINGS, LEO_THINGS_FULL)
+            }
             return;
         };
         self.loose.remove(i);
@@ -116,19 +120,30 @@ impl Office {
         self.notice(&format!("{} {place}. {how}", capital(thing.name())));
         if !self.pack.known.contains(&thing) {
             self.pack.known.push(thing);
-            match thing {
-                Thing::Extinguisher => self.remark_on_things(0),
-                Thing::Fuse => self.remark_on_things(1),
-                Thing::Coffee => self.remark_on_things(2),
-                Thing::Key => self.remark_on_things(3),
-                Thing::Mug | Thing::Stapler => {}
-            }
+            self.pack.unsaid.push(thing);
+            self.remark_on_what_was_taken()
         }
     }
 
     /// Not while he is after the player, nor over somebody else.
-    fn remark_on_things(&mut self, line: usize) {
-        if !self.is_hunted() && self.speech.is_quiet() {
+    fn may_remark(&self) -> bool {
+        !self.is_hunted() && self.speech.is_quiet()
+    }
+
+    /// As soon as there is silence for it, if the thing is still there.
+    pub fn remark_on_what_was_taken(&mut self) {
+        if self.pack.unsaid.is_empty() || !self.may_remark() {
+            return;
+        }
+        let thing = self.pack.unsaid.remove(0);
+        let line = match thing {
+            Thing::Extinguisher => 0,
+            Thing::Fuse => 1,
+            Thing::Coffee => 2,
+            Thing::Key => 3,
+            Thing::Mug | Thing::Stapler => return,
+        };
+        if self.pack.slots.iter().flatten().any(|carried| carried.thing == thing) {
             self.chat(Speaker::Leo, LEO_THINGS, line)
         }
     }
@@ -187,7 +202,7 @@ impl Office {
             && self.player.passage.is_none()
             && !self.player.handset.is_in_hand()
             && !self.login.is_open
-            && !self.showdown.is_on();
+            && !self.showdown.holds_gun();
         if is_free && c.fire_pressed {
             self.use_held()
         }

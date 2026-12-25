@@ -23,6 +23,8 @@ pub const STAPLE_BOXES: [Vec3; 7] = [
 pub const MAX_SPECKS: usize = 44;
 
 const GRAVITY: f32 = 9.8;
+/// After his fall, until a click is no longer one more shot.
+const TRIGGER_REST: f32 = 1.5;
 /// What can be hit of him, a little more than what is drawn.
 const BODY: Vec3 = Vec3 { x: 0.72, y: 2.05, z: 0.72 };
 /// What he takes of the floor, lying on his back: how far from his feet, and from there how far to each
@@ -136,6 +138,11 @@ impl Showdown {
         matches!(self.stage, Stage::Fallen(_))
     }
 
+    /// The hand is still on the gun: fighting, or just after the last shot.
+    pub fn holds_gun(&self) -> bool {
+        self.is_on() || matches!(self.stage, Stage::Fallen(time) if time < TRIGGER_REST)
+    }
+
     pub fn hits_left(&self) -> usize {
         self.tuning.hits_to_fell.saturating_sub(self.hits)
     }
@@ -172,6 +179,10 @@ impl Office {
         let t = self.showdown.tuning;
         self.showdown.stage = Stage::Fight;
         self.showdown.staples = t.magazine;
+        // He may fall in any room, and the badge with him.
+        for (door, _) in KEY_DOORS {
+            self.doors[door].needs_key = false
+        }
         self.sting(S_PICKUP, 0.0);
         self.sting(S_SWITCH, -4.0);
         if !self.daniel.active {

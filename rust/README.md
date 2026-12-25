@@ -131,7 +131,7 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | --- | --- | --- |
 | Arremessar | O Daniel vai ver o que caiu. A caneca se ouve a 15 m e quebra; o grampeador, a 11 m, e dá para pegar de novo | ele recolhe o grampeador que foi investigar, no chão ou num móvel; se acertar nele, ele sabe de onde veio |
 | Bater a porta | Segura o Daniel por 3 s, se ele estiver do outro lado | a mesma porta só segura de novo depois de 30 s; quando ela abre, ele procura você como se tivesse acabado de perdê-lo de vista; faz barulho a 8 m |
-| Disjuntor | São 6, um por setor. Apaga as luzes por 25 s, e ele enxerga metade da distância | não vale com a lanterna acesa; descansa 45 s, a menos que o setor tenha fusível; faz barulho a 6 m |
+| Disjuntor | São 8, um por setor. Apaga as luzes por 25 s, e ele enxerga metade da distância | não vale com a lanterna acesa; descansa 45 s, ou 20 s se o setor tiver fusível; faz barulho a 6 m |
 | Embaixo das mesas | Qualquer mesa serve, agachado | a frente é aberta: a até 2,6 m, de frente e olhando para lá, ele vê você e vai tirá-lo dali |
 
 ## O andar
@@ -151,7 +151,7 @@ O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que 
 
 ## A senha
 
-São oito caracteres, sorteados a cada partida, dois com cada colega. Se a conversa for interrompida, o pedaço chega por mensagem; ninguém sai sem contar. As notas do celular guardam de quem é cada um, na ordem de digitar, e o celular pode ficar na mão ao lado da tela do computador. Errar faz barulho a 16 m.
+São oito caracteres, sorteados a cada partida, dois com cada colega. Se a conversa for interrompida, o pedaço chega por mensagem; ninguém sai sem contar. As notas do celular guardam de quem é cada um, na ordem de digitar, e o celular pode ficar na mão ao lado da tela do computador. Uma mensagem que chegue nessa hora fica embaixo das notas, sem cobri-las. Quem abre a tela agachado continua agachado, mesmo soltando o Ctrl, e Ctrl também agacha com ela aberta. Errar faz barulho a 16 m.
 
 ## A mochila
 
@@ -165,11 +165,11 @@ São quatro espaços. Lanterna, celular e o que é da missão ficam nos bolsos. 
 | Chave | abre o banheiro feminino e a sala 1 | não se gasta |
 | Caneca e grampeador | arremessar | ver abaixo |
 
-O que é largado fica no chão, ao alcance, e o Daniel não recolhe. Atrás das portas com chave não há nada da missão, e por dentro elas abrem sem ela.
+O que é largado fica no chão, ao alcance, e o Daniel não recolhe. Atrás das portas com chave não há nada da missão, e por dentro elas abrem sem ela. Elas destrancam quando a arma sai da caixa, para o crachá nunca ficar preso com o Daniel lá dentro. Com a mochila aberta, os avisos e as mensagens continuam aparecendo.
 
 ## As falas
 
-As falas vêm de `docs/roteiro.json`, por personagem e momento. Cada colega tem uma conversa no primeiro encontro e falas soltas por situação; as mensagens chegam no celular. As legendas trazem o nome de quem fala. As vozes são murmúrios gerados.
+As falas vêm de `docs/roteiro.json`, por personagem e momento. Cada colega tem uma conversa no primeiro encontro e falas soltas por situação; as mensagens chegam no celular. As da Portaria e as convocações aparecem na hora, mesmo com alguém falando; as outras esperam, e somem se o assunto já passou. Nada entra entre uma pergunta e a resposta, e a despedida espera a conversa acabar. As legendas trazem o nome de quem fala. As vozes são murmúrios gerados.
 
 ## No escuro
 

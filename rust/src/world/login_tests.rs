@@ -50,7 +50,10 @@ fn login_without_it_the_computer_only_opens_the_screen() {
     o.open_login();
     o.tick(STEP, c);
     assert!(o.login.typed.is_empty());
-    o.tick(STEP, Controls::default());
+    // Nor does the last repetition of it, that comes when it is already up.
+    o.tick(STEP, Controls { use_held: false, ..c });
+    assert!(o.login.typed.is_empty());
+    stay(&mut o, 0.2);
     o.tick(STEP, c);
     assert!(o.login.typed == "E");
 }
@@ -86,11 +89,13 @@ fn login_takes_eight_letters_and_the_last_can_be_erased() {
     let mut o = at_the_screen(4);
     write(&mut o, "ab-c 12345678");
     assert!(o.login.typed == "ABC12345");
-    o.tick(STEP, Controls { erase_pressed: true, ..Controls::default() });
+    let mut c = Controls::default();
+    c.typed.erase();
+    o.tick(STEP, c);
     assert!(o.login.typed == "ABC1234");
     let mut all = Typed::default();
     "abcdefghijkl".chars().for_each(|letter| all.push(letter));
-    assert!(all.letters().collect::<String>() == "ABCDEFGH");
+    assert!(all.keys().flatten().collect::<String>() == "ABCDEFGH");
 }
 
 #[test]
@@ -144,4 +149,87 @@ fn login_nobody_leaves_without_telling_the_piece() {
         assert!(!o.known_pieces().contains(&None), "{seed}: {:?}", o.speech.told);
         assert!(o.objective() == line_of(OBJECTIVES, 2));
     }
+}
+
+#[test]
+fn login_whoever_is_crouched_stays_so_and_the_letter_c_does_not_crouch() {
+    let low = Controls { crouch: true, ..Controls::default() };
+    let mut o = quiet_office(4);
+    let at = Errand::Rollback.stand(&o);
+    put(&mut o, at);
+    for _ in 0..30 {
+        o.tick(STEP, low)
+    }
+    let seen_from = o.seen_from();
+    o.open_login();
+    o.tick(STEP, low);
+    assert!(o.player.crouching && o.seen_from() == seen_from);
+    // With Ctrl down the system gives no letters: it can be let go.
+    write(&mut o, "ab");
+    stay(&mut o, 0.5);
+    assert!(o.login.typed == "AB" && o.player.crouching && o.seen_from() == seen_from);
+    o.close_login();
+    stay(&mut o, 0.5);
+    assert!(!o.player.crouching && o.seen_from() > seen_from * 1.5);
+    // Standing, the key C only writes, for as long as it is down.
+    o.open_login();
+    let mut c = low;
+    c.typed.push('c');
+    o.tick(STEP, Controls::default());
+    o.tick(STEP, c);
+    o.tick(STEP, low);
+    assert!(o.login.typed == "C" && !o.player.crouching);
+    o.tick(STEP, Controls::default());
+    o.tick(STEP, low);
+    assert!(o.player.crouching, "Ctrl still does");
+}
+
+#[test]
+fn login_the_click_turns_the_page_of_the_phone_over_it() {
+    let mut o = at_the_screen(4);
+    let click = Controls { fire_pressed: true, ..Controls::default() };
+    o.tick(STEP, click);
+    assert!(o.player.handset.page == PhonePage::Notes);
+    o.tick(STEP, Controls { phone_pressed: true, ..Controls::default() });
+    stay(&mut o, 1.0);
+    o.tick(STEP, click);
+    assert!(o.player.handset.page == PhonePage::Map && o.login.is_open);
+}
+
+#[test]
+fn login_what_is_typed_and_erased_at_once_keeps_its_order() {
+    let mut o = at_the_screen(4);
+    let mut c = Controls::default();
+    c.typed.push('a');
+    c.typed.erase();
+    let mut later = Typed::default();
+    later.push('b');
+    c.typed = c.typed.and(later);
+    o.tick(STEP, c);
+    assert!(o.login.typed == "B");
+}
+
+/// The pieces are always in sight, whatever the phone gets meanwhile.
+#[test]
+fn login_no_message_covers_the_notes() {
+    let font = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
+    let mut o = at_the_screen(4);
+    let mut whole = 0;
+    for step in 0..2 {
+        o.speech.told = [true; 4];
+        if step == 1 {
+            o.mission.find_coworker();
+            OTHERS.into_iter().for_each(|who| o.save_colleague(who, "", ""))
+        }
+        for sender in ["Portaria", &names().meetings, name_of(FROM_THE_SYSTEM), name_of(FROM_THE_TEAM), name_of(FROM_THE_BOARD)] {
+            for message in ["Daniel convocou você. Agora.", line_of(FROM_THE_BOARD, 0), &"palavra ".repeat(20)] {
+                let h = Hud { sender: sender.to_string(), message: message.to_string(), message_left: 5.0, ..Hud::default() };
+                let (top, text) = message_under_notes(&font, &h, &o);
+                assert!(top >= notes_bottom(&font, &o), "{sender}: {top} {}", notes_bottom(&font, &o));
+                assert!(top < HINT_TOP && text.contains(sender));
+                whole += usize::from(text.contains(message));
+            }
+        }
+    }
+    assert!(whole > 0, "the short ones fit");
 }

@@ -27,9 +27,8 @@ pub struct Controls {
     pub slot_pressed: Option<usize>,
     /// To the slot on the left or on the right, with the backpack open.
     pub step: i32,
-    /// Only while the password is typed.
+    /// Only while the password is typed, with what was erased.
     pub typed: Typed,
-    pub erase_pressed: bool,
     pub enter_pressed: bool,
     pub turn: f32,
     pub tilt: f32,
@@ -54,7 +53,6 @@ impl Default for Controls {
             slot_pressed: None,
             step: 0,
             typed: Typed::default(),
-            erase_pressed: false,
             enter_pressed: false,
             turn: 0.0,
             tilt: 0.0,

@@ -1,5 +1,5 @@
 //! Who speaks and when: one line at a time, never the same one twice in a row, and the first meeting with
-//! each colleague. The phone waits for whoever is speaking.
+//! each colleague. The phone waits for whoever is speaking, except for what cannot wait.
 
 use crate::prelude::*;
 use std::collections::VecDeque;
@@ -11,18 +11,57 @@ const STALE: f32 = 7.0;
 /// From how near a colleague starts talking, and how far one can go without ending it.
 const MEETING_REACH: f32 = 4.5;
 const MEETING_LEASH: f32 = 9.0;
+/// A line comes back sooner than this only when there is no other.
+const RESTED: f32 = 60.0;
 
 struct Waiting {
     who: Speaker,
     text: String,
     since: f32,
+    /// Never gets old: it waits for the end of the conversation.
+    keeps: bool,
+}
+
+/// What a message is about: once that is over, nobody gets it any more.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum About {
+    Anything,
+    /// The talk of the office, before the gun.
+    News,
+    /// The system that is down.
+    Outage,
+    /// The endless meeting.
+    MeetingRoom,
+    /// What a colleague left for the player.
+    Help(Who),
+    /// Daniel beside the exit.
+    Exit,
+}
+
+pub struct Mail {
+    pub sender: String,
+    pub text: String,
+    pub about: About,
+    /// Shows at once, whoever is speaking.
+    pub urgent: bool,
+}
+
+impl Mail {
+    pub fn new(sender: &str, text: &str, about: About) -> Mail {
+        Mail { sender: sender.to_string(), text: text.to_string(), about, urgent: false }
+    }
+
+    pub fn urgent(self) -> Mail {
+        Mail { urgent: true, ..self }
+    }
 }
 
 /// The lines of a moment that were already used.
 struct Bag {
     pool: Pool,
     used: Vec<usize>,
-    last: Option<usize>,
+    /// When each one was last said; the latest at the end.
+    said: Vec<(usize, f32)>,
 }
 
 pub struct Speech {
@@ -30,6 +69,7 @@ pub struct Speech {
     rng: Rng,
     /// Of the line being read, with the pause after it.
     pub busy: f32,
+    clock: f32,
     waiting: VecDeque<Waiting>,
     bags: Vec<Bag>,
     /// With whom, and the next turn.
@@ -40,7 +80,8 @@ pub struct Speech {
     /// By their place in the password.
     pub password: [String; 4],
     /// Messages that still did not arrive.
-    inbox: VecDeque<(String, String)>,
+    inbox: VecDeque<Mail>,
+    reading: Option<Mail>,
     /// Until the phone is free for the next one.
     message_left: f32,
     /// Until each kind of loose line can come again.
@@ -94,6 +135,7 @@ impl Speech {
         Speech {
             rng,
             busy: 0.0,
+            clock: 0.0,
             waiting: VecDeque::new(),
             bags: Vec::new(),
             meeting: None,
@@ -101,6 +143,7 @@ impl Speech {
             told: [false; 4],
             password,
             inbox: VecDeque::new(),
+            reading: None,
             message_left: 0.0,
             rests: [16.0, 0.0, 0.0, 30.0, 0.0, 12.0, 0.0],
             once: 0,
@@ -117,19 +160,25 @@ impl Speech {
         self.busy <= 0.0 && self.waiting.is_empty() && self.meeting.is_none()
     }
 
-    /// One of the lines `from` allows: every one of them before any comes back, and never the last one again.
+    /// One of the lines `from` allows: every one of them before any comes back, never the last one again,
+    /// and the ones said long ago first.
     pub fn pick(&mut self, pool: Pool, from: &[usize]) -> Option<usize> {
         let k = self.bag(pool);
         let bag = &mut self.bags[k];
         let mut left: Vec<usize> = from.iter().copied().filter(|i| !bag.used.contains(i)).collect();
         if left.is_empty() {
             bag.used.retain(|i| !from.contains(i));
-            left = from.iter().copied().filter(|i| Some(*i) != bag.last).collect();
+            left = from.iter().copied().filter(|i| bag.said.last().is_none_or(|(last, _)| last != i)).collect();
         }
         if left.is_empty() {
             return None;
         }
-        let i = left[self.rng.below(left.len())];
+        let order = |i: usize| bag.said.iter().position(|(said, _)| *said == i);
+        let clock = self.clock;
+        let is_rested = |i: &usize| order(*i).is_none_or(|k| clock - bag.said[k].1 >= RESTED);
+        let rested: Vec<usize> = left.iter().copied().filter(is_rested).collect();
+        let i =
+            if rested.is_empty() { left.into_iter().min_by_key(|i| order(*i))? } else { rested[self.rng.below(rested.len())] };
         self.note(pool, i);
         Some(i)
     }
@@ -138,14 +187,45 @@ impl Speech {
         if let Some(k) = self.bags.iter().position(|b| b.pool == pool) {
             return k;
         }
-        self.bags.push(Bag { pool, used: Vec::new(), last: None });
+        self.bags.push(Bag { pool, used: Vec::new(), said: Vec::new() });
         self.bags.len() - 1
     }
 
     fn note(&mut self, pool: Pool, i: usize) {
         let k = self.bag(pool);
         self.bags[k].used.push(i);
-        self.bags[k].last = Some(i)
+        self.bags[k].said.retain(|(said, _)| *said != i);
+        self.bags[k].said.push((i, self.clock))
+    }
+
+    /// Those of the lines that nobody said for so long.
+    pub fn rested(&self, pool: Pool, from: &[usize], seconds: f32) -> Vec<usize> {
+        let said = self.bags.iter().find(|b| b.pool == pool).map_or(&[][..], |b| &b.said);
+        let is_recent = |i: usize| said.iter().any(|(k, when)| *k == i && self.clock - when < seconds);
+        from.iter().copied().filter(|i| !is_recent(*i)).collect()
+    }
+
+    /// The last line that was put to wait does it for as long as it takes.
+    pub fn keep_last(&mut self) {
+        if let Some(w) = self.waiting.back_mut() {
+            w.keeps = true
+        }
+    }
+
+    /// Whether the conversation can stop here for a moment: not between a question and its answer.
+    fn may_break_in(&self) -> bool {
+        let Some((who, next)) = self.meeting else { return true };
+        let speaker = |i: usize| meeting_turn(who, i).map(|(speaker, ..)| speaker);
+        next > 0 && speaker(next).is_some() && speaker(next) == speaker(next - 1)
+    }
+
+    /// What is said now, among what waits. Over a conversation there is only Daniel.
+    fn next_waiting(&mut self) -> Option<Waiting> {
+        if self.meeting.is_none() {
+            return self.waiting.pop_front();
+        }
+        let his = self.waiting.iter().position(|w| w.who == Speaker::Daniel)?;
+        if self.may_break_in() { self.waiting.remove(his) } else { None }
     }
 
     /// True only the first time.
@@ -162,7 +242,7 @@ impl Office {
     pub fn chat(&mut self, who: Speaker, pool: Pool, i: usize) {
         self.speech.note(pool, i);
         let text = with_pieces(line_of(pool, i), &self.speech.password);
-        self.speech.waiting.push_back(Waiting { who, text, since: self.elapsed })
+        self.speech.waiting.push_back(Waiting { who, text, since: self.elapsed, keeps: false })
     }
 
     /// Any line of the moment.
@@ -293,6 +373,7 @@ impl Office {
 
     // --- Every step
     pub fn tick_speech(&mut self, delta: f32) {
+        self.speech.clock += delta;
         self.speech.busy = (self.speech.busy - delta).max(0.0);
         for rest in &mut self.speech.rests {
             *rest = (*rest - delta).max(0.0)
@@ -301,36 +382,60 @@ impl Office {
         self.tick_remarks(delta);
         if self.speech.busy <= 0.0 {
             let now = self.elapsed;
-            self.speech.waiting.retain(|w| now - w.since < STALE);
-            if let Some(w) = self.speech.waiting.pop_front() { self.utter(w.who, w.text) } else { self.go_on_with_meeting() }
+            self.speech.waiting.retain(|w| w.keeps || now - w.since < STALE);
+            if let Some(w) = self.speech.next_waiting() { self.utter(w.who, w.text) } else { self.go_on_with_meeting() }
         }
         self.tick_phone(delta)
     }
 
-    /// Hands over one message at a time, when nobody is speaking.
+    fn is_over(&self, about: About) -> bool {
+        match about {
+            About::Anything => false,
+            // Nobody asks for an agent once the gun is in the hand.
+            About::News => self.mission.everybody_saved,
+            About::Outage => self.mission.rolled_back,
+            About::MeetingRoom => self.colleagues.roster.is_saved(Who::Meeting),
+            About::Help(who) => self.colleagues.roster.help(who) == Help::Used,
+            About::Exit => self.showdown.has_fallen(),
+        }
+    }
+
+    /// Hands over one message at a time, when nobody is speaking; the urgent ones at once.
     fn tick_phone(&mut self, delta: f32) {
         while let Some((when, pool, i)) = NEWS.get(self.speech.sent)
             && self.elapsed >= *when
         {
             self.speech.sent += 1;
-            // Nobody asks for an agent once the gun is in the hand, nor misses a system that is back.
-            let is_over = *pool == FROM_THE_SYSTEM && self.mission.rolled_back;
-            if !is_over && !self.mission.everybody_saved {
-                self.send(name_of(*pool), line_of(*pool, *i))
+            let about = if *pool == FROM_THE_SYSTEM { About::Outage } else { About::News };
+            self.post(Mail::new(name_of(*pool), line_of(*pool, *i), about))
+        }
+        let mut inbox = std::mem::take(&mut self.speech.inbox);
+        inbox.retain(|mail| !self.is_over(mail.about));
+        let is_busy = self.speech.busy > 0.0;
+        let is_urgent = self.speech.reading.as_ref().is_some_and(|mail| mail.urgent);
+        if !is_busy || is_urgent {
+            self.speech.message_left = (self.speech.message_left - delta).max(0.0)
+        }
+        let is_reading = self.speech.message_left > 0.0;
+        let next = match inbox.iter().position(|mail| mail.urgent) {
+            Some(_) if is_reading && is_urgent => None,
+            Some(i) => inbox.remove(i),
+            None if is_busy || is_reading || self.speech.meeting.is_some() => None,
+            None => inbox.pop_front(),
+        };
+        if let Some(mail) = next {
+            // What was hardly read comes again.
+            if self.speech.message_left > self.tuning.message_seconds * 0.5
+                && let Some(cut) = self.speech.reading.take()
+            {
+                inbox.push_front(cut)
             }
-        }
-        if self.speech.busy > 0.0 {
-            return;
-        }
-        self.speech.message_left = (self.speech.message_left - delta).max(0.0);
-        if self.speech.message_left > 0.0 || self.speech.meeting.is_some() {
-            return;
-        }
-        if let Some((sender, text)) = self.speech.inbox.pop_front() {
             self.speech.message_left = self.tuning.message_seconds + 0.6;
             self.sting(S_PHONE, -5.0);
-            self.cues.push(Cue::Message { sender, text })
+            self.cues.push(Cue::Message { sender: mail.sender.clone(), text: mail.text.clone(), urgent: mail.urgent });
+            self.speech.reading = Some(mail)
         }
+        self.speech.inbox = inbox
     }
 
     pub fn forget_messages(&mut self) {
@@ -339,7 +444,11 @@ impl Office {
     }
 
     pub fn send(&mut self, sender: &str, text: &str) {
-        self.speech.inbox.push_back((sender.to_string(), text.to_string()))
+        self.post(Mail::new(sender, text, About::Anything))
+    }
+
+    pub fn post(&mut self, mail: Mail) {
+        self.speech.inbox.push_back(mail)
     }
 
     // --- Loose lines
@@ -359,6 +468,10 @@ impl Office {
             self.speech.dark_for = if is_dark { self.speech.dark_for + 1.0 } else { 0.0 };
         }
         self.remark_on_daniel();
+        if !self.speech.is_quiet() {
+            return;
+        }
+        self.remark_on_what_was_taken();
         if !self.speech.is_quiet() {
             return;
         }
@@ -441,7 +554,7 @@ impl Office {
             && !self.colleagues.roster.is_saved(Who::Meeting)
             && self.speech.first(NEAR_MEETING)
         {
-            self.send(name_of(FROM_THE_TEAM), line_of(FROM_THE_TEAM, 3))
+            self.post(Mail::new(name_of(FROM_THE_TEAM), line_of(FROM_THE_TEAM, 3), About::MeetingRoom))
         }
     }
 

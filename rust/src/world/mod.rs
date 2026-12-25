@@ -27,6 +27,8 @@ mod furniture;
 mod hands;
 mod handset;
 #[cfg(test)]
+mod handset_tests;
+#[cfg(test)]
 mod helps_tests;
 mod hiding;
 #[cfg(test)]

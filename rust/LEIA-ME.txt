@@ -26,7 +26,8 @@ funciona o que está na mão:
 O que fazer:
 1. ache o Brian na mesa dele;
 2. solte os outros três: quem é solto sai sozinho. Cada um dos quatro conta um pedaço da senha;
-3. digite a senha no seu computador, na sala da TI, e segure E para o rollback do SGL. Errar faz barulho;
+3. digite a senha no seu computador, na sala da TI, e segure E para o rollback do SGL. Errar faz barulho.
+   Quem abre a tela agachado continua agachado;
 4. com os quatro fora, pegue a pistola de grampos na caixa vermelha do corredor principal e derrube o Daniel;
 5. pegue o crachá no bolso dele: o escritório começa a pegar fogo;
 6. corra até a escada, ao lado da Recepção. O fogo fecha um caminho, que não dá para
@@ -43,7 +44,7 @@ mais longe com ela acesa; a distância aparece em cima da bateria. Sem pilha, so
 Para despistar o Daniel:
 - com uma caneca ou um grampeador na mão, R ou o botão esquerdo do mouse arremessa;
 - Q bate a porta aberta ao seu lado e segura o Daniel por 3 segundos;
-- E num disjuntor apaga as luzes do setor por 25 segundos;
+- E num disjuntor apaga as luzes do setor por 25 segundos; depois ele descansa 45, ou 20 com fusível;
 - agachado, E entra embaixo de qualquer mesa.
 
 O jogo mostra 30 quadros por segundo; nas opções dá para escolher 60. As opções ficam em

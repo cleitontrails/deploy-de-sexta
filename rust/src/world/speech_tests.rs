@@ -197,7 +197,7 @@ fn phone_waits_for_whoever_is_speaking_and_goes_down_when_somebody_starts() {
     stay(&mut o, 5.0);
     assert!(messages(&o).contains("Portaria: Teste"));
     let mut h = Hud::default();
-    h.take(&Cue::Message { sender: "a".to_string(), text: "b".to_string() }, 5.0);
+    h.take(&Cue::Message { sender: "a".to_string(), text: "b".to_string(), urgent: false }, 5.0);
     for _ in 0..60 {
         h.update(TICK)
     }
@@ -304,4 +304,140 @@ fn subtitles_stay_clear_of_the_prompt_and_of_the_corner() {
     let one = font.layout("A", 0.0, false).height;
     assert!(subtitle_bottom(false) - two >= slam_hint_top(&font, "A", 280.0) + one);
     assert!(subtitle_bottom(false) <= 195.0 && subtitle_bottom(true) <= STAPLES_TOP);
+}
+
+// --- What does not wait, and what does
+/// In the middle of a conversation, the call comes when it should: before him, and in sight.
+#[test]
+fn phone_what_is_urgent_comes_at_once_even_over_a_conversation() {
+    let mut o = new_office(5);
+    beside(&mut o, Who::Expenses);
+    assert!(o.speech.meeting.is_some());
+    assert!(wait_for(&mut o, 15.0, |o| messages(o).contains("Portaria: ")), "{}", messages(&o));
+    assert!(o.speech.meeting.is_some());
+    // Another long one when he is about to come.
+    o.arrival_time = o.elapsed + 9.0;
+    stay(&mut o, 8.5);
+    o.speech.busy = 30.0;
+    o.speech.meeting = Some((Who::Expenses, 1));
+    assert!(wait_for(&mut o, 1.0, |o| o.announced));
+    assert!(messages(&o).contains("convocou você. Agora."), "{}", messages(&o));
+    let told = o.elapsed;
+    assert!(!o.daniel.active && wait_for(&mut o, 10.0, |o| o.daniel.active));
+    assert!(o.elapsed - told > 3.9);
+    // It stays up with a subtitle, which goes aside.
+    let mut h = Hud::default();
+    h.take(&Cue::Message { sender: "a".to_string(), text: "b".to_string(), urgent: true }, 5.0);
+    h.take(&Cue::Line { who: Speaker::Leo, text: "x".to_string(), seconds: 3.0, subtitle: true }, 5.0);
+    for _ in 0..60 {
+        h.update(TICK)
+    }
+    assert!(h.phone == 1.0 && h.message_left < 4.1);
+}
+
+/// The robots talk to everybody on the way: he never arrives before his own call.
+#[test]
+fn phone_the_call_always_comes_before_him() {
+    for seed in 1..=8 {
+        let mut o = Office::new(empty_plan(), seed);
+        o.begin();
+        let mut r = Robot { seed, order: order_for(seed), ..Default::default() };
+        r.play(&mut o, 85.0);
+        let is_call = |cue: &Cue| matches!(cue, Cue::Message { text, .. } if text.contains("convocou você"));
+        let is_him = |cue: &Cue| matches!(cue, Cue::Line { who: Speaker::Daniel, .. });
+        let (call, him) = (o.cues.iter().position(is_call), o.cues.iter().position(is_him));
+        assert!(call.is_some() && him.is_none_or(|him| call.unwrap() < him), "{seed}: {call:?} {him:?}");
+    }
+}
+
+#[test]
+fn phone_a_message_about_what_is_over_never_comes() {
+    let mut o = quiet_office(5);
+    o.intro_sent = 2;
+    o.post(Mail::new("a", "sala", About::MeetingRoom));
+    o.post(Mail::new("a", "queda", About::Outage));
+    o.post(Mail::new("a", "ajuda", About::Help(Who::Meeting)));
+    o.post(Mail::new("a", "resto", About::Anything));
+    o.speech.busy = 1.0;
+    o.speech.told = [true; 4];
+    o.speech.met = [true; 4];
+    o.colleagues.roster.save(Who::Meeting);
+    o.colleagues.roster.use_help(Who::Meeting);
+    o.mission.rolled_back = true;
+    stay(&mut o, 12.0);
+    let all = messages(&o);
+    assert!(all.contains("resto") && !all.contains("sala") && !all.contains("queda") && !all.contains("ajuda"), "{all}");
+}
+
+/// Hardly begun, it comes again after the urgent one.
+#[test]
+fn phone_what_an_urgent_message_covers_comes_back() {
+    let mut o = quiet_office(5);
+    o.intro_sent = 2;
+    o.send("a", "primeira");
+    stay(&mut o, 1.0);
+    o.post(Mail::new("b", "urgente", About::Anything).urgent());
+    stay(&mut o, 12.0);
+    let all = messages(&o);
+    assert!(all.starts_with("a: primeira|b: urgente|a: primeira|"), "{all}");
+}
+
+/// Freed right as the conversation begins: first all of it, and then the goodbye.
+#[test]
+fn meeting_the_goodbye_only_comes_after_the_whole_conversation() {
+    for who in OTHERS {
+        let mut o = quiet_office(5);
+        o.intro_sent = 2;
+        beside(&mut o, who);
+        assert!(o.speech.meeting.is_some());
+        stay(&mut o, 2.0);
+        finish(&mut o, who);
+        let said: Vec<String> = talk(&mut o, 45.0).into_iter().map(|(text, _)| text).collect();
+        let is_bye = |text: &String| lines_of(who.pool(FREED)).iter().any(|line| text.ends_with(line.as_str()));
+        let bye = said.iter().position(is_bye);
+        let turns = (0..).map_while(|i| meeting_turn(who, i)).map(|(_, text, _)| with_pieces(text, &o.speech.password));
+        let last = turns.last().unwrap();
+        let end = said.iter().position(|text| text.ends_with(&last));
+        assert!(end.is_some() && bye == end.map(|end| end + 1), "{who:?}: {said:?}");
+    }
+}
+
+/// Daniel only breaks in where nobody waits for an answer.
+#[test]
+fn meeting_nobody_comes_between_a_question_and_its_answer() {
+    for who in EVERYBODY {
+        for wait in 0..12 {
+            let mut o = quiet_office(5);
+            o.intro_sent = 2;
+            beside(&mut o, who);
+            stay(&mut o, wait as f32 * 2.0);
+            o.chat(Speaker::Daniel, HE_ROAMS, 4);
+            o.speech.keep_last();
+            o.chat(Speaker::Crew(Who::Deploy), PARTNER_LEAVES, 1);
+            let said: Vec<String> = talk(&mut o, 40.0).into_iter().map(|(text, _)| text).collect();
+            let his = said.iter().position(|text| text.ends_with(line_of(HE_ROAMS, 4))).unwrap();
+            let asked = |i: usize| said.get(i).and_then(|text| text.split(": ").next());
+            let turns: Vec<String> =
+                (0..).map_while(|i| meeting_turn(who, i)).map(|(_, text, _)| with_pieces(text, &o.speech.password)).collect();
+            let is_turn = |i: usize| said.get(i).is_some_and(|text| turns.iter().any(|turn| text.ends_with(turn.as_str())));
+            if his > 0 && is_turn(his - 1) && is_turn(his + 1) {
+                assert!(asked(his - 1) == asked(his + 1), "{who:?} {wait}: {said:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn daniel_asks_for_his_agent_once_a_minute_at_most() {
+    let mut o = quiet_office(5);
+    o.daniel.active = true;
+    o.daniel.anger = 2;
+    o.vent();
+    stay(&mut o, 6.0);
+    o.vent();
+    stay(&mut o, 6.0);
+    o.vent();
+    stay(&mut o, 6.0);
+    let said = subtitles(&o);
+    assert!(said.matches(line_of(HE_ROAMS, 5)).count() == 1 && said.matches(line_of(HE_ROAMS, 4)).count() == 2, "{said}");
 }

@@ -18,7 +18,6 @@ const NOTHING: Controls = Controls {
     slot_pressed: None,
     step: 0,
     typed: Typed::NONE,
-    erase_pressed: false,
     enter_pressed: false,
     turn: 0.0,
     tilt: 0.0,
@@ -201,12 +200,18 @@ fn pack_a_fuse_brings_the_light_of_its_sector_back_for_good() {
         put(&mut o, at);
         o.tick(STEP, NOTHING);
         assert!(o.player.lit, "with the light, he sees better too");
-        // The breaker still puts it out, and then it does not have to rest.
+        // The breaker still puts it out, and then it rests less than without a fuse, but it does rest.
         o.use_breaker(i);
         assert!(o.is_dark_at(at) && !o.is_powered_at(at));
         let seconds = o.tuning.breaker_seconds + 0.2;
         go_on(&mut o, seconds, NOTHING);
-        assert!(o.is_powered_at(at) && o.breakers[i].rest_left == 0.0);
+        let rest = o.breakers[i].rest_left;
+        assert!(o.is_powered_at(at) && rest > 10.0 && rest <= o.tuning.breaker_rest * 0.5);
+        o.use_breaker(i);
+        assert!(o.is_powered_at(at), "still hot");
+        go_on(&mut o, rest + 0.1, NOTHING);
+        o.use_breaker(i);
+        assert!(o.is_dark_at(at));
     }
 }
 
@@ -281,4 +286,17 @@ fn pack_the_hand_moves_smoothly_from_one_thing_to_the_other() {
         last = now;
     }
     assert!(shown == [Some(Thing::Coffee), Some(Thing::Mug), Some(Thing::Stapler)], "{shown:?}");
+}
+
+#[test]
+fn pack_what_there_is_to_say_about_a_thing_waits_for_silence() {
+    let mut o = quiet_office(3);
+    let line = line_of(LEO_THINGS, 3);
+    let i = o.loose.iter().position(|l| l.thing == Thing::Key).unwrap();
+    o.chat(Speaker::Leo, LEO_EXPLORES, 2);
+    o.pick_up(i);
+    stay(&mut o, 1.0);
+    assert!(!subtitles(&o).contains(line));
+    stay(&mut o, 20.0);
+    assert!(subtitles(&o).matches(line).count() == 1, "{}", subtitles(&o));
 }

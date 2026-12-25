@@ -5,7 +5,7 @@ use crate::prelude::*;
 use std::cell::RefCell;
 
 pub struct Interface {
-    font: Font,
+    pub(super) font: Font,
     letters: Texture,
     icons: [Texture; 5],
     /// The letters of the last text, used again for the next.
@@ -126,10 +126,18 @@ impl Interface {
         self.line(text, x, bottom - self.font.layout(text, limit, true).height, limit, color);
     }
 
+    /// What to notice, at the top.
+    fn draw_notice(&self, h: &Hud, (middle, limit): (f32, f32), sway: f32) {
+        if h.notice_left > 0.0 {
+            self.line(&h.notice, middle + sway, 16.0, limit, ink(0.86, 0.86, 0.8, 1.0));
+        }
+    }
+
     /// The pause shows the objective by itself, where the subtitles would be.
     pub fn draw_hud(&self, h: &Hud, o: &Office, paused: bool) {
-        // Over the open backpack there is only what does not wait.
+        // Over the open backpack there is only what does not wait; the messages are in `draw_pack`.
         if o.pack.is_open && !paused {
+            self.draw_notice(h, (160.0, PROMPT_WIDTH), 0.0);
             if let Some(fire) = &o.fire {
                 self.draw_fire(fire, (160.0, PROMPT_WIDTH), 0.0)
             }
@@ -174,16 +182,14 @@ impl Interface {
         }
         if h.subtitle_left > 0.0 && !paused {
             let bottom = subtitle_bottom(o.showdown.is_on());
-            let (middle, limit) = column(SUBTITLE_WIDTH);
+            let (middle, limit) = text_column(if h.is_urgent { hand.max(h.phone) } else { hand }, SUBTITLE_WIDTH);
             self.text_above(&h.subtitle, middle + sway, bottom, limit, ink(0.95, 0.72, 0.6, 1.0));
         }
         // The login would be under it.
         if h.objective_left > 0.0 && !paused && !o.login.is_open {
             self.line(&h.objective, middle + sway, 46.0, limit, ink(0.6, 0.85, 0.65, 1.0));
         }
-        if h.notice_left > 0.0 {
-            self.line(&h.notice, middle + sway, 16.0, limit, pale);
-        }
+        self.draw_notice(h, (middle, limit), sway);
         // With the phone already in the hand, the message is on its screen.
         if h.phone > 0.0 && hand <= 0.0 {
             let Rect { x, y, width, height } = phone_panel(h.phone);

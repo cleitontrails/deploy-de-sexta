@@ -25,6 +25,7 @@ const KEY_RIGHT: i32 = 262;
 const KEY_LEFT: i32 = 263;
 const KEY_DOWN: i32 = 264;
 const KEY_UP: i32 = 265;
+const KEY_KEYPAD_0: i32 = 320;
 const KEY_KEYPAD_ENTER: i32 = 335;
 const KEY_LEFT_SHIFT: i32 = 340;
 const KEY_LEFT_CONTROL: i32 = 341;
@@ -413,8 +414,6 @@ impl Game {
 /// `is_down` tells whether a key is down now.
 pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i32) -> bool) -> Controls {
     let slope = PlayerTuning::default().radians_per_pixel;
-    let mut typed = Typed::default();
-    presses.letters().for_each(|letter| typed.push(letter));
     let axis = |positive, negative| f32::from(is_down(positive)) - f32::from(is_down(negative));
     Controls {
         right: axis(KEY_D, KEY_A),
@@ -430,14 +429,35 @@ pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i
         slam_pressed: presses.has(&[KEY_Q]),
         phone_pressed: presses.has(&[KEY_TAB]),
         pack_pressed: presses.has(&[KEY_B]),
-        typed,
-        erase_pressed: presses.has(&[KEY_BACKSPACE]),
+        typed: typed_in(presses),
         enter_pressed: presses.has(&[KEY_ENTER, KEY_KEYPAD_ENTER]),
         slot_pressed: (0..PACK_SLOTS).find(|slot| presses.has(&[KEY_1 + *slot as i32])),
         step: i32::from(presses.has(&[KEY_D, KEY_RIGHT])) - i32::from(presses.has(&[KEY_A, KEY_LEFT])),
         turn: -moved.0 * slope,
         tilt: -moved.1 * slope,
     }
+}
+
+/// The letters come apart from the keys: the order of the keys tells where among them something was erased.
+fn typed_in(presses: rl::Presses) -> Typed {
+    let mut typed = Typed::default();
+    let mut letters = presses.letters();
+    for key in presses.keys() {
+        if key == KEY_BACKSPACE {
+            typed.erase()
+        } else if is_written(key)
+            && let Some(letter) = letters.next()
+        {
+            typed.push(letter)
+        }
+    }
+    letters.for_each(|letter| typed.push(letter));
+    typed
+}
+
+/// Whether a key gives a letter: the ones of the keyboard itself, and the numbers beside it.
+fn is_written(key: i32) -> bool {
+    (KEY_SPACE..KEY_ESCAPE).contains(&key) || (KEY_KEYPAD_0..KEY_KEYPAD_ENTER).contains(&key)
 }
 
 fn window_frame() -> (f32, f32, f32) {

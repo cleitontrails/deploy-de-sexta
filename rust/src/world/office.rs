@@ -29,6 +29,8 @@ pub enum Cue {
     Message {
         sender: String,
         text: String,
+        /// Shows even while somebody speaks.
+        urgent: bool,
     },
     Notice(String),
     Vibrate,
@@ -72,10 +74,7 @@ pub struct Coworker {
 
 /// What is left for later.
 pub enum Later {
-    Send {
-        sender: String,
-        text: String,
-    },
+    Send(Mail),
     /// Only if nobody else is speaking by then.
     Say(Speaker, Pool, usize),
     Vent,
@@ -406,18 +405,17 @@ impl Office {
     pub fn tick_messages(&mut self) {
         if self.intro_sent == 0 && self.elapsed >= self.tuning.intro_message_delay {
             self.intro_sent = 1;
-            self.send(name_of(FROM_THE_SYSTEM), line_of(FROM_THE_SYSTEM, 0));
+            self.post(Mail::new(name_of(FROM_THE_SYSTEM), line_of(FROM_THE_SYSTEM, 0), About::Outage));
             // Once it was read.
             self.after(self.tuning.message_seconds + 0.7, Later::Say(Speaker::Leo, LEO_START, 0))
-        } else if self.intro_sent == 1 && self.elapsed >= self.tuning.intro_message_delay + self.tuning.message_seconds + 1.0 {
+        } else if self.intro_sent == 1 && self.elapsed >= self.tuning.intro_message_delay + self.tuning.message_seconds + 5.0 {
+            // After what he says about the first one.
             self.intro_sent = 2;
-            self.send(
-                "Portaria",
-                &format!(
-                    "Sem energia no andar: use a lanterna (F). Saída só com crachá. O seu está no bolso do {}.",
-                    names().manager
-                ),
+            let text = format!(
+                "Sem energia no andar: use a lanterna (F). Saída só com crachá. O seu está no bolso do {}.",
+                names().manager
             );
+            self.post(Mail::new("Portaria", &text, About::Anything).urgent());
             self.after(self.tuning.message_seconds + 5.0, Later::Say(Speaker::Leo, LEO_START, 3))
         }
     }
@@ -429,13 +427,15 @@ impl Office {
         if !self.announced {
             self.announced = true;
             self.arrival_time = self.elapsed + self.tuning.elevator_lead;
-            self.send(&names().meetings, &format!("{} convocou você. Agora.", names().manager));
+            let text = format!("{} convocou você. Agora.", names().manager);
+            self.post(Mail::new(&names().meetings, &text, About::Anything).urgent());
             self.sound(S_ELEVATOR, ELEVATOR_AT.add(v3(0.0, 1.5, 0.0)), 4.0)
         } else {
             self.elevator.hold_left = 7.1;
             self.summon(MANAGER_ENTRY, MANAGER_YAW);
             // The whole floor hears him arrive.
             self.chat_any(Speaker::Daniel, HE_ARRIVES);
+            self.speech.keep_last();
             self.daniel.voice_left = 9.0
         }
     }
@@ -465,7 +465,7 @@ impl Office {
                 continue;
             }
             match entry.1 {
-                Later::Send { sender, text } => self.send(&sender, &text),
+                Later::Send(mail) => self.post(mail),
                 Later::Say(who, pool, i) if self.speech.is_quiet() => self.chat(who, pool, i),
                 Later::Say(..) => {}
                 Later::Vent => self.vent(),

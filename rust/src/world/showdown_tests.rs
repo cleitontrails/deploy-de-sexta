@@ -494,3 +494,73 @@ fn showdown_clumsy_hands_still_have_a_chance() {
 fn showdown_standing_and_shooting_never_wins() {
     assert!(fights(Fighter::Stands) == 0.0);
 }
+
+/// He may fall behind a door that asks for the key, with the badge.
+#[test]
+fn showdown_with_the_gun_taken_no_badge_ends_up_behind_a_locked_door() {
+    for (door, room) in KEY_DOORS {
+        let a = ZONES[room].area;
+        let mut o = before_the_gun(3, FAR);
+        assert!(o.doors[door].needs_key);
+        o.take_gun();
+        let inside = o.grid.nearest_point(v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5));
+        o.daniel.at = inside;
+        o.daniel.pose.at = inside;
+        o.set_door(door, false);
+        fell_him(&mut o);
+        assert!(!o.is_shut_away(o.showdown.badge) && !o.doors[door].needs_key);
+        let spot = o.doors[door].spot;
+        let outside = placed_yaw(spot.at, spot.yaw).transform_point3(v3(0.0, 0.0, -0.8 * o.doors[door].inside.signum()));
+        put(&mut o, outside);
+        assert!(o.held().is_none() && !o.is_key_needed(door));
+        assert!(do_it(&mut o, Errand::Badge, 30.0), "{door}");
+    }
+}
+
+#[test]
+fn showdown_the_click_after_the_last_shot_spends_nothing() {
+    let mut o = armed(3, FAR);
+    o.hold_only(Thing::Coffee);
+    o.showdown.hits = o.showdown.tuning.hits_to_fell - 1;
+    let at = chest(&o);
+    o.hit_daniel(at);
+    let click = Controls { fire_pressed: true, ..Default::default() };
+    for _ in 0..60 {
+        o.tick(STEP, click)
+    }
+    assert!(o.showdown.has_fallen() && o.pack.drinking == 0.0 && o.held() == Some(Thing::Coffee));
+    stay(&mut o, 1.0);
+    o.tick(STEP, click);
+    assert!(o.pack.drinking > 0.0);
+}
+
+/// His lines of the fight have each its moment, and the others take a while to come back.
+#[test]
+fn showdown_he_does_not_say_the_same_again() {
+    for seed in 0..12 {
+        let mut o = armed(seed, FAR);
+        o.cues.clear();
+        o.daniel.tuning.chase_speed = 0.0;
+        o.showdown.tuning.rush_per_hit = 0.0;
+        let mut said: Vec<(String, f32)> = Vec::new();
+        for i in 0..5400 {
+            if i % 900 == 899 && o.showdown.hits_left() > 1 {
+                let at = chest(&o);
+                o.hit_daniel(at)
+            }
+            // Never within his reach.
+            o.player.at = GUN_CASE.point(v3(0.1, 0.0, 1.1));
+            o.cues.clear();
+            o.tick(STEP, Controls::default());
+            for cue in &o.cues {
+                if let Cue::Line { who: Speaker::Daniel, text, .. } = cue {
+                    let before = said.iter().rev().find(|(line, _)| line == text);
+                    assert!(before.is_none_or(|(_, at)| o.elapsed - at > 19.0), "{seed}: {text}");
+                    assert!(*text != line_of(HE_FIGHTS, 2) || o.showdown.hits >= 5, "{seed}: {text}");
+                    said.push((text.clone(), o.elapsed))
+                }
+            }
+        }
+        assert!(said.len() >= 4, "{seed}: {said:?}");
+    }
+}

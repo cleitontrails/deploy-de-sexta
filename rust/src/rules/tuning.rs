@@ -244,6 +244,8 @@ pub struct SliceTuning {
     pub heartbeat_slow: f32,
     pub heartbeat_fast: f32,
     pub capture_look_seconds: f32,
+    /// The same for whoever was typing the password: E is one of its letters, and also tries again.
+    pub typing_look_seconds: f32,
     /// The end shows up with the keys of the game still down: its menu waits this long.
     pub end_look_seconds: f32,
     pub throw_speed: f32,
@@ -258,6 +260,8 @@ pub struct SliceTuning {
     pub breaker_seconds: f32,
     /// After the lights are back.
     pub breaker_rest: f32,
+    /// The same with a new fuse: less, but never darkness without end.
+    pub fused_breaker_rest: f32,
     pub breaker_noise: f32,
     /// From how near he sees who is under a desk without a front.
     pub open_desk_sight: f32,
@@ -289,6 +293,7 @@ impl Default for SliceTuning {
             heartbeat_slow: 1.25,
             heartbeat_fast: 0.42,
             capture_look_seconds: 0.9,
+            typing_look_seconds: 2.5,
             end_look_seconds: 1.0,
             throw_speed: 9.0,
             mug_noise: 15.0,
@@ -299,6 +304,7 @@ impl Default for SliceTuning {
             slam_noise: 8.0,
             breaker_seconds: 25.0,
             breaker_rest: 45.0,
+            fused_breaker_rest: 20.0,
             breaker_noise: 6.0,
             open_desk_sight: 2.6,
         }

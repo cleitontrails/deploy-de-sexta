@@ -11,6 +11,10 @@ const GAP: f32 = 8.0;
 const LEFT: f32 = (320.0 - SLOT * 4.0 - GAP * 3.0) * 0.5;
 const TOP: f32 = 62.0;
 
+/// Under the names of the things: whoever speaks, a message or what the chosen thing is for.
+const TOLD_TOP: f32 = 156.0;
+const KEYS_TOP: f32 = 210.0;
+
 /// Where a slot begins.
 pub fn slot_left(slot: usize) -> f32 {
     LEFT + (SLOT + GAP) * slot as f32
@@ -43,15 +47,23 @@ pub fn pockets(o: &Office) -> String {
     format!("Nos bolsos: {}", all.join(", "))
 }
 
+/// With the hands in the bag the phone does not come up: the message is read there.
+pub fn message_over_pack(h: &Hud) -> Option<String> {
+    let waits = h.subtitle_left > 0.0 && !h.is_urgent;
+    (h.message_left > 0.0 && !waits).then(|| format!("{}: {}", h.sender, h.message))
+}
+
 impl Interface {
-    /// Whoever speaks takes the place of the description.
+    /// Whoever speaks and the messages take the place of the description, and the notices that of the title.
     pub fn draw_pack(&self, o: &Office, h: &Hud, pictures: &[RenderTexture; PACK_SLOTS]) {
         let pack = &o.pack;
         let pale = ink(0.86, 0.86, 0.8, 1.0);
         let grey = ink(0.6, 0.6, 0.56, 1.0);
         let yellow = ink(1.0, 0.88, 0.5, 1.0);
         self.fill(0.0, 0.0, 320.0, 240.0, ink(0.02, 0.03, 0.03, 0.8));
-        self.text("MOCHILA", 160.0, 18.0, 0.0, Anchor::Middle, 2.0, pale);
+        if h.notice_left <= 0.0 {
+            self.text("MOCHILA", 160.0, 18.0, 0.0, Anchor::Middle, 2.0, pale);
+        }
         for (slot, carried) in pack.slots.iter().enumerate() {
             let x = slot_left(slot);
             let chosen = slot == pack.cursor;
@@ -76,14 +88,25 @@ impl Interface {
                 self.text("na mão", middle, TOP + SLOT + 13.0, 0.0, Anchor::Middle, 1.0, ink(0.6, 0.85, 0.65, 1.0));
             }
         }
+        let mut y = TOLD_TOP;
         if h.subtitle_left > 0.0 {
-            self.text(&h.subtitle, 160.0, 156.0, SUBTITLE_WIDTH, Anchor::Middle, 1.0, ink(0.95, 0.72, 0.6, 1.0));
-        } else if let Some(carried) = pack.slots[pack.cursor] {
-            self.text(use_of(carried.thing), 160.0, 160.0, 300.0, Anchor::Middle, 1.0, pale);
+            y += self.text(&h.subtitle, 160.0, y, SUBTITLE_WIDTH, Anchor::Middle, 1.0, ink(0.95, 0.72, 0.6, 1.0));
         }
-        self.text(&pockets(o), 160.0, 188.0, 310.0, Anchor::Middle, 1.0, grey);
+        if let Some(message) = message_over_pack(h) {
+            y += self.text(&message, 160.0, y, SUBTITLE_WIDTH, Anchor::Middle, 1.0, ink(0.55, 0.85, 0.95, 1.0));
+        } else {
+            if h.subtitle_left <= 0.0
+                && let Some(carried) = pack.slots[pack.cursor]
+            {
+                self.text(use_of(carried.thing), 160.0, 160.0, 300.0, Anchor::Middle, 1.0, pale);
+            }
+            self.text(&pockets(o), 160.0, 188.0, 310.0, Anchor::Middle, 1.0, grey);
+        }
+        if y > KEYS_TOP {
+            return;
+        }
         let keys = "[A] [D] ou [1] a [4] escolhe   [E] põe na mão\n[R] larga no chão   [B] fecha";
-        self.text(keys, 160.0, 210.0, 0.0, Anchor::Middle, 1.0, grey);
+        self.text(keys, 160.0, KEYS_TOP, 0.0, Anchor::Middle, 1.0, grey);
     }
 
     /// At the bottom on the right: the four slots, what is in the hand and what it does.

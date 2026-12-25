@@ -37,7 +37,7 @@ pub fn notices(o: &Office) -> String {
 pub fn messages(o: &Office) -> String {
     let mut all = String::new();
     for cue in &o.cues {
-        if let Cue::Message { sender, text } = cue {
+        if let Cue::Message { sender, text, .. } = cue {
             all = format!("{all}{sender}: {text}|");
         }
     }

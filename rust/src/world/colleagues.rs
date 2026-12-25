@@ -145,7 +145,7 @@ impl Office {
         self.release_evacuee(who);
         self.notice(help);
         // After what he says on getting up: the phone would cover the subtitle.
-        self.after(self.colleagues.tuning.message_delay, Later::Send { sender: who.name().to_string(), text: told.to_string() });
+        self.after(self.colleagues.tuning.message_delay, Later::Send(Mail::new(who.name(), told, About::Help(who))));
         self.on_colleague_saved()
     }
 
@@ -270,6 +270,8 @@ impl Office {
         self.colleagues.roster.use_help(Who::Meeting);
         self.sound(S_PHONE_CALL, PHONES[i].point(v3(0.0, 1.4, 0.0)), -2.0);
         self.cues.push(Cue::Shout(at.add(v3(0.0, 1.6, 0.0))));
+        // Its subtitle comes after the one being read, and nobody speaks over it.
+        self.speech.busy += SHOUT_SECONDS;
         self.notice(&format!("{} chamou {} para longe daqui.", names().coworkers[1], names().manager))
     }
 
@@ -342,10 +344,14 @@ impl Office {
         self.last_stretch = true;
         self.after(
             warn_after,
-            Later::Send {
-                sender: names().meetings.clone(),
-                text: format!("{} marcou \"Saída\". Local: a porta. O crachá está com ele.", names().manager),
-            },
+            Later::Send(
+                Mail::new(
+                    &names().meetings,
+                    &format!("{} marcou \"Saída\". Local: a porta. O crachá está com ele.", names().manager),
+                    About::Exit,
+                )
+                .urgent(),
+            ),
         )
     }
 

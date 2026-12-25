@@ -302,6 +302,19 @@ impl Presses {
         Presses { keys: std::array::from_fn(|i| if i == 0 { key } else { 0 }), letters: [0; 16], click }
     }
 
+    #[cfg(test)]
+    pub fn typing(keys: &[i32], letters: &str) -> Presses {
+        let mut p = Presses::default();
+        p.keys[..keys.len()].copy_from_slice(keys);
+        p.letters.iter_mut().zip(letters.chars()).for_each(|(place, letter)| *place = letter as i32);
+        p
+    }
+
+    /// In the order they were pressed.
+    pub fn keys(&self) -> impl Iterator<Item = i32> {
+        self.keys.into_iter().take_while(|key| *key != 0)
+    }
+
     /// What was written, whatever the layout of the keyboard.
     pub fn letters(&self) -> impl Iterator<Item = char> {
         self.letters.into_iter().filter_map(|letter| char::from_u32(letter as u32)).filter(|letter| *letter != '\0')

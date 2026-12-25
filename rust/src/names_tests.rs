@@ -45,7 +45,7 @@ fn all_texts() -> String {
         all += &format!("|{}|{}", name_of(pool), lines_of(pool).join("|"));
     }
     for cue in &o.cues {
-        if let Cue::Message { sender, text } = cue {
+        if let Cue::Message { sender, text, .. } = cue {
             all += &format!("|{sender}: {text}");
         }
     }

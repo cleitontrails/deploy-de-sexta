@@ -38,7 +38,7 @@ pub struct Breaker {
     pub dark_left: f32,
     /// Until it can be used again.
     pub rest_left: f32,
-    /// With a new fuse: all its lights, and no rest between two uses.
+    /// With a new fuse: all its lights, and a shorter rest between two uses.
     pub is_powered: bool,
 }
 
@@ -107,7 +107,7 @@ impl Office {
             return;
         }
         let t = self.tuning;
-        let rest_left = if b.is_powered { 0.0 } else { t.breaker_rest };
+        let rest_left = if b.is_powered { t.fused_breaker_rest } else { t.breaker_rest };
         self.breakers[i] = Breaker { dark_left: t.breaker_seconds, rest_left, ..b };
         self.sound(S_SWITCH, at, 4.0);
         self.notice(&format!(
