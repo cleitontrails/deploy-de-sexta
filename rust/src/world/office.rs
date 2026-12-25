@@ -232,11 +232,10 @@ impl Office {
             solids.push(leaf)
         }
         let exit = Exit { solid: solids.len(), lock: Lock::Locked, unlock_left: 0.0, angle: 0.0, lets_out: false, told: false };
-        solids.push(Solid::centered(
-            EXIT_AT.add(v3(0.0, DOOR_HEIGHT * 0.5, 0.0)),
-            v3(DOOR_WIDTH - 0.02, DOOR_HEIGHT - 0.02, 0.07),
-            ON_DOORS,
-        ));
+        solids.push(Solid {
+            layer: ON_DOORS,
+            ..EXIT.case(v3(DOOR_WIDTH - 0.02, DOOR_HEIGHT - 0.02, 0.07), v3(0.0, DOOR_HEIGHT * 0.5, 0.0))
+        });
         let elevator = Elevator { solid: solids.len(), hold_left: 0.0, ratio: 0.0 };
         for _ in 0..2 {
             solids.push(Solid::centered(ELEVATOR_AT, v3(0.7, DOOR_HEIGHT, 0.05), ON_DOORS))
@@ -274,7 +273,7 @@ impl Office {
             pickups: plan.items.iter().map(|spot| Pickup { spot: *spot, taken: false }).collect::<Vec<_>>(),
             exit,
             elevator,
-            player: Player::new(player_start()),
+            player: Player::new(START_AT),
             daniel: Daniel::new(seed, plan.places.iter().map(|place| place.entrance).collect::<Vec<_>>()),
             evacuees: EVERYBODY.map(Evacuee::new).into(),
             coworkers,
@@ -383,7 +382,7 @@ impl Office {
             self.send(
                 "CI/CD",
                 &format!(
-                    "Deploy do {} FALHOU. {} travou na mesa dele, no meio do andar.",
+                    "Deploy do {} FALHOU. {} travou na mesa dele, duas fileiras ao norte.",
                     names().deploy_system,
                     names().coworkers[3]
                 ),
@@ -405,7 +404,7 @@ impl Office {
             self.sound(S_ELEVATOR, ELEVATOR_AT.add(v3(0.0, 1.5, 0.0)), 4.0)
         } else {
             self.elevator.hold_left = 7.1;
-            self.summon(MANAGER_ENTRY, 0.0)
+            self.summon(MANAGER_ENTRY, MANAGER_YAW)
         }
     }
 
@@ -610,15 +609,20 @@ impl Office {
     pub fn place_elevator(&mut self) {
         let x = 0.35 + 0.62 * self.elevator.ratio;
         let size = v3(0.7, DOOR_HEIGHT, 0.05);
-        self.solids[self.elevator.solid] = Solid::centered(ELEVATOR_AT.add(v3(-x, DOOR_HEIGHT * 0.5, 0.0)), size, ON_DOORS);
-        self.solids[self.elevator.solid + 1] = Solid::centered(ELEVATOR_AT.add(v3(x, DOOR_HEIGHT * 0.5, 0.0)), size, ON_DOORS);
+        for (i, side) in [-1.0, 1.0].into_iter().enumerate() {
+            let leaf = ELEVATOR.case(size, v3(side * x, DOOR_HEIGHT * 0.5, 0.0));
+            self.solids[self.elevator.solid + i] = Solid { layer: ON_DOORS, ..leaf };
+        }
     }
 
-    /// Stays open while the player is in the cabin or in the doorway: there is no button inside.
+    /// Stays open while the player is in the cabin or in the doorway, for there is no button inside, and
+    /// with Daniel fallen there: the badge is on him.
     pub fn tick_elevator(&mut self, delta: f32) {
         self.elevator.hold_left -= delta;
-        let inside = (self.player.at.x - ELEVATOR_AT.x).abs() < 1.0 && self.player.at.z > -0.3;
-        let wanted: f32 = if self.elevator.hold_left > 0.0 || (inside && self.elevator.ratio > 0.0) { 1.0 } else { 0.0 };
+        let is_in = |at: Vec3| (at.z - ELEVATOR_AT.z).abs() < 1.0 && at.x > ELEVATOR_AT.x - 0.4;
+        let inside = is_in(self.player.at) && self.elevator.ratio > 0.0;
+        let holds = self.showdown.has_fallen() && is_in(self.daniel.at);
+        let wanted: f32 = if self.elevator.hold_left > 0.0 || inside || holds { 1.0 } else { 0.0 };
         if self.elevator.ratio == wanted {
             return;
         }
@@ -627,7 +631,7 @@ impl Office {
     }
 
     pub fn use_reader(&mut self) {
-        let at = v3(EXIT_AT.x + 0.9, 1.2, EXIT_AT.z + 0.2);
+        let at = EXIT.point(v3(0.9, 1.2, 0.2));
         if !self.mission.has_badge {
             self.sound(S_DENIED, at, -2.0);
             self.notice(&format!("{}: só com crachá. O seu está no bolso do {}.", names().access, names().manager));
@@ -651,7 +655,7 @@ impl Office {
         let wanted = if lets_out || self.exit.lock == Lock::Open { 100.0 } else { 0.0 };
         self.exit.angle = move_toward(self.exit.angle, wanted, delta * 166.0);
         if self.exit.lock == Lock::Open {
-            let out = (self.player.at.x - EXIT_AT.x).abs() < 0.9 && self.player.at.z < EXIT_AT.z - 0.4;
+            let out = (self.player.at.z - EXIT_AT.z).abs() < 0.9 && self.player.at.x < EXIT_AT.x - 0.4;
             if out && self.mission.win() {
                 self.running = false;
                 self.cues.push(Cue::Won)
@@ -741,8 +745,10 @@ impl Office {
 
     /// Only once the systems are back: before that, its lamp is failing like all the others.
     pub fn tick_bright_room(&mut self) {
-        self.player.lit =
-            self.colleagues.roster.is_online() && self.player.spot.is_none() && PANTRY.holds(self.player.at) && !self.player.dark;
+        self.player.lit = self.colleagues.roster.is_online()
+            && self.player.spot.is_none()
+            && KITCHEN.holds(self.player.at)
+            && !self.player.dark;
         if self.player.lit && !self.bright_noticed {
             self.bright_noticed = true;
             self.notice("Claro demais aqui. Dá para ver você de longe.")

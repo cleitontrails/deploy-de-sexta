@@ -192,8 +192,8 @@ impl Walker {
     /// To the door and then down the stairs, right behind it.
     pub fn head_out(&mut self, grid: &NavGrid) {
         self.path = vec![STAIRS_AT];
-        if self.at.z > EXIT_AT.z {
-            self.path.extend(grid.path(self.at, EXIT_AT.add(v3(0.0, 0.0, 0.4))))
+        if !STAIRS.holds(self.at) {
+            self.path.extend(grid.path(self.at, EXIT.point(v3(0.0, 0.0, 0.4))))
         }
     }
 }

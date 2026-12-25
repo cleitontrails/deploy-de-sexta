@@ -46,8 +46,8 @@ pub fn try_colleague(o: &mut Office, step: usize) -> usize {
     let before = o.colleagues.roster;
     match step {
         0 => {
-            if !o.pickups[2].taken {
-                o.take(2)
+            if !o.pickups[RECEIPT].taken {
+                o.take(RECEIPT)
             }
         }
         1 => o.hold_monitor(99.0),

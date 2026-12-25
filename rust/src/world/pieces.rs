@@ -220,17 +220,6 @@ impl Mesh {
         }
     }
 
-    /// Where the rollback is done; used from the +Z side.
-    pub fn terminal(&mut self, at: Transform) {
-        self.paint(at, v3(1.0, 0.05, 0.5), v3(0.0, 0.92, 0.0), DARK_METAL);
-        for side in [-0.45_f32, 0.45] {
-            self.paint(at, v3(0.06, 0.9, 0.4), v3(side, 0.45, 0.0), DARK_METAL)
-        }
-        self.paint(at, v3(0.94, 0.62, 0.06), v3(0.0, 1.32, -0.18), CHAIR_BLACK);
-        self.paint(at, v3(0.46, 0.025, 0.16), v3(0.0, 0.957, 0.12), v3(0.5, 0.5, 0.48));
-        self.panel(at.mul(placed_yaw(v3(0.0, 1.32, -0.146), 0.0)), 0.86, 0.54, SCREEN_BLANK)
-    }
-
     /// The kiosk of the access system: a post with a screen.
     pub fn totem(&mut self, at: Transform) {
         self.paint(at, v3(0.5, 0.05, 0.36), v3(0.0, 0.025, 0.0), DARK_METAL);

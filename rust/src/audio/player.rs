@@ -247,9 +247,9 @@ impl Audio {
         let (goal, speed) = if chasing { (-9.0, 120.0) } else { (-60.0, 22.0) };
         self.chase_db = move_toward(self.chase_db, goal, delta * speed);
         self.sustain(mixer, S_CHASE, self.chase_db > -60.0 && o.running, gain_of(self.chase_db), Origin::Head);
-        self.sustain(mixer, S_SERVER_HUM, true, gain_of(2.0), Origin::Point(v3(12.0, 1.4, -7.0)));
-        self.sustain(mixer, S_SERVER_EAST, true, gain_of(-2.0), Origin::Point(v3(13.3, 1.4, -5.6)));
-        self.sustain(mixer, S_VENDING, true, gain_of(-13.0), Origin::Point(v3(12.0, 1.0, -40.58)));
+        self.sustain(mixer, S_SERVER_HUM, true, gain_of(2.0), Origin::Point(v3(-11.8, 1.4, -64.4)));
+        self.sustain(mixer, S_SERVER_EAST, true, gain_of(-2.0), Origin::Point(v3(-9.0, 1.4, -62.0)));
+        self.sustain(mixer, S_VENDING, true, gain_of(-13.0), Origin::Point(v3(-6.6, 1.0, -95.6)));
         // Every lamp hums; more than the three nearest would not be heard.
         for (id, lamp) in [S_LAMP_HUM, S_LAMP_HUM_2, S_LAMP_HUM_3].into_iter().zip(nearest_lamps(o, ear.at)) {
             if let Some(at) = lamp {

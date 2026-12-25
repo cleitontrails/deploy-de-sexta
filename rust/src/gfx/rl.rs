@@ -417,17 +417,31 @@ impl Drop for Image {
     }
 }
 
-/// A texture from pixels made by the game.
-pub fn texture_from(pixels: &mut [[u8; 4]], width: usize) -> Texture {
+fn raw_from(pixels: &mut [[u8; 4]], width: usize) -> RawImage {
     let height = pixels.len() / width;
     assert_eq!(width * height, pixels.len());
-    let raw = RawImage {
+    RawImage {
         data: pixels.as_mut_ptr().cast(),
         width: width as c_int,
         height: height as c_int,
         mipmaps: 1,
         format: PIXELS_RGBA8,
+    }
+}
+
+/// A picture made by the game, as a PNG.
+pub fn save_pixels(pixels: &mut [[u8; 4]], width: usize, path: &Path) -> bool {
+    let raw = raw_from(pixels, width);
+    let Ok(path) = CString::new(path.as_os_str().as_encoded_bytes()) else {
+        return false;
     };
+    // SAFETY: the size was checked, and the picture and the path are only read.
+    unsafe { ExportImage(raw, path.as_ptr()) }
+}
+
+/// A texture from pixels made by the game.
+pub fn texture_from(pixels: &mut [[u8; 4]], width: usize) -> Texture {
+    let raw = raw_from(pixels, width);
     // SAFETY: the size was checked, and raylib copies the pixels to the video memory.
     unsafe { LoadTextureFromImage(raw) }
 }

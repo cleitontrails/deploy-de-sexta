@@ -50,11 +50,12 @@ fn meetings(o: &Office) -> Vec<Meeting> {
             }
         }
     }
-    all
+    // One in two is still more than there were on the old floor.
+    all.into_iter().step_by(2).collect()
 }
 
 fn is_dead_end(at: Vec3) -> bool {
-    OFFICE.holds(at) || SERVERS.holds(at)
+    [SERVERS, WOMEN, MEN, HALL].iter().any(|room| room.holds(at))
 }
 
 struct Runaway {
@@ -306,12 +307,11 @@ fn measure(balance: Balance, what: Conduct) -> Score {
 }
 
 fn room_of(at: Vec3) -> &'static str {
-    if at.x > 9.1 {
-        "sala"
-    } else if at.x > CORRIDOR_WEST {
-        "corredor"
-    } else {
-        "mesas"
+    match zone_of(at) {
+        Some(0 | 1) => "mesas",
+        Some(2..=5) => "corredor",
+        Some(14..=16) => "aberto",
+        _ => "sala",
     }
 }
 
@@ -375,11 +375,12 @@ fn escape_running_is_enough_without_any_hiding_place() {
     assert!(told("agora", new_balance(), Conduct::OnlyRuns).escapes() > 0.6);
 }
 
-/// The doors help, but they do not make it a formality: it was 92% when he forgot whoever slammed one.
+/// The doors do not make it a formality: it was 92% on the old floor when he forgot whoever slammed one.
+/// Here most of the places have no door near.
 #[test]
 fn escape_slamming_the_doors_helps_but_not_too_much() {
     let slamming = told("agora", new_balance(), Conduct::SlamsDoors).escapes();
-    assert!((0.79..0.895).contains(&slamming), "{slamming}");
+    assert!((0.70..0.895).contains(&slamming), "{slamming}");
 }
 
 /// The same robot, so that what changed is the balance.

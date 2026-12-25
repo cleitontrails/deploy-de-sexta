@@ -419,10 +419,10 @@ impl Renderer {
         }
         if o.elevator.ratio > 0.0 {
             lights.push(Light {
-                at: v3(CORRIDOR_X, 2.1, 0.9),
+                at: ELEVATOR.point(v3(0.0, 2.1, -0.9)),
                 color: to_linear(v3(1.0, 0.86, 0.62)).scale(2.2),
                 reach: 6.0,
-                layers: L_CABIN | L_OPEN | L_MOVING,
+                layers: L_CABIN | L_HALL | L_MOVING,
                 decay: 1.0,
             });
         }
@@ -433,7 +433,7 @@ impl Renderer {
                 Lock::Open => v3(0.2, 1.0, 0.4),
             };
             lights.push(Light {
-                at: v3(CORRIDOR_X + 0.9, 1.25, -47.76),
+                at: EXIT.point(v3(0.9, 1.25, 0.34)),
                 color: to_linear(color).scale(0.9),
                 reach: 1.6,
                 layers: L_OPEN | L_MOVING,
@@ -591,12 +591,12 @@ impl Renderer {
             }
         }
         if self.reaches(from, EXIT_AT.add(middle), 1.8, 21.0) {
-            self.mover(m.exit, hinged(EXIT_AT, 0.0, DOOR_WIDTH * -0.5, 0.0, o.exit.angle), 1.0);
+            self.mover(m.exit, hinged(EXIT_AT, EXIT.yaw, DOOR_WIDTH * -0.5, 0.0, o.exit.angle), 1.0);
         }
         if self.reaches(from, ELEVATOR_AT.add(middle), 1.8, 21.0) {
             let x = 0.35 + 0.62 * o.elevator.ratio;
             for side in [-1.0, 1.0] {
-                self.mover(m.elevator, placed_yaw(ELEVATOR_AT.add(v3(side * x, 0.0, 0.0)), 0.0), 1.0);
+                self.mover(m.elevator, ELEVATOR.place().mul(placed_yaw(v3(side * x, 0.0, 0.0), 0.0)), 1.0);
             }
         }
         for h in &o.hideouts {

@@ -1,19 +1,22 @@
-//! The end of the night: with everybody out, a toy of a staple gun waits beside the exit. Whoever takes
+//! The end of the night: with everybody out, a toy of a staple gun waits in the main corridor. Whoever takes
 //! it has Daniel after them for good, until he falls or until he catches them. The badge that opens the
 //! exit is in his pocket.
 
 use crate::prelude::*;
 
-/// The red box on the wall, on the left of the exit.
-pub const GUN_CASE: Stand = Stand { at: Vec3 { x: 6.33, y: 0.0, z: -48.0 }, yaw: 0.0 };
+/// The red box on the wall of the main corridor, between the storage and the human resources: far from
+/// the exit, so that there is a way to go once he falls.
+pub const GUN_CASE: Stand = Stand { at: Vec3 { x: 8.9, y: 0.0, z: -33.3 }, yaw: -90.0 };
 
-/// Where the boxes of staples are, all around the exit so that there is always another way to run.
-pub const STAPLE_BOXES: [Vec3; 5] = [
-    Vec3 { x: 6.3, y: 0.0, z: -38.6 },
-    Vec3 { x: 0.6, y: 0.0, z: -45.6 },
-    Vec3 { x: 13.2, y: 0.0, z: -42.2 },
-    Vec3 { x: -9.0, y: 0.0, z: -30.9 },
-    Vec3 { x: 7.6, y: 0.0, z: -26.0 },
+/// Where the boxes of staples are, all around the gun so that there is always another way to run.
+pub const STAPLE_BOXES: [Vec3; 7] = [
+    Vec3 { x: 7.6, y: 0.0, z: -43.6 },
+    Vec3 { x: -3.2, y: 0.0, z: -37.0 },
+    Vec3 { x: -3.2, y: 0.0, z: -25.0 },
+    Vec3 { x: 7.6, y: 0.0, z: -22.4 },
+    Vec3 { x: -13.4, y: 0.0, z: -31.0 },
+    Vec3 { x: 1.2, y: 0.0, z: -45.6 },
+    Vec3 { x: 11.4, y: 0.0, z: -29.8 },
 ];
 
 /// The whole fight never has more than this on the floor and in the air.
@@ -131,7 +134,7 @@ impl Office {
         self.sting(S_PICKUP, 0.0);
         self.sting(S_SWITCH, -4.0);
         if !self.daniel.active {
-            self.summon(MANAGER_ENTRY, 0.0)
+            self.summon(MANAGER_ENTRY, MANAGER_YAW)
         }
         // A head start, wherever he is.
         self.showdown.stun_left = t.head_start;

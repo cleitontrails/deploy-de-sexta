@@ -15,8 +15,10 @@ mod errands;
 #[cfg(test)]
 mod escape_tests;
 mod fixtures;
+mod floor;
 #[cfg(test)]
 mod floor_tests;
+mod furniture;
 #[cfg(test)]
 mod helps_tests;
 mod look;
@@ -57,7 +59,7 @@ mod sounds;
 mod tricks;
 #[cfg(test)]
 mod tricks_tests;
-mod wing;
+mod walls;
 
 pub use balloons::*;
 pub use bot::*;
@@ -68,6 +70,8 @@ pub use crew::*;
 pub use daniel::*;
 pub use errands::*;
 pub use fixtures::*;
+pub use floor::*;
+pub use furniture::*;
 pub use look::*;
 pub use mesh::*;
 pub use navigation::*;
@@ -80,7 +84,7 @@ pub use scenery::*;
 pub use showdown::*;
 pub use sounds::*;
 pub use tricks::*;
-pub use wing::*;
+pub use walls::*;
 
 /// The tests share their helpers.
 #[cfg(test)]

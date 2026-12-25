@@ -17,13 +17,16 @@ const fn area(west: f32, north: f32, east: f32, south: f32) -> Area {
     Area { x: west, z: north, width: east - west, depth: south - north }
 }
 
-pub const SECTORS: [Sector; 6] = [
-    sector("MESAS SUL", area(-12.1, -24.0, 9.1, 0.1), 5.79, -12.0, 90.0),
-    sector("MESAS NORTE", area(-12.1, -48.1, 9.1, -24.0), 5.79, -37.2, 90.0),
-    sector("SALAS DO MEIO", area(9.1, -48.1, 16.3, 0.1), 8.99, -39.0, -90.0),
-    sector("ALA LESTE, NORTE", area(16.3, -48.1, 44.1, -32.3), 19.09, -38.6, -90.0),
-    sector("ALA LESTE, MEIO", area(16.3, -32.3, 44.1, -14.5), 19.09, -25.0, -90.0),
-    sector("ALA LESTE, SUL", area(16.3, -14.5, 44.1, 0.1), 19.09, -9.5, -90.0),
+/// The first one that holds a point counts.
+pub const SECTORS: [Sector; 8] = [
+    sector("MESAS, SUL", area(-15.0, -24.0, 9.0, 0.1), 5.59, -17.0, 90.0),
+    sector("MESAS, NORTE", area(-15.0, -48.5, 9.0, -24.0), 5.59, -33.0, 90.0),
+    sector("MESAS, OESTE", area(-33.1, -48.5, -15.0, -23.5), -29.0, -23.61, 180.0),
+    sector("TI E JURÍDICO", area(-33.1, -23.5, -15.0, 0.1), -18.6, -23.39, 0.0),
+    sector("SALAS A LESTE", area(9.0, -41.1, 18.5, 0.1), 8.89, -26.4, -90.0),
+    sector("RECEPÇÃO", area(-15.0, -65.0, 9.0, -48.5), 8.89, -55.0, -90.0),
+    sector("SALAS DE VIDRO", area(-32.1, -95.0, 9.0, -65.0), 8.89, -78.5, -90.0),
+    sector("COPA E COZINHA", area(-32.1, -110.6, 9.0, -95.0), 8.89, -96.4, -90.0),
 ];
 
 pub fn sector_of(at: Vec3) -> Option<usize> {
@@ -40,7 +43,7 @@ pub struct Breaker {
 impl Plan {
     pub fn breakers(&mut self) {
         for s in SECTORS {
-            let layers = if s.breaker.at.x > WING.x { L_WING } else { L_OPEN };
+            let layers = zone_of(s.breaker.point(v3(0.0, 0.0, 0.5))).map_or(L_OPEN, |zone| if zone == 6 { L_IT } else { L_OPEN });
             let place = s.breaker.place();
             let i = self.chunk(layers, s.breaker.at, Reach::Always);
             let mesh = &mut self.chunks[i].mesh;
@@ -73,7 +76,9 @@ impl Office {
     /// Whether the light keeps on without the breakers: the servers have batteries, the stairs and the
     /// exit are for emergencies, and the elevator brings its own.
     pub fn is_light_out(&self, light: &Light) -> bool {
-        light.layers & (L_SERVERS | L_STAIRS | L_CABIN) == 0 && light.at.z > -47.0 && self.is_dark_at(light.at)
+        light.layers & (L_SERVERS | L_STAIRS | L_CABIN) == 0
+            && flat_distance(light.at, EXIT_AT) > 2.0
+            && self.is_dark_at(light.at)
     }
 
     pub fn use_breaker(&mut self, i: usize) {

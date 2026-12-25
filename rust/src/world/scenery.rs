@@ -13,7 +13,7 @@ pub const P_RECEIPT: usize = 41;
 pub const P_TREE_STRINGS: usize = 42;
 pub const P_RACK_STRINGS: usize = 44;
 pub const P_BALLOONS: usize = 46;
-pub const TREE_AT: Vec3 = Vec3 { x: 12.6, y: 0.0, z: -20.4 };
+pub const TREE_AT: Vec3 = Vec3 { x: 3.9, y: 0.0, z: -50.6 };
 pub const TREE_SWAP: f32 = 0.9;
 pub const RACK_SWAP: f32 = 0.37;
 pub const PHONE_BLINK: f32 = 0.6;
@@ -265,10 +265,10 @@ impl Office {
     fn lights_of_things(&self, all: &mut Vec<Light>) {
         let left = (self.colleagues.meeting.remaining() as f32) / 3.0;
         if left > 0.0 {
-            all.push(glow_at(WALL_SCREEN.point(v3(0.0, 1.5, 1.8)), v3(0.4, 0.62, 1.0), 1.5 * left, 7.5, L_BOARD))
+            all.push(glow_at(WALL_SCREEN.point(v3(0.0, 1.5, 1.8)), v3(0.4, 0.62, 1.0), 1.5 * left, 7.5, L_OPEN))
         }
         let tree: f32 = if is_first_string(self.elapsed, TREE_SWAP) { 1.3 } else { 1.066 };
-        all.push(glow_at(TREE_AT.add(v3(-0.9, 1.5, 0.5)), v3(1.0, 0.62, 0.28), tree * 0.4, 6.5, L_TREE | L_OPEN));
+        all.push(glow_at(TREE_AT.add(v3(-0.9, 1.5, 0.5)), v3(1.0, 0.62, 0.28), tree * 0.4, 6.5, L_OPEN));
         let racks: f32 = if is_first_string(self.elapsed, RACK_SWAP) { 0.8 } else { 0.656 };
         for rack in RACKS {
             all.push(glow_at(
@@ -369,9 +369,9 @@ impl Office {
             },
             Board {
                 how: Lettering {
-                    at: v3(16.09, 1.93, -30.25),
-                    yaw: -90.0,
-                    pixel: 0.024,
+                    at: ROOM_TV.point(v3(-0.74, 1.68, 0.0)),
+                    yaw: ROOM_TV.yaw,
+                    pixel: 0.0142,
                     color: pale,
                     centered: false,
                     limit: 0.0,
@@ -382,7 +382,7 @@ impl Office {
             Board {
                 how: Lettering {
                     at: desk.transform_point3(v3(0.0, 1.07, -0.105)),
-                    yaw: 180.0,
+                    yaw: if LOOP_SLOT.side > 0 { 0.0 } else { 180.0 },
                     pixel: 0.0066,
                     color: pale,
                     centered: true,
@@ -393,9 +393,9 @@ impl Office {
             },
             Board {
                 how: Lettering {
-                    at: TERMINAL.point(v3(-0.38, 1.55, -0.138)),
+                    at: TERMINAL.point(v3(-0.25, 1.21, -0.105)),
                     yaw: TERMINAL.yaw,
-                    pixel: 0.0115,
+                    pixel: 0.0068,
                     color: green,
                     centered: false,
                     limit: 0.0,

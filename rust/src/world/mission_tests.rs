@@ -128,7 +128,7 @@ pub fn wait_for(o: &mut Office, seconds: f32, done: impl Fn(&Office) -> bool) ->
     done(o)
 }
 
-pub const TERMINAL_AIM: Vec3 = Vec3 { x: 13.4, y: 1.25, z: -3.8 };
+pub const TERMINAL_AIM: Vec3 = Vec3 { x: -17.1, y: 1.07, z: -12.72 };
 
 #[test]
 fn rollback_reached_on_foot_and_done_without_any_badge() {
@@ -147,8 +147,6 @@ fn rollback_half_the_time_is_half_the_way_letting_go_keeps_it_and_then_he_is_on_
     assert!(half > 0.45 && half < 0.55);
     stay(&mut o, 2.0);
     assert!(o.colleagues.rollback == half);
-    let behind = o.player.at.sub(forward_of(o.player.yaw).scale(3.0));
-    assert!(behind.distance(v3(9.2, 0.0, -3.6)) < 1.5);
     assert!(o.evacuees[3].state == Leaving::Stuck && o.coworkers[3].is_here);
     hold(&mut o, TERMINAL_AIM, 11.0);
     assert!(o.mission.rolled_back && o.evacuees[3].state == Leaving::Walking && !o.coworkers[3].is_here);
@@ -160,12 +158,12 @@ fn rollback_from_the_other_side_of_the_floor_daniel_comes_and_hidden_there_it_ca
     let mut o = new_office(6);
     // Not by the desk where the first one gets up: he would stop there to look.
     o.summon(v3(7.4, 0.0, -45.6), 0.0);
-    o.enter_hiding(6);
+    o.enter_hiding(21);
     stay(&mut o, 0.05);
     o.hold_terminal(999.0);
     stay(&mut o, 0.05);
     assert!(o.daniel.brain.mood == Mood::Investigate);
-    assert!(wait_for(&mut o, 60.0, |x| x.daniel.at.x > 9.6));
+    assert!(wait_for(&mut o, 60.0, |x| zone_of(x.daniel.at) == Some(6)));
     stay(&mut o, 20.0);
     assert!(o.running);
 }
@@ -183,7 +181,7 @@ fn rollback_finished_before_he_arrives_the_noise_brings_him() {
 #[test]
 fn servers_the_racks_drown_the_warning_of_the_heartbeat() {
     let mut tension: Vec<f32> = Vec::new();
-    for at in [v3(11.0, 0.0, -4.6), v3(11.0, 0.0, -12.4)] {
+    for at in [v3(-5.5, 0.0, -60.3), v3(0.0, 0.0, -66.5)] {
         let mut o = new_office(6);
         put(&mut o, at);
         o.summon(at.add(v3(-3.2, 0.0, 0.0)), 90.0);

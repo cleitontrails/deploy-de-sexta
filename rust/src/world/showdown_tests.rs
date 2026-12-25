@@ -288,7 +288,7 @@ fn showdown_the_session_tells_the_choice_and_ends_in_a_screen_of_its_own() {
 /// The corners of the stairs were out of the navigation: he stopped in the doorway, being shot at.
 #[test]
 fn showdown_the_stairs_have_no_corner_out_of_his_reach() {
-    for corner in [v3(6.2, 0.0, -50.7), v3(8.6, 0.0, -50.7), v3(6.2, 0.0, -48.6), v3(8.6, 0.0, -49.5), STAIRS_AT] {
+    for corner in [v3(-17.9, 0.0, -54.6), v3(-17.9, 0.0, -52.4), v3(-15.6, 0.0, -54.6), v3(-15.6, 0.0, -52.4), STAIRS_AT] {
         let mut o = armed(4, FAR);
         o.solids[o.exit.solid].layer = 0;
         put(&mut o, corner);

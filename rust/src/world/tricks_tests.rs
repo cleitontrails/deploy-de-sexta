@@ -3,8 +3,8 @@
 use crate::game::session_tests::playing_session;
 use crate::prelude::*;
 
-/// In the west aisle of the wing, with nothing on either side.
-const AISLE: Vec3 = Vec3 { x: 17.75, y: 0.0, z: -20.0 };
+/// In the main corridor, with nothing on either side.
+const AISLE: Vec3 = Vec3 { x: 7.5, y: 0.0, z: -20.0 };
 
 fn throw(o: &mut Office, towards: Vec3) {
     o.tick(STEP, Bot::look_at(o, towards));
@@ -50,8 +50,8 @@ fn thrown_a_mug_is_one_at_a_time_and_calls_him_to_where_it_broke() {
     assert!(o.loose.len() == left - 1, "duas na mão");
     put(&mut o, AISLE);
     // Ahead, with his back to the player.
-    o.summon(v3(17.75, 0.0, -4.0), PI);
-    throw(&mut o, v3(17.75, 1.2, -5.0));
+    o.summon(v3(7.5, 0.0, -4.0), PI);
+    throw(&mut o, v3(7.5, 1.2, -5.0));
     assert!(o.carried.is_none() && o.flight.is_some());
     assert!(wait_for(&mut o, 3.0, |x| x.flight.is_none()));
     let noise = o.daniel.brain.target;
@@ -67,14 +67,14 @@ fn thrown_a_stapler_can_be_used_again_until_he_finds_it() {
     let left = o.loose.len();
     put(&mut o, AISLE);
     o.carried = Some(Thing::Stapler);
-    throw(&mut o, v3(17.75, 1.2, -5.0));
+    throw(&mut o, v3(7.5, 1.2, -5.0));
     assert!(wait_for(&mut o, 5.0, |x| x.flight.is_none()));
     assert!(o.loose.len() == left + 1);
     let fell = o.loose[left].at;
     assert!(fell.y < 0.1 && flat_distance(fell, AISLE) > 4.0);
     // He comes and looks: it is gone.
-    put(&mut o, v3(42.6, 0.0, -44.0));
-    o.summon(v3(17.75, 0.0, -4.0), 0.0);
+    put(&mut o, v3(-30.0, 0.0, -45.6));
+    o.summon(v3(7.5, 0.0, -4.0), 0.0);
     o.make_noise(fell, 12.0);
     assert!(wait_for(&mut o, 15.0, |x| x.loose.len() == left));
 }
@@ -97,7 +97,7 @@ fn thrown_things_stay_on_the_floor_and_out_of_the_walls() {
         }
         for l in &o.loose {
             let on_the_floor =
-                (-12.2..44.2).contains(&l.at.x) && (-48.2..0.2).contains(&l.at.z) && (-0.01..3.0).contains(&l.at.y);
+                (-33.2..16.2).contains(&l.at.x) && (-110.7..0.2).contains(&l.at.z) && (-0.01..3.0).contains(&l.at.y);
             assert!(on_the_floor, "do ponto {n} foi parar em {}, {}, {}", l.at.x, l.at.y, l.at.z);
         }
         assert!(o.loose.len() == 6);
@@ -117,10 +117,10 @@ fn thrown_at_him_it_tells_him_where_the_player_is() {
     assert!(o.daniel.brain.is_hunting() || flat_distance(o.daniel.brain.target, AISLE) < 1.0);
 }
 
-/// The player inside the finance, him in the aisle, and the open door between the two.
-fn at_the_finance_door() -> (Office, usize) {
+/// The player inside the human resources, him in the aisle, and the open door between the two.
+fn at_the_door() -> (Office, usize) {
     let mut o = quiet_office(3);
-    let i = 16;
+    let i = 2;
     o.set_door(i, true);
     let at = o.doors[i].spot.at;
     put(&mut o, at.add(v3(1.7, 0.0, 0.0)));
@@ -131,12 +131,12 @@ fn at_the_finance_door() -> (Office, usize) {
 
 #[test]
 fn slammed_the_door_holds_him_for_seconds_and_he_still_catches_whoever_stays() {
-    let (mut o, i) = at_the_finance_door();
+    let (mut o, i) = at_the_door();
     o.tick(STEP, Controls { slam_pressed: true, ..Controls::default() });
     assert!(o.doors[i].is_held() && !o.doors[i].is_open && o.doors[i].is_slammed);
     let from = o.elapsed;
     assert!(wait_for(&mut o, 5.0, |x| x.is_at_slammed_door()));
-    assert!(wait_for(&mut o, 5.0, |x| x.doors[16].is_open));
+    assert!(wait_for(&mut o, 5.0, |x| x.doors[2].is_open));
     assert!(o.running && o.elapsed - from >= o.tuning.slam_seconds - 0.1 && o.elapsed - from < 5.0);
     assert!(o.daniel.brain.mood == Mood::Chase);
     // The same door does not hold him twice in a row.
@@ -147,7 +147,7 @@ fn slammed_the_door_holds_him_for_seconds_and_he_still_catches_whoever_stays() {
 #[test]
 fn slammed_again_at_once_it_only_closes() {
     let mut o = quiet_office(3);
-    let i = 16;
+    let i = 2;
     let at = o.doors[i].spot.at;
     put(&mut o, at.add(v3(1.7, 0.0, 0.0)));
     for holds in [true, false] {
@@ -208,7 +208,7 @@ fn breakers_in_the_dark_he_sees_half_as_far_and_the_flashlight_undoes_it() {
         let mut o = quiet_office(3);
         put(&mut o, AISLE);
         if dark {
-            o.breakers[4].dark_left = 20.0;
+            o.breakers[0].dark_left = 20.0;
             stay(&mut o, 0.1);
         }
         o.summon(AISLE.add(v3(0.0, 0.0, -6.0)), PI);
@@ -236,11 +236,11 @@ fn light_the_screen_tells_how_far_the_player_is_seen() {
 }
 
 fn an_open_desk(o: &Office) -> usize {
-    // Of the finance, with the aisle in front.
+    // To the west, with the aisle in front.
     (o.closed_hideouts..o.hideouts.len())
         .find(|&i| {
             let at = o.hideouts[i].place.at;
-            FINANCE.holds(at) && flat_distance(at, o.hideouts[i].place.entrance) < 1.6
+            ZONES[1].area.holds(at) && flat_distance(at, o.hideouts[i].place.entrance) < 1.6
         })
         .unwrap()
 }
@@ -310,7 +310,7 @@ fn restart_nothing_of_the_previous_attempt_is_left() {
     let whole = s.office.loose.len();
     s.office.pick_up(0);
     s.office.use_breaker(2);
-    s.office.doors[16].latch_left = 9.0;
+    s.office.doors[2].latch_left = 9.0;
     s.start_attempt();
     let o = &s.office;
     assert!(o.loose.len() == whole && o.carried.is_none() && o.flight.is_none());
@@ -365,7 +365,7 @@ fn screen_does_not_say_hidden_when_he_saw_the_player_get_in() {
 
 #[test]
 fn slammed_with_him_on_the_same_side_it_is_not_offered_and_keeps_the_latch() {
-    let (mut o, i) = at_the_finance_door();
+    let (mut o, i) = at_the_door();
     assert!(o.can_slam_now());
     let at = o.doors[i].spot.at;
     o.summon(at.add(v3(4.0, 0.0, 1.0)), 0.0);
@@ -409,7 +409,7 @@ fn screen_the_hint_of_the_door_stays_under_the_whole_prompt() {
 #[test]
 fn thrown_onto_a_table_he_puts_the_stapler_away_and_leaves_the_others() {
     // On a desk, and in the middle of the table of the big meeting room.
-    for at in [quiet_office(3).loose[1].at.add(v3(0.25, 0.0, 0.0)), v3(25.2, 0.77, -37.4)] {
+    for at in [quiet_office(3).loose[1].at.add(v3(0.25, 0.0, 0.0)), v3(-23.6, 0.77, -75.0)] {
         let mut o = quiet_office(3);
         let left = o.loose.len();
         o.flight = Some(Flight {
@@ -421,7 +421,7 @@ fn thrown_onto_a_table_he_puts_the_stapler_away_and_leaves_the_others() {
         });
         let from = o.grid.nearest_point(at.add(v3(0.0, 0.0, 6.0)));
         o.summon(from, 0.0);
-        put(&mut o, v3(42.6, 0.0, -44.0));
+        put(&mut o, v3(-30.0, 0.0, -45.6));
         assert!(wait_for(&mut o, 2.0, |x| x.flight.is_none()));
         assert!(o.loose.len() == left + 1 && o.loose[left].at.y > 0.3, "{}", o.loose[left].at.y);
         o.make_noise(o.loose[left].at, 30.0);
@@ -453,7 +453,7 @@ fn thrown_the_stapler_always_ends_where_somebody_can_get_it() {
 #[test]
 fn thrown_the_stapler_does_not_stay_where_something_else_takes_the_key() {
     let mut o = quiet_office(3);
-    for at in [v3(-5.27, 0.02, -32.23), TOTEM.at.add(v3(0.0, 1.5, 0.0))] {
+    for at in [v3(3.0, 0.02, -32.1), TOTEM.at.add(v3(0.0, 1.5, 0.0))] {
         o.loose.clear();
         o.flight = Some(Flight { thing: Thing::Stapler, at, velocity: v3(0.0, -0.5, 0.0), from: at, has_landed: true });
         assert!(wait_for(&mut o, 6.0, |x| x.flight.is_none()));

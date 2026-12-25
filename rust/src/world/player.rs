@@ -501,7 +501,7 @@ impl Office {
                 best = Some(Target::Item(i));
             }
         }
-        let reader = Solid::centered(EXIT_AT.add(v3(0.2, 1.0, 0.12)), v3(1.8, 2.0, 0.3), 0);
+        let reader = EXIT.case(v3(1.8, 2.0, 0.3), v3(0.2, 1.0, 0.12));
         if self.exit.lock == Lock::Locked
             && let Some(t) = reader.hit(from, to)
             && t < nearest
@@ -554,7 +554,7 @@ impl Office {
     pub fn fixtures_to_use(&self) -> Vec<(Target, Solid)> {
         let mut boxes: Vec<(Target, Solid)> = Vec::new();
         if self.player.at.distance(TERMINAL.at) < 5.0 && self.colleagues.rollback < 1.0 {
-            boxes.push((Target::Terminal, TERMINAL.case(v3(1.0, 1.0, 0.7), v3(0.0, 1.2, 0.05))))
+            boxes.push((Target::Terminal, TERMINAL.case(v3(1.2, 0.9, 0.7), v3(0.0, 1.1, 0.0))))
         }
         if self.player.at.distance(TOTEM.at) < 5.0 && !self.colleagues.renewal.is_done() {
             boxes.push((Target::Totem, totem_box()))
@@ -598,7 +598,7 @@ pub fn totem_box() -> Solid {
 
 pub fn monitor_box() -> Solid {
     let place = slot_place(EXPENSE_SLOT);
-    Solid::turned(place.translation, PI, v3(0.0, 0.9, 0.45), v3(1.2, 1.4, 1.7), 0)
+    Solid::turned(place.translation, if EXPENSE_SLOT.side > 0 { 0.0 } else { PI }, v3(0.0, 0.9, 0.45), v3(1.2, 1.4, 1.7), 0)
 }
 
 impl Office {

@@ -43,26 +43,27 @@ pub struct Flight {
 const GRAVITY: f32 = 9.8;
 
 impl Plan {
-    /// On desks and tables all over the floor. The first one is beside the player's keyboard.
+    /// On desks and tables all over the floor. The first one is near where the player begins.
     pub fn loose_things(&mut self) {
-        let slots: [(usize, usize, usize, i32); 14] = [
-            (OWN_SLOT.row, OWN_SLOT.bank, OWN_SLOT.desk, OWN_SLOT.side),
-            (0, 1, 3, 1),
-            (1, 0, 4, -1),
-            (2, 0, 1, 1),
-            (3, 1, 1, -1),
-            (4, 0, 2, 1),
-            (5, 1, 2, 1),
-            (6, 1, 3, -1),
-            (7, 1, 3, 1),
-            (8, 0, 2, -1),
-            (9, 0, 1, 1),
-            (10, 1, 1, 1),
-            (11, 0, 1, -1),
-            (12, 1, 0, -1),
+        let slots = [
+            slot(6, 3, 1),
+            slot(4, 1, 1),
+            slot(1, 1, -1),
+            slot(3, 0, 1),
+            slot(9, 3, 1),
+            slot(10, 2, -1),
+            slot(13, 1, 1),
+            slot(16, 2, -1),
+            slot(18, 1, 1),
+            slot(21, 2, -1),
+            slot(25, 1, 1),
+            slot(22, 0, 1),
+            slot(27, 2, 1),
+            slot(28, 3, -1),
+            slot(30, 1, 1),
         ];
-        for (i, (row, bank, desk, side)) in slots.into_iter().enumerate() {
-            let place = slot_place(Slot { row, bank, desk, side });
+        for (i, slot) in slots.into_iter().enumerate() {
+            let place = slot_place(slot);
             let thing = if i % 3 == 1 { Thing::Stapler } else { Thing::Mug };
             self.loose.push(LooseSpot {
                 thing,
@@ -71,14 +72,23 @@ impl Plan {
                 thrown: false,
             })
         }
-        let tables: [(Thing, f32, f32, f32); 7] = [
-            (Thing::Mug, 15.7, 0.965, -39.3),
-            (Thing::Mug, 12.95, 0.77, -29.8),
-            (Thing::Stapler, 12.9, 0.77, -13.2),
-            (Thing::Mug, 23.6, 0.77, -36.9),
-            (Thing::Mug, 27.0, 0.77, -36.9),
-            (Thing::Mug, 36.3, 0.405, -26.7),
-            (Thing::Stapler, 33.8, 1.285, -7.6),
+        let tables: [(Thing, f32, f32, f32); 16] = [
+            (Thing::Mug, 0.3, 1.15, -57.6),
+            (Thing::Stapler, 0.95, 0.77, -57.2),
+            (Thing::Mug, -4.0, 0.77, -51.4),
+            (Thing::Mug, 12.4, 0.77, -32.0),
+            (Thing::Mug, 11.4, 0.87, -7.6),
+            (Thing::Stapler, 11.0, 0.71, -40.3),
+            (Thing::Mug, -8.0, 0.77, -88.6),
+            (Thing::Mug, 0.2, 0.77, -92.4),
+            (Thing::Stapler, 2.1, 0.77, -83.0),
+            (Thing::Mug, -8.4, 0.77, -70.8),
+            (Thing::Mug, -23.2, 0.77, -73.0),
+            (Thing::Mug, -23.9, 0.77, -76.8),
+            (Thing::Stapler, -30.2, 0.77, -90.7),
+            (Thing::Mug, -22.4, 0.77, -103.4),
+            (Thing::Mug, -4.6, 0.77, -106.3),
+            (Thing::Mug, 2.8, 1.1, -99.8),
         ];
         for (thing, x, y, z) in tables {
             self.loose.push(LooseSpot { thing, at: v3(x, y, z), yaw: x * 40.0, thrown: false })

@@ -407,7 +407,7 @@ fn people_there_is_only_one_of_each_until_they_leave_the_building() {
         stay(&mut s.office, 1.0);
         check(&s.office, "a caminho da saída");
     }
-    assert!(wait_for(&mut s.office, 90.0, |o| o.evacuees.iter().all(|e| e.state == Leaving::Gone)));
+    assert!(wait_for(&mut s.office, 180.0, |o| o.evacuees.iter().all(|e| e.state == Leaving::Gone)));
     check(&s.office, "com os quatro fora");
     catch_player(&mut s, Reason::Sight);
     s.choose(Action::Retry);

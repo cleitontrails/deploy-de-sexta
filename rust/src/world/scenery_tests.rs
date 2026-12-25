@@ -67,7 +67,7 @@ fn scenery_the_terminal_and_the_totem_tell_how_far_the_work_is() {
     let mut o = new_office(3);
     o.without_daniel();
     assert!(board_texts(&o).contains("ROLLBACK\npronto") && board_texts(&o).contains("fora do ar"));
-    o.take(2);
+    o.take(RECEIPT);
     let at = Errand::Rollback.stand(&o);
     put(&mut o, at);
     o.hold_terminal(4.0);

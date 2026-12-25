@@ -54,10 +54,7 @@ impl Office {
             self.arrival_time = self.arrival_time.min(self.tuning.arrival_after_finding.max(self.elapsed + 1.0));
         }
         self.notice(&format!("Preso num laço de {}. Só o rollback do {} solta.", names().meetings, names().deploy_system));
-        self.send(
-            "Infra",
-            &format!("Rollback do {} só na sala de servidores, perto do elevador. Faz barulho.", names().deploy_system),
-        )
+        self.send("Infra", &format!("Para voltar o {}, reinicie no seu PC, na Sala da TI. Faz barulho.", names().deploy_system))
     }
 
     pub fn hold_terminal(&mut self, delta: f32) {
@@ -99,7 +96,7 @@ impl Office {
     // --- The other systems
     pub fn go_online(&mut self) {
         for lamp in &mut self.lamps {
-            if PANTRY.holds(lamp.spot.at) {
+            if KITCHEN.holds(lamp.spot.at) {
                 lamp.spot.condition = Condition::Steady;
                 lamp.spot.energy = self.colleagues.tuning.pantry_energy;
             }
@@ -388,8 +385,8 @@ impl Office {
         let n = names();
         let him = &n.manager;
         match self.mission.step() {
-            Goal::Find => format!("Ache {} na mesa dele, no meio do andar.", n.coworkers[3]),
-            Goal::Rollback => format!("Faça o rollback do {} na sala de servidores, perto do elevador.", n.deploy_system),
+            Goal::Find => format!("Ache {} na mesa dele, duas fileiras ao norte.", n.coworkers[3]),
+            Goal::Rollback => format!("Faça o rollback do {} no seu PC, na Sala da TI.", n.deploy_system),
             Goal::Rescue => {
                 let missing = self.colleagues.roster.missing();
                 let mut list = missing[0].name().to_string();
@@ -400,7 +397,7 @@ impl Office {
                 format!("Salve {list}. Quem é salvo sai do prédio sozinho.")
             }
             Goal::Fight if self.showdown.is_on() => format!("Derrube {him}. Caixas amarelas têm grampos."),
-            Goal::Fight => format!("Todos saíram. Pegue a arma na caixa vermelha ao lado da saída e acabe com {him}."),
+            Goal::Fight => format!("Todos saíram. Pegue a arma na caixa vermelha do corredor principal e acabe com {him}."),
             Goal::Badge => format!("Pegue o crachá no bolso de {him}."),
             Goal::Exit => "Use o crachá no leitor da saída e desça a escada.".to_string(),
             Goal::Done => "Vá para casa.".to_string(),
@@ -415,13 +412,13 @@ impl Office {
             return match who {
                 Who::Expenses => {
                     if c.report.has_receipt {
-                        format!("{name}: anexe a nota no monitor dele, no financeiro.")
+                        format!("{name}: anexe a nota no monitor dele, nas mesas a oeste.")
                     } else {
-                        format!("{name}: falta a nota fiscal, na copa.")
+                        format!("{name}: falta a nota fiscal, no mercadinho da copa, ao norte.")
                     }
                 }
                 Who::Meeting => format!("{name}: desligue o telão na reunião grande ({} de 3).", 3 - c.meeting.remaining()),
-                Who::Contract => format!("{name}: renove no totem, junto ao vidro."),
+                Who::Contract => format!("{name}: renove no totem do corredor principal, na sala 6."),
                 Who::Deploy => "".to_string(),
             };
         }

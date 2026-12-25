@@ -20,11 +20,11 @@ pub fn is_caught_at(player: Vec3, from: Vec3) -> bool {
     caught_by(&o).is_some()
 }
 
+/// Between the racks and the walls of the server room.
 #[test]
-fn reach_he_catches_the_player_in_the_niche_between_the_racks_and_the_wall() {
-    for at in [v3(13.2, 0.0, -6.85), v3(13.5, 0.0, -7.1), v3(13.5, 0.0, -7.4), v3(13.5, 0.0, -7.7)] {
-        // From some places he used to get there only by the momentum of the run.
-        for from in [v3(11.0, 0.0, -4.0), v3(10.0, 0.0, -6.0), v3(12.4, 0.0, -4.0)] {
+fn reach_he_catches_the_player_behind_the_racks() {
+    for at in [v3(-13.6, 0.0, -64.4), v3(-13.6, 0.0, -62.0), v3(-10.6, 0.0, -63.2), v3(-5.6, 0.0, -64.5), v3(-6.6, 0.0, -62.0)] {
+        for from in [v3(-5.0, 0.0, -60.0), v3(-13.6, 0.0, -60.4), v3(-9.0, 0.0, -60.4)] {
             assert!(is_caught_at(at, from));
         }
     }
@@ -32,24 +32,27 @@ fn reach_he_catches_the_player_in_the_niche_between_the_racks_and_the_wall() {
 
 pub const PLACE_STEP: f32 = 0.1;
 
+/// Outside of the walls, to the west and to the north of all the floor.
+const CORNER: Vec3 = Vec3 { x: -33.4, y: 0.0, z: -110.9 };
+
 pub fn place_at(cell: usize, columns: usize) -> Vec3 {
-    v3(-12.4 + ((cell % columns) as f32) * PLACE_STEP, 0.0, -48.4 + ((cell / columns) as f32) * PLACE_STEP)
+    v3(CORNER.x + ((cell % columns) as f32) * PLACE_STEP, 0.0, CORNER.z + ((cell / columns) as f32) * PLACE_STEP)
 }
 
 /// Every place where a standing body fits and can be walked to from the start, 10 cm apart, with
 /// the inner doors open.
 pub fn places_for_the_player(o: &Office) -> Vec<Vec3> {
-    let columns: usize = 570;
-    let rows: usize = 484;
+    let columns: usize = 520;
+    let rows: usize = 1115;
     let mut free: Vec<bool> = vec![true; columns * rows];
     for s in &o.solids {
         if s.layer & BLOCKS_BODY == 0 || s.hi.y < 0.1 || s.lo.y > 1.7 {
             continue;
         }
-        let lo_column = ((s.lo.x + 12.4 - 0.4) / PLACE_STEP) as usize;
-        let lo_row = ((s.lo.z + 48.4 - 0.4) / PLACE_STEP) as usize;
-        for row in lo_row..((((s.hi.z + 48.4 + 0.4) / PLACE_STEP) as usize) + 1).min(rows) {
-            for column in lo_column..((((s.hi.x + 12.4 + 0.4) / PLACE_STEP) as usize) + 1).min(columns) {
+        let lo_column = ((s.lo.x - CORNER.x - 0.4) / PLACE_STEP) as usize;
+        let lo_row = ((s.lo.z - CORNER.z - 0.4) / PLACE_STEP) as usize;
+        for row in lo_row..((((s.hi.z - CORNER.z + 0.4) / PLACE_STEP) as usize) + 1).min(rows) {
+            for column in lo_column..((((s.hi.x - CORNER.x + 0.4) / PLACE_STEP) as usize) + 1).min(columns) {
                 let p = place_at(row * columns + column, columns);
                 if (p.x - p.x.clamp(s.lo.x, s.hi.x)).hypot(p.z - p.z.clamp(s.lo.z, s.hi.z)) < 0.279 {
                     free[row * columns + column] = false;
@@ -57,8 +60,9 @@ pub fn places_for_the_player(o: &Office) -> Vec<Vec3> {
             }
         }
     }
-    let first = player_start();
-    let start = (((first.z + 48.4) / PLACE_STEP).round() as usize) * columns + (((first.x + 12.4) / PLACE_STEP).round() as usize);
+    let first = START_AT;
+    let start =
+        (((first.z - CORNER.z) / PLACE_STEP).round() as usize) * columns + (((first.x - CORNER.x) / PLACE_STEP).round() as usize);
     let mut waiting: Vec<usize> = vec![start];
     let mut places: Vec<Vec3> = Vec::new();
     free[start] = false;
@@ -106,7 +110,7 @@ pub fn cells_he_reaches(g: &NavGrid) -> Vec<bool> {
 }
 
 /// Where his way to the point ends, given every cell he can walk to: what `NavGrid.path` answers,
-/// without searching 40 thousand times.
+/// without searching 150 thousand times.
 pub fn end_of_way(g: &NavGrid, reached: &[bool], p: Vec3) -> Vec3 {
     if reached[g.cell_of(p)] {
         return p;
@@ -151,5 +155,5 @@ fn reach_wherever_the_player_fits_his_way_ends_within_arm_s_length_with_nothing_
     }
     let count = places.len();
     eprintln!("{count} places, {doubts} in doubt, {missed} out of reach");
-    assert!(count > 30000 && missed == 0);
+    assert!(count > 120000 && missed == 0);
 }

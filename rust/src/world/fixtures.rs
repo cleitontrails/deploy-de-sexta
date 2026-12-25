@@ -1,6 +1,6 @@
 //! Where the rescue happens: the colleagues, the terminal, the totem, the panel of the big screen,
-//! the phones, the places under the desks and the waiting points. Same numbers as
-//! `tools/build_level.gd`.
+//! the phones, the places under the desks and the waiting points. The numbers are
+//! those of the approved plan.
 
 use crate::prelude::*;
 
@@ -11,49 +11,55 @@ pub struct Stand {
     pub yaw: f32,
 }
 
-pub const TERMINAL: Stand = Stand { at: Vec3 { x: 13.5, y: 0.0, z: -3.8 }, yaw: -90.0 };
-pub const TOTEM: Stand = Stand { at: Vec3 { x: 8.72, y: 0.0, z: -29.6 }, yaw: -90.0 };
-/// The big screen of the endless meeting, on the north wall of the large meeting room.
-pub const WALL_SCREEN: Stand = Stand { at: Vec3 { x: 25.2, y: 0.0, z: -45.4 }, yaw: 0.0 };
-pub const PANEL: Stand = Stand { at: Vec3 { x: 20.05, y: 0.0, z: -45.4 }, yaw: 0.0 };
+/// The user's own computer, where the rollback is done: the desk at the south-east corner of the IT room.
+pub const OWN_SLOT: Slot = slot(29, 3, 1);
+/// The place of that slot.
+pub const TERMINAL: Stand = Stand { at: Vec3 { x: -17.1, y: 0.0, z: -12.625 }, yaw: 0.0 };
+/// In the main corridor, on the other side of the glass from whoever waits for the contract.
+pub const TOTEM: Stand = Stand { at: Vec3 { x: 8.62, y: 0.0, z: -70.4 }, yaw: -90.0 };
+/// The big screen of the endless meeting, on the west wall of the large glass room to the south.
+pub const WALL_SCREEN: Stand = Stand { at: Vec3 { x: -32.0, y: 0.0, z: -74.8 }, yaw: 90.0 };
+pub const PANEL: Stand = Stand { at: Vec3 { x: -32.0, y: 0.0, z: -79.8 }, yaw: 90.0 };
 
-pub const PHONES: [Stand; 8] = [
-    Stand { at: Vec3 { x: 0.1, y: 0.0, z: -48.0 }, yaw: 0.0 },
-    Stand { at: Vec3 { x: 8.99, y: 0.0, z: -36.15 }, yaw: -90.0 },
-    Stand { at: Vec3 { x: 5.79, y: 0.0, z: -20.4 }, yaw: 90.0 },
-    Stand { at: Vec3 { x: -5.61, y: 0.0, z: -20.4 }, yaw: 90.0 },
-    Stand { at: Vec3 { x: 8.99, y: 0.0, z: -8.6 }, yaw: -90.0 },
-    Stand { at: Vec3 { x: 19.09, y: 0.0, z: -40.6 }, yaw: -90.0 },
-    Stand { at: Vec3 { x: 28.0, y: 0.0, z: -13.31 }, yaw: 180.0 },
-    Stand { at: Vec3 { x: 41.31, y: 0.0, z: -27.0 }, yaw: 90.0 },
+pub const PHONES: [Stand; 11] = [
+    Stand { at: Vec3 { x: 8.89, y: 0.0, z: -35.2 }, yaw: -90.0 },
+    Stand { at: Vec3 { x: 8.89, y: 0.0, z: -9.4 }, yaw: -90.0 },
+    Stand { at: Vec3 { x: 5.59, y: 0.0, z: -25.0 }, yaw: 90.0 },
+    Stand { at: Vec3 { x: -14.89, y: 0.0, z: -10.1 }, yaw: 90.0 },
+    Stand { at: Vec3 { x: -24.0, y: 0.0, z: -23.61 }, yaw: 180.0 },
+    Stand { at: Vec3 { x: -21.5, y: 0.0, z: -47.99 }, yaw: 0.0 },
+    Stand { at: Vec3 { x: -3.4, y: 0.0, z: -58.39 }, yaw: 0.0 },
+    Stand { at: Vec3 { x: -8.0, y: 0.0, z: -65.11 }, yaw: 180.0 },
+    Stand { at: Vec3 { x: 8.89, y: 0.0, z: -67.0 }, yaw: -90.0 },
+    Stand { at: Vec3 { x: 8.89, y: 0.0, z: -88.0 }, yaw: -90.0 },
+    Stand { at: Vec3 { x: -31.99, y: 0.0, z: -85.0 }, yaw: 90.0 },
 ];
 
 /// Loudspeakers from which Michel calls Daniel.
-pub const SPEAKERS: [Vec3; 9] = [
-    Vec3 { x: 0.6, y: 0.0, z: -4.6 },
-    Vec3 { x: -9.0, y: 0.0, z: -14.1 },
-    Vec3 { x: -9.0, y: 0.0, z: -30.9 },
-    Vec3 { x: 11.0, y: 0.0, z: -14.6 },
-    Vec3 { x: -6.5, y: 0.0, z: -45.6 },
-    Vec3 { x: 24.5, y: 0.0, z: -32.3 },
-    Vec3 { x: 36.0, y: 0.0, z: -20.0 },
-    Vec3 { x: 34.4, y: 0.0, z: -40.0 },
-    Vec3 { x: 36.0, y: 0.0, z: -9.0 },
+pub const SPEAKERS: [Vec3; 10] = [
+    Vec3 { x: 0.6, y: 0.0, z: -8.5 },
+    Vec3 { x: -8.5, y: 0.0, z: -27.0 },
+    Vec3 { x: -24.0, y: 0.0, z: -26.5 },
+    Vec3 { x: -24.0, y: 0.0, z: -45.4 },
+    Vec3 { x: -5.5, y: 0.0, z: -53.4 },
+    Vec3 { x: -25.0, y: 0.0, z: -66.5 },
+    Vec3 { x: -15.5, y: 0.0, z: -96.6 },
+    Vec3 { x: 7.5, y: 0.0, z: -80.0 },
+    Vec3 { x: 11.2, y: 0.0, z: -29.0 },
+    Vec3 { x: 11.0, y: 0.0, z: -4.4 },
 ];
 
-pub const STAIRS_AT: Vec3 = Vec3 { x: 7.4, y: 0.0, z: -50.2 };
-pub const LOOP_SLOT: Slot = Slot { row: 2, bank: 1, desk: 2, side: -1 };
-pub const EXPENSE_SLOT: Slot = Slot { row: 9, bank: 1, desk: 1, side: -1 };
-/// In the aisle behind the chair of the refused expense.
-#[cfg(test)]
-pub const EXPENSE_AISLE: Vec3 = Vec3 { x: 27.7, y: 0.0, z: -25.3 };
-pub const RECEIPT_AT: Vec3 = Vec3 { x: 12.45, y: 0.0, z: -39.75 };
+pub const STAIRS_AT: Vec3 = Vec3 { x: -17.2, y: 0.0, z: -53.5 };
+pub const LOOP_SLOT: Slot = slot(2, 1, 1);
+pub const EXPENSE_SLOT: Slot = slot(19, 1, 1);
+/// In front of the machine of the market.
+pub const RECEIPT_AT: Vec3 = Vec3 { x: -7.3, y: 0.0, z: -96.8 };
 
-/// Doors of the glass room that Ben Hur's expired contract keeps locked, by index in `Plan.doors`.
-pub const GLASS_DOORS: [usize; 3] = [2, 1, 3];
+/// Doors of the glass room that Ben Hur's expired contract keeps locked, by index in `DOORS`.
+pub const GLASS_DOORS: [usize; 1] = [10];
 
-/// The doors that Ben Hur can hold.
-pub const HOLDABLE_DOORS: usize = 5;
+/// The doors that Ben Hur can hold: the first ones of `DOORS`.
+pub const HOLDABLE_DOORS: usize = 10;
 
 impl Stand {
     pub fn place(&self) -> Transform {
@@ -74,8 +80,8 @@ impl Stand {
 pub fn coworker_stand(who: Who) -> Stand {
     match who {
         Who::Expenses => seat(EXPENSE_SLOT, 0.0),
-        Who::Meeting => Stand { at: WALL_SCREEN.point(v3(1.6, 0.0, 2.4)), yaw: 10.0 },
-        Who::Contract => Stand { at: v3(10.5, 0.0, -29.6), yaw: -70.0 },
+        Who::Meeting => Stand { at: WALL_SCREEN.point(v3(1.6, 0.0, 2.4)), yaw: WALL_SCREEN.yaw + 10.0 },
+        Who::Contract => Stand { at: v3(4.9, 0.0, -70.3), yaw: 80.0 },
         Who::Deploy => seat(LOOP_SLOT, 62.0),
     }
 }
@@ -89,6 +95,12 @@ impl Who {
 pub fn seat(slot: Slot, turn: f32) -> Stand {
     let yaw: f32 = if slot.side > 0 { 0.0 } else { 180.0 };
     Stand { at: slot_place(slot).transform_point3(v3(-0.06, 0.0, 0.72)), yaw: yaw + turn }
+}
+
+/// In the aisle behind the chair of the refused expense.
+#[cfg(test)]
+pub fn expense_aisle() -> Vec3 {
+    slot_place(EXPENSE_SLOT).transform_point3(v3(0.0, 0.0, 1.75))
 }
 
 /// In the aisle behind the first one's chair.
@@ -108,16 +120,15 @@ pub fn seat_turn(slot: Slot) -> Option<f32> {
 }
 
 impl Plan {
-    /// The rollback terminal, the totem, the panel, the phones and the receipt.
+    /// The screen of the rollback, the totem, the panel, the phones and the receipt.
     pub fn fixtures(&mut self) {
-        let i = self.chunk(L_SERVERS, TERMINAL.at, Reach::Always);
-        self.chunks[i].mesh.terminal(TERMINAL.place());
-        self.solids.push(Solid::turned(TERMINAL.at, radians(TERMINAL.yaw), v3(0.0, 0.8, 0.0), v3(1.0, 1.6, 0.5), ON_WORLD));
-        self.light(TERMINAL.point(v3(0.0, 1.4, 0.5)), v3(0.5, 1.0, 0.7), 1.1, 3.2, L_SERVERS);
+        let i = self.chunk(L_IT, TERMINAL.at, Reach::Always);
+        self.chunks[i].mesh.panel(TERMINAL.place().mul(placed_yaw(v3(0.0, 1.07, -0.112), 0.0)), 0.55, 0.32, SCREEN_BLANK);
+        self.light(TERMINAL.point(v3(0.0, 1.2, 0.4)), v3(0.5, 1.0, 0.7), 1.1, 3.2, L_IT);
         let k = self.chunk(L_OPEN, TOTEM.at, Reach::Always);
         self.chunks[k].mesh.totem(TOTEM.place());
         self.solids.push(Solid::turned(TOTEM.at, radians(TOTEM.yaw), v3(0.0, 0.75, -0.02), v3(0.6, 1.5, 0.3), ON_WORLD));
-        let b = self.chunk(L_BOARD, PANEL.at, Reach::Always);
+        let b = self.chunk(L_OPEN, PANEL.at, Reach::Always);
         self.chunks[b].mesh.switch_box(PANEL.place());
         self.write(
             &names().meetings,
@@ -128,11 +139,11 @@ impl Plan {
                 color: v3(0.95, 0.9, 0.7),
                 centered: true,
                 limit: 0.0,
-                layers: L_BOARD,
+                layers: L_OPEN,
             },
         );
         for phone in PHONES {
-            let c = self.chunk(if WING.holds(phone.at) { L_WING } else { L_OPEN }, phone.at, Reach::Always);
+            let c = self.chunk(L_OPEN, phone.at, Reach::Always);
             self.chunks[c].mesh.phone(phone.place())
         }
         self.items.push(ItemSpot { item: Item::Receipt, at: RECEIPT_AT, yaw: 25.0 })

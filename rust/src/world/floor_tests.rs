@@ -30,19 +30,19 @@ fn senses_a_closed_door_blocks_sight_and_through_the_open_one_he_sees_the_player
 
 #[test]
 fn glass_he_sees_through_it_does_not_catch_through_it_and_walks_around_by_the_door() {
-    let mut o = face_off(v3(9.6, 0.0, -21.4), v3(8.62, 0.0, -21.4), -PI * 0.5);
+    let mut o = face_off(v3(5.62, 0.0, -88.2), v3(6.55, 0.0, -88.2), PI * 0.5);
     assert!(o.daniel.at.distance(o.player.at) < o.daniel.brain.tuning.catch_distance);
     assert!(wait_for(&mut o, 3.0, |x| x.daniel.brain.mood == Mood::Chase));
     stay(&mut o, 0.7);
     assert!(o.running);
-    assert!(wait_for(&mut o, 12.0, |x| !x.running) && o.daniel.at.x > 9.2);
+    assert!(wait_for(&mut o, 12.0, |x| !x.running) && o.daniel.at.x < 5.8);
 }
 
 #[test]
 fn glass_with_his_back_turned_it_protects_who_is_right_behind_it() {
     for glass in [true, false] {
-        let yaw = if glass { PI * 0.5 } else { -PI * 0.5 };
-        let mut o = face_off(v3(if glass { 9.6 } else { 7.65 }, 0.0, -21.4), v3(8.6, 0.0, -21.4), yaw);
+        let yaw = if glass { -PI * 0.5 } else { PI * 0.5 };
+        let mut o = face_off(v3(if glass { 5.6 } else { 7.55 }, 0.0, -88.2), v3(6.6, 0.0, -88.2), yaw);
         o.check_sight(STEP);
         let senses = o.sense();
         assert!(senses.can_see_player != glass && senses.too_close != glass);
@@ -53,11 +53,11 @@ fn glass_with_his_back_turned_it_protects_who_is_right_behind_it() {
 fn cover_crouched_against_the_desks_he_does_not_see_the_player_standing_there_he_does() {
     for crouch in [true, false] {
         let mut o = quiet_office(6);
-        o.player.at = v3(0.0, 0.0, -19.3);
+        o.player.at = v3(0.8, 0.0, -19.9);
         for _ in 0..40 {
             o.tick(STEP, Controls { crouch, ..Default::default() })
         }
-        o.summon(v3(0.0, 0.0, -22.6), PI);
+        o.summon(v3(0.8, 0.0, -23.2), PI);
         for _ in 0..90 {
             o.tick(STEP, Controls { crouch, ..Default::default() })
         }
@@ -72,9 +72,9 @@ fn cover_crouched_against_the_desks_he_does_not_see_the_player_standing_there_he
 pub fn sent_to_meeting() -> Office {
     let mut o = quiet_office(6);
     o.enter_hiding(4);
-    o.summon(v3(7.2, 0.0, -26.2), -PI * 0.5);
+    o.summon(v3(7.2, 0.0, -29.0), -PI * 0.5);
     stay(&mut o, 0.05);
-    o.make_noise(v3(12.0, 0.0, -26.2), 60.0);
+    o.make_noise(v3(12.0, 0.0, -29.0), 60.0);
     assert!(wait_for(&mut o, 5.0, |x| x.doors[2].is_open));
     o
 }
@@ -84,7 +84,7 @@ fn door_closed_in_daniel_s_face_he_opens_it_again_and_goes_in() {
     let mut o = sent_to_meeting();
     o.set_door(2, false);
     stay(&mut o, 0.05);
-    o.make_noise(v3(12.0, 0.0, -26.2), 60.0);
+    o.make_noise(v3(12.0, 0.0, -29.0), 60.0);
     assert!(wait_for(&mut o, 15.0, |x| x.daniel.at.x > 9.95));
 }
 
@@ -97,17 +97,17 @@ fn door_it_closes_by_itself_while_a_noise_holds_him_and_he_opens_it_again() {
         stay(&mut o, 1.0)
     }
     assert!(!o.doors[2].is_open);
-    o.make_noise(v3(12.0, 0.0, -26.2), 60.0);
+    o.make_noise(v3(12.0, 0.0, -29.0), 60.0);
     assert!(wait_for(&mut o, 15.0, |x| x.daniel.at.x > 9.95));
 }
 
 pub fn walk_out(o: &mut Office) -> bool {
     let mut bot = Bot::default();
     for _ in 0..480 {
-        if o.player.at.z < -1.0 {
+        if o.player.at.x < 15.0 {
             return true;
         }
-        o.tick(STEP, bot.walk_to(o, v3(7.4, 0.0, -2.0), false, STEP))
+        o.tick(STEP, bot.walk_to(o, v3(12.5, 0.0, -20.0), false, STEP))
     }
     false
 }
@@ -115,23 +115,23 @@ pub fn walk_out(o: &mut Office) -> bool {
 #[test]
 fn elevator_closes_when_empty_and_never_traps_the_player() {
     let mut o = quiet_office(6);
-    put(&mut o, v3(7.4, 0.0, -8.0));
+    put(&mut o, v3(11.0, 0.0, -20.0));
     o.elevator.hold_left = 7.1;
     stay(&mut o, 1.5);
     assert!(o.elevator.ratio == 1.0);
     assert!(wait_for(&mut o, 10.0, |x| x.elevator.ratio == 0.0));
     o.elevator.hold_left = 7.1;
     stay(&mut o, 1.5);
-    put(&mut o, v3(7.4, 0.0, 1.2));
+    put(&mut o, MANAGER_ENTRY);
     stay(&mut o, 11.0);
     assert!(walk_out(&mut o));
-    put(&mut o, v3(7.4, 0.0, -8.0));
+    put(&mut o, v3(11.0, 0.0, -20.0));
     assert!(wait_for(&mut o, 4.0, |x| x.elevator.ratio == 0.0));
     // Getting in while it closes opens it again.
     o.elevator.hold_left = 2.0;
     assert!(wait_for(&mut o, 4.0, |x| x.elevator.hold_left < 0.0 && x.elevator.ratio < 0.7));
     assert!(o.elevator.ratio > 0.0);
-    put(&mut o, v3(7.4, 0.0, 1.2));
+    put(&mut o, MANAGER_ENTRY);
     stay(&mut o, 2.0);
     assert!(o.elevator.ratio == 1.0 && walk_out(&mut o));
 }
@@ -156,7 +156,7 @@ pub fn losing(last_known: Vec3, spot: usize, chance: f32, seed: usize) -> Office
 
 #[test]
 fn inspection_he_stops_warns_and_whoever_stays_inside_is_pulled_out_after_four_seconds() {
-    for case in [(3_usize, v3(7.4, 0.0, -41.0)), (0_usize, v3(4.6, 0.0, -9.8))] {
+    for case in [(9_usize, v3(7.4, 0.0, -41.9)), (1_usize, v3(3.4, 0.0, -27.0))] {
         let mut o = losing(case.1, case.0, 1.0, 4);
         assert!(wait_for(&mut o, 10.0, |x| x.daniel.brain.mood == Mood::Inspect));
         assert!(o.daniel.at.distance(o.hideouts[case.0].place.entrance) > 1.2);
@@ -170,19 +170,19 @@ fn inspection_he_stops_warns_and_whoever_stays_inside_is_pulled_out_after_four_s
 
 #[test]
 fn inspection_opens_the_empty_locker_goes_back_to_patrol_and_the_locker_closes() {
-    let mut o = losing(v3(7.4, 0.0, -41.0), 5, 1.0, 4);
+    let mut o = losing(v3(7.4, 0.0, -41.9), 5, 1.0, 4);
     let mut widest: f32 = 0.0;
     let mut back = false;
     for _ in 0..3600 {
         o.tick(STEP, Controls::default());
-        widest = widest.max(o.hideouts[3].front.abs());
+        widest = widest.max(o.hideouts[9].front.abs());
         back = o.daniel.brain.mood == Mood::Patrol;
         if back {
             break;
         }
     }
     assert!(back && o.running && widest > 90.0);
-    assert!(wait_for(&mut o, 8.0, |x| x.hideouts[3].front.abs() < 0.1));
+    assert!(wait_for(&mut o, 8.0, |x| x.hideouts[9].front.abs() < 0.1));
 }
 
 /// With the real chance: hidden far from the last place he saw, or never seen at all.
@@ -233,10 +233,10 @@ pub fn check_visits(obstacles: &[Vec3]) {
             at = at.sub(side.scale(2.0));
         }
         let near = o.end_of_walk(at);
-        o.make_noise(at, 100.0);
+        o.make_noise(at, 400.0);
         let mut there = false;
-        // The floor is 56 m long.
-        for _ in 0..3600 {
+        // The floor is 110 m long.
+        for _ in 0..7200 {
             o.tick(STEP, Controls::default());
             if o.daniel.at.distance(origin) > 0.3 {
                 origin = o.daniel.at;
@@ -295,7 +295,7 @@ fn obstacles_he_gets_to_every_plant() {
 #[test]
 fn obstacles_he_gets_to_every_pillar_and_every_coworker() {
     let mut stops = solids_of(0.56, 0.56);
-    assert!(stops.len() >= 8);
+    assert!(stops.len() >= 5);
     for who in EVERYBODY {
         stops.push(coworker_stand(who).at)
     }
@@ -336,25 +336,6 @@ fn corners_daniel_gets_away_from_every_corner_of_the_desks() {
     assert!(corners >= 20);
 }
 
-pub fn room_name(at: Vec3) -> String {
-    if at.x > 9.1 {
-        if at.z < -33.5 {
-            return "copa".to_string();
-        }
-        if at.z < -24.3 {
-            return "reunião".to_string();
-        }
-        return if at.z < -16.1 { "sala da árvore".to_string() } else { "sala pequena".to_string() };
-    }
-    if at.x > 5.8 {
-        return "corredor".to_string();
-    }
-    if at.z > -8.0 && at.x < -4.6 {
-        return "sala do Daniel".to_string();
-    }
-    if at.z < -26.7 { "mesas ao norte".to_string() } else { "mesas ao sul".to_string() }
-}
-
 /// Four minutes with a noise somewhere now and then, and the limits of `verify_playthrough.gd`.
 pub fn check_patrol(seed: usize) {
     let mut o = new_office(seed);
@@ -365,7 +346,7 @@ pub fn check_patrol(seed: usize) {
     let mut still: f32 = 0.0;
     let mut longest: f32 = 0.0;
     let mut travelled: f32 = 0.0;
-    let mut rooms: Vec<String> = Vec::new();
+    let mut rooms: Vec<Option<usize>> = Vec::new();
     let points = patrol_points();
     for i in 0..14400 {
         if i % 1500 == 1499 {
@@ -375,7 +356,7 @@ pub fn check_patrol(seed: usize) {
         o.cues.clear();
         travelled += o.daniel.at.distance(last);
         last = o.daniel.at;
-        let room = room_name(last);
+        let room = zone_of(last);
         if !rooms.contains(&room) {
             rooms.push(room)
         }

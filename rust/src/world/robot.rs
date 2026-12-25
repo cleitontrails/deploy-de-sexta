@@ -9,9 +9,6 @@ pub const HEARING: f32 = 15.0;
 /// Coming closer than this, it is time to hide.
 pub const EARLY: f32 = 11.0;
 
-/// The glass room, locked until the renewal.
-pub const GLASS_ROOM: Area = MEETING;
-
 pub struct Robot {
     pub careless: bool,
     pub use_helps: bool,
@@ -205,7 +202,8 @@ impl Robot {
         if !o.running || self.careless || !(o.mission.rolled_back || self.is_in_danger(o)) {
             return;
         }
-        self.hide_in(o, 6);
+        let near = nearest_hideout(o, o.player.at);
+        self.hide_in(o, near);
         // The noise brings him: waits for the visit before leaving.
         if o.mission.rolled_back {
             self.wait(o, 4.0)
@@ -231,7 +229,7 @@ impl Robot {
             }
             return;
         }
-        if self.travel(o, EXPENSE_AISLE, 0.4) {
+        if self.travel(o, expense_aisle(), 0.4) {
             self.hold_until(o, Errand::Attach)
         }
     }
@@ -255,7 +253,7 @@ impl Robot {
         let mut best: usize = 0;
         let mut shortest: f32 = 100000.0;
         for i in 0..PHONES.len() {
-            let length = length_of(&self.route(o, o.player.at, PHONES[i].at));
+            let length = length_of(&forward_way(o, o.player.at, PHONES[i].at));
             if length < shortest {
                 shortest = length;
                 best = i;
@@ -336,7 +334,7 @@ impl Robot {
     }
 
     pub fn set_course(&mut self, o: &Office, target: Vec3) {
-        self.way = self.route(o, o.player.at, target);
+        self.way = forward_way(o, o.player.at, target);
         self.cursor = 0;
     }
 
@@ -368,32 +366,6 @@ pub fn forward_way(o: &Office, from: Vec3, to: Vec3) -> Vec<Vec3> {
         way.push(corners[corners.len() - 1 - i])
     }
     way
-}
-
-impl Robot {
-    /// Around the glass room while it is locked: only the corridor leads to the pantry and to the tree.
-    pub fn route(&self, o: &Office, from: Vec3, to: Vec3) -> Vec<Vec3> {
-        let way = forward_way(o, from, to);
-        if !o.colleagues.roster.is_online() || o.colleagues.roster.is_saved(Who::Contract) || !crosses_room(&way) {
-            return way;
-        }
-        let end = if to.x > 8.6 { to } else { from };
-        let by = v3(7.6, 0.0, if end.z < GLASS_ROOM.z + GLASS_ROOM.depth * 0.5 { -37.3 } else { -17.8 });
-        let mut around = forward_way(o, from, by);
-        around.extend(forward_way(o, by, to));
-        around
-    }
-}
-
-pub fn crosses_room(way: &[Vec3]) -> bool {
-    for i in 1..way.len() {
-        for t in [0.0_f32, 0.25, 0.5, 0.75, 1.0] {
-            if GLASS_ROOM.holds(way[i - 1].lerp(way[i], t)) {
-                return true;
-            }
-        }
-    }
-    false
 }
 
 pub fn length_of(way: &[Vec3]) -> f32 {
@@ -543,7 +515,7 @@ impl Robot {
             if his < 3.0 || o.player.at.distance(entrance) >= best_cost {
                 continue;
             }
-            let mine = length_of(&self.route(o, o.player.at, entrance));
+            let mine = length_of(&forward_way(o, o.player.at, entrance));
             if his < mine * 0.6 || mine >= best_cost {
                 continue;
             }
@@ -561,7 +533,7 @@ impl Robot {
             if o.player.at.distance(entrance) >= best_length {
                 continue;
             }
-            let way = self.route(o, o.player.at, entrance);
+            let way = forward_way(o, o.player.at, entrance);
             let length = length_of(&way);
             let his = o.daniel.at.distance(entrance);
             if length < best_length && length / 1.9 < his / 1.45 - 1.0 && way_gap(o, &way, 0) > (gap_to_him(o) - 0.5).min(4.0) {
@@ -603,7 +575,7 @@ impl Robot {
                 }
                 let turn = turn_y(v3(0.0, 0.0, -1.0), (i as f32) * TAU / 12.0).scale(distance * ring);
                 let point = o.grid.nearest_point(o.player.at.add(turn));
-                let way = self.route(o, o.player.at, point);
+                let way = forward_way(o, o.player.at, point);
                 let length = length_of(&way);
                 let mut nearest: f32 = 100000.0;
                 for p in way {

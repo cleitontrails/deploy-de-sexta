@@ -57,7 +57,7 @@ fn slice_standing_in_front_of_him_he_sees_chases_and_catches() {
 #[test]
 fn slice_hiding_in_his_sight_does_not_work_hiding_unseen_does() {
     let mut seen = new_office(5);
-    seen.player.at = v3(7.7, 0.0, -43.6);
+    seen.player.at = v3(7.7, 0.0, -44.5);
     seen.summon(v3(7.4, 0.0, -39.0), 0.0);
     for _ in 0..300 {
         if seen.daniel.brain.mood == Mood::Chase {
@@ -65,13 +65,13 @@ fn slice_hiding_in_his_sight_does_not_work_hiding_unseen_does() {
         }
         seen.tick(STEP, Controls::default())
     }
-    use_at(&mut seen, v3(8.6, 1.4, -43.6));
+    use_at(&mut seen, v3(8.6, 1.4, -44.5));
     assert!(seen.player.spot.is_some());
     stay(&mut seen, 15.0);
     assert!(caught_by(&seen) == Some(Reason::Hiding));
     let mut unseen = new_office(5);
-    unseen.player.at = v3(7.7, 0.0, -43.6);
-    use_at(&mut unseen, v3(8.6, 1.4, -43.6));
+    unseen.player.at = v3(7.7, 0.0, -44.5);
+    use_at(&mut unseen, v3(8.6, 1.4, -44.5));
     unseen.summon(v3(7.4, 0.0, -39.0), 0.0);
     stay(&mut unseen, 60.0);
     assert!(caught_by(&unseen).is_none());
@@ -165,7 +165,7 @@ fn battery_spare_cells_and_noise_reach_the_simulation() {
     stay(&mut o, 80.0);
     let before = o.player.battery.ratio();
     assert!(before < 0.7);
-    o.player.at = v3(14.9, 0.0, -38.6);
-    use_at(&mut o, v3(15.72, 1.05, -38.6));
+    o.player.at = v3(10.7, 0.0, -34.7);
+    use_at(&mut o, v3(9.7, 1.0, -34.4));
     assert!(o.pickups[0].taken && o.player.battery.ratio() > before);
 }

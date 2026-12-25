@@ -2,6 +2,7 @@
 //!
 //!   deploy-de-sexta                 plays
 //!   deploy-de-sexta shots [folder]  saves one picture of each situation and leaves
+//!   deploy-de-sexta plan [file]     saves the floor as built, seen from above
 //!   deploy-de-sexta bench           measures a walk through the floor, as fast as it goes
 //!   deploy-de-sexta measure <scene> <fps> <seconds>
 //!                                   plays a scene by itself at the pace of a real game
@@ -65,6 +66,10 @@ fn main() -> ExitCode {
             true
         }
         "shots" => game.shots(std::path::Path::new(if args.len() > 1 { arg(1) } else { "." })),
+        "plan" => save_blueprint(
+            &Plan::build(Font { glyphs: Vec::new() }),
+            std::path::Path::new(if args.len() > 1 { arg(1) } else { "planta.png" }),
+        ),
         "bench" => {
             game.bench();
             true

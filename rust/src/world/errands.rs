@@ -22,6 +22,21 @@ pub enum Errand {
     Leave,
 }
 
+/// The nearest place around the badge from which it is in sight and can be taken.
+fn beside_body(o: &Office) -> Vec3 {
+    let badge = o.badge_on_body().unwrap_or(o.daniel.pose.at);
+    let around = (0..48).map(|k| {
+        let away = v3(0.0, 0.0, 0.7 + 0.3 * (k / 16) as f32);
+        o.grid.nearest_point(v3(badge.x, 0.0, badge.z).add(turn_y(away, k as f32 * TAU / 16.0)))
+    });
+    let serves = |at: &Vec3| {
+        let eye = at.add(v3(0.0, 1.58, 0.0));
+        flat_distance(*at, badge) < 1.5 && line_clear(&o.solids, eye, badge, BLOCKS_BODY)
+    };
+    let cost = |at: &Vec3| flat_distance(*at, o.player.at);
+    around.filter(serves).min_by(|a, b| cost(a).total_cmp(&cost(b))).unwrap_or(o.grid.nearest_point(badge))
+}
+
 impl Errand {
     pub fn is_done(&self, o: &Office) -> bool {
         match *self {
@@ -44,19 +59,15 @@ impl Errand {
         let at = match *self {
             Errand::Shake => slot_place(LOOP_SLOT).transform_point3(v3(-0.1, 0.0, 1.75)),
             Errand::Gun => GUN_CASE.point(v3(0.1, 0.0, 1.1)),
-            // Beside the body, not over it.
-            Errand::Badge => {
-                let ahead = forward_of(o.daniel.pose.yaw);
-                o.daniel.pose.at.sub(ahead).add(v3(-ahead.z, 0.0, ahead.x).scale(0.8))
-            }
+            Errand::Badge => return beside_body(o),
             Errand::Rollback => TERMINAL.point(v3(0.0, 0.0, 0.85)),
-            Errand::Receipt => v3(12.45, 0.0, -38.9),
+            Errand::Receipt => RECEIPT_AT.add(v3(-0.2, 0.0, -0.9)),
             Errand::Attach => slot_place(EXPENSE_SLOT).transform_point3(v3(0.0, 0.0, 1.8)),
             Errand::Switch(i) => PANEL.point(v3(-0.27 + 0.27 * (i as f32), 0.0, 0.9)),
             Errand::Renew => TOTEM.point(v3(0.0, 0.0, 0.95)),
             Errand::Call(i) => PHONES[i].point(v3(0.0, 0.0, 0.9)),
-            Errand::Reader => v3(7.6, 0.0, -47.2),
-            Errand::Leave => EXIT_AT.add(v3(0.0, 0.0, 0.7)),
+            Errand::Reader => EXIT.point(v3(0.4, 0.0, 0.9)),
+            Errand::Leave => EXIT.point(v3(0.0, 0.0, 0.7)),
         };
         o.grid.nearest_point(at)
     }
@@ -67,14 +78,14 @@ impl Errand {
             Errand::Shake => coworker_stand(Who::Deploy).at.add(v3(0.0, 1.1, 0.0)),
             Errand::Gun => GUN_CASE.point(v3(0.0, 1.35, 0.12)),
             Errand::Badge => o.badge_on_body().unwrap_or(o.daniel.pose.at),
-            Errand::Rollback => TERMINAL.point(v3(0.0, 1.3, -0.1)),
-            Errand::Leave => v3(7.4, 1.5, -52.0),
+            Errand::Rollback => TERMINAL.point(v3(0.0, 1.07, -0.1)),
+            Errand::Leave => EXIT.point(v3(0.0, 1.5, -4.0)),
             Errand::Receipt => RECEIPT_AT,
             Errand::Attach => slot_place(EXPENSE_SLOT).transform_point3(v3(0.0, 1.0, 0.0)),
             Errand::Switch(i) => PANEL.point(v3(-0.27 + 0.27 * (i as f32), 1.45, 0.1)),
             Errand::Renew => TOTEM.point(v3(0.0, 1.26, 0.0)),
             Errand::Call(i) => PHONES[i].point(v3(0.0, 1.4, 0.1)),
-            Errand::Reader => v3(8.0, 1.2, -48.0),
+            Errand::Reader => EXIT.point(v3(0.9, 1.2, 0.1)),
         }
     }
 }
@@ -105,4 +116,10 @@ impl Bot {
         self.press_left = 0.5;
         Controls { use_pressed: true, use_held: true, ..look }
     }
+}
+
+/// The closest closed hiding place, in a straight line.
+pub fn nearest_hideout(o: &Office, at: Vec3) -> usize {
+    let gap = |i: &usize| flat_distance(o.hideouts[*i].place.entrance, at);
+    (0..o.closed_hideouts).min_by(|a, b| gap(a).total_cmp(&gap(b))).unwrap()
 }

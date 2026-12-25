@@ -53,22 +53,22 @@ impl Shots<'_> {
 
     fn floor(&mut self) {
         self.save("01-titulo");
-        self.pose(player_start(), v3(-9.0, 1.1, -41.5), false);
+        self.pose(START_AT, v3(-9.0, 1.1, -37.0), false);
         self.save("02-inicio");
-        self.pose(v3(7.4, 0.0, -30.0), v3(7.4, 1.4, -48.0), true);
-        self.save("03-corredor-saida");
-        self.pose(v3(-4.6, 0.0, -18.3), v3(2.0, 1.0, -22.0), true);
+        self.pose(v3(-4.0, 0.0, -53.5), EXIT.point(v3(0.4, 1.4, 0.0)), true);
+        self.save("03-saida");
+        self.pose(v3(-3.6, 0.0, -18.8), v3(2.6, 1.0, -21.6), true);
         self.save("04-mesas-lanterna");
         self.pose(WALL_SCREEN.point(v3(0.0, 0.0, 6.6)), WALL_SCREEN.point(v3(0.0, 1.4, 0.0)), false);
         self.save("05-telao");
-        self.pose(v3(7.6, 0.0, -20.0), v3(12.6, 1.1, -20.4), false);
+        self.pose(v3(1.0, 0.0, -45.2), v3(3.9, 1.1, -50.6), false);
         self.save("07-arvore-pelo-vidro");
-        self.pose(v3(11.0, 0.0, -38.5), v3(12.4, 1.0, -40.6), false);
+        self.pose(v3(-12.0, 0.0, -100.6), v3(-7.4, 1.0, -95.6), false);
         self.save("08-copa");
         // The sign from the side, where the letters used to sink into the wall.
-        self.pose(v3(-9.0, 0.0, -41.0), v3(-3.6, 1.6, -47.9), false);
+        self.pose(v3(-14.2, 0.0, -53.0), v3(-9.6, 1.6, -58.3), false);
         self.save("13-letreiro");
-        self.pose(v3(-4.6, 0.0, -18.3), v3(2.0, 1.0, -22.0), true);
+        self.pose(v3(-3.6, 0.0, -18.8), v3(2.6, 1.0, -21.6), true);
         self.office().player.spare_light = 60.0;
         self.office().player.battery.toggle(false);
         self.office().tick(TICK, Controls { light_pressed: true, ..Controls::default() });
@@ -77,20 +77,21 @@ impl Shots<'_> {
 
     fn daniel(&mut self) {
         // At three metres, with the flashlight on him.
-        self.pose(v3(7.4, 0.0, -24.0), v3(7.4, 1.5, -20.0), true);
-        self.office().summon(v3(7.4, 0.0, -20.8), 0.0);
+        self.pose(v3(7.5, 0.0, -24.0), v3(7.5, 1.5, -20.0), true);
+        self.office().summon(v3(7.5, 0.0, -20.8), 0.0);
         self.wait(20);
         self.office().player.flicker = 1.0;
         self.save("09-daniel");
         // Inside a locker, through the slats.
-        self.pose(v3(7.6, 0.0, -43.6), v3(8.6, 1.4, -43.6), false);
-        self.office().enter_hiding(3);
-        self.office().summon(v3(6.8, 0.0, -43.0), 0.0);
+        let i = nearest_hideout(self.office(), v3(7.8, 0.0, -44.5));
+        self.pose(v3(7.6, 0.0, -44.5), v3(8.6, 1.4, -44.5), false);
+        self.office().enter_hiding(i);
+        self.office().summon(v3(6.7, 0.0, -43.9), 0.0);
         self.wait(20);
         self.save("10-armario");
         // Played until he catches.
-        self.pose(v3(7.4, 0.0, -20.0), v3(7.4, 1.6, -14.0), true);
-        self.office().summon(v3(7.4, 0.0, -14.0), 0.0);
+        self.pose(v3(7.5, 0.0, -20.0), v3(7.5, 1.6, -14.0), true);
+        self.office().summon(v3(7.5, 0.0, -14.0), 0.0);
         for _ in 0..900 {
             if self.session().screen == Screen::Playing {
                 self.session().play(TICK, Controls::default());
@@ -112,7 +113,7 @@ impl Shots<'_> {
             self.save(["20-despesa", "20-reuniao", "20-contrato", "20-deploy"][who.index()]);
         }
         let at = Errand::Rollback.stand(self.office());
-        self.pose(at, TERMINAL.point(v3(0.0, 1.3, 0.0)), false);
+        self.pose(at, TERMINAL.point(v3(0.0, 1.05, 0.0)), false);
         self.office().colleagues.rollback = 0.43;
         self.save("21-rollback");
         let at = Errand::Renew.stand(self.office());
@@ -121,17 +122,17 @@ impl Shots<'_> {
         self.pose(PANEL.point(v3(0.1, 0.0, 1.5)), PANEL.point(v3(0.0, 1.4, 0.0)), true);
         self.save("23-painel");
         // Everybody free, on the way out.
-        self.pose(v3(7.4, 0.0, -41.0), v3(7.4, 1.2, -47.5), true);
+        self.pose(v3(-8.6, 0.0, -53.8), v3(-14.6, 1.2, -53.5), true);
         let o = self.office();
         o.without_daniel();
         o.save_the_four();
         for (i, who) in EVERYBODY.into_iter().enumerate() {
             let e = &mut o.evacuees[who.index()];
-            e.body.at = v3(6.9 + 0.5 * (i % 2) as f32, 0.0, -43.0 - 0.9 * i as f32);
+            e.body.at = v3(-10.6 - 0.9 * i as f32, 0.0, -53.9 + 0.5 * (i % 2) as f32);
             e.body.head_out(&o.grid);
         }
         self.wait(30);
-        self.look(v3(7.4, 1.0, -47.5));
+        self.look(v3(-14.6, 1.0, -53.5));
         let objective = self.office().objective();
         let hud = &mut self.session().hud;
         hud.show_objective(&objective);
@@ -141,21 +142,25 @@ impl Shots<'_> {
 
     /// The same places with the flashlight off and on.
     fn lights(&mut self) {
-        let places: [(&str, Vec3, Vec3); 14] = [
-            ("mesas", v3(-4.6, 0.0, -18.3), v3(2.0, 1.0, -22.0)),
-            ("corredor", v3(7.4, 0.0, -30.0), v3(7.4, 1.4, -48.0)),
-            ("mesa-do-brian", v3(-2.4, 0.0, -24.0), v3(0.0, 1.0, -20.8)),
-            ("sala-da-arvore", v3(10.4, 0.0, -18.2), v3(14.5, 1.0, -21.5)),
-            ("copa", v3(10.2, 0.0, -33.8), v3(15.0, 1.0, -39.0)),
-            ("passagem-norte", v3(7.6, 0.0, -42.2), v3(16.0, 1.4, -42.3)),
-            ("corredor-oeste", v3(17.8, 0.0, -45.0), v3(18.0, 1.3, -30.0)),
-            ("reuniao-grande", v3(29.0, 0.0, -34.6), v3(22.0, 1.0, -44.0)),
-            ("deposito", v3(34.4, 0.0, -34.6), v3(34.5, 1.2, -44.0)),
-            ("financeiro", v3(20.0, 0.0, -29.4), v3(29.0, 1.0, -20.0)),
-            ("descompressao", v3(33.6, 0.0, -22.4), v3(39.5, 0.9, -26.5)),
-            ("atendimento", v3(22.0, 0.0, -12.2), v3(27.0, 0.9, -5.0)),
-            ("arquivo", v3(39.6, 0.0, -12.0), v3(35.0, 0.9, -5.0)),
-            ("corredor-janelas", v3(42.6, 0.0, -2.0), v3(42.6, 1.3, -20.0)),
+        let places: [(&str, Vec3, Vec3); 18] = [
+            ("mesas", v3(-3.6, 0.0, -18.8), v3(2.6, 1.0, -21.6)),
+            ("mesas-oeste", v3(-15.8, 0.0, -35.0), v3(-23.0, 1.0, -31.0)),
+            ("corredor-principal", v3(7.4, 0.0, -30.0), v3(7.4, 1.4, -48.0)),
+            ("corredor-das-salas", v3(-15.5, 0.0, -69.0), v3(-15.5, 1.4, -84.0)),
+            ("recepcao", v3(-13.4, 0.0, -49.4), v3(-1.0, 1.0, -57.0)),
+            ("servidores", v3(-5.5, 0.0, -59.4), v3(-11.0, 1.2, -62.6)),
+            ("sala-da-ti", v3(-16.0, 0.0, -11.4), v3(-22.0, 0.9, -15.5)),
+            ("juridico", v3(-16.0, 0.0, -2.6), v3(-25.0, 1.0, -3.4)),
+            ("deposito", v3(9.8, 0.0, -36.0), v3(13.6, 1.1, -39.2)),
+            ("rh", v3(9.8, 0.0, -28.6), v3(14.0, 1.0, -31.0)),
+            ("hall-do-elevador", v3(9.8, 0.0, -20.6), v3(16.0, 1.2, -20.0)),
+            ("banheiro-feminino", v3(9.6, 0.0, -11.4), v3(14.4, 1.0, -13.8)),
+            ("banheiro-masculino", v3(9.6, 0.0, -4.6), v3(14.4, 0.9, -2.0)),
+            ("sala-de-vidro", v3(4.9, 0.0, -88.2), v3(-2.0, 1.1, -91.0)),
+            ("reuniao-grande", v3(-18.0, 0.0, -70.4), v3(-30.0, 1.0, -76.0)),
+            ("treinamento", v3(-18.0, 0.0, -84.0), v3(-30.0, 1.1, -89.0)),
+            ("copa", v3(-1.0, 0.0, -97.2), v3(-12.0, 0.8, -106.0)),
+            ("cozinha", v3(5.4, 0.0, -97.4), v3(6.4, 1.0, -108.0)),
         ];
         for (name, at, look) in places {
             for on in [false, true] {
@@ -171,15 +176,15 @@ impl Shots<'_> {
     fn tricks(&mut self) {
         let clear = |s: &mut Self| s.session().hud = Hud::default();
         // A mug in the hand, with his attention elsewhere.
-        self.pose(v3(17.9, 0.0, -20.0), v3(17.9, 1.3, -30.0), false);
+        self.pose(v3(-13.5, 0.0, -20.0), v3(-13.5, 1.3, -30.0), false);
         clear(self);
         self.office().carried = Some(Thing::Mug);
-        self.office().summon(v3(17.9, 0.0, -31.0), PI);
+        self.office().summon(v3(-13.5, 0.0, -31.0), PI);
         self.save("50-arremesso");
-        // The door of the finance between the two of them.
-        self.pose(v3(20.2, 0.0, -28.5), v3(19.2, 1.4, -28.5), true);
+        // The door of the human resources between the two of them.
+        self.pose(v3(10.0, 0.0, -29.0), v3(9.0, 1.4, -29.0), true);
         clear(self);
-        self.office().summon(v3(17.4, 0.0, -28.5), -PI * 0.5);
+        self.office().summon(v3(7.2, 0.0, -29.0), -PI * 0.5);
         self.save("51-porta-aberta");
         self.office().slam_door();
         for _ in 0..12 {
@@ -191,7 +196,7 @@ impl Shots<'_> {
         for (name, off) in [("52-disjuntor-antes", false), ("52-disjuntor-depois", true)] {
             self.pose(SECTORS[0].breaker.point(v3(0.7, 0.0, 1.0)), SECTORS[0].breaker.point(v3(0.0, 1.5, 0.0)), false);
             clear(self);
-            self.office().summon(v3(-9.0, 0.0, -36.0), 0.0);
+            self.office().summon(v3(-9.0, 0.0, -35.0), 0.0);
             if off {
                 self.office().use_breaker(0);
                 self.wait(6);
@@ -274,9 +279,9 @@ impl Shots<'_> {
         self.session().hud = Hud::default();
         self.save("60-pegar-a-arma");
         self.office().take_gun();
-        self.office().summon(v3(7.4, 0.0, -40.4), PI);
-        self.office().player.at = v3(7.4, 0.0, -44.0);
-        self.look(v3(7.4, 1.3, -40.4));
+        self.office().summon(v3(7.4, 0.0, -28.4), 0.0);
+        self.office().player.at = v3(7.4, 0.0, -32.0);
+        self.look(v3(7.4, 1.3, -28.4));
         self.pass_cues();
         self.save("61-confronto");
         for hit in 1..=6 {
@@ -303,18 +308,18 @@ impl Shots<'_> {
         }
         self.all_saved &= self.office().showdown.has_fallen();
         self.wait(200);
-        self.office().player.at = v3(6.7, 0.0, -41.6);
+        self.office().player.at = v3(6.7, 0.0, -30.0);
         let him = self.office().daniel.at;
-        self.look(him.add(v3(0.0, 0.1, 0.9)));
+        self.look(him.add(v3(0.0, 0.1, 0.5)));
         self.save("65-caido");
         self.badge();
         self.session().play_time = 611.0;
         self.session().locked_left = 0.0;
         self.save("66-vitoria");
         // Out of staples, with a box in sight.
-        self.pose(v3(7.2, 0.0, -43.0), STAPLE_BOXES[0], true);
+        self.pose(v3(7.3, 0.0, -39.4), STAPLE_BOXES[0], true);
         self.office().take_gun();
-        self.office().summon(v3(7.8, 0.0, -36.0), PI);
+        self.office().summon(v3(6.6, 0.0, -46.6), PI);
         self.office().showdown.staples = 0;
         self.wait(10);
         self.session().hud = Hud::default();
@@ -342,7 +347,7 @@ impl Shots<'_> {
         self.office().player.at = at;
         self.office().use_reader();
         self.wait(90);
-        self.office().player.at = EXIT_AT.add(v3(0.0, 0.0, -1.1));
+        self.office().player.at = EXIT.point(v3(0.0, 0.0, -1.1));
         self.wait(2);
         self.pass_cues();
         self.all_saved &= self.session().screen == Screen::Won;
@@ -384,17 +389,17 @@ enum Scenario {
     Fight,
 }
 
-const ROUND: [Vec3; 4] = [v3(1.5, 0.0, -45.6), v3(7.4, 0.0, -40.0), v3(7.4, 0.0, -13.0), v3(-6.4, 0.0, -9.6)];
+const ROUND: [Vec3; 4] = [v3(1.5, 0.0, -45.6), v3(7.4, 0.0, -40.0), v3(7.4, 0.0, -13.0), v3(-6.4, 0.0, -8.6)];
 
-/// The same in the east wing: the aisle by the windows, the finance and the storage.
-const WING_ROUND: [Vec3; 5] =
-    [v3(42.6, 0.0, -14.5), v3(42.6, 0.0, -32.3), v3(24.0, 0.0, -32.3), v3(20.2, 0.0, -28.5), v3(17.8, 0.0, -14.5)];
+/// The same to the north: the glass rooms, the canteen and the reception.
+const NORTH_ROUND: [Vec3; 5] =
+    [v3(-15.5, 0.0, -66.5), v3(-15.5, 0.0, -96.5), v3(0.6, 0.0, -96.6), v3(7.5, 0.0, -84.0), v3(4.2, 0.0, -62.0)];
 
 /// A new attempt with the flashlight on and Daniel already on the floor.
 fn begin_round(s: &mut Session) {
     s.start_attempt();
     s.office.player.battery.toggle(false);
-    s.office.summon(v3(-9.0, 0.0, -14.1), 0.0);
+    s.office.summon(v3(-9.0, 0.0, -15.0), 0.0);
 }
 
 fn begin_fight(s: &mut Session) {
@@ -500,14 +505,14 @@ impl Game {
     /// Walks through both halves of the floor with the simulation running, as fast as the machine can.
     pub fn bench(&mut self) {
         self.bench_round("mesas", &ROUND);
-        self.bench_round("ala leste", &WING_ROUND)
+        self.bench_round("norte", &NORTH_ROUND)
     }
 
     fn bench_round(&mut self, name: &str, round: &[Vec3]) {
         begin_round(&mut self.session);
         if name != "mesas" {
             self.session.office.player.at = round[round.len() - 1];
-            self.session.office.summon(v3(17.9, 0.0, -44.0), PI);
+            self.session.office.summon(v3(-22.0, 0.0, -66.5), PI);
         }
         let mut bot = Bot::default();
         let mut slowest = Duration::ZERO;
