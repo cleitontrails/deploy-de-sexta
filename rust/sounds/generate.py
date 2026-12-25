@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Gera os sons que só a versão em Rust tem, com a biblioteca padrão: a caneca que quebra, o
-grampeador que cai, os do confronto com a pistola de grampos e o fogo. Uso: python3 sounds/generate.py (grava ao lado deste arquivo)."""
+grampeador que cai, os do confronto com a pistola de grampos, o fogo e os resmungos de quem fala. Uso: python3 sounds/generate.py (grava ao lado deste arquivo)."""
 import math
 import os
 import random
@@ -132,7 +132,55 @@ def fire() -> list[float]:
     return out
 
 
+# As vogais, pelos três primeiros picos da voz, em hertz.
+VOWELS = {"a": (730, 1250, 2500), "e": (480, 1900, 2550), "i": (300, 2250, 3000), "o": (480, 880, 2450), "u": (320, 760, 2300)}
+# De cada um: altura da voz, tamanho da boca, sílabas por segundo, quanto a altura sobe e desce e quanto sopra.
+SPEAKERS = [
+    (74, 0.82, 4.2, 0.10, 0.10),  # Daniel, grave e devagar
+    (128, 1.0, 6.4, 0.16, 0.05),  # Leo
+    (112, 0.97, 4.8, 0.08, 0.05),  # Gabriel, calmo
+    (140, 1.04, 6.0, 0.26, 0.05),  # Michel, animado
+    (98, 0.93, 5.0, 0.30, 0.05),  # Ben Hur, cantado
+    (152, 1.07, 7.0, 0.18, 0.06),  # Brian, apressado
+]
+
+
+def murmur(speaker: tuple, seconds: float, seed: int) -> list[float]:
+    """Um resmungo com a melodia de uma fala, sem palavras: a legenda diz quais são."""
+    pitch, mouth, rate, swing, breath = speaker
+    rng = random.Random(seed)
+    out = [0.0] * int(RATE * seconds)
+    at, phase = 0.04, 0.0
+    while at < seconds - 0.16:
+        long = rng.uniform(0.75, 1.25) / rate
+        formants = [f * mouth for f in VOWELS[rng.choice("aaeeioou")]]
+        tone = pitch * (1 + rng.uniform(-swing, swing)) * (1.06 - 0.16 * at / seconds)
+        loud, start, count = rng.uniform(0.6, 1.0), int(RATE * at), int(RATE * long * 0.92)
+        states = [[0.0, 0.0] for _ in formants]
+        hiss = rng.random() < 0.45
+        for i in range(min(count, len(out) - start)):
+            t = i / count
+            phase = (phase + tone * (1 + 0.04 * math.sin(math.pi * t)) / RATE) % 1.0
+            # A garganta abre devagar e fecha de uma vez.
+            throat = (phase / 0.6 if phase < 0.6 else (1 - phase) / 0.4) - 0.5 + breath * rng.uniform(-1, 1)
+            sound = 0.0
+            for state, f, width, part in zip(states, formants, (90, 120, 170), (1.0, 0.55, 0.22)):
+                fall = math.exp(-math.pi * width / RATE)
+                value = throat * (1 - fall) * 6 + 2 * fall * math.cos(math.tau * f / RATE) * state[0] - fall * fall * state[1]
+                state[1], state[0] = state[0], value
+                sound += part * value
+            shape = min(1.0, t * 7, (1 - t) * 4)
+            if hiss and t < 0.16:
+                sound = sound * t / 0.16 + 0.5 * rng.uniform(-1, 1) * (1 - t / 0.16)
+            out[start + i] += loud * shape * sound
+        at += long + (rng.uniform(0.12, 0.25) if rng.random() < 0.13 else 0.0)
+    return out
+
+
 if __name__ == "__main__":
+    for k, speaker in enumerate(SPEAKERS):
+        for name, seconds in (("a", 1.2), ("b", 2.0), ("c", 3.1)):
+            save(f"murmur_{k}{name}", murmur(speaker, seconds, 100 + 10 * k + ord(name)))
     save("mug_break", mug())
     save("stapler_drop", stapler())
     save("staple_shot", shot())

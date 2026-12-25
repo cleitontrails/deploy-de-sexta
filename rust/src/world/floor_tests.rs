@@ -206,9 +206,9 @@ fn inspection_hidden_far_from_where_he_lost_the_player_or_unseen_one_is_safe() {
 fn rhythm_a_minute_alone_the_announcement_and_daniel_by_a_minute_and_a_half() {
     let mut o = new_office(6);
     stay(&mut o, 60.0);
-    // The two messages that explain the goal, and nothing from him.
+    // The messages that explain the night, and nothing from him.
     let first = messages(&o);
-    assert!(first.contains("CI/CD: ") && first.contains("Portaria: ") && !first.contains("convocou"));
+    assert!(first.contains(line_of(FROM_THE_SYSTEM, 0)) && first.contains("Portaria: ") && !first.contains("convocou"));
     assert!(!o.daniel.active);
     assert!(wait_for(&mut o, 30.0, |x| messages(x).contains("convocou você. Agora.")));
     assert!(!o.daniel.active);

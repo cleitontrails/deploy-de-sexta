@@ -25,16 +25,15 @@ impl Hud {
         self.objective_left = 6.0;
     }
 
-    fn say(&mut self, text: &str) {
-        self.subtitle = format!("- {text}");
-        self.subtitle_left = 2.6;
+    fn say(&mut self, who: &str, text: &str, seconds: f32) {
+        self.subtitle = format!("{who}: {text}");
+        self.subtitle_left = seconds;
     }
 
     pub fn take(&mut self, cue: &Cue, message_seconds: f32) {
         match cue {
-            Cue::Voice { line, subtitle: true } => self.say(&voice_text(*line)),
-            Cue::Speech { who, line, subtitle: true } => self.say(&format!("{}: {}", who.name(), voice_text(*line))),
-            Cue::Shout { line, .. } => self.say(&format!("{}: {}", names().coworkers[1], voice_text(*line))),
+            Cue::Line { who, text, seconds, subtitle: true } => self.say(who.name(), text, *seconds),
+            Cue::Shout(_) => self.say(Who::Meeting.name(), &format!("{}, tem um minutinho?", names().manager), 2.6),
             Cue::Notice(text) => {
                 self.notice.clone_from(text);
                 self.notice_left = 3.5;
@@ -52,9 +51,13 @@ impl Hud {
     pub fn update(&mut self, delta: f32) {
         self.subtitle_left -= delta;
         self.notice_left -= delta;
-        self.message_left -= delta;
+        // The phone goes down while somebody speaks: both would be at the same place.
+        let speaks = self.subtitle_left > 0.0;
+        if !speaks {
+            self.message_left -= delta;
+        }
         self.shake_left -= delta;
         self.objective_left -= delta;
-        self.phone = move_toward(self.phone, if self.message_left > 0.0 { 1.0 } else { 0.0 }, delta / 0.35);
+        self.phone = move_toward(self.phone, if self.message_left > 0.0 && !speaks { 1.0 } else { 0.0 }, delta / 0.35);
     }
 }

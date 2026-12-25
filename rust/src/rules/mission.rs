@@ -4,9 +4,9 @@
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Goal {
     Find,
-    Rollback,
-    /// The three whose systems came back.
+    /// The three who are stuck somewhere else.
     Rescue,
+    Rollback,
     /// Everybody is out: the gun, and then Daniel.
     Fight,
     /// In the pocket of the body.
@@ -19,6 +19,8 @@ pub enum Goal {
 pub struct Mission {
     pub found: bool,
     pub rolled_back: bool,
+    /// The three others: in any order, before or after the rollback.
+    pub others_saved: bool,
     pub everybody_saved: bool,
     pub daniel_fell: bool,
     pub has_badge: bool,
@@ -41,12 +43,12 @@ impl Mission {
             Goal::Badge
         } else if self.everybody_saved {
             Goal::Fight
-        } else if self.rolled_back {
-            Goal::Rescue
-        } else if self.found {
-            Goal::Rollback
-        } else {
+        } else if !self.found {
             Goal::Find
+        } else if !self.others_saved {
+            Goal::Rescue
+        } else {
+            Goal::Rollback
         }
     }
 
@@ -56,11 +58,16 @@ impl Mission {
     }
 
     pub fn roll_back(&mut self) -> bool {
+        self.found = true;
         note(&mut self.rolled_back)
     }
 
+    pub fn save_others(&mut self) -> bool {
+        note(&mut self.others_saved)
+    }
+
     pub fn save_everybody(&mut self) -> bool {
-        self.rolled_back && note(&mut self.everybody_saved)
+        self.rolled_back && self.others_saved && note(&mut self.everybody_saved)
     }
 
     pub fn fell_daniel(&mut self) -> bool {

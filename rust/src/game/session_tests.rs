@@ -172,14 +172,15 @@ fn objective_shown_at_the_start_and_at_each_change_never_for_what_does_not_chang
     assert!(s.hud.objective_left <= 0.0);
     s.office.examine(Who::Deploy);
     run_for(&mut s, 0.1);
-    assert!(s.hud.objective.contains("rollback") && s.hud.objective_left > 0.0);
-    s.office.hold_terminal(999.0);
-    run_for(&mut s, 0.1);
-    assert!(s.hud.objective.contains(&names().coworkers[0]));
+    assert!(s.hud.objective.ends_with(line_of(OBJECTIVES, 1)) && s.hud.objective_left > 0.0);
     s.hud.objective_left = 0.0;
     finish(&mut s.office, Who::Expenses);
     run_for(&mut s, 0.1);
-    assert!(!s.hud.objective.contains(&names().coworkers[0]) && s.hud.objective_left > 0.0);
+    assert!(s.hud.objective_left > 0.0);
+    finish(&mut s.office, Who::Meeting);
+    finish(&mut s.office, Who::Contract);
+    run_for(&mut s, 0.1);
+    assert!(s.hud.objective.ends_with(line_of(OBJECTIVES, 2)) && s.hud.objective.contains(&names().deploy_system));
 }
 
 pub fn catch_player(s: &mut Session, why: Reason) {
@@ -245,7 +246,7 @@ fn capture_loses_the_whole_match_and_the_next_one_begins_from_nothing() {
         s.advance(TICK, Input { use_key: true, ..Default::default() });
         assert!(s.screen == Screen::Playing && s.play_time == 0.0);
         assert_eq!(state_of(&s.office), first);
-        assert!(s.hud.objective.ends_with(&s.office.objective()) && s.colleagues_text().is_empty());
+        assert!(s.hud.objective.ends_with(&s.office.objective()) && s.colleagues_text().lines().count() == 4);
     }
 }
 
@@ -288,10 +289,13 @@ fn end_tells_who_left_how_long_it_took_and_goes_back_to_the_title() {
 #[test]
 fn hud_the_colleagues_lines_say_who_speaks() {
     let mut h = Hud::default();
-    h.take(&Cue::Speech { who: Who::Deploy, line: V_THANKS + 3, subtitle: true }, 3.0);
-    assert!(h.subtitle.starts_with(&format!("- {}: ", names().coworkers[3])));
-    h.take(&Cue::Shout { line: V_SHOUT, at: Vec3::ZERO }, 3.0);
-    assert!(h.subtitle == format!("- {}: {}, tem um minutinho?", names().coworkers[1], names().manager));
+    let line = |subtitle| Cue::Line { who: Speaker::Crew(Who::Deploy), text: "Oi".to_string(), seconds: 2.0, subtitle };
+    h.take(&line(false), 3.0);
+    assert!(h.subtitle.is_empty());
+    h.take(&line(true), 3.0);
+    assert!(h.subtitle == format!("{}: Oi", names().coworkers[3]) && h.subtitle_left == 2.0);
+    h.take(&Cue::Shout(Vec3::ZERO), 3.0);
+    assert!(h.subtitle == format!("{}: {}, tem um minutinho?", names().coworkers[1], names().manager));
 }
 
 #[test]

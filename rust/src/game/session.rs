@@ -469,17 +469,9 @@ impl Session {
         self.hud.show_objective(&self.office.objective())
     }
 
-    /// Empty until the systems are back: before that there is nothing to do for them.
+    /// What is left to do for each one.
     pub fn colleagues_text(&self) -> String {
-        if !self.office.colleagues.roster.is_online() {
-            return "".to_string();
-        }
-        format!(
-            "{}\n{}\n{}",
-            self.office.status(Who::Expenses),
-            self.office.status(Who::Meeting),
-            self.office.status(Who::Contract)
-        )
+        [Who::Deploy, Who::Expenses, Who::Meeting, Who::Contract].map(|who| self.office.status(who)).join("\n")
     }
 }
 

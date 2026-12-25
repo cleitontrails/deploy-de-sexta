@@ -70,7 +70,7 @@ impl SoundSpec {
 
 /// His steps and his lines are the only ones that walls muffle, as in the Godot version.
 fn is_daniels(id: usize) -> bool {
-    (S_STEP_MANAGER..S_STEP_MANAGER + 3).contains(&id) || (S_VOICE..S_VOICE + V_THANKS).contains(&id)
+    (S_STEP_MANAGER..S_STEP_MANAGER + 3).contains(&id) || (S_VOICE..S_VOICE + MURMURS).contains(&id)
 }
 
 /// The voices of all the sounds of the game. The recordings are part of the program, so a missing
@@ -134,21 +134,24 @@ impl Audio {
                 }
                 self.start(voice, Source { gain: gain_of(db), from }, pitch, o, ear);
             }
-            Cue::Voice { line, .. } => {
-                // One mouth: a new line cuts the previous one.
+            Cue::Line { who, seconds, subtitle, .. } => {
+                let id = murmur_of(who, seconds);
+                // One mouth each, and whoever has the subtitle silences the others.
+                let own = id - (id - S_VOICE) % MURMURS;
+                let silenced = if subtitle { S_VOICE..S_HOLD } else { own..own + MURMURS };
                 if let Some(mut mixer) = self.mixer() {
-                    (S_VOICE..S_VOICE + V_THANKS).for_each(|id| mixer.stop(id));
+                    silenced.for_each(|id| mixer.stop(id));
                 }
-                self.start(S_VOICE + line, Source { gain: 1.0, from: Origin::Daniel }, 1.0, o, ear);
+                let (gain, from) = match who {
+                    Speaker::Daniel => (1.0, Origin::Daniel),
+                    Speaker::Leo => (gain_of(-9.0), Origin::Head),
+                    // Out of the building already, the voice comes from the phone.
+                    Speaker::Crew(who) => (gain_of(-5.0), o.place_of(who).map_or(Origin::Head, |_| Origin::Crew(who))),
+                };
+                self.start(id, Source { gain, from }, 1.0, o, ear);
             }
-            Cue::Speech { who, line, .. } => {
-                let gain = gain_of(if who == Who::Deploy { -6.0 } else { -4.0 });
-                // Out of the building already, the voice comes from the phone.
-                let from = if o.evacuees[who.index()].state == Leaving::Gone { Origin::Head } else { Origin::Crew(who) };
-                self.start(S_VOICE + line, Source { gain, from }, 1.0, o, ear);
-            }
-            Cue::Shout { line, at } => {
-                self.start(S_VOICE + line, Source { gain: gain_of(6.0), from: Origin::Point(at) }, 1.0, o, ear);
+            Cue::Shout(at) => {
+                self.start(S_SHOUT, Source { gain: gain_of(6.0), from: Origin::Point(at) }, 1.0, o, ear);
             }
             Cue::Keep { id, at, db } => {
                 if !self.is_playing(id) {
@@ -213,7 +216,7 @@ impl Audio {
             }
             Origin::Point(at) => at,
             Origin::Daniel => o.daniel.at.add(v3(0.0, 1.8, 0.0)),
-            Origin::Crew(who) => o.evacuees[who.index()].body.at.add(v3(0.0, 1.5, 0.0)),
+            Origin::Crew(who) => o.place_of(who).unwrap_or(ear.at).add(v3(0.0, 1.4, 0.0)),
         };
         let to = place.sub(ear.at);
         let loudness = SOUNDS[id].loudness(to.length());

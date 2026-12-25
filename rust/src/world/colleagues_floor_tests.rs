@@ -20,25 +20,14 @@ pub fn joined_office(seed: usize, with_daniel: bool) -> Office {
 /// The receipt among the pickups, after the batteries.
 pub const RECEIPT: usize = 6;
 
+/// Everything that was said near enough to be read.
 pub fn subtitles(o: &Office) -> String {
-    let mut all = String::new();
-    for cue in &o.cues {
-        match cue {
-            Cue::Voice { line, .. } => {
-                all = format!("{all}{}|", voice_text(*line));
-            }
-            Cue::Speech { line, subtitle, .. } => {
-                if *subtitle {
-                    all = format!("{all}{}|", voice_text(*line));
-                }
-            }
-            Cue::Shout { line, .. } => {
-                all = format!("{all}{}|", voice_text(*line));
-            }
-            _ => {}
-        }
-    }
-    all
+    let said = o.cues.iter().filter_map(|cue| match cue {
+        Cue::Line { who, text, subtitle: true, .. } => Some(format!("{}: {text}|", who.name())),
+        Cue::Shout(_) => Some("tem um minutinho?|".to_string()),
+        _ => None,
+    });
+    said.collect()
 }
 
 pub fn aim_at_switch(o: &mut Office, i: usize) {
@@ -47,27 +36,22 @@ pub fn aim_at_switch(o: &mut Office, i: usize) {
 }
 
 #[test]
-fn before_the_rollback_his_own_story_the_panel_and_the_totem_refuse_the_receipt_can_be_taken() {
+fn before_the_rollback_the_three_can_already_be_saved_and_the_glass_room_is_locked() {
     let mut o = new_office(4);
     o.without_daniel();
+    assert!(o.doors[GLASS_DOORS[0]].locked && !o.doors[GLASS_DOORS[0]].is_open && o.doors[3].is_open);
     let at = Errand::Attach.stand(&o);
     put(&mut o, at);
     o.tick(STEP, Bot::look_at(&o, coworker_stand(Who::Expenses).at.add(v3(0.0, 0.9, 0.0))));
-    assert!(o.prompt().contains("não responde"));
-    let at = Errand::Switch(1).stand(&o);
-    put(&mut o, at);
-    aim_at_switch(&mut o, 1);
-    assert!(!o.colleagues.meeting.off[1] && notices(&o).contains("Só depois do rollback"));
-    let at = Errand::Renew.stand(&o);
-    put(&mut o, at);
-    let aim = Errand::Renew.aim(&o);
-    hold(&mut o, aim, 1.0);
-    assert!(o.colleagues.renewal.progress == 0.0 && notices(&o).contains("fora do ar"));
-    let at = Errand::Receipt.stand(&o);
-    put(&mut o, at);
-    use_at(&mut o, RECEIPT_AT);
-    assert!(o.colleagues.report.has_receipt && o.colleagues.roster.count() == 0);
-    assert!(!o.doors[GLASS_DOORS[0]].locked && o.doors[3].is_open);
+    assert!(o.prompt().starts_with("[E]"));
+    for who in OTHERS {
+        finish(&mut o, who);
+        assert!(o.colleagues.roster.is_saved(who) && !o.mission.everybody_saved);
+    }
+    o.mission.find_coworker();
+    assert!(o.mission.step() == Goal::Rollback && !o.doors[GLASS_DOORS[0]].locked);
+    o.hold_terminal(999.0);
+    assert!(o.mission.step() == Goal::Fight);
 }
 
 #[test]
@@ -77,7 +61,7 @@ fn expenses_rejected_without_the_receipt_attached_with_it_and_he_leaves_cells_an
     let at = Errand::Attach.stand(&o);
     put(&mut o, at);
     hold(&mut o, screen, 4.0);
-    assert!(!o.colleagues.report.attached && notices(&o).contains("falta a nota"));
+    assert!(!o.colleagues.report.attached && o.status(Who::Expenses).contains("falta a nota"));
     let at = Errand::Receipt.stand(&o);
     put(&mut o, at);
     use_at(&mut o, RECEIPT_AT);
@@ -177,7 +161,7 @@ fn escalation_after_each_rescue_he_complains_looks_more_and_rests_less() {
         o.cues.clear();
         finish(&mut o, OTHERS[i]);
         stay(&mut o, 8.0);
-        assert!(subtitles(&o).contains(&voice_text(V_ANGRY + i)));
+        assert!(subtitles(&o).contains(line_of(HE_ROAMS, [4, 5, 4][i])));
         assert!(o.daniel.brain.tuning.inspect_chance > chance && o.director.tuning.relief_seconds < relief);
         chance = o.daniel.brain.tuning.inspect_chance;
         relief = o.director.tuning.relief_seconds;
@@ -235,7 +219,7 @@ fn last_rescue_whoever_it_is_he_goes_to_the_door_at_once_and_nothing_cuts_what_h
         assert!(o.daniel.brain.mood == Mood::Investigate && o.daniel.brain.target.distance(EXIT_AT) < 0.5);
         stay(&mut o, 2.0);
         let said = subtitles(&o);
-        assert!(said.ends_with(&format!("{}|", voice_text(V_ANGRY + 2))));
+        assert!(said.contains(line_of(HE_ROAMS, 4)), "{said}");
     }
 }
 

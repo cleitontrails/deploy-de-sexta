@@ -49,13 +49,13 @@ fn mission_played_alone_from_the_desk_to_the_stairs() {
     let mut o = quiet_office(3);
     for e in [
         Errand::Shake,
-        Errand::Rollback,
         Errand::Receipt,
         Errand::Attach,
         Errand::Switch(0),
         Errand::Switch(1),
         Errand::Switch(2),
         Errand::Renew,
+        Errand::Rollback,
     ] {
         assert!(do_it(&mut o, e, 120.0), "{e:?}");
     }
@@ -142,13 +142,14 @@ fn rollback_half_the_time_is_half_the_way_letting_go_keeps_it_and_then_he_is_on_
     let mut o = quiet_office(6);
     let at = Errand::Rollback.stand(&o);
     put(&mut o, at);
-    hold(&mut o, TERMINAL_AIM, 10.0);
+    let half_time = o.tuning.rollback_seconds * 0.5;
+    hold(&mut o, TERMINAL_AIM, half_time);
     let half = o.colleagues.rollback;
     assert!(half > 0.45 && half < 0.55);
     stay(&mut o, 2.0);
     assert!(o.colleagues.rollback == half);
     assert!(o.evacuees[3].state == Leaving::Stuck && o.coworkers[3].is_here);
-    hold(&mut o, TERMINAL_AIM, 11.0);
+    hold(&mut o, TERMINAL_AIM, half_time + 1.0);
     assert!(o.mission.rolled_back && o.evacuees[3].state == Leaving::Walking && !o.coworkers[3].is_here);
     assert!(flat_distance(o.evacuees[3].body.at, coworker_stand(Who::Deploy).at) < 4.0);
 }

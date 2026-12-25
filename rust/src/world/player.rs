@@ -345,26 +345,16 @@ pub fn item_name(item: Item) -> String {
 }
 
 impl Office {
-    /// What is told about whoever is in a trance.
+    /// What the key does to somebody.
     pub fn coworker_line(&self, who: Who) -> String {
-        let online = self.colleagues.roster.is_online();
-        match who {
-            Who::Expenses => format!("{} não responde.\nMas o cursor dele voltou a piscar.", names().coworkers[0]),
-            Who::Meeting => {
-                if online {
-                    format!("{}: \"Só mais um ponto...\"\nO painel do telão fica no canto da sala.", names().coworkers[1])
-                } else {
-                    format!("{} não responde. O café esfriou.\nOs olhos dele seguem você. Ele ouve.", names().coworkers[1])
-                }
-            }
-            Who::Contract => {
-                if online {
-                    format!("{}: \"Meu contrato venceu...\"\nO totem fica do outro lado do vidro.", names().coworkers[2])
-                } else {
-                    format!("{} travou de braços cruzados.\nUm dedo bate no braço: S.O.S.", names().coworkers[2])
-                }
-            }
-            Who::Deploy => format!("[E] Sacudir {}", names().coworkers[3]),
+        let name = who.name();
+        if self.speech.meeting.is_some_and(|(with, _)| with == who) {
+            return "[E] Próxima fala".to_string();
+        }
+        match self.evacuees[who.index()].state {
+            Leaving::Following => format!("[E] {name}: esperar aqui"),
+            Leaving::Waiting => format!("[E] {name}: vir junto"),
+            _ => format!("[E] Falar com {name}"),
         }
     }
 }
@@ -551,6 +541,15 @@ impl Office {
                 }
             }
         }
+        // Whoever walks along is never in front of anything.
+        if best.is_none() && self.is_partner_along() {
+            let at = self.evacuees[Who::Deploy.index()].body.at;
+            if let Some(t) = Solid::centered(at.add(v3(0.0, 0.9, 0.0)), v3(0.7, 1.8, 0.7), 0).hit(from, to)
+                && t < nearest
+            {
+                return Some((Target::Coworker(Who::Deploy), from.lerp(to, t)));
+            }
+        }
         best.map(|target| (target, from.lerp(to, nearest)))
     }
 
@@ -582,8 +581,8 @@ impl Office {
         if let Some(at) = self.badge_on_body() {
             boxes.push((Target::Body, Solid::centered(at.sub(v3(0.0, 0.1, 0.0)), v3(1.0, 0.6, 1.0), 0)))
         }
-        // With the systems back, Gabriel's monitor covers him too.
-        let offered = self.colleagues.roster.is_online() && !self.colleagues.report.attached;
+        // With the receipt in the pocket, Gabriel's monitor covers him too.
+        let offered = self.colleagues.report.has_receipt && !self.colleagues.report.attached;
         if offered {
             boxes.push((Target::Monitor, monitor_box()))
         }
@@ -643,19 +642,7 @@ impl Office {
             Target::Phone(i) => self.use_phone(i),
             Target::Coworker(who) => self.examine(who),
             // The work itself is in `hold_target`; the first press only tells what is missing.
-            Target::Terminal => {}
-            Target::Totem => {
-                if self.colleagues.roster.is_online() {
-                    return;
-                }
-                self.sound(S_DENIED_NEAR, TOTEM.point(v3(0.0, 1.2, 0.0)), -4.0);
-                self.notice(&format!("{} fora do ar. Só depois do rollback do {}.", names().access, names().deploy_system))
-            }
-            Target::Monitor => {
-                if !self.colleagues.report.has_receipt {
-                    self.notice(&format!("{}: \"Rejeitado... falta a nota do café da copa...\"", names().coworkers[0]))
-                }
-            }
+            Target::Terminal | Target::Totem | Target::Monitor => {}
         }
     }
 

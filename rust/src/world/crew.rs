@@ -150,6 +150,10 @@ impl Office {
 pub enum Leaving {
     /// Still at the desk.
     Stuck,
+    /// Behind the player, and told to wait: only the first one found.
+    Following,
+    Waiting,
+    /// To the stairs.
     Walking,
     /// Out of the building.
     Gone,
@@ -161,11 +165,13 @@ pub struct Evacuee {
     pub body: Walker,
     pub pose: BodyPose,
     pub greeted: bool,
+    /// Until the partner looks for the way again.
+    pub rethink: f32,
 }
 
 impl Evacuee {
     pub fn new(who: Who) -> Evacuee {
-        Evacuee { who, state: Leaving::Stuck, body: Walker::default(), pose: BodyPose::default(), greeted: false }
+        Evacuee { who, state: Leaving::Stuck, body: Walker::default(), pose: BodyPose::default(), greeted: false, rethink: 0.0 }
     }
 
     /// In the doorway of the exit, or about to be.
@@ -174,17 +180,79 @@ impl Evacuee {
     }
 }
 
+/// How far behind the player the partner stops, and from where on he hurries.
+const PARTNER_GAP: f32 = 1.9;
+const PARTNER_HURRY: f32 = 5.0;
+
 impl Office {
-    /// Gets up beside the chair and walks out of the building, without waiting for anybody.
-    pub fn release_evacuee(&mut self, who: Who) {
+    /// Beside the chair, on their feet.
+    fn stand_up(&mut self, who: Who, state: Leaving) {
         self.free_coworker(who);
         let at = self.grid.nearest_point(coworker_stand(who).at);
-        let mut e =
-            Evacuee { state: Leaving::Walking, body: Walker { at, stuck_origin: at, ..Default::default() }, ..Evacuee::new(who) };
-        e.body.head_out(&self.grid);
+        let mut e = Evacuee { state, body: Walker { at, stuck_origin: at, ..Default::default() }, ..Evacuee::new(who) };
+        e.body.yaw = yaw_of(self.player.at.sub(at));
         e.pose.snap(&e.body);
         self.evacuees[who.index()] = e;
-        self.evacuee_says(who, V_THANKS + who.index(), true)
+    }
+
+    /// Walks out of the building, without waiting for anybody.
+    pub fn release_evacuee(&mut self, who: Who) {
+        if self.evacuees[who.index()].state == Leaving::Stuck {
+            self.stand_up(who, Leaving::Walking)
+        }
+        self.evacuees[who.index()].state = Leaving::Walking;
+        self.evacuees[who.index()].body.head_out(&self.grid);
+        if who == Who::Deploy {
+            self.chat(Speaker::Crew(who), PARTNER_LEAVES, 0)
+        } else {
+            self.chat_any(Speaker::Crew(who), who.pool(FREED))
+        }
+    }
+
+    // --- The partner
+    pub fn is_partner_along(&self) -> bool {
+        matches!(self.evacuees[Who::Deploy.index()].state, Leaving::Following | Leaving::Waiting)
+    }
+
+    pub fn partner_gets_up(&mut self) {
+        if self.evacuees[Who::Deploy.index()].state == Leaving::Stuck {
+            self.stand_up(Who::Deploy, Leaving::Following);
+            self.tell_about_partner()
+        }
+    }
+
+    /// Waits there, or comes along again.
+    pub fn order_partner(&mut self) {
+        let e = &mut self.evacuees[Who::Deploy.index()];
+        e.body.path.clear();
+        if e.state == Leaving::Following {
+            e.state = Leaving::Waiting;
+            self.chat_any(Speaker::Crew(Who::Deploy), PARTNER_WAITS)
+        } else {
+            e.state = Leaving::Following;
+            self.chat_any(Speaker::Crew(Who::Deploy), PARTNER_FOLLOWS)
+        }
+    }
+
+    /// Where the partner goes now, and how fast: he runs only when the player gets far.
+    fn follow_player(&mut self, e: &mut Evacuee, delta: f32) -> (Vec3, f32) {
+        let t = ColleagueTuning::default();
+        let gap = flat_distance(e.body.at, self.player.at);
+        // Crouching beside the hiding place, he does not try to get in.
+        if e.state == Leaving::Waiting || gap < PARTNER_GAP || (self.player.spot.is_some() && gap < 4.0) {
+            e.body.path.clear();
+            return (Vec3::ZERO, t.walk_speed);
+        }
+        e.rethink -= delta;
+        if e.rethink <= 0.0 {
+            e.rethink = 0.4;
+            e.body.path = if self.grid.is_straight(e.body.at, self.player.at) {
+                vec![self.player.at]
+            } else {
+                self.grid.path(e.body.at, self.player.at)
+            };
+        }
+        (e.body.direction(), if gap > PARTNER_HURRY { t.walk_speed * 1.75 } else { t.walk_speed })
     }
 }
 
@@ -199,28 +267,33 @@ impl Walker {
 }
 
 impl Office {
-    pub fn evacuee_says(&mut self, who: Who, line: usize, from_afar: bool) {
-        let near = flat_distance(self.evacuees[who.index()].body.at, self.player.at) <= ColleagueTuning::default().greet_distance;
-        self.cues.push(Cue::Speech { who, line, subtitle: from_afar || near })
-    }
-
     pub fn tick_evacuees(&mut self, delta: f32) {
         let t = ColleagueTuning::default();
         for i in 0..self.evacuees.len() {
-            if self.evacuees[i].state != Leaving::Walking {
+            if matches!(self.evacuees[i].state, Leaving::Stuck | Leaving::Gone) {
                 continue;
             }
             let who = self.evacuees[i].who;
             let mut e = std::mem::replace(&mut self.evacuees[i], Evacuee::new(who));
             let before = e.body.at;
-            let wanted = e.body.direction();
-            if wanted == Vec3::ZERO {
+            let leaves = e.state == Leaving::Walking;
+            // Nobody leaves in the middle of a conversation.
+            let talks = self.speech.meeting.is_some_and(|(with, _)| with == who);
+            let (wanted, speed) = if talks {
+                (Vec3::ZERO, t.walk_speed)
+            } else if leaves {
+                (e.body.direction(), t.walk_speed)
+            } else {
+                self.follow_player(&mut e, delta)
+            };
+            if leaves && !talks && wanted == Vec3::ZERO {
                 e.state = Leaving::Gone;
             }
-            let direction = self.walk(&mut e.body, delta, wanted, t.walk_speed, t.acceleration, t.door_reach);
-            e.body.turn_to(direction, 1.0 - (-t.turn_speed * delta).exp());
+            let direction = self.walk(&mut e.body, delta, wanted, speed, t.acceleration, t.door_reach);
+            let facing = if direction == Vec3::ZERO && (talks || !leaves) { self.player.at.sub(e.body.at) } else { direction };
+            e.body.turn_to(facing, 1.0 - (-t.turn_speed * delta).exp());
             if e.body.is_stuck(delta, direction != Vec3::ZERO, t.stuck_seconds, t.stuck_distance) {
-                e.body.head_out(&self.grid)
+                if leaves { e.body.head_out(&self.grid) } else { e.rethink = 0.0 }
             }
             let walked = flat_distance(before, e.body.at);
             e.body.stride += walked / t.step_distance;
@@ -231,12 +304,16 @@ impl Office {
             }
             e.pose.advance(delta, &e.body, walked > 0.2 * delta, t.pose_fps);
             // Once on the way, a word to whoever they pass by.
-            let passes = e.body.stride > 8.0 && flat_distance(e.body.at, self.player.at) <= t.greet_distance;
+            let passes = leaves && e.body.stride > 8.0 && flat_distance(e.body.at, self.player.at) <= t.greet_distance;
             let greets = passes && !e.greeted;
             e.greeted |= passes;
             self.evacuees[i] = e;
-            if greets {
-                self.evacuee_says(who, V_GREETING + i, false)
+            if greets && self.speech.is_quiet() {
+                if who == Who::Deploy {
+                    self.chat(Speaker::Crew(who), PARTNER_LEAVES, 1)
+                } else {
+                    self.chat_any(Speaker::Crew(who), who.pool(FREED))
+                }
             }
         }
     }

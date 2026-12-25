@@ -21,6 +21,13 @@ pub enum Anchor {
 const PROMPT_TOP: f32 = 136.0;
 const PROMPT_WIDTH: f32 = 280.0;
 
+pub const SUBTITLE_WIDTH: f32 = 300.0;
+
+/// Where the last line of a subtitle ends: over whatever is told at the bottom of the screen.
+pub fn subtitle_bottom(fights: bool) -> f32 {
+    if fights { STAPLES_TOP - 1.0 } else { 194.0 }
+}
+
 /// Under the last line of the prompt, which may take more than one.
 pub fn slam_hint_top(font: &Font, prompt: &str) -> f32 {
     PROMPT_TOP + font.layout(prompt, PROMPT_WIDTH, true).height + 2.0
@@ -152,7 +159,8 @@ impl Interface {
             self.line("[Q] Bater a porta", 160.0 + sway, y, PROMPT_WIDTH, ink(1.0, 0.8, 0.4, 1.0));
         }
         if h.subtitle_left > 0.0 && !paused {
-            self.text_above(&h.subtitle, 160.0 + sway, 214.0, 300.0, ink(0.95, 0.72, 0.6, 1.0));
+            let bottom = subtitle_bottom(o.showdown.is_on());
+            self.text_above(&h.subtitle, 160.0 + sway, bottom, SUBTITLE_WIDTH, ink(0.95, 0.72, 0.6, 1.0));
         }
         if h.objective_left > 0.0 && !paused {
             self.line(&h.objective, 160.0 + sway, 46.0, 280.0, ink(0.6, 0.85, 0.65, 1.0));

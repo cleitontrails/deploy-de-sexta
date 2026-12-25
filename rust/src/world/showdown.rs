@@ -182,7 +182,8 @@ impl Office {
         self.daniel.brain.start_chase(Reason::Showdown);
         self.daniel.brain.events.clear();
         self.daniel.voice_left = 6.0;
-        self.cues.push(Cue::Voice { line: V_ANGRY + 2, subtitle: true });
+        self.cut_in(Speaker::Leo, LEO_FIGHT, &[0]);
+        self.chat(Speaker::Daniel, HE_FIGHTS, 1);
         self.sting(S_SPOTTED, -5.0);
         self.notice(&format!("Pistola de grampos! Clique atira: {} acertos derrubam {}.", t.hits_to_fell, names().manager))
     }
@@ -282,6 +283,12 @@ impl Office {
             self.fell_daniel(away);
             return;
         }
+        match self.showdown.hits {
+            1 => self.chat(Speaker::Leo, LEO_FIGHT, 1),
+            3 => self.chat(Speaker::Daniel, HE_FIGHTS, 0),
+            5 => self.chat(Speaker::Daniel, HE_FIGHTS, 2),
+            _ => {}
+        }
         let kneels = self.showdown.is_kneeling_hit();
         self.showdown.kneels = kneels || (self.showdown.kneels && self.showdown.stun_left > 0.0);
         let still = if kneels { t.kneel_seconds } else { t.stun_seconds };
@@ -344,8 +351,8 @@ impl Office {
         self.fire_plan = Some(FirePlan::new(stand, FireTuning::default(), self.rng.draw()));
         self.daniel.yaw = yaw;
         self.daniel.pose = Pose { at: self.daniel.at, yaw, stance: Stance::Fallen, stride: 0.0, moving: false };
-        self.cues.push(Cue::Stop(S_VOICE + V_ANGRY + 2));
-        self.cues.push(Cue::Voice { line: 0, subtitle: true });
+        self.cut_in(Speaker::Daniel, HE_FALLS, &[0, 1]);
+        self.chat(Speaker::Leo, LEO_FIGHT, 2);
         self.sound(S_BODY_FALL, self.daniel.at, 4.0);
         self.notice(&format!("{} caiu! O crachá está no bolso dele.", names().manager))
     }
@@ -511,6 +518,8 @@ impl Office {
             return;
         }
         self.sting(S_PICKUP, 0.0);
+        self.cut_in(Speaker::Leo, LEO_FIGHT, &[3]);
+        self.chat(Speaker::Leo, LEO_FIGHT, 4);
         self.start_fire()
     }
 }

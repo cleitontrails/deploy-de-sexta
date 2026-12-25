@@ -270,7 +270,7 @@ impl Default for SliceTuning {
             intro_message_delay: 2.0,
             message_seconds: 7.0,
             exit_unlock_seconds: 0.8,
-            rollback_seconds: 20.0,
+            rollback_seconds: 14.0,
             rollback_noise_radius: 60.0,
             server_mask_db: -14.0,
             server_tension_factor: 0.45,

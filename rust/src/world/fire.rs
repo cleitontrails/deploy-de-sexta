@@ -332,6 +332,8 @@ impl Office {
         let thought = self.fire_plan.take().filter(|plan| plan.is_close_to(self.player.at));
         let plan = thought.unwrap_or_else(|| FirePlan::new(self.player.at, FireTuning::default(), self.rng.draw()));
         let fire = plan.finish(&self.grid);
+        // Whatever else had not arrived does not matter any more.
+        self.forget_messages();
         self.send("Portaria", "INCÊNDIO no andar! O elevador parou. Só a escada, ao lado da Recepção. Leve o crachá.");
         self.notice(&match fire.blocked {
             Some(i) => format!("FOGO! Há chamas no caminho: {}. Dê a volta.", place_name(fire.pieces[i].zone)),

@@ -64,14 +64,15 @@ fn scenery_the_switches_turn_off_a_projector_the_screen_and_its_light() {
 fn scenery_the_terminal_and_the_totem_tell_how_far_the_work_is() {
     let mut o = new_office(3);
     o.without_daniel();
-    assert!(board_texts(&o).contains("ROLLBACK\npronto") && board_texts(&o).contains("fora do ar"));
+    assert!(board_texts(&o).contains("ROLLBACK\npronto"));
     o.take(RECEIPT);
     let at = Errand::Rollback.stand(&o);
     put(&mut o, at);
+    assert!(board_texts(&o).contains("VENCIDO"));
     o.hold_terminal(4.0);
     assert!(board_texts(&o).contains("%"));
     o.hold_terminal(99.0);
-    assert!(board_texts(&o).contains("concluído") && board_texts(&o).contains("VENCIDO"));
+    assert!(board_texts(&o).contains("concluído"));
     o.hold_totem(6.1);
     assert!(board_texts(&o).contains("2/3 termo"));
     o.hold_totem(6.1);

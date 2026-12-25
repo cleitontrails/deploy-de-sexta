@@ -159,8 +159,45 @@ impl Shots<'_> {
         let objective = self.office().objective();
         let hud = &mut self.session().hud;
         hud.show_objective(&objective);
-        hud.take(&Cue::Speech { who: Who::Deploy, line: V_THANKS + 3, subtitle: true }, 3.0);
+        let text = line_of(PARTNER_LEAVES, 0).to_string();
+        hud.take(&Cue::Line { who: Speaker::Crew(Who::Deploy), text, seconds: 3.0, subtitle: true }, 3.0);
         self.save("24-saida-com-todos");
+    }
+
+    /// The first meeting, the partner behind the player and the phone that waits for them.
+    fn talks(&mut self) {
+        for (who, name) in [(Who::Deploy, "25-conversa-brian"), (Who::Contract, "25-conversa-pelo-vidro")] {
+            let stand = coworker_stand(who);
+            let from = self.office().grid.nearest_point(stand.point(v3(0.7, 0.0, if who.is_seated() { 1.5 } else { -2.2 })));
+            self.pose(from, stand.at.add(v3(0.0, 1.2, 0.0)), true);
+            self.session().hud = Hud::default();
+            self.wait(40);
+            for _ in 0..if who == Who::Deploy { 3 } else { 1 } {
+                self.office().skip_line();
+                self.wait(2);
+            }
+            self.pass_cues();
+            self.save(name);
+        }
+        self.pose(v3(7.4, 0.0, -30.0), v3(7.4, 1.0, -33.0), true);
+        self.session().hud = Hud::default();
+        let o = self.office();
+        o.speech.met[3] = true;
+        o.partner_gets_up();
+        o.evacuees[3].body.at = v3(7.2, 0.0, -33.4);
+        self.wait(40);
+        self.office().chat(Speaker::Crew(Who::Deploy), PARTNER_FOLLOWS, 0);
+        self.wait(2);
+        let at = self.office().evacuees[3].body.at;
+        self.look(at.add(v3(0.0, 1.3, 0.0)));
+        self.pass_cues();
+        self.save("26-brian-segue");
+        self.session().hud = Hud::default();
+        self.session().hud.sender = name_of(FROM_THE_TEAM).to_string();
+        self.session().hud.message = line_of(FROM_THE_TEAM, 1).to_string();
+        self.session().hud.message_left = 5.0;
+        self.session().hud.phone = 1.0;
+        self.save("27-grupo-do-time");
     }
 
     /// The same places with the flashlight off and on.
@@ -244,7 +281,7 @@ impl Shots<'_> {
         self.save("53-mesa-embaixo");
     }
 
-    /// A colleague's two lines with the door to slam under them, and a locker he saw the player get into.
+    /// What the key does to a colleague with the door to slam under them, and a locker he saw the player get into.
     fn warnings(&mut self) {
         let who = coworker_stand(Who::Contract).at;
         for k in 0..48 {
@@ -263,7 +300,7 @@ impl Shots<'_> {
             if let Some(i) = o.door_to_slam() {
                 o.summon(o.doors[i].spot.at.scale(2.0).sub(near), 0.0);
             }
-            if o.can_slam_now() && o.prompt().contains('\n') {
+            if o.can_slam_now() && !o.prompt().is_empty() {
                 break;
             }
         }
@@ -567,6 +604,7 @@ impl Game {
         shots.daniel();
         shots.poses();
         shots.colleagues();
+        shots.talks();
         shots.lights();
         shots.tricks();
         shots.warnings();

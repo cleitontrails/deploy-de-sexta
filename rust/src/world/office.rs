@@ -10,22 +10,15 @@ pub enum Cue {
         db: f32,
         pitch: f32,
     },
-    /// Comes from Daniel, wherever he is.
-    Voice {
-        line: usize,
+    /// Somebody speaks, wherever they are; the subtitle stays for as long as it takes to read.
+    Line {
+        who: Speaker,
+        text: String,
+        seconds: f32,
         subtitle: bool,
     },
-    /// Comes from one of the colleagues, wherever he is.
-    Speech {
-        who: Who,
-        line: usize,
-        subtitle: bool,
-    },
-    /// Michel, on the loudspeaker; always with a subtitle.
-    Shout {
-        line: usize,
-        at: Vec3,
-    },
+    /// Michel, on the loudspeaker.
+    Shout(Vec3),
     /// Goes on while it is asked for at every step.
     Keep {
         id: usize,
@@ -77,7 +70,12 @@ pub struct Coworker {
 
 /// What is left for later.
 pub enum Later {
-    Send { sender: String, text: String },
+    Send {
+        sender: String,
+        text: String,
+    },
+    /// Only if nobody else is speaking by then.
+    Say(Speaker, Pool, usize),
     Vent,
     ToExit,
 }
@@ -183,6 +181,7 @@ pub struct Office {
     pub visited: [bool; ZONES.len()],
     pub colleagues: Colleagues,
     pub evacuees: Vec<Evacuee>,
+    pub speech: Speech,
     pub balloons: Vec<Balloons>,
     pub coworkers: Vec<Coworker>,
     pub later: Vec<(f32, Later)>,
@@ -291,6 +290,7 @@ impl Office {
             player: Player::new(START_AT),
             daniel: Daniel::new(seed, plan.places.iter().map(|place| place.entrance).collect::<Vec<_>>()),
             evacuees: EVERYBODY.map(Evacuee::new).into(),
+            speech: Speech::new(seed),
             coworkers,
             balloons: plan.balloons.clone(),
             rng: Rng::seeded((seed + 17).try_into().unwrap()),
@@ -318,6 +318,7 @@ impl Office {
             lamp_clock: 0.0,
         };
         o.place_elevator();
+        o.close_glass_rooms();
         o
     }
 }
@@ -374,6 +375,9 @@ impl Office {
         }
         self.tick_tension(delta);
         self.tick_last_stretch(delta);
+        if self.running {
+            self.tick_speech(delta)
+        }
         for b in &mut self.balloons {
             b.tick(delta)
         }
@@ -389,11 +393,6 @@ impl Office {
         self.cues.push(Cue::Sound { id, at: None, db, pitch: 1.0 })
     }
 
-    pub fn send(&mut self, sender: &str, text: &str) {
-        self.sting(S_PHONE, -5.0);
-        self.cues.push(Cue::Message { sender: sender.to_string(), text: text.to_string() })
-    }
-
     pub fn notice(&mut self, text: &str) {
         self.cues.push(Cue::Notice(text.to_string()))
     }
@@ -401,14 +400,9 @@ impl Office {
     pub fn tick_messages(&mut self) {
         if self.intro_sent == 0 && self.elapsed >= self.tuning.intro_message_delay {
             self.intro_sent = 1;
-            self.send(
-                "CI/CD",
-                &format!(
-                    "Deploy do {} FALHOU. {} travou na mesa dele, duas fileiras ao norte.",
-                    names().deploy_system,
-                    names().coworkers[3]
-                ),
-            )
+            self.send(name_of(FROM_THE_SYSTEM), line_of(FROM_THE_SYSTEM, 0));
+            // Once it was read.
+            self.after(self.tuning.message_seconds + 0.7, Later::Say(Speaker::Leo, LEO_START, 0))
         } else if self.intro_sent == 1 && self.elapsed >= self.tuning.intro_message_delay + self.tuning.message_seconds + 1.0 {
             self.intro_sent = 2;
             self.send(
@@ -417,7 +411,8 @@ impl Office {
                     "Sem energia no andar: use a lanterna (F). Saída só com crachá. O seu está no bolso do {}.",
                     names().manager
                 ),
-            )
+            );
+            self.after(self.tuning.message_seconds + 5.0, Later::Say(Speaker::Leo, LEO_START, 3))
         }
     }
 
@@ -432,7 +427,10 @@ impl Office {
             self.sound(S_ELEVATOR, ELEVATOR_AT.add(v3(0.0, 1.5, 0.0)), 4.0)
         } else {
             self.elevator.hold_left = 7.1;
-            self.summon(MANAGER_ENTRY, MANAGER_YAW)
+            self.summon(MANAGER_ENTRY, MANAGER_YAW);
+            // The whole floor hears him arrive.
+            self.chat_any(Speaker::Daniel, HE_ARRIVES);
+            self.daniel.voice_left = 9.0
         }
     }
 
@@ -462,6 +460,8 @@ impl Office {
             }
             match entry.1 {
                 Later::Send { sender, text } => self.send(&sender, &text),
+                Later::Say(who, pool, i) if self.speech.is_quiet() => self.chat(who, pool, i),
+                Later::Say(..) => {}
                 Later::Vent => self.vent(),
                 Later::ToExit => self.send_to_exit(),
             }

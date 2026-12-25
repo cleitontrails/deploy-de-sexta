@@ -14,9 +14,10 @@ pub fn roster_with(saved: &[Who]) -> Roster {
 }
 
 #[test]
-fn roster_nobody_before_the_systems_are_back_each_counts_once_complete_with_the_four() {
+fn roster_in_any_order_each_counts_once_complete_with_the_four() {
     let mut r = Roster::default();
-    assert!(!r.save(Who::Meeting) && r.count() == 0);
+    assert!(r.save(Who::Meeting) && r.count() == 1 && !r.is_online());
+    let mut r = Roster::default();
     assert!(r.save(Who::Deploy) && r.is_online() && r.escalation() == 0);
     assert!(r.missing() == [Who::Expenses, Who::Meeting, Who::Contract]);
     assert!(r.save(Who::Contract) && !r.save(Who::Contract) && r.count() == 2);
@@ -40,21 +41,19 @@ fn help_none_before_the_rescue_each_good_only_once() {
 }
 
 #[test]
-fn report_refused_without_the_receipt_or_the_systems_attached_once() {
+fn report_refused_without_the_receipt_attached_once() {
     let mut r = ExpenseReport::default();
-    assert!(!r.attach(true));
+    assert!(!r.attach());
     assert!(r.take_receipt() && !r.take_receipt());
-    assert!(!r.attach(false) && r.has_receipt);
-    assert!(r.attach(true) && !r.attach(true));
+    assert!(r.attach() && !r.attach());
 }
 
 #[test]
-fn meeting_goes_on_while_the_systems_are_down_over_with_the_three_off() {
+fn meeting_over_with_the_three_off() {
     let mut m = EndlessMeeting::default();
-    assert!(!m.switch_off(0, false) && m.remaining() == 3);
-    assert!(m.switch_off(2, true) && !m.switch_off(2, true) && !m.is_over());
-    m.switch_off(0, true);
-    m.switch_off(1, true);
+    assert!(m.switch_off(2) && !m.switch_off(2) && !m.is_over() && m.remaining() == 2);
+    m.switch_off(0);
+    m.switch_off(1);
     assert!(m.is_over());
 }
 

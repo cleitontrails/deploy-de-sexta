@@ -41,8 +41,8 @@ fn all_texts() -> String {
         all += &format!("|{}|{}|{}", o.status(who), ending_line(who), board_texts(&o));
     }
     all += &format!("|{}|{}|{}", o.objective(), ending_line(Who::Deploy), victory_summary());
-    for line in 0..SOUNDS.len() - S_VOICE {
-        all += &format!("|{}", voice_text(line));
+    for pool in every_pool() {
+        all += &format!("|{}|{}", name_of(pool), lines_of(pool).join("|"));
     }
     for cue in &o.cues {
         if let Cue::Message { sender, text } = cue {

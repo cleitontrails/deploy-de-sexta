@@ -59,8 +59,6 @@ pub struct Daniel {
     pub sees_player: bool,
     /// How many colleagues he has already lost after the first one.
     pub anger: usize,
-    /// While the complaint about a rescue is still being heard.
-    pub venting_left: f32,
     pub arrived: bool,
     /// The next corner is the last one.
     pub path: Vec<Vec3>,
@@ -103,7 +101,6 @@ impl Daniel {
             sight: Sight::default(),
             sees_player: false,
             anger: 0,
-            venting_left: 0.0,
             arrived: false,
             path: Vec::new(),
             path_target: None,
@@ -183,16 +180,16 @@ impl Office {
             self.daniel.is_occluded = !line_clear(&self.solids, self.daniel.eye(), self.eye(), BLOCKS_BODY);
         }
         self.daniel.voice_left -= delta;
-        self.daniel.venting_left -= delta;
         // While inspecting he spoke when he stopped; now he listens.
         if self.daniel.voice_left <= 0.0 && self.daniel.brain.mood != Mood::Inspect {
-            self.say(self.daniel.brain.mood)
+            self.say(self.daniel.brain.mood, false)
         }
         self.daniel.animate(delta, self.stance());
         if self.can_catch() {
             self.daniel.active = false;
             self.running = false;
             self.face_each_other();
+            self.cut_in(Speaker::Daniel, HE_CATCHES, &[0, 1, 2]);
             self.cues.push(Cue::Caught(self.daniel.brain.reason))
         }
     }
@@ -278,9 +275,8 @@ impl Office {
         for e in events {
             match e {
                 BrainEvent::Mood { from, to } => {
-                    // The chase and the warnings do cut his complaint: they matter more.
-                    if to != Mood::Patrol && !(to == Mood::Investigate && self.daniel.venting_left > 0.0) {
-                        self.say(to)
+                    if to != Mood::Patrol {
+                        self.say(to, true)
                     }
                     if to == Mood::Chase {
                         self.sting(S_SPOTTED, -5.0)
@@ -305,16 +301,40 @@ impl Office {
         }
     }
 
-    pub fn say(&mut self, mood: Mood) {
-        self.daniel.voice_left = self.rng.range_f32(self.daniel.tuning.voice_interval_min, self.daniel.tuning.voice_interval_max);
-        let mut lines = voice_lines(mood);
-        if mood == Mood::Patrol {
-            for i in 0..self.daniel.anger {
-                lines.push(V_ANGRY + i)
-            }
+    /// `begins` when he has just changed his mind. Only seeing the player makes him cut somebody short;
+    /// otherwise he waits for his turn.
+    pub fn say(&mut self, mood: Mood, begins: bool) {
+        let who = Speaker::Daniel;
+        if mood == Mood::Chase && begins {
+            self.cut_in(who, HE_SPOTS, &[0, 1, 2]);
+            self.has_spoken();
+            return;
         }
-        let subtitle = self.daniel.at.distance(self.player.at) <= self.daniel.tuning.subtitle_distance;
-        self.cues.push(Cue::Voice { line: lines[self.rng.below(lines.len())], subtitle });
+        let near = self.daniel.at.distance(self.player.at) <= self.daniel.tuning.subtitle_distance;
+        if near && !self.speech.is_quiet() {
+            self.daniel.voice_left = 1.0;
+            return;
+        }
+        let back = self.mission.rolled_back;
+        let (pool, lines): (Pool, &[usize]) = match mood {
+            Mood::Chase if self.showdown.is_on() => (HE_FIGHTS, &[0, 1, 2]),
+            // About the rollback only while there is one to stop.
+            Mood::Chase => (HE_CHASES, if back { &[0, 1] } else { &[0, 1, 2, 3] }),
+            Mood::Patrol => (HE_ROAMS, &[0, 1, 2, 3, 5]),
+            Mood::Investigate | Mood::Search | Mood::Inspect => (HE_SEARCHES, &[0, 1, 2]),
+        };
+        if near {
+            self.chat_one_of(who, pool, lines)
+        } else if let Some(i) = self.speech.pick(pool, lines) {
+            // Too far for the words, but not for the voice.
+            let text = line_of(pool, i).to_string();
+            self.cues.push(Cue::Line { who, seconds: reading_seconds(&text), text, subtitle: false })
+        }
+        self.has_spoken()
+    }
+
+    fn has_spoken(&mut self) {
+        self.daniel.voice_left = self.rng.range_f32(self.daniel.tuning.voice_interval_min, self.daniel.tuning.voice_interval_max);
         self.give_sign(self.director.tuning.voice_sign_distance)
     }
 
@@ -323,11 +343,9 @@ impl Office {
         if !self.daniel.active || self.daniel.anger == 0 || self.daniel.brain.mood == Mood::Chase {
             return;
         }
-        self.daniel.voice_left = self.rng.range_f32(self.daniel.tuning.voice_interval_min, self.daniel.tuning.voice_interval_max);
-        // As long as the longest of the three recordings.
-        self.daniel.venting_left = 3.0;
-        self.cues.push(Cue::Voice { line: V_ANGRY + self.daniel.anger - 1, subtitle: true });
-        self.give_sign(self.director.tuning.voice_sign_distance)
+        // Who let them go, and then where the agent is.
+        self.chat(Speaker::Daniel, HE_ROAMS, if self.daniel.anger % 2 == 1 { 4 } else { 5 });
+        self.has_spoken()
     }
 
     pub fn stance(&self) -> Stance {
@@ -470,7 +488,11 @@ impl Office {
     fn pound(&mut self, i: usize) {
         let d = &self.doors[i];
         if d.is_slammed && d.held_left > 0.0 && (d.held_left / 0.7).fract() > (d.held_left / 0.7 + 0.024).fract() {
-            self.sound(S_DOOR_LOCKED, d.spot.at.add(v3(0.0, 1.1, 0.0)), 4.0)
+            self.sound(S_DOOR_LOCKED, d.spot.at.add(v3(0.0, 1.1, 0.0)), 4.0);
+            if self.speech.is_quiet() {
+                self.chat_any(Speaker::Daniel, HE_KNOCKS);
+                self.has_spoken()
+            }
         }
     }
 

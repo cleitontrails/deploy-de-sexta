@@ -164,7 +164,7 @@ impl Office {
                 stuck_body(c.who, self.elapsed, &mut all.props);
             }
         }
-        for e in self.evacuees.iter().filter(|e| e.state == Leaving::Walking) {
+        for e in self.evacuees.iter().filter(|e| !matches!(e.state, Leaving::Stuck | Leaving::Gone)) {
             all.body(e.who, e.pose);
         }
         self.set_screens(all);
@@ -425,9 +425,6 @@ impl Office {
         let r = self.colleagues.renewal;
         if r.is_done() {
             return "renovado".to_string();
-        }
-        if !self.colleagues.roster.is_online() {
-            return "fora do ar".to_string();
         }
         if r.progress <= 0.0 {
             return "VENCIDO".to_string();

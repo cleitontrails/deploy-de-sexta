@@ -45,41 +45,54 @@ pub const S_TOTEM_STEP: usize = 34;
 pub const S_SWITCH: usize = 35;
 pub const S_MEETING_OFF: usize = 36;
 pub const S_PHONE_CALL: usize = 37;
+/// Three murmurs for each voice, from the shortest to the longest: Daniel, the player and the colleagues.
 pub const S_VOICE: usize = 38;
+pub const MURMURS: usize = 3;
 
-// After the lines, second players of the same files, each with its own place.
-pub const S_SERVER_EAST: usize = 61;
-pub const S_VENDING: usize = 62;
-pub const S_DENIED_NEAR: usize = 63;
-pub const S_LAMP_HUM_2: usize = 64;
-pub const S_LAMP_HUM_3: usize = 65;
-pub const S_CRACKLE_2: usize = 66;
-pub const S_CRACKLE_3: usize = 67;
+/// Of whoever helped, recorded before the others: they are in the same place in `helps`.
+pub const S_HOLD: usize = 56;
+pub const S_SHOUT: usize = 57;
+
+// After the voices, second players of the same files, each with its own place.
+pub const S_SERVER_EAST: usize = 58;
+pub const S_VENDING: usize = 59;
+pub const S_DENIED_NEAR: usize = 60;
+pub const S_LAMP_HUM_2: usize = 61;
+pub const S_LAMP_HUM_3: usize = 62;
+pub const S_CRACKLE_2: usize = 63;
+pub const S_CRACKLE_3: usize = 64;
 
 // Only in the Rust version: `rust/sounds`.
-pub const S_MUG: usize = 68;
-pub const S_STAPLER: usize = 69;
-pub const S_SHOT: usize = 70;
-pub const S_SHOT_HIT: usize = 71;
-pub const S_BODY_FALL: usize = 72;
-pub const S_VICTORY: usize = 73;
-pub const S_FIRE: usize = 74;
+pub const S_MUG: usize = 65;
+pub const S_STAPLER: usize = 66;
+pub const S_SHOT: usize = 67;
+pub const S_SHOT_HIT: usize = 68;
+pub const S_BODY_FALL: usize = 69;
+pub const S_VICTORY: usize = 70;
+pub const S_FIRE: usize = 71;
 
 /// The players of the crackle, shared by all the lamps.
 pub const CRACKLES: [usize; 3] = [S_CRACKLE, S_CRACKLE_2, S_CRACKLE_3];
 
-// Lines, counted from `S_VOICE`. The first ten are Daniel's.
-/// What Daniel says about each rescue after the first.
-pub const V_ANGRY: usize = 10;
-
-/// Of whoever was saved, by `Who.index`.
-pub const V_THANKS: usize = 13;
-pub const V_GREETING: usize = 17;
-pub const V_HOLD: usize = 21;
-pub const V_SHOUT: usize = 22;
+/// The murmur of a line, by who says it and for how long.
+pub fn murmur_of(who: Speaker, seconds: f32) -> usize {
+    let voice = match who {
+        Speaker::Daniel => 0,
+        Speaker::Leo => 1,
+        Speaker::Crew(who) => 2 + who.index(),
+    };
+    let long = if seconds < 2.3 {
+        0
+    } else if seconds < 3.5 {
+        1
+    } else {
+        2
+    };
+    S_VOICE + voice * MURMURS + long
+}
 
 /// Without a reach, it plays inside the player's head.
-pub const SOUNDS: [SoundSpec; 75] = [
+pub const SOUNDS: [SoundSpec; 72] = [
     spec("step_player_1", 10.0, 60.0),
     spec("step_player_2", 10.0, 60.0),
     spec("step_player_3", 10.0, 60.0),
@@ -118,28 +131,25 @@ pub const SOUNDS: [SoundSpec; 75] = [
     spec("switch_off", 5.0, 24.0),
     spec("meeting_off", 12.0, 55.0),
     spec("phone_call", 3.0, 12.0),
-    spec("voice_minutinho", 6.0, 30.0),
-    spec("voice_alinhamento", 6.0, 30.0),
-    spec("voice_online", 6.0, 30.0),
-    spec("voice_achei", 6.0, 30.0),
-    spec("voice_rapidinho", 6.0, 30.0),
-    spec("voice_cade", 6.0, 30.0),
-    spec("voice_sistema", 6.0, 30.0),
-    spec("voice_despesas", 6.0, 30.0),
-    spec("voice_convocacao", 6.0, 30.0),
-    spec("voice_sei", 6.0, 30.0),
-    spec("voice_quem", 6.0, 30.0),
-    spec("voice_onde", 6.0, 30.0),
-    spec("voice_saida", 6.0, 30.0),
-    spec("voice_g_nota", 4.0, 20.0),
-    spec("voice_m_acabou", 4.0, 20.0),
-    spec("voice_h_renovado", 4.0, 20.0),
-    spec("voice_b_que", 4.0, 20.0),
-    spec("voice_g_espera", 4.0, 20.0),
-    spec("voice_m_espera", 4.0, 20.0),
-    spec("voice_h_espera", 4.0, 20.0),
-    spec("voice_b_sexta", 4.0, 20.0),
-    spec("voice_h_porta", 4.0, 20.0),
+    spec("murmur_0a", 6.0, 30.0),
+    spec("murmur_0b", 6.0, 30.0),
+    spec("murmur_0c", 6.0, 30.0),
+    spec("murmur_1a", 0.0, 0.0),
+    spec("murmur_1b", 0.0, 0.0),
+    spec("murmur_1c", 0.0, 0.0),
+    spec("murmur_2a", 4.0, 20.0),
+    spec("murmur_2b", 4.0, 20.0),
+    spec("murmur_2c", 4.0, 20.0),
+    spec("murmur_3a", 4.0, 20.0),
+    spec("murmur_3b", 4.0, 20.0),
+    spec("murmur_3c", 4.0, 20.0),
+    spec("murmur_4a", 4.0, 20.0),
+    spec("murmur_4b", 4.0, 20.0),
+    spec("murmur_4c", 4.0, 20.0),
+    spec("murmur_5a", 4.0, 20.0),
+    spec("murmur_5b", 4.0, 20.0),
+    spec("murmur_5c", 4.0, 20.0),
+    spec("voice_h_porta", 0.0, 0.0),
     spec("voice_m_grito", 14.0, 70.0),
     spec("server_hum", 4.0, 10.0),
     spec("lamp_hum", 2.5, 11.0),
@@ -172,46 +182,6 @@ pub fn free_crackle(busy: [Option<Vec3>; 3], at: Vec3) -> Option<usize> {
     free
 }
 
-/// What each line says, in the order of the voices above.
-pub fn voice_text(line: usize) -> String {
-    match line {
-        0 => "Tem um minutinho?".to_string(),
-        1 => "Só um alinhamento rápido...".to_string(),
-        2 => "Eu vi você online...".to_string(),
-        3 => "Te achei!".to_string(),
-        4 => "É rapidinho!".to_string(),
-        5 => "Cadê você?".to_string(),
-        6 => format!("É sobre o {}.", names().deploy_system),
-        7 => format!("Vi que você não lançou no {}.", names().expenses),
-        8 => "Te mandei uma convocação.".to_string(),
-        9 => "Eu sei que você está online.".to_string(),
-        10 => "Quem soltou ele?".to_string(),
-        11 => "Aonde vocês vão? Eu não liberei ninguém.".to_string(),
-        12 => "NINGUÉM SAI SEM FALAR COMIGO.".to_string(),
-        13 => "Era só um café...".to_string(),
-        14 => "Acabou? Acabou mesmo?".to_string(),
-        15 => "Assinei sem ler.".to_string(),
-        16 => format!("Cara, o que aconteceu com o {}?", names().deploy_system),
-        17 => "Tô aqui. Vai lá.".to_string(),
-        18 => "Essa reunião dava para ser um e-mail.".to_string(),
-        19 => "Cuidado com ele.".to_string(),
-        20 => "Nunca mais faço deploy na sexta.".to_string(),
-        21 => "Deixa que eu seguro!".to_string(),
-        _ => format!("{}, tem um minutinho?", names().manager),
-    }
-}
-
-/// The lines that suit what he is doing.
-pub fn voice_lines(mood: Mood) -> Vec<usize> {
-    match mood {
-        Mood::Patrol => vec![0, 1, 2, 6, 7],
-        Mood::Investigate => vec![2, 0, 5],
-        Mood::Search => vec![5, 8, 2],
-        Mood::Chase => vec![3, 4, 6],
-        Mood::Inspect => vec![5, 9],
-    }
-}
-
 /// The recordings, inside the program.
 pub fn sound_file(name: &str) -> Option<&'static [u8]> {
     macro_rules! sounds {
@@ -224,6 +194,24 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
                 "staple_hit" => Some(include_bytes!("../../sounds/staple_hit.wav")),
                 "body_fall" => Some(include_bytes!("../../sounds/body_fall.wav")),
                 "victory" => Some(include_bytes!("../../sounds/victory.wav")),
+                "murmur_0a" => Some(include_bytes!("../../sounds/murmur_0a.wav")),
+                "murmur_0b" => Some(include_bytes!("../../sounds/murmur_0b.wav")),
+                "murmur_0c" => Some(include_bytes!("../../sounds/murmur_0c.wav")),
+                "murmur_1a" => Some(include_bytes!("../../sounds/murmur_1a.wav")),
+                "murmur_1b" => Some(include_bytes!("../../sounds/murmur_1b.wav")),
+                "murmur_1c" => Some(include_bytes!("../../sounds/murmur_1c.wav")),
+                "murmur_2a" => Some(include_bytes!("../../sounds/murmur_2a.wav")),
+                "murmur_2b" => Some(include_bytes!("../../sounds/murmur_2b.wav")),
+                "murmur_2c" => Some(include_bytes!("../../sounds/murmur_2c.wav")),
+                "murmur_3a" => Some(include_bytes!("../../sounds/murmur_3a.wav")),
+                "murmur_3b" => Some(include_bytes!("../../sounds/murmur_3b.wav")),
+                "murmur_3c" => Some(include_bytes!("../../sounds/murmur_3c.wav")),
+                "murmur_4a" => Some(include_bytes!("../../sounds/murmur_4a.wav")),
+                "murmur_4b" => Some(include_bytes!("../../sounds/murmur_4b.wav")),
+                "murmur_4c" => Some(include_bytes!("../../sounds/murmur_4c.wav")),
+                "murmur_5a" => Some(include_bytes!("../../sounds/murmur_5a.wav")),
+                "murmur_5b" => Some(include_bytes!("../../sounds/murmur_5b.wav")),
+                "murmur_5c" => Some(include_bytes!("../../sounds/murmur_5c.wav")),
                 "fire" => Some(include_bytes!("../../sounds/fire.wav")),
                 _ => None,
             }
@@ -265,28 +253,7 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
         "totem_busy",
         "totem_step",
         "typing",
-        "voice_achei",
-        "voice_alinhamento",
-        "voice_b_que",
-        "voice_b_sexta",
-        "voice_cade",
-        "voice_convocacao",
-        "voice_despesas",
-        "voice_g_espera",
-        "voice_g_nota",
-        "voice_h_espera",
         "voice_h_porta",
-        "voice_h_renovado",
-        "voice_m_acabou",
-        "voice_m_espera",
         "voice_m_grito",
-        "voice_minutinho",
-        "voice_onde",
-        "voice_online",
-        "voice_quem",
-        "voice_rapidinho",
-        "voice_saida",
-        "voice_sei",
-        "voice_sistema",
     ]
 }

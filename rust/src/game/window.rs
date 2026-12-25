@@ -326,25 +326,31 @@ impl Game {
             Screen::Title => {
                 title("DEPLOY DE SEXTA", 38.0, red);
                 let n = names();
-                line(&format!("{}. Sexta, 22h47. O {} caiu.", n.company_long, n.deploy_system), 68.0, 300.0, pale);
+                line(&format!("{}. Sexta, seis da tarde. O {} caiu.", n.company_long, n.deploy_system), 68.0, 300.0, pale);
                 let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Tab mapa   Q bate a porta\nR ou clique arremessa   Esc pausa\nCom a arma, no final: clique atira\nAgachado + E: embaixo das mesas";
                 line(keys, 176.0, 0.0, grey);
             }
             Screen::Playing => {}
             Screen::Paused => {
                 title("PAUSA", 50.0, pale);
-                line(&s.colleagues_text(), 150.0, 304.0, grey);
-                line(&s.office.objective(), 204.0, 296.0, green);
+                line(&s.colleagues_text(), 142.0, 312.0, grey);
+                line(&s.office.objective(), 212.0, 296.0, green);
             }
             Screen::Caught => {
-                title(if s.reason == Reason::Fire { "FIM DO EXPEDIENTE" } else { "Tem um minutinho?" }, 18.0, red);
-                line(&reason_text(s.reason), 172.0, 296.0, pale);
+                ui.text(defeat_heading(s.reason, s.attempts), 160.0, 14.0, 316.0, Anchor::Middle, 2.0, red);
+                line(&reason_text(s.reason), 180.0, 296.0, pale);
+                // The last thing he says.
+                if s.reason != Reason::Fire {
+                    line(&s.hud.subtitle, 152.0, 300.0, ink(0.95, 0.72, 0.6, 1.0));
+                }
             }
             // What is left of him stays in sight behind the text.
             Screen::Won => {
                 ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.05, 0.0, 0.0, 0.72));
-                title(VICTORY_HEADING, 22.0, ink(1.0, 0.82, 0.3, 1.0));
-                line(&victory_summary(), 52.0, 304.0, pale);
+                let (heading, rest) = victory_heading();
+                title(heading, 16.0, ink(1.0, 0.82, 0.3, 1.0));
+                line(rest, 40.0, 0.0, ink(1.0, 0.82, 0.3, 1.0));
+                line(&victory_summary(), 56.0, 304.0, pale);
                 let mut y = 76.0;
                 for who in EVERYBODY {
                     y += line(&ending_line(who), y, 304.0, pale);

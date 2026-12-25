@@ -1,0 +1,248 @@
+{
+ "Leo": {
+  "Começo da partida": [
+   "Sexta, seis da tarde. Lógico que o SGL ia cair agora.",
+   "Eu precisava de um aumento. Ou de um emprego que não tente me matar.",
+   "Todo mundo foi embora. Menos o meu juízo, que saiu primeiro.",
+   "Tá. É só achar o pessoal, voltar a versão e nunca mais subir nada na vida."
+  ],
+  "Explorando": [
+   "Quem apagou a luz? Ah, claro. Corte de custos.",
+   "Esse cheiro é do café ou de alguém que desistiu?",
+   "Se eu sobreviver, vou pedir home office.",
+   "Sala de vidro. Privacidade zero, susto em 4K.",
+   "A impressora ainda tá travada. Algumas coisas são eternas."
+  ],
+  "Sem luz ou sem pilha": [
+   "Não dá pra ver nada. Cadê a lanterna?",
+   "Pilha acabando. Que nem a minha paciência.",
+   "Só a tela do celular. Ótimo. Iluminação de velório."
+  ],
+  "Vendo o Daniel (com medo)": [
+   "N-não, não, não... reunião agora não.",
+   "Ele t-tá vindo. Por que ele tá vindo?",
+   "T-tá bom, t-tá bom, eu faço hora extra!",
+   "D-Daniel? Eu... eu já ia mandar o relatório...",
+   "C-calma, chefe. A gente c-conversa segunda!"
+  ],
+  "Escondido": [
+   "Respira, Leo. Respira baixo.",
+   "S-se ele abrir essa porta, eu me demito aqui mesmo.",
+   "Não espirra. Não espirra. Não espirra."
+  ],
+  "Depois de escapar": [
+   "Essa foi por pouco. Muito pouco.",
+   "Fugi de reunião a vida inteira. Finalmente serviu pra algo."
+  ],
+  "No PC, rollback": [
+   "Meu PC. Nunca fiquei tão feliz em te ver.",
+   "Errei a senha. E-ele ouviu isso?",
+   "Voltando a versão. Vai, vai, vai...",
+   "Rollback feito. O SGL voltou. A minha dignidade, não."
+  ],
+  "Itens": [
+   "Extintor. Primeira vez que leio a etiqueta.",
+   "Fusível. Quem guarda fusível aqui? Ainda bem que guarda.",
+   "Café requentado. Arma química, mas acorda.",
+   "Chave achada. Segurança da informação nota dez.",
+   "Mochila cheia. Vou ter que escolher, igual sprint."
+  ],
+  "Arma, crachá e fuga": [
+   "Grampeador de guerra. O RH não vai gostar disso.",
+   "Isso é pelo feedback de fim de ano.",
+   "Ele caiu. Ninguém marca mais nada na minha agenda.",
+   "Me dá esse crachá. Você não vai precisar.",
+   "Fogo? FOGO? Quem foi que ligou a sanduicheira?",
+   "Escada. Nunca mais elevador, nunca mais sexta."
+  ]
+ },
+ "Brian": {
+  "Primeiro encontro": [
+   "Leo? Achei que você já tinha ido embora. Esperto você não é, né?",
+   "O que era tão importante que não podia esperar até segunda?",
+   "De IA? Não? Então por que chamam de agente?",
+   "Eu vou contigo. Mas se ele vier, eu não te conheço.",
+   "Anota aí meu pedaço da senha: {SENHA1}. E não me pergunta por que eu sei."
+  ],
+  "Te seguindo": [
+   "Devagar, Leo, eu não enxergo nem minha mão.",
+   "Você sabe pra onde tá indo, né? Fala que sabe.",
+   "Isso dá adicional noturno? Só perguntando.",
+   "Se a gente morrer, a culpa é do deploy.",
+   "Ouviu isso? Eu ouvi. Não gostei."
+  ],
+  "Mandado esperar": [
+   "Esperar? Sozinho? Aqui? Ok. Ok.",
+   "Vai lá. Eu fico. Fingindo ser uma cadeira.",
+   "Se demorar, eu abro um chamado."
+  ],
+  "Perigo": [
+   "É ele! Corre!",
+   "Eu não te conheço! Eu não te conheço!",
+   "Fica quieto. Muito quieto."
+  ],
+  "Indo embora": [
+   "Tô indo pela escada. Boa sorte. De verdade.",
+   "Se você não sair, posso ficar com seu teclado?"
+  ],
+  "Resposta do Leo": [
+   "Um agente. Pra diretoria.",
+   "Sem. É agente no nome e boleto no resto."
+  ]
+ },
+ "Gabriel": {
+  "Primeiro encontro": [
+   "Calma, gente. Na minha máquina funciona.",
+   "Leo, o SGL só sobe na segunda. Que merda você fez pra subir numa sexta?",
+   "Ninguém espera cair. Por isso existe a segunda.",
+   "Gerente virou um bicho? Mas em produção ou homologação?",
+   "Meu pedaço da senha é {SENHA2}. Decorei sem querer."
+  ],
+  "Enquanto espera ser solto": [
+   "Tô de boa. Só trancado.",
+   "Sem pressa. Quer dizer, um pouco de pressa.",
+   "Já tentou desligar e ligar de novo? O gerente, digo."
+  ],
+  "Solto": [
+   "Valeu. Ia sair de um jeito ou de outro. Mais de outro.",
+   "Depois me conta se o rollback funcionou. Na segunda.",
+   "Não sobe mais nada hoje, pelo amor de Deus."
+  ],
+  "Resposta do Leo": [
+   "Foi necessário. Só não esperava que ele fosse cair."
+  ]
+ },
+ "Michel": {
+  "Primeiro encontro": [
+   "Sabe por que o monstro não pega dev? Porque dev nunca tá no ambiente.",
+   "O banco tá estável, né? Me diz que o banco tá estável.",
+   "Então tá bom. E o sorteio, hein?",
+   "Meu pedaço da senha: {SENHA3}. Senha forte, igual meu café.",
+   "É pavê ou é pra commitar?"
+  ],
+  "Enquanto espera ser solto": [
+   "Tô aqui firme. Igual código legado: ninguém sabe como, mas de pé.",
+   "Leo, rápido, que minha coluna não é escalável.",
+   "Já ouviu a do ponteiro nulo? Não? Nem ele."
+  ],
+  "Solto": [
+   "Obrigado! Te devo um café. Requentado, mas te devo.",
+   "Vou sair pela escada. Elevador tá com bug.",
+   "Se o sorteio sair hoje, guarda o meu."
+  ],
+  "Resposta do Leo": [
+   "Michel. Agora não.",
+   "Agora NÃO, Michel.",
+   "O banco tá ótimo. O gerente é que não."
+  ]
+ },
+ "Ben Hur": {
+  "Primeiro encontro": [
+   "Bah, guri, que barbaridade! O homem tá brabo que só ele.",
+   "Caiu mais algum sistema, ou foi só o SGL?",
+   "Por enquanto? Que baita azar, tchê!",
+   "Meu pedaço da senha é {SENHA4}. Guarda bem, vivente.",
+   "Capaz que eu vou ficar aqui sozinho!"
+  ],
+  "Enquanto espera ser solto": [
+   "Me tira daqui, tchê, que eu nem tomei meu mate.",
+   "Bah, tô mais preso que porteira velha.",
+   "Ligeiro, guri, que o bicho tá rondando!"
+  ],
+  "Solto": [
+   "Mas bah, tu é dos bons! Tô te devendo um churrasco.",
+   "Vou me mandar a la cria. Te cuida, vivente!",
+   "Segunda eu trago o mate. Se tiver segunda."
+  ],
+  "Resposta do Leo": [
+   "Consegue correr?",
+   "Capaz! Claro que consigo. Só não garanto que seja ligeiro.",
+   "Só o SGL. Por enquanto."
+  ]
+ },
+ "Daniel": {
+  "Chegando": [
+   "Boa noite, pessoal. Alguém tem um minutinho?",
+   "Vi que teve deploy. Na sexta. Vamos conversar.",
+   "Leo? Eu sei que você está online."
+  ],
+  "Rondando": [
+   "Sistematicamente falando, sexta ainda é dia útil.",
+   "A diretoria quer agentes. Agora somos todos agentes. Sem IA.",
+   "Um agente sem IA já teria entregado isso.",
+   "Isso podia ter sido um e-mail. Mas vai ser uma reunião.",
+   "Quem autorizou sair antes de mim?",
+   "Cadê o meu agente, Leo?"
+  ],
+  "Te viu": [
+   "Leo! Tem um minutinho?",
+   "Achei você. Vamos alinhar.",
+   "Não desliga a câmera na minha cara!"
+  ],
+  "Perseguindo": [
+   "Vamos fazer uma reunião!",
+   "É rapidinho! Só uma hora!",
+   "Esse rollback não está no planejamento!",
+   "Se voltar a versão, o que eu mostro segunda?"
+  ],
+  "Procurando você": [
+   "Status: ausente... por enquanto.",
+   "Debaixo da mesa não conta como home office.",
+   "Eu consigo ver sua bolinha verde."
+  ],
+  "Batendo na porta": [
+   "Isso é reunião de portas abertas.",
+   "Abre. Sistematicamente falando, abre."
+  ],
+  "Ao te pegar": [
+   "Anotei aqui. Vamos alinhar isso... para sempre.",
+   "Você foi promovido. A permanente.",
+   "Pode deixar o crachá. Você não vai mais sair."
+  ],
+  "No confronto": [
+   "Isso vai constar na sua avaliação!",
+   "Eu prometi um agente! EU PROMETI!",
+   "Você... não... tem... aprovação..."
+  ],
+  "Caindo": [
+   "Só... mais... um... minutinho...",
+   "Segunda... a gente... conversa..."
+  ]
+ },
+ "Celular": {
+  "Diretoria": [
+   "Daniel, e o agente? Precisamos mostrar segunda.",
+   "Pode ser com IA, sem IA, o importante é ter agente.",
+   "Favor confirmar presença na reunião sobre a reunião."
+  ],
+  "Grupo do time": [
+   "alguém mais tá ouvindo barulho no corredor?",
+   "quem subiu o sgl na SEXTA???",
+   "gente o Daniel tá estranho",
+   "não entrem na sala de reunião"
+  ],
+  "Alertas do SGL": [
+   "SGL indisponível. Tempo fora do ar: 12 minutos.",
+   "Erro 500. De novo. E de novo.",
+   "Rollback concluído. SGL operacional."
+  ]
+ },
+ "Telas e objetivos": {
+  "Objetivos": [
+   "Ache o Brian na mesa dele.",
+   "Ache o pessoal que ficou no prédio.",
+   "Volte a versão do SGL no seu PC, na sala da TI.",
+   "Junte os quatro pedaços da senha.",
+   "Pegue a arma.",
+   "Pegue o crachá dele.",
+   "O prédio está pegando fogo. Desça pela escada!"
+  ],
+  "Finais": [
+   "Você foi alinhado.",
+   "O expediente acabou. Para sempre.",
+   "Você virou churrasco corporativo.",
+   "SEXTA-FEIRA ENCERRADA. Até segunda (infelizmente).",
+   "Promovido a cliente"
+  ]
+ }
+}

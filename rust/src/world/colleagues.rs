@@ -46,15 +46,28 @@ impl Office {
         self.solids[self.coworkers[who.index()].solid].layer = 0;
     }
 
+    /// The key on somebody: talks, goes to the next line, or tells the partner to wait or to come.
     pub fn examine(&mut self, who: Who) {
-        if who != Who::Deploy || !self.mission.find_coworker() {
-            return;
+        if who == Who::Deploy {
+            self.find_partner()
         }
-        if !self.announced {
+        if self.speech.meeting.is_some_and(|(with, _)| with == who) {
+            self.skip_line()
+        } else if !self.speech.met[who.index()] {
+            self.start_meeting(who)
+        } else if who == Who::Deploy && self.is_partner_along() {
+            self.order_partner()
+        } else if who != Who::Deploy && self.speech.is_quiet() {
+            self.chat_any(Speaker::Crew(who), who.pool(STUCK));
+            self.notice(&self.status(who))
+        }
+    }
+
+    /// From then on, Daniel does not take long.
+    pub fn find_partner(&mut self) {
+        if self.mission.find_coworker() && !self.announced {
             self.arrival_time = self.arrival_time.min(self.tuning.arrival_after_finding.max(self.elapsed + 1.0));
         }
-        self.notice(&format!("Preso num laço de {}. Só o rollback do {} solta.", names().meetings, names().deploy_system));
-        self.send("Infra", &format!("Para voltar o {}, reinicie no seu PC, na Sala da TI. Faz barulho.", names().deploy_system))
     }
 
     pub fn hold_terminal(&mut self, delta: f32) {
@@ -62,6 +75,9 @@ impl Office {
             return;
         }
         let at = TERMINAL.point(Vec3::Y);
+        if self.colleagues.rollback == 0.0 && !self.is_hunted() {
+            self.chat(Speaker::Leo, LEO_AT_THE_PC, 2)
+        }
         self.cues.push(Cue::Keep { id: S_TYPING, at, db: -6.0 });
         self.colleagues.rollback = (self.colleagues.rollback + delta / self.tuning.rollback_seconds).min(1.0);
         if self.colleagues.rollback < 1.0 {
@@ -73,11 +89,12 @@ impl Office {
             return;
         }
         self.rollback_noise(TERMINAL.at);
-        // The rollback brought the systems back, and with them the other three missions.
+        self.chat(Speaker::Leo, LEO_AT_THE_PC, 3);
+        self.send(name_of(FROM_THE_SYSTEM), line_of(FROM_THE_SYSTEM, 2));
         if self.colleagues.roster.save(Who::Deploy) {
             self.release_evacuee(Who::Deploy);
-            self.send(&names().coworkers[3], "Voltei?! Tô indo embora pela escada. Solta os outros três!");
-            self.go_online()
+            self.go_online();
+            self.on_colleague_saved()
         }
     }
 
@@ -101,13 +118,15 @@ impl Office {
                 lamp.spot.energy = self.colleagues.tuning.pantry_energy;
             }
         }
-        let saved = self.colleagues.roster.is_saved(Who::Contract);
+    }
+
+    /// Locked since the contract expired, before the night begins.
+    pub fn close_glass_rooms(&mut self) {
         for i in GLASS_DOORS {
-            if saved {
-                self.doors[i].locked = false;
-            } else {
-                self.lock_door(i, coworker_stand(Who::Contract).at)
-            }
+            self.lock_door(i, coworker_stand(Who::Contract).at);
+            let d = &mut self.doors[i];
+            (d.is_open, d.angle, d.close_left) = (false, 0.0, 0.0);
+            self.solids[d.solid].layer = ON_DOORS
         }
     }
 }
@@ -141,9 +160,14 @@ impl Office {
 
     pub fn on_colleague_saved(&mut self) {
         self.escalate();
-        self.after(EscalationTuning::default().vent_delay, Later::Vent);
-        if self.colleagues.roster.is_complete() {
-            self.mission.save_everybody();
+        if self.colleagues.roster.escalation() > 0 {
+            self.after(EscalationTuning::default().vent_delay, Later::Vent)
+        }
+        if self.colleagues.roster.missing().is_empty() {
+            self.mission.save_others();
+        }
+        if self.colleagues.roster.is_complete() && self.mission.save_everybody() {
+            self.notice("A caixa vermelha do corredor principal abriu.");
             // One message at a time: first the colleague's.
             self.begin_last_stretch(self.colleagues.tuning.message_delay + self.tuning.message_seconds + 1.0);
             self.after(EscalationTuning::default().vent_delay, Later::ToExit)
@@ -163,11 +187,11 @@ impl Office {
 
     /// The rejected expense: three seconds at his monitor.
     pub fn hold_monitor(&mut self, delta: f32) {
-        if !self.colleagues.report.can_attach(self.colleagues.roster.is_online()) {
+        if !self.colleagues.report.can_attach() {
             return;
         }
         self.colleagues.attachment = (self.colleagues.attachment + delta / self.colleagues.tuning.attach_seconds).min(1.0);
-        if self.colleagues.attachment < 1.0 || !self.colleagues.report.attach(true) {
+        if self.colleagues.attachment < 1.0 || !self.colleagues.report.attach() {
             return;
         }
         self.player.battery.recharge(1.0);
@@ -195,9 +219,7 @@ impl Office {
     /// The endless meeting: two projectors and the big screen.
     pub fn use_switch(&mut self, i: usize) {
         let at = PANEL.point(v3(0.0, 1.4, 0.0));
-        if !self.colleagues.meeting.switch_off(i, self.colleagues.roster.is_online()) {
-            self.sound(S_DENIED_NEAR, at, -4.0);
-            self.notice(&format!("{} não deixa encerrar. Só depois do rollback do {}.", names().meetings, names().deploy_system));
+        if !self.colleagues.meeting.switch_off(i) {
             return;
         }
         if !self.colleagues.meeting.is_over() {
@@ -247,13 +269,13 @@ impl Office {
         }
         self.colleagues.roster.use_help(Who::Meeting);
         self.sound(S_PHONE_CALL, PHONES[i].point(v3(0.0, 1.4, 0.0)), -2.0);
-        self.cues.push(Cue::Shout { line: V_SHOUT, at: at.add(v3(0.0, 1.6, 0.0)) });
+        self.cues.push(Cue::Shout(at.add(v3(0.0, 1.6, 0.0))));
         self.notice(&format!("{} chamou {} para longe daqui.", names().coworkers[1], names().manager))
     }
 
     /// The expired contract, signed in three noisy steps.
     pub fn hold_totem(&mut self, delta: f32) {
-        if !self.colleagues.roster.is_online() || self.colleagues.renewal.is_done() {
+        if self.colleagues.renewal.is_done() {
             return;
         }
         let at = TOTEM.point(v3(0.0, 1.2, 0.0));
@@ -311,7 +333,7 @@ impl Office {
         }
         self.colleagues.crossed_left = 0.0;
         self.colleagues.roster.use_help(Who::Contract);
-        self.evacuee_says(Who::Contract, V_HOLD, true);
+        self.sting(S_HOLD, -4.0);
         self.notice(&format!("{} travou a porta pelo sistema: 8 segundos. Corre!", names().coworkers[2]))
     }
 
@@ -382,25 +404,16 @@ impl Office {
     // --- What the screen tells
     /// What to do now.
     pub fn objective(&self) -> String {
-        let n = names();
-        let him = &n.manager;
+        let him = &names().manager;
+        let line = |i| line_of(OBJECTIVES, i).to_string();
         match self.mission.step() {
-            Goal::Find => format!("Ache {} na mesa dele, duas fileiras ao norte.", n.coworkers[3]),
-            Goal::Rollback => format!("Faça o rollback do {} no seu PC, na Sala da TI.", n.deploy_system),
-            Goal::Rescue => {
-                let missing = self.colleagues.roster.missing();
-                let mut list = missing[0].name().to_string();
-                for i in 1..missing.len() {
-                    let next = missing[i].name();
-                    list = if i + 1 == missing.len() { format!("{list} e {next}") } else { format!("{list}, {next}") };
-                }
-                format!("Salve {list}. Quem é salvo sai do prédio sozinho.")
-            }
+            Goal::Find => line(0),
+            Goal::Rescue => line(1),
+            Goal::Rollback => line(2),
             Goal::Fight if self.showdown.is_on() => format!("Derrube {him}. Caixas amarelas têm grampos."),
-            Goal::Fight => format!("Todos saíram. Pegue a arma na caixa vermelha do corredor principal e acabe com {him}."),
-            Goal::Badge => format!("Pegue o crachá no bolso de {him}."),
-            Goal::Exit => "Fogo! Corra até a escada, ao lado da Recepção, e use o crachá.".to_string(),
-            Goal::Done => "Vá para casa.".to_string(),
+            Goal::Fight => line(4),
+            Goal::Badge => line(5),
+            Goal::Exit | Goal::Done => line(6),
         }
     }
 
@@ -419,8 +432,12 @@ impl Office {
                 }
                 Who::Meeting => format!("{name}: desligue o telão na reunião grande ({} de 3).", 3 - c.meeting.remaining()),
                 Who::Contract => format!("{name}: renove no totem do corredor principal, na sala 6."),
-                Who::Deploy => "".to_string(),
+                Who::Deploy if !self.mission.found => format!("{name}: na mesa dele, duas fileiras ao norte do começo."),
+                Who::Deploy => format!("{name}: vai embora quando o {} voltar.", names().deploy_system),
             };
+        }
+        if who == Who::Deploy {
+            return format!("{name}: a salvo.");
         }
         let help = match c.roster.help(who) {
             Help::Ready => match who {

@@ -15,12 +15,12 @@ impl ExpenseReport {
         first
     }
 
-    pub fn can_attach(&self, online: bool) -> bool {
-        online && self.has_receipt && !self.attached
+    pub fn can_attach(&self) -> bool {
+        self.has_receipt && !self.attached
     }
 
-    pub fn attach(&mut self, online: bool) -> bool {
-        if !self.can_attach(online) {
+    pub fn attach(&mut self) -> bool {
+        if !self.can_attach() {
             return false;
         }
         self.attached = true;
@@ -35,8 +35,8 @@ pub struct EndlessMeeting {
 }
 
 impl EndlessMeeting {
-    pub fn switch_off(&mut self, index: usize, online: bool) -> bool {
-        if !online || self.off[index] {
+    pub fn switch_off(&mut self, index: usize) -> bool {
+        if self.off[index] {
             return false;
         }
         self.off[index] = true;

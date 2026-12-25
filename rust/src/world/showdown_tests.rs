@@ -350,7 +350,7 @@ fn showdown_the_session_tells_the_choice_and_ends_in_a_screen_of_its_own() {
     let mut s = playing_session();
     ready(&mut s.office);
     s.advance(TICK, Input::default());
-    assert!(s.hud.objective.contains("arma") && s.hud.objective.contains(&names().manager));
+    assert!(s.hud.objective.ends_with(line_of(OBJECTIVES, 4)));
     s.office.take_gun();
     s.advance(TICK, Input::default());
     assert!(s.hud.objective.contains("Derrube"));

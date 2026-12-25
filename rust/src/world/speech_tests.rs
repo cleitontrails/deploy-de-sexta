@@ -1,0 +1,307 @@
+//! The script, who speaks and when, the first meetings and the partner.
+
+use crate::prelude::*;
+
+/// Every moment the game takes lines from.
+pub fn every_pool() -> Vec<Pool> {
+    let mut all = vec![
+        LEO_START,
+        LEO_EXPLORES,
+        LEO_IN_THE_DARK,
+        LEO_AFRAID,
+        LEO_HIDDEN,
+        LEO_ESCAPED,
+        LEO_AT_THE_PC,
+        LEO_FIGHT,
+        PARTNER_FOLLOWS,
+        PARTNER_WAITS,
+        PARTNER_DANGER,
+        PARTNER_LEAVES,
+        HE_ARRIVES,
+        HE_ROAMS,
+        HE_SPOTS,
+        HE_CHASES,
+        HE_SEARCHES,
+        HE_KNOCKS,
+        HE_CATCHES,
+        HE_FIGHTS,
+        HE_FALLS,
+        FROM_THE_BOARD,
+        FROM_THE_TEAM,
+        FROM_THE_SYSTEM,
+        OBJECTIVES,
+        ENDINGS,
+    ];
+    all.extend(EVERYBODY.iter().flat_map(|who| [who.pool(FIRST_MEETING), who.pool(LEO_ANSWERS)]));
+    all.extend(OTHERS.iter().flat_map(|who| [who.pool(STUCK), who.pool(FREED)]));
+    all
+}
+
+const COUNTS: [usize; 26] = [4, 5, 3, 5, 3, 2, 4, 6, 5, 3, 3, 2, 3, 6, 3, 4, 3, 2, 3, 3, 2, 3, 4, 3, 7, 5];
+
+#[test]
+fn script_every_moment_is_in_the_file_with_all_its_lines() {
+    let pools = every_pool();
+    for (pool, count) in pools.iter().zip(COUNTS) {
+        assert!(lines_of(*pool).len() == count, "{pool:?}: {}", lines_of(*pool).len());
+    }
+    assert!(pools.iter().all(|pool| !lines_of(*pool).is_empty() && !name_of(*pool).is_empty()));
+    assert!(line_of(LEO_START, 0).starts_with("Sexta, seis da tarde."));
+}
+
+#[test]
+fn script_every_line_fits_in_two_rows_and_has_every_letter() {
+    let font = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
+    let one = font.layout("A", 0.0, false).height;
+    let password = draw_password(&mut Rng::seeded(1));
+    let speakers = ["Leo", "Brian", "Gabriel", "Michel", "Ben Hur", "Daniel"];
+    for pool in every_pool().into_iter().filter(|pool| pool.0 < speakers.len()) {
+        for line in lines_of(pool) {
+            let text = with_pieces(&format!("{}: {line}", speakers[pool.0]), &password);
+            let height = font.layout(&text, SUBTITLE_WIDTH, true).height;
+            assert!(height <= one * 2.0 + 0.1, "{text}");
+            let known = font.layout(&text, 0.0, false).letters.len();
+            assert!(known == text.chars().count(), "{text}");
+            assert!((1.8..=5.0).contains(&reading_seconds(&text)));
+        }
+    }
+}
+
+/// What the colleague asks comes before what the player answers, and the answer before what follows it.
+#[test]
+fn meetings_say_every_line_once_with_the_questions_before_the_answers() {
+    for who in EVERYBODY {
+        let turns: Vec<_> = (0..).map_while(|i| meeting_turn(who, i)).collect();
+        for pool in [who.pool(FIRST_MEETING), who.pool(LEO_ANSWERS)] {
+            for line in lines_of(pool) {
+                assert!(turns.iter().filter(|(_, text, _)| text == line).count() == 1, "{line}");
+            }
+        }
+        assert!(turns.iter().filter(|(_, text, piece)| *piece && text.contains("{SENHA")).count() == 1);
+        let place = |pool: Pool, i| turns.iter().position(|(_, text, _)| *text == line_of(pool, i)).unwrap();
+        let (asks, answers) = (who.pool(FIRST_MEETING), who.pool(LEO_ANSWERS));
+        let pairs: &[(usize, usize)] = match who {
+            Who::Expenses => &[(1, 0)],
+            Who::Meeting => &[(0, 0), (1, 2), (4, 1)],
+            Who::Contract => &[(1, 2)],
+            Who::Deploy => &[(1, 0), (2, 1)],
+        };
+        for (ask, answer) in pairs {
+            assert!(place(asks, *ask) + 1 == place(answers, *answer), "{who:?} {ask}");
+        }
+    }
+}
+
+#[test]
+fn password_has_four_pieces_of_its_own_in_each_match() {
+    let a = draw_password(&mut Rng::seeded(1));
+    let b = draw_password(&mut Rng::seeded(2));
+    assert!(a != b && a.iter().chain(&b).all(|piece| piece.len() == 2));
+    for (i, who) in [Who::Deploy, Who::Expenses, Who::Meeting, Who::Contract].into_iter().enumerate() {
+        let text = with_pieces(piece_line(who), &a);
+        assert!(text.contains(&a[i]) && !text.contains('{'), "{text}");
+    }
+}
+
+fn beside(o: &mut Office, who: Who) {
+    let stand = coworker_stand(who);
+    let at = o.grid.nearest_point(stand.point(v3(0.4, 0.0, if who.is_seated() { 1.4 } else { -1.5 })));
+    put(o, at)
+}
+
+/// Lines that were read, in order, while nothing else happens for so long.
+fn talk(o: &mut Office, seconds: f32) -> Vec<(String, f32)> {
+    let mut all = Vec::new();
+    for _ in 0..(seconds / STEP) as usize {
+        o.cues.clear();
+        o.tick(STEP, Controls::default());
+        for cue in &o.cues {
+            if let Cue::Line { who, text, subtitle: true, seconds } = cue {
+                let (at, until) = (o.elapsed, all.last().map_or(0.0, |(_, until): &(String, f32)| *until));
+                assert!(at >= until - 0.05, "{text} cobre a anterior");
+                all.push((format!("{}: {text}", who.name()), at + seconds));
+            }
+        }
+    }
+    all
+}
+
+#[test]
+fn meeting_begins_by_itself_one_line_at_a_time_and_gives_the_piece_in_any_order() {
+    for first in EVERYBODY {
+        let mut o = quiet_office(5);
+        beside(&mut o, first);
+        assert!(o.speech.meeting.is_some_and(|(who, _)| who == first), "{first:?}");
+        let mut said = talk(&mut o, 40.0);
+        let (who, text, _) = meeting_turn(first, 0).unwrap();
+        said.insert(0, (format!("{}: {text}", who.name()), 0.0));
+        let turns = (0..).map_while(|i| meeting_turn(first, i));
+        let expected = turns.map(|(who, text, _)| format!("{}: {}", who.name(), with_pieces(text, &o.speech.password)));
+        let expected: Vec<String> = expected.collect();
+        let heard: Vec<&String> = said.iter().map(|(text, _)| text).take(expected.len()).collect();
+        assert!(heard == expected.iter().collect::<Vec<_>>(), "{heard:?}");
+        assert!(o.speech.told[first.index()] && o.speech.meeting.is_none());
+        assert!(o.speech.told.iter().filter(|told| **told).count() == 1);
+    }
+}
+
+#[test]
+fn meeting_cut_short_or_skipped_the_piece_comes_by_the_phone() {
+    let mut o = quiet_office(5);
+    beside(&mut o, Who::Meeting);
+    put(&mut o, START_AT);
+    o.cues.clear();
+    stay(&mut o, 30.0);
+    assert!(o.speech.told[1] && messages(&o).contains(&with_pieces(piece_line(Who::Meeting), &o.speech.password)));
+    // Freed from afar, without ever having been seen.
+    let mut o = quiet_office(5);
+    finish(&mut o, Who::Contract);
+    stay(&mut o, 30.0);
+    assert!(o.speech.told[2] && messages(&o).contains(&with_pieces(piece_line(Who::Contract), &o.speech.password)));
+}
+
+#[test]
+fn meeting_the_key_goes_to_the_next_line() {
+    let mut o = quiet_office(5);
+    beside(&mut o, Who::Expenses);
+    o.cues.clear();
+    for _ in 0..12 {
+        o.examine(Who::Expenses);
+        o.tick(STEP, Controls::default())
+    }
+    assert!(o.speech.told[0] && o.speech.meeting.is_none() && o.elapsed < 5.0);
+}
+
+#[test]
+fn lines_every_one_of_them_before_any_comes_back_and_never_twice_in_a_row() {
+    let mut s = Speech::new(3);
+    let all: Vec<usize> = (0..5).collect();
+    let mut last = None;
+    for _ in 0..40 {
+        let mut round: Vec<usize> = (0..5).filter_map(|_| s.pick(LEO_EXPLORES, &all)).collect();
+        assert!(round.first().copied() != last);
+        last = round.last().copied();
+        round.sort_unstable();
+        assert!(round == all);
+    }
+}
+
+#[test]
+fn phone_waits_for_whoever_is_speaking_and_goes_down_when_somebody_starts() {
+    let mut o = quiet_office(5);
+    o.intro_sent = 2;
+    o.chat(Speaker::Leo, LEO_EXPLORES, 2);
+    o.send("Portaria", "Teste");
+    stay(&mut o, 0.5);
+    assert!(messages(&o).is_empty() && !subtitles(&o).is_empty());
+    stay(&mut o, 5.0);
+    assert!(messages(&o).contains("Portaria: Teste"));
+    let mut h = Hud::default();
+    h.take(&Cue::Message { sender: "a".to_string(), text: "b".to_string() }, 5.0);
+    for _ in 0..60 {
+        h.update(TICK)
+    }
+    assert!(h.phone == 1.0);
+    h.take(&Cue::Line { who: Speaker::Leo, text: "x".to_string(), seconds: 2.0, subtitle: true }, 5.0);
+    let left = h.message_left;
+    for _ in 0..60 {
+        h.update(TICK)
+    }
+    assert!(h.phone == 0.0 && h.message_left == left);
+}
+
+#[test]
+fn daniel_seeing_the_player_cuts_the_conversation_and_the_player_stutters() {
+    let mut o = quiet_office(5);
+    beside(&mut o, Who::Deploy);
+    let at = o.player.at.add(v3(0.0, 0.0, 9.0));
+    let at = o.grid.nearest_point(at);
+    o.summon(at, 0.0);
+    o.cues.clear();
+    o.daniel.tuning.chase_speed = 0.0;
+    o.daniel.brain.start_chase(Reason::Sight);
+    stay(&mut o, 0.05);
+    let said = subtitles(&o);
+    assert!(lines_of(HE_SPOTS).iter().any(|line| said.contains(line.as_str())), "{said}");
+    assert!(o.speech.meeting.is_none() && o.speech.told[3]);
+    for _ in 0..360 {
+        o.daniel.brain.unseen_time = 0.0;
+        o.tick(STEP, Controls::default())
+    }
+    let said = subtitles(&o);
+    let answers = lines_of(LEO_AFRAID).iter().chain(lines_of(PARTNER_DANGER));
+    assert!(answers.into_iter().any(|line| said.contains(line.as_str())), "{said}");
+}
+
+// --- The partner
+/// Beside the first one, with everything already said.
+fn with_partner() -> Office {
+    let mut o = quiet_office(5);
+    beside(&mut o, Who::Deploy);
+    while o.speech.meeting.is_some() {
+        o.examine(Who::Deploy);
+        o.tick(STEP, Controls::default())
+    }
+    o
+}
+
+#[test]
+fn partner_gets_up_follows_through_doors_waits_and_comes_again() {
+    let mut o = with_partner();
+    assert!(o.evacuees[3].state == Leaving::Following && !o.coworkers[3].is_here && o.mission.found);
+    let mut bot = Bot::default();
+    let mut farthest: f32 = 0.0;
+    for goal in [v3(7.4, 0.0, -30.0), v3(12.0, 0.0, -28.0), v3(7.4, 0.0, -13.0)] {
+        for _ in 0..3600 {
+            if Bot::is_at(&o, goal) {
+                break;
+            }
+            let c = bot.walk_to(&o, goal, false, STEP);
+            o.tick(STEP, c);
+            farthest = farthest.max(flat_distance(o.player.at, o.evacuees[3].body.at));
+        }
+        assert!(Bot::is_at(&o, goal));
+        stay(&mut o, 3.0);
+        assert!(flat_distance(o.player.at, o.evacuees[3].body.at) < 3.0, "{goal:?}");
+    }
+    assert!(farthest < 9.0, "{farthest}");
+    o.order_partner();
+    let at = o.evacuees[3].body.at;
+    put(&mut o, v3(7.4, 0.0, -30.0));
+    stay(&mut o, 4.0);
+    assert!(o.evacuees[3].state == Leaving::Waiting && flat_distance(at, o.evacuees[3].body.at) < 0.3);
+    o.order_partner();
+    assert!(wait_for(&mut o, 20.0, |o| flat_distance(o.player.at, o.evacuees[3].body.at) < 2.5));
+}
+
+#[test]
+fn partner_leaves_by_the_stairs_with_the_rollback() {
+    let mut o = with_partner();
+    o.cues.clear();
+    o.hold_terminal(999.0);
+    stay(&mut o, 8.0);
+    assert!(o.evacuees[3].state == Leaving::Walking && subtitles(&o).contains(line_of(PARTNER_LEAVES, 0)));
+    assert!(wait_for(&mut o, 90.0, |o| o.evacuees[3].state == Leaving::Gone));
+}
+
+#[test]
+fn partner_answers_to_the_key_but_never_covers_what_is_behind() {
+    let mut o = with_partner();
+    put(&mut o, v3(7.4, 0.0, -30.0));
+    o.evacuees[3].body.at = v3(7.4, 0.0, -31.4);
+    let look = Bot::look_at(&o, v3(7.4, 1.2, -31.4));
+    o.tick(STEP, look);
+    assert!(o.target() == Some(Target::Coworker(Who::Deploy)) && o.prompt().contains("esperar"));
+    o.use_target(false);
+    assert!(o.evacuees[3].state == Leaving::Waiting && o.prompt().contains("vir junto"));
+}
+
+/// Out of the window there is no place for both a long line and what the bottom of the screen tells.
+#[test]
+fn subtitles_stay_clear_of_the_prompt_and_of_the_corner() {
+    let font = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
+    let two = font.layout("A\nA", 0.0, false).height;
+    let one = font.layout("A", 0.0, false).height;
+    assert!(subtitle_bottom(false) - two >= slam_hint_top(&font, "A") + one);
+    assert!(subtitle_bottom(false) <= 195.0 && subtitle_bottom(true) <= STAPLES_TOP);
+}

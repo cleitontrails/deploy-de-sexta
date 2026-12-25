@@ -40,8 +40,11 @@ fn places() -> Vec<Vec3> {
 
 #[test]
 fn fire_begins_with_the_badge_and_says_where_to_go() {
-    let o = on_fire(3, v3(7.4, 0.0, -20.0));
-    assert!(messages(&o).contains("INCÊNDIO") && notices(&o).contains("FOGO!"));
+    let mut o = on_fire(3, v3(7.4, 0.0, -20.0));
+    o.fire.as_mut().unwrap().pieces.iter_mut().for_each(|piece| piece.starts = 60.0);
+    stay(&mut o, 9.0);
+    assert!(messages(&o).contains("INCÊNDIO") && subtitles(&o).contains(line_of(LEO_FIGHT, 4)));
+    assert!(notices(&o).contains("FOGO!"));
     assert!(o.objective().contains("escada"));
     let mut before = quiet_office(3);
     before.save_the_four();

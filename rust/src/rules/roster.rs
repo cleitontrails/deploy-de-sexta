@@ -1,4 +1,4 @@
-//! Who has already been saved and what each one left behind. After the first one, the order is free.
+//! Who has already been saved and what each one left behind, in any order.
 
 use crate::prelude::*;
 
@@ -22,7 +22,7 @@ pub enum Help {
 
 pub const EVERYBODY: [Who; 4] = [Who::Expenses, Who::Meeting, Who::Contract, Who::Deploy];
 
-/// The three with a mission of their own; `Deploy` is freed by the rollback.
+/// The three with a mission of their own; `Deploy` goes along with the player until the rollback.
 pub const OTHERS: [Who; 3] = [Who::Expenses, Who::Meeting, Who::Contract];
 
 impl Who {
@@ -53,14 +53,14 @@ impl Default for Roster {
 }
 
 impl Roster {
-    /// The systems only answer after the rollback, which also frees the first one.
+    /// The rollback lets `Deploy` go home and brings the system back.
     pub fn is_online(&self) -> bool {
         self.saved[3]
     }
 
-    /// False when it changes nothing: already saved, or the systems are still down.
+    /// False when it changes nothing: already saved.
     pub fn save(&mut self, who: Who) -> bool {
-        if self.saved[who.index()] || (who != Who::Deploy && !self.is_online()) {
+        if self.saved[who.index()] {
             return false;
         }
         self.saved[who.index()] = true;

@@ -63,10 +63,14 @@ mod robot_tests;
 mod scenery;
 #[cfg(test)]
 mod scenery_tests;
+mod script;
 mod showdown;
 #[cfg(test)]
 mod showdown_tests;
 mod sounds;
+mod speech;
+#[cfg(test)]
+mod speech_tests;
 mod tricks;
 #[cfg(test)]
 mod tricks_tests;
@@ -97,8 +101,10 @@ pub use pieces::*;
 pub use plan::*;
 pub use player::*;
 pub use scenery::*;
+pub use script::*;
 pub use showdown::*;
 pub use sounds::*;
+pub use speech::*;
 pub use tricks::*;
 pub use walls::*;
 
@@ -106,5 +112,5 @@ pub use walls::*;
 #[cfg(test)]
 pub use {
     colleagues_floor_tests::*, mesh_tests::*, mission_tests::*, office_tests::*, plan_tests::*, reach_tests::*, robot::*,
-    scenery_tests::*, showdown_tests::*,
+    scenery_tests::*, showdown_tests::*, speech_tests::*,
 };
