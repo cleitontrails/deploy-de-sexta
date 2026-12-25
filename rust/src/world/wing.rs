@@ -557,7 +557,6 @@ impl Plan {
                 yaw: if vertical { 90.0 } else { 0.0 },
                 open_degrees: -96.0 * to,
                 starts_open,
-                needs_badge: false,
             })
         }
     }

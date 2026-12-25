@@ -74,13 +74,13 @@ fn companion_standing_beside_he_imitates_the_player_waiting_he_is_bent_over() {
 #[test]
 fn mission_the_whole_sequence_each_fact_once_and_nothing_out_of_its_time() {
     let mut m = Mission::default();
-    assert!(m.step() == Goal::Find && !m.roll_back() && !m.join() && !m.escape());
-    assert!(m.find_coworker() && !m.find_coworker() && m.step() == Goal::Badge);
-    m.take_badge();
-    assert!(m.step() == Goal::Servers);
+    assert!(m.step() == Goal::Find && !m.join() && !m.escape());
+    assert!(m.find_coworker() && !m.find_coworker() && m.step() == Goal::Servers);
     m.roll_back();
     assert!(m.step() == Goal::Fetch);
     m.join();
+    assert!(m.step() == Goal::Badge);
+    m.take_badge();
     assert!(m.step() == Goal::Exit);
     m.escape();
     assert!(m.step() == Goal::Done);
@@ -89,6 +89,5 @@ fn mission_the_whole_sequence_each_fact_once_and_nothing_out_of_its_time() {
 #[test]
 fn mission_another_order_loses_nothing() {
     let mut m = Mission::default();
-    m.take_badge();
-    assert!(m.step() == Goal::Find && m.roll_back() && m.step() == Goal::Fetch);
+    assert!(m.step() == Goal::Find && m.roll_back() && !m.roll_back() && m.step() == Goal::Fetch);
 }

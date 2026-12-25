@@ -634,13 +634,7 @@ impl Office {
             Target::Phone(i) => self.use_phone(i),
             Target::Coworker(who) => self.examine(who),
             // The work itself is in `hold_target`; the first press only tells what is missing.
-            Target::Terminal => {
-                if self.mission.has_badge {
-                    return;
-                }
-                self.sound(S_DENIED_NEAR, TERMINAL.point(Vec3::Y), -4.0);
-                self.notice(&format!("{}: rollback só com crachá.", names().access))
-            }
+            Target::Terminal => {}
             Target::Totem => {
                 if self.colleagues.roster.is_online() {
                     return;
@@ -663,7 +657,7 @@ impl Office {
             Item::Badge => {
                 self.player.has_badge = true;
                 if self.mission.take_badge() {
-                    self.notice("Crachá recuperado. Ele abre a sala de servidores e a saída.")
+                    self.notice("Crachá recuperado. Ele abre a saída.")
                 }
                 if !self.announced {
                     self.arrival_time = self.arrival_time.min(self.tuning.arrival_after_badge.max(self.elapsed + 1.0));

@@ -83,7 +83,6 @@ pub struct DoorSpot {
     pub yaw: f32,
     pub open_degrees: f32,
     pub starts_open: bool,
-    pub needs_badge: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -950,14 +949,14 @@ impl Plan {
 
     pub fn place_doors(&mut self) {
         self.doors = [
-            DoorSpot { at: v3(9.1, 0.0, -37.3), yaw: 90.0, open_degrees: -96.0, starts_open: false, needs_badge: false },
-            DoorSpot { at: v3(13.5, 0.0, -33.5), yaw: 0.0, open_degrees: 96.0, starts_open: true, needs_badge: false },
-            DoorSpot { at: v3(9.15, 0.0, -26.2), yaw: 90.0, open_degrees: -96.0, starts_open: false, needs_badge: false },
-            DoorSpot { at: v3(14.6, 0.0, -24.3), yaw: 0.0, open_degrees: 96.0, starts_open: true, needs_badge: false },
-            DoorSpot { at: v3(9.15, 0.0, -17.8), yaw: 90.0, open_degrees: -96.0, starts_open: false, needs_badge: false },
-            DoorSpot { at: v3(9.15, 0.0, -14.4), yaw: 90.0, open_degrees: -96.0, starts_open: false, needs_badge: false },
-            DoorSpot { at: v3(-6.0, 0.0, -8.05), yaw: 0.0, open_degrees: -96.0, starts_open: false, needs_badge: false },
-            DoorSpot { at: v3(9.15, 0.0, -3.6), yaw: 90.0, open_degrees: -96.0, needs_badge: true, starts_open: false },
+            DoorSpot { at: v3(9.1, 0.0, -37.3), yaw: 90.0, open_degrees: -96.0, starts_open: false },
+            DoorSpot { at: v3(13.5, 0.0, -33.5), yaw: 0.0, open_degrees: 96.0, starts_open: true },
+            DoorSpot { at: v3(9.15, 0.0, -26.2), yaw: 90.0, open_degrees: -96.0, starts_open: false },
+            DoorSpot { at: v3(14.6, 0.0, -24.3), yaw: 0.0, open_degrees: 96.0, starts_open: true },
+            DoorSpot { at: v3(9.15, 0.0, -17.8), yaw: 90.0, open_degrees: -96.0, starts_open: false },
+            DoorSpot { at: v3(9.15, 0.0, -14.4), yaw: 90.0, open_degrees: -96.0, starts_open: false },
+            DoorSpot { at: v3(-6.0, 0.0, -8.05), yaw: 0.0, open_degrees: -96.0, starts_open: false },
+            DoorSpot { at: v3(9.15, 0.0, -3.6), yaw: 90.0, open_degrees: -96.0, starts_open: false },
         ]
         .to_vec();
     }

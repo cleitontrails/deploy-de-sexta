@@ -47,7 +47,7 @@ pub fn messages(o: &Office) -> String {
 #[test]
 fn mission_played_alone_from_the_desk_to_the_stairs_with_everybody_saved() {
     let mut o = quiet_office(3);
-    for e in [Errand::Shake, Errand::Badge, Errand::Rollback, Errand::Join] {
+    for e in [Errand::Shake, Errand::Rollback, Errand::Join, Errand::Badge] {
         assert!(do_it(&mut o, e, 120.0));
     }
     assert!(o.colleagues.roster.count() == 1 && o.mission.step() == Goal::Exit);
@@ -124,39 +124,10 @@ pub fn wait_for(o: &mut Office, seconds: f32, done: impl Fn(&Office) -> bool) ->
 pub const TERMINAL_AIM: Vec3 = Vec3 { x: 13.4, y: 1.25, z: -3.8 };
 
 #[test]
-fn servers_reached_on_foot_shut_without_the_badge_open_with_it() {
+fn rollback_reached_on_foot_and_done_without_any_badge() {
     let mut o = quiet_office(6);
-    for goal in [Errand::Rollback.stand(&o), o.hideouts[6].place.entrance] {
-        let way = o.grid.path(MANAGER_ENTRY, goal);
-        assert!(!way.is_empty() && way[0].distance(goal) < 0.4);
-    }
-    put(&mut o, v3(8.0, 0.0, -3.6));
-    use_at(&mut o, v3(9.1, 1.1, -3.6));
-    assert!(!o.doors[7].is_open && notices(&o) == format!("{}: só com crachá.|", names().access));
-    o.player.has_badge = true;
-    use_at(&mut o, v3(9.1, 1.1, -3.6));
-    assert!(o.doors[7].is_open);
-    let at = Errand::Rollback.stand(&o);
-    assert!(walk(&mut o, at, false));
-}
-
-/// Slipping in behind Daniel, before having the badge: refused, but nothing is lost.
-#[test]
-fn servers_without_the_badge_the_terminal_refuses_one_can_leave_and_later_it_works() {
-    let mut o = quiet_office(6);
-    let at = Errand::Rollback.stand(&o);
-    put(&mut o, at);
-    hold(&mut o, TERMINAL_AIM, 21.0);
-    assert!(o.colleagues.rollback == 0.0 && notices(&o) == format!("{}: rollback só com crachá.|", names().access));
-    put(&mut o, v3(10.4, 0.0, -3.6));
-    use_at(&mut o, v3(9.1, 1.1, -3.6));
-    assert!(o.doors[7].is_open);
-    assert!(walk(&mut o, v3(8.0, 0.0, -3.6), false));
-    assert!(do_it(&mut o, Errand::Badge, 90.0));
-    let at = Errand::Rollback.stand(&o);
-    put(&mut o, at);
-    hold(&mut o, TERMINAL_AIM, 21.0);
-    assert!(o.mission.rolled_back);
+    assert!(do_it(&mut o, Errand::Rollback, 120.0));
+    assert!(!o.player.has_badge && o.mission.rolled_back && notices(&o).is_empty());
 }
 
 #[test]

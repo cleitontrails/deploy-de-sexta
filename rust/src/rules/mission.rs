@@ -1,4 +1,4 @@
-//! The rescue, as facts. The order is suggested, not forced: whoever takes the badge before
+//! The rescue, as facts. The order is suggested, not forced: whoever does the rollback before
 //! finding the coworker loses nothing.
 
 use crate::prelude::*;
@@ -30,15 +30,12 @@ impl Mission {
             return Goal::Done;
         }
         if self.joined {
-            return Goal::Exit;
+            return if self.has_badge { Goal::Exit } else { Goal::Badge };
         }
         if self.rolled_back {
             return Goal::Fetch;
         }
-        if !self.found {
-            return Goal::Find;
-        }
-        if self.has_badge { Goal::Servers } else { Goal::Badge }
+        if self.found { Goal::Servers } else { Goal::Find }
     }
 
     pub fn objective(&self) -> String {
@@ -66,8 +63,8 @@ impl Mission {
     }
 
     pub fn roll_back(&mut self) -> bool {
-        let first = self.has_badge && !self.rolled_back;
-        self.rolled_back = self.rolled_back || first;
+        let first = !self.rolled_back;
+        self.rolled_back = true;
         first
     }
 

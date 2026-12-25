@@ -58,7 +58,7 @@ impl Office {
     }
 
     pub fn hold_terminal(&mut self, delta: f32) {
-        if !self.mission.has_badge || self.colleagues.rollback >= 1.0 {
+        if self.colleagues.rollback >= 1.0 {
             return;
         }
         let at = TERMINAL.point(Vec3::Y);

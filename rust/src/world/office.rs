@@ -419,7 +419,7 @@ impl Office {
             self.intro_sent = 2;
             self.send(
                 "Portaria",
-                &format!("Saída e servidores: só com crachá. O seu ficou na sala do {}, perto do elevador.", names().manager),
+                &format!("Saída: só com crachá. O seu ficou na sala do {}, perto do elevador.", names().manager),
             )
         }
     }
@@ -618,10 +618,6 @@ impl Office {
         }
         if self.doors[i].locked && !is_open && side != self.doors[i].inside {
             self.refuse_door(i, &format!("{}: sala trancada. Contrato de {} vencido.", names().access, names().coworkers[2]));
-            return;
-        }
-        if self.doors[i].spot.needs_badge && !is_open && !self.player.has_badge && side < 0.0 {
-            self.refuse_door(i, &format!("{}: só com crachá.", names().access));
             return;
         }
         // Leaving the locked room, it closes behind whoever left.
