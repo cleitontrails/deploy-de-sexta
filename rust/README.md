@@ -1,6 +1,6 @@
 # Deploy de Sexta em Rust
 
-Port do jogo para Rust, com a raylib para janela, vídeo, teclado, mouse e placa de som. Partiu da versão Godot v0.4.1, mas o andar, a missão e o final já são outros, e foi feito para gastar pouco: 30 quadros por segundo por padrão, menus que quase não usam o processador e um programa só, sem pasta de assets. A versão principal continua sendo a do Godot, na raiz do repositório; as diferenças estão no fim desta página.
+Port do jogo para Rust, com a raylib para janela, vídeo, teclado, mouse e placa de som. Partiu da versão Godot v0.4.1, mas o andar, a missão e o final já são outros, com gráficos no estilo do PlayStation 2, 30 quadros por segundo por padrão, menus que quase não usam o processador e um programa só, sem pasta de assets. A versão principal continua sendo a do Godot, na raiz do repositório; as diferenças estão no fim desta página.
 
 ## Versões
 
@@ -45,6 +45,19 @@ cargo test --locked escape_ -- --nocapture   # mede quantas fugas dão certo, an
 
 As opções ficam em `~/.config/deploy-de-sexta-rust/settings.cfg` (ou em `$XDG_CONFIG_HOME`, se for um caminho completo).
 
+## Gráficos
+
+Em **Opções**, no título ou na pausa, a troca vale na hora, sem fechar o jogo:
+
+| Opção | Como é |
+| --- | --- |
+| Gráficos: automático (o padrão) | Alto quando há placa de vídeo, Leve quando o desenho é feito pelo processador. Se os quadros não se sustentarem, baixa a qualidade um degrau por vez; abaixo de 22 por segundo já na qualidade baixa, passa ao Leve. Um aviso conta o que mudou |
+| Gráficos: Alto | sempre o visual novo: texturas de 512 pixels com relevo, móveis com mais polígonos, sombras suaves, reflexo no piso, poeira na luz e letras nítidas |
+| Gráficos: Leve | sempre o visual antigo, de 320x240 |
+| Qualidade do Alto | baixa (640x480), média (960x720, o padrão) ou alta (1280x960). Os textos ficam nítidos em todas |
+
+O Alto mostra uma barra enquanto se prepara. **Ele ainda não foi medido em nenhuma placa de vídeo de verdade**, só por software.
+
 ## Trocar os nomes
 
 Os nomes da empresa, dos sistemas e das pessoas ficam em `src/names.cfg`. Para trocar sem compilar, copie esse arquivo como `nomes.cfg` para a pasta do programa e mude só as linhas que quiser. Os nomes mudam também nas falas. O arquivo pode estar em UTF-8, com ou sem BOM, ou em ANSI (Windows-1252).
@@ -56,7 +69,7 @@ Os nomes da empresa, dos sistemas e das pessoas ficam em `src/names.cfg`. Para t
 ./test_package.sh   # extrai em outra pasta e joga no xvfb, com teclas e som falsos
 ```
 
-O teste também abre a tela cheia em 1920x1080 e 1366x768, compara a imagem com a da janela e dá toques de tecla e de mouse de 5 ms.
+O teste também abre a tela cheia em 1920x1080 e 1366x768, compara a imagem com a da janela, dá toques de tecla e de mouse de 5 ms e troca os gráficos com o jogo aberto.
 
 O sistema precisa ter:
 
@@ -102,9 +115,9 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta bench
 xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure daniel 30 20
 ```
 
-`shots` salva uma imagem de cada situação. `plan planta.png` desenha o andar construído, visto de cima. `bench` percorre as mesas, as salas do norte e o incêndio o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado`, `celular`, `mochila`, `daniel`, `confronto` ou `fogo`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
+`shots` salva uma imagem de cada situação, ou só das que tiverem no nome um dos pedaços dados depois da pasta. `plan planta.png` desenha o andar construído, visto de cima. `bench` percorre as mesas, as salas do norte e o incêndio o mais rápido que der. `measure` joga sozinho uma cena (`titulo`, `pausa`, `parado`, `celular`, `mochila`, `daniel`, `confronto` ou `fogo`) no ritmo do jogo de verdade, com o limite de quadros e os segundos pedidos.
 
-`amostra <atual|a|b|c> <fotos|video|medir|andar|abrir>` desenha os mesmos lugares com cada uma das propostas de gráfico de PlayStation 2 (`src/sample/`), que o jogo normal não usa: `fotos <pasta>`, `video <arquivo.mp4>` (precisa do `ffmpeg`), `medir <cena> <quadros> <segundos>`. `amostra c andar` é o `bench` com a proposta C.
+`--graficos <leve|baixa|media|alta>`, antes de qualquer um desses comandos ou sozinho, escolhe os gráficos sem mexer nas opções. Sem placa de vídeo, o padrão é o Leve. `amostra <fotos|video|medir|andar|abrir|trocar>` desenha sempre os mesmos lugares, para comparar: `fotos <pasta>`, `video <arquivo.mp4>` (precisa do `ffmpeg`), `medir <cena> <quadros> <segundos>`; `abrir` e `trocar` mostram o tempo e a memória.
 
 ## Controles
 
@@ -197,14 +210,15 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 | `src/world/` | o andar, os móveis e os personagens gerados por código, a sombra calculada ao abrir, colisão, navegação, jogador, Daniel, colegas, robôs que jogam e a simulação sem janela |
 | `src/audio/` | leitura das gravações e o misturador: eco, distância, paredes e lados |
 | `src/gfx/` | ligação com a raylib, shaders, texturas pintadas por código, renderizador, fonte e interface |
+| `src/high/` | os gráficos do Alto: qualidades, shaders, texturas, corpos e detalhes dos móveis |
 | `src/game/` | menus e fluxo, opções em arquivo, a janela, as fotos e as medições |
 
 ## Como gasta pouco
 
 - **Quadros:** 30 por segundo, ou 60 nas opções. Entre um e outro o programa dorme, e cada imagem espera o monitor (vsync) para não rasgar. A simulação dá sempre 60 passos por segundo, para o jogo ser o mesmo nos dois.
 - **Menus e pausa:** a cena só é desenhada de novo quando algo muda na tela.
-- **Desenho:** o andar é um conjunto de malhas prontas. Vai para a placa só o que está à vista, antes da neblina e fora do outro lado de uma parede comprida ou de uma porta fechada, do mais perto para o mais longe; a sombra da lanterna só considera o que ela alcança. A imagem de 320x240 é copiada direto para a janela.
-- **Visual:** cada móvel é feito uma vez por tipo, em três níveis de detalhe, e desenhado onde aparecer; de longe vai o mais simples. As texturas, de 128x128, são pintadas por código numa folha só. A sombra entre as peças é calculada ao abrir, por tipo de móvel e por postura do Daniel, com os processadores que houver: abrir leva cerca de meio segundo a mais que antes, sem placa de vídeo.
+- **Desenho:** o andar é um conjunto de malhas prontas. Vai para a placa só o que está à vista, antes da neblina e fora do outro lado de uma parede comprida ou de uma porta fechada, do mais perto para o mais longe; a sombra da lanterna só considera o que ela alcança. No Leve, a imagem de 320x240 é copiada direto para a janela.
+- **Visual:** cada móvel é feito uma vez por tipo, em três níveis de detalhe (quatro no Alto), e desenhado onde aparecer; de longe vai o mais simples. As texturas são pintadas por código: no Leve, de 128x128 numa folha só; no Alto, de 512x512, enviadas para a placa uma a uma para não ocupar a memória. A sombra entre as peças é calculada ao abrir, por tipo de móvel e por postura do Daniel, com os processadores que houver: abrir leva cerca de meio segundo a mais que antes, sem placa de vídeo.
 - **Daniel:** o que há na frente dos olhos dele é conferido 15 vezes por segundo; distância, ângulo, luz e captura contam em todos os passos. Na perseguição, a rota é refeita 4 vezes por segundo.
 - **Sons:** as gravações são lidas de dentro do próprio programa enquanto tocam. Eco e abafamento são calculados na hora, só para o que está soando.
 - **Memória:** as malhas saem da memória comum depois de irem para a placa, e as listas de cada quadro são reaproveitadas.
@@ -220,7 +234,7 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 - **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,5 m em vez de 7,5; a tela mostra a distância do momento. A bateria dura 300 s (eram 170).
 - **Som:** a caneca, o grampeador e os sons do confronto e do fogo são gerados por `sounds/generate.py`. Zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.
 - **Perseguição:** o Daniel passa um pouco mais perto dos móveis e alcança todo lugar onde o jogador cabe. No Godot, o fundo do nicho entre os racks dos servidores às vezes escapa.
-- **Visual:** formas arredondadas de poucos polígonos, texturas gastas, vértices que tremem, neblina e poeira, no jeito dos jogos do primeiro PlayStation. O do Godot é de blocos.
-- **Luz:** as contas são as de um shader próprio, parecidas com as do Godot. Só a lanterna faz sombra.
-- **Menus:** desenhados à mão, com uma opção a mais: os quadros por segundo.
+- **Visual:** no Alto, o jeito dos jogos do PlayStation 2; no Leve, o do primeiro PlayStation, com poucos polígonos e vértices que tremem. O do Godot é de blocos.
+- **Luz:** as contas são as de um shader próprio, parecidas com as do Godot. No Leve, só a lanterna faz sombra; no Alto, também a lâmpada mais próxima.
+- **Menus:** desenhados à mão, com três opções a mais: os quadros por segundo, os gráficos e a qualidade.
 - **Título e captura:** a imagem de fundo fica parada. No Godot as lâmpadas piscam e os balões balançam ali. Animar só o título levaria o gasto dele, sem placa de vídeo, de menos de 1% para cerca de 30% de um núcleo.

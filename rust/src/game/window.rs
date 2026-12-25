@@ -110,7 +110,7 @@ impl Game {
 
     /// Makes the graphics that the settings ask for, when they are others. False when not even the light
     /// ones can be made.
-    fn change_look(&mut self) -> bool {
+    pub fn change_look(&mut self) -> bool {
         let wanted = self.session.settings.look(self.session.has_card);
         if wanted == self.look {
             return true;
@@ -130,7 +130,9 @@ impl Game {
             else {
                 return false;
             };
-            self.renderer = renderer
+            self.renderer = renderer;
+            // The bodies of the other one were still here while this one was made.
+            rl::return_memory()
         }
         self.look = self.session.settings.look(self.session.has_card);
         self.shown = None;

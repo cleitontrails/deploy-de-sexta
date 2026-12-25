@@ -7,7 +7,7 @@
 //!   deploy-de-sexta bench           measures a walk through the floor, as fast as it goes
 //!   deploy-de-sexta measure <scene> <fps> <seconds>
 //!                                   plays a scene by itself at the pace of a real game
-//!   deploy-de-sexta amostra <fotos|video|medir|andar|abrir> ...
+//!   deploy-de-sexta amostra <fotos|video|medir|andar|abrir|trocar> ...
 //!                                   the same places in each graphics, and what they cost
 //!
 //! Before any of them, `--graficos <leve|baixa|media|alta>` says which graphics to use, whatever the

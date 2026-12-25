@@ -81,5 +81,23 @@ screen 1920x1080 & first=$!
 screen 1366x768 & second=$!
 wait "$first"
 wait "$second"
+# Os gráficos do Alto: as fotos provam que os shaders compilam e desenham; a troca é feita jogando.
+mkdir "$place/alto" "$place/troca"
+run "$place/alto.log" env -i PATH=/usr/bin:/bin LIBGL_ALWAYS_SOFTWARE=1 \
+	timeout 100 xvfb-run -a -s "-screen 0 960x720x24 -noreset" "$game" --graficos baixa shots "$place/alto" \
+	01-titulo 12-anda-frente 72-fogo 80-mapa 87-mochila.png & first=$!
+run "$place/troca.log" env LIBGL_ALWAYS_SOFTWARE=1 PYTHONDONTWRITEBYTECODE=1 \
+	timeout 140 xvfb-run -a -s "-screen 0 960x720x24 -noreset" python3 "$tests/test_look.py" "$game" "$place/troca" & second=$!
+wait "$first"
+wait "$second"
+count="$(ls "$place/alto" | wc -l)"
+if [ "$count" != 5 ]; then
+	cat "$place/alto.log"
+	echo "só $count imagens no Alto"
+	exit 1
+fi
+if grep -i "recusou" "$place/alto.log" "$place/troca.log"; then exit 1; fi
+echo "ok: $count imagens nos gráficos do Alto"
+grep "^ok" "$place/troca.log"
 # Sozinho, porque mede o processador.
 LIBGL_ALWAYS_SOFTWARE=1 timeout 150 xvfb-run -a -s "-screen 0 960x720x24 -noreset" python3 "$tests/test_window.py" "$game" "$place/casa" 2> "$place/log" || { cat "$place/log"; exit 1; }

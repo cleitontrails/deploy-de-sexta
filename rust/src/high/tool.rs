@@ -44,6 +44,20 @@ impl Game {
                 );
                 true
             }
+            "trocar" => {
+                // Whether what one leaves behind grows.
+                for i in 0..number(0, 3.0) as u32 * 2 {
+                    self.session.settings.graphics = if i % 2 == 0 { Graphics::High } else { Graphics::Light };
+                    let clock = Instant::now();
+                    if !self.change_look() {
+                        return false;
+                    }
+                    self.draw();
+                    let name = if i % 2 == 0 { "Alto" } else { "Leve" };
+                    eprintln!("{name}: {:.2} s, {:.0} MB", clock.elapsed().as_secs_f64(), status("VmRSS:"))
+                }
+                true
+            }
             "medir" => {
                 let scene = rest.first().map_or("daniel", String::as_str).to_string();
                 let (clock, before) = (Instant::now(), processor());
@@ -61,7 +75,7 @@ impl Game {
                 true
             }
             other => {
-                eprintln!("deploy: amostra <fotos|video|medir|andar|abrir>, e não \"{other}\"");
+                eprintln!("deploy: amostra <fotos|video|medir|andar|abrir|trocar>, e não \"{other}\"");
                 false
             }
         }

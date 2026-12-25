@@ -47,6 +47,11 @@ Para despistar o Daniel:
 - E num disjuntor apaga as luzes do setor por 25 segundos; depois ele descansa 45, ou 20 com fusível;
 - agachado, E entra embaixo de qualquer mesa.
 
+Gráficos: em Opções há "automático", "Alto" e "Leve", e a troca vale na hora. O automático usa o Alto quando
+há placa de vídeo e baixa a qualidade sozinho se o jogo engasgar. Se o Alto ficar pesado, ponha a
+"Qualidade do Alto" em baixa ou escolha o Leve. O Alto leva alguns segundos para abrir, com uma barra. Se
+algo der errado na tela, abra pelo terminal com: ./deploy-de-sexta --graficos leve
+
 O jogo mostra 30 quadros por segundo; nas opções dá para escolher 60. As opções ficam em
 ~/.config/deploy-de-sexta-rust/settings.cfg.
 
