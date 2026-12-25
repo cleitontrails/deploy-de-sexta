@@ -95,6 +95,14 @@ float falloff(float d, float reach, float decay) {
     n = max(1.0 - n, 0.0);
     return n * n * pow(max(d, 0.0001), -decay);
 }
+// Without a video card each power weighs: these are the powers of 2.2 and of 1/2.2, within 2%.
+vec3 to_light(vec3 c) {
+    return c * (c * (c * 0.305306 + 0.682171) + 0.012523);
+}
+vec3 to_screen(vec3 c) {
+    vec3 root = sqrt(c);
+    return 1.038 * root + 0.0587 * sqrt(root) - 0.0967 * c;
+}
 // Hard edges, as in the original.
 float torch_reaches(vec3 normal, vec3 to) {
     vec4 clip = mat4(u_shadow_view[0], u_shadow_view[1], u_shadow_view[2], u_shadow_view[3]) * vec4(v_pos + normal * 0.02 + to * 0.03, 1.0);
@@ -107,11 +115,11 @@ void main() {
     vec2 uv = fract(v_uvw.xy / v_uvw.z);
     vec4 pixel = texelFetch(u_atlas, ivec2(tile % 8, tile / 8) * 128 + ivec2(uv * 128.0), 0);
     if (finish == 3 && pixel.a < 0.5) discard;
-    vec3 texel = pow(pixel.rgb, vec3(2.2));
+    vec3 texel = to_light(pixel.rgb);
     float distance_ = length(v_pos - u_eye);
     if (finish == 2) {
         float fade = clamp(1.0 - distance_ / 60.0, 0.12, 1.0);
-        o_color = vec4(pow(texel * v_glow * fade * fade, vec3(1.0 / 2.2)), 1.0);
+        o_color = vec4(to_screen(texel * v_glow * fade * fade), 1.0);
         return;
     }
     vec3 normal = normalize(v_normal);
@@ -144,7 +152,10 @@ void main() {
             float fall = pow(max(1.0 - d / u_torch_shape.x, 0.0), 1.4) / (0.62 + d * 0.3);
             vec3 beam = TORCH * 1.5 * u_torch_at.w * cone * fall * torch_reaches(normal, to);
             light += beam * (max(dot(normal, to), 0.0) * 0.96 + 0.015);
-            shine = beam * pow(max(dot(normal, normalize(to + view)), 0.0), 26.0) * 0.07;
+            float s2 = max(dot(normal, normalize(to + view)), 0.0);
+            s2 *= s2;
+            float s8 = s2 * s2 * s2 * s2;
+            shine = beam * s8 * s8 * s8 * s2 * 0.07;
         }
     }
     vec3 surface = finish == 1 ? v_albedo : texel * v_albedo;
@@ -154,7 +165,7 @@ void main() {
     float fog = pow(smoothstep(1.2 - smoke * 0.6, 13.0 - smoke * 5.0, distance_), 0.8) * 0.94;
     color = mix(color, mix(FOG, vec3(0.030, 0.011, 0.005), u_smoke), fog);
     float alpha = finish == 1 ? pixel.r * 0.8 : 1.0;
-    o_color = vec4(pow(color, vec3(1.0 / 2.2)), alpha);
+    o_color = vec4(to_screen(color), alpha);
 }
 ";
 

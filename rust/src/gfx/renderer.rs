@@ -56,7 +56,7 @@ pub struct Shadow {
     pub depth: u32,
 }
 
-pub const SHADOW_SIZE: i32 = 512;
+pub const SHADOW_SIZE: i32 = 384;
 
 #[derive(Clone, Copy)]
 struct Movers {
@@ -462,6 +462,7 @@ impl Renderer {
             let gap = gap_to(c.lo, c.hi);
             let is_wanted = match c.reach {
                 Reach::Guide => !glass && !self.casting,
+                Reach::Slab => !glass && !self.casting && gap < 18.0,
                 Reach::Always => !glass && gap < 18.0,
                 Reach::Glass => glass && gap < 18.0,
             };

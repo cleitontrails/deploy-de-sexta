@@ -61,6 +61,10 @@ impl Blocker {
 
 /// How far something still darkens.
 const DARKENS: f32 = 0.9;
+/// The same in a model of very many parts, as a full shelf: there the near ones already say it all.
+const DARKENS_CROWDED: f32 = 0.35;
+/// Corners times parts from which a model counts as such.
+const CROWDED: usize = 30_000;
 
 /// Even directions over a half sphere around +Z, the same for every corner.
 fn directions(count: usize) -> Vec<Vec3> {
@@ -77,8 +81,10 @@ impl Mesh {
     /// How much light the corners lose to what is around them, from 0 to 1 each. `strength` 1 leaves
     /// black what is wholly closed.
     pub fn openness(&self, strength: f32) -> Vec<f32> {
-        let ways = directions(32);
-        let darkens = DARKENS;
+        let is_crowded = self.blockers.len() * self.vertices.len() > CROWDED;
+        // From afar nobody counts the steps of a shadow.
+        let ways = directions(if is_crowded || self.detail != FINE { 16 } else { 32 });
+        let darkens = if is_crowded { DARKENS_CROWDED } else { DARKENS };
         let mut near: Vec<&Blocker> = Vec::new();
         let mut last = v3(f32::MAX, 0.0, 0.0);
         let around = 0.12;

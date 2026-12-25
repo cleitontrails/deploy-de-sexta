@@ -22,6 +22,8 @@ pub const L_MOVING: u32 = 1;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Reach {
     Always,
+    /// The floor and the ceiling: nothing is behind them for their shadow to fall on.
+    Slab,
     Glass,
     /// Shines from afar and casts no shadow.
     Guide,
@@ -281,7 +283,7 @@ impl Plan {
     /// The shadows of the furniture on the floor and on the walls.
     fn shade(&mut self) {
         let nearby = Nearby::new(&self.solids);
-        for c in self.chunks.iter_mut().filter(|c| c.reach == Reach::Always) {
+        for c in self.chunks.iter_mut().filter(|c| matches!(c.reach, Reach::Always | Reach::Slab)) {
             nearby.shade(&mut c.mesh)
         }
     }
@@ -311,8 +313,8 @@ impl Plan {
 
     /// Flat floor or ceiling, cut finely enough for the shadows of the furniture.
     pub fn slab(&mut self, area: Area, y: f32, look: Look, layers: u32, down: bool) {
-        let i = self.chunk(layers, v3(area.x + area.width * 0.5, y, area.z + area.depth * 0.5), Reach::Always);
-        let cell = if down { 0.95 } else { 0.42 };
+        let i = self.chunk(layers, v3(area.x + area.width * 0.5, y, area.z + area.depth * 0.5), Reach::Slab);
+        let cell = if down { 0.95 } else { 0.5 };
         let (columns, rows) = (even_cuts(area.width, cell), even_cuts(area.depth, cell));
         let (width, depth) = (Vec3::X.scale(area.width), Vec3::Z.scale(area.depth));
         let corner = v3(area.x, y, area.z);
