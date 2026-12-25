@@ -45,12 +45,7 @@ impl Plan {
         for s in SECTORS {
             let layers = zone_of(s.breaker.point(v3(0.0, 0.0, 0.5))).map_or(L_OPEN, |zone| if zone == 6 { L_IT } else { L_OPEN });
             let place = s.breaker.place();
-            let i = self.chunk(layers, s.breaker.at, Reach::Always);
-            let mesh = &mut self.chunks[i].mesh;
-            mesh.paint(place, v3(0.42, 0.6, 0.08), v3(0.0, 1.45, 0.04), v3(0.5, 0.5, 0.48));
-            mesh.paint(place, v3(0.34, 0.4, 0.02), v3(0.0, 1.4, 0.085), DARK_METAL);
-            mesh.paint(place, v3(0.07, 0.2, 0.06), v3(0.0, 1.4, 0.11), v3(0.85, 0.16, 0.1));
-            mesh.paint(place, v3(0.44, 0.06, 0.01), v3(0.0, 1.1, 0.03), v3(0.85, 0.7, 0.1));
+            self.thing("disjuntor", 0, place, layers, Mesh::breaker_box);
             self.write(
                 "DISJUNTOR",
                 Lettering {

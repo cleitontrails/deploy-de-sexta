@@ -94,7 +94,7 @@ impl Office {
         if self.arrived {
             let pose = self.daniel.pose;
             lights.push(Light {
-                at: pose.at.add(turn_y(v3(0.12, 1.74, -0.5), pose.yaw)),
+                at: pose.at.add(turn_y(phone_spot(pose.stance), pose.yaw)),
                 color: to_linear(v3(0.6, 0.8, 1.0)).scale(0.55),
                 reach: 1.6,
                 layers: L_ALL,

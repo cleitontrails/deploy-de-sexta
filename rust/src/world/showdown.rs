@@ -29,7 +29,7 @@ const BODY: Vec3 = Vec3 { x: 0.72, y: 2.05, z: 0.72 };
 const LENGTH: f32 = 2.1;
 /// From his feet to the pocket, and how far over the floor it is.
 const POCKET: f32 = 1.05;
-const POCKET_HEIGHT: f32 = 0.36;
+pub const BADGE_HEIGHT: f32 = 0.45;
 /// The directions in which he may fall.
 const TURNS: usize = 48;
 
@@ -339,7 +339,7 @@ impl Office {
             };
             along(-0.25).min(along(0.0)).min(along(0.25))
         };
-        let pocket = |yaw: f32, far: f32| at.sub(forward_of(yaw).scale(far)).add(v3(0.0, POCKET_HEIGHT, 0.0));
+        let pocket = |yaw: f32, far: f32| at.sub(forward_of(yaw).scale(far)).add(v3(0.0, BADGE_HEIGHT, 0.0));
         let mut most = (0.0, straight);
         for yaw in (0..TURNS).map(|k| straight + turn(k)) {
             let room = room(yaw);
@@ -363,7 +363,7 @@ impl Office {
         let gap = |cell: &usize| flat_distance(self.grid.center(*cell), at);
         let nearest = (0..reached.len()).filter(|cell| reached[*cell]).min_by(|a, b| gap(a).total_cmp(&gap(b)));
         let stand = nearest.map_or(at, |cell| self.grid.center(cell));
-        Rest { yaw, badge: stand.add(v3(0.0, POCKET_HEIGHT, 0.0)), stand }
+        Rest { yaw, badge: stand.add(v3(0.0, BADGE_HEIGHT, 0.0)), stand }
     }
 
     /// The nearest place to stand from which the badge is in sight and within reach.
@@ -459,54 +459,86 @@ const TOY_BLUE: Vec3 = Vec3 { x: 0.12, y: 0.5, z: 0.85 };
 const STAPLE_YELLOW: Vec3 = Vec3 { x: 1.0, y: 0.8, z: 0.12 };
 /// A trace of their own light: the office is dark.
 const TOY: Look = Look { glow: WHITE, energy: 0.12, ..PAINT };
-const BLOOD: Look = Look { glow: WHITE, energy: 0.22, finish: Finish::Cutout, ..PAINT };
+const BLOOD: Look = Look { tile: T_BLOOD, glow: WHITE, energy: 0.22, finish: Finish::Cutout, ..PAINT };
 
 impl Mesh {
     /// A stapler with a grip: orange and blue plastic, pointing to -Z. Origin at the hand.
     pub fn staple_gun(&mut self, at: Transform) {
-        self.block(at, v3(0.05, 0.12, 0.055), v3(0.0, -0.05, 0.03), TOY_BLUE, TOY, v3(-14.0, 0.0, 0.0));
-        self.block(at, v3(0.055, 0.035, 0.27), v3(0.0, 0.02, -0.07), TOY_BLUE, TOY, Vec3::ZERO);
-        self.block(at, v3(0.06, 0.05, 0.25), v3(0.0, 0.068, -0.06), TOY_ORANGE, TOY, v3(-5.0, 0.0, 0.0));
-        self.block(at, v3(0.03, 0.03, 0.04), v3(0.0, 0.03, -0.22), v3(0.75, 0.78, 0.8), TOY, Vec3::ZERO);
-        self.block(at, v3(0.012, 0.04, 0.012), v3(0.0, -0.015, -0.025), STAPLE_YELLOW, TOY, Vec3::ZERO)
+        let part = |tint: Vec3| Look { tint, ..TOY };
+        self.rounded(at.mul(placed(v3(0.0, -0.05, 0.03), v3(-14.0, 0.0, 0.0))), v3(0.044, 0.13, 0.055), 0.016, part(TOY_BLUE));
+        self.soft(at, v3(0.05, 0.035, 0.27), v3(0.0, 0.02, -0.07), 0.013, part(TOY_BLUE));
+        self.rounded(at.mul(placed(v3(0.0, 0.068, -0.06), v3(-5.0, 0.0, 0.0))), v3(0.056, 0.05, 0.25), 0.02, part(TOY_ORANGE));
+        self.soft(at, v3(0.028, 0.028, 0.045), v3(0.0, 0.03, -0.22), 0.0, METAL);
+        self.wire(
+            at,
+            &[(0.0, 0.004, -0.05), (0.0, -0.036, -0.045), (0.0, -0.04, -0.01), (0.0, -0.02, 0.01)],
+            0.004,
+            5,
+            part(TOY_BLUE),
+        );
+        self.wire(at, &[(0.0, 0.005, -0.03), (0.0, -0.018, -0.026), (0.0, -0.03, -0.031)], 0.0055, 5, part(STAPLE_YELLOW));
+        // Tape around the grip: it broke once.
+        self.rounded(
+            at.mul(placed(v3(0.0, -0.075, 0.037), v3(-14.0, 0.0, 0.0))),
+            v3(0.047, 0.03, 0.058),
+            0.016,
+            stuff(T_PLAIN, v3(0.5, 0.48, 0.42), 4.0),
+        )
     }
 
     /// The frame on the wall, open at the front.
-    pub fn gun_case(&mut self, at: Transform) {
-        let red = v3(0.8, 0.1, 0.08);
-        self.block(at, v3(0.5, 0.42, 0.03), v3(0.0, 1.35, 0.045), v3(0.12, 0.12, 0.14), PAINT, Vec3::ZERO);
+    pub fn gun_case(&mut self, _: u64) {
+        let red = Look { tint: v3(0.8, 0.12, 0.1), ..TOY };
+        self.box_of(HERE, v3(0.5, 0.42, 0.03), v3(0.0, 1.35, 0.045), PLASTIC_DARK);
         for side in [-1.0, 1.0] {
-            self.block(at, v3(0.04, 0.5, 0.16), v3(0.25 * side, 1.35, 0.1), red, TOY, Vec3::ZERO);
-            self.block(at, v3(0.54, 0.04, 0.16), v3(0.0, 1.35 + 0.23 * side, 0.1), red, TOY, Vec3::ZERO)
+            self.box_of(HERE, v3(0.04, 0.5, 0.16), v3(0.25 * side, 1.35, 0.1), red);
+            self.box_of(HERE, v3(0.54, 0.04, 0.16), v3(0.0, 1.35 + 0.23 * side, 0.1), red)
         }
     }
 
     /// Hides what is inside until everybody is saved.
     pub fn gun_shutter(&mut self, at: Transform) {
-        self.block(at, v3(0.46, 0.42, 0.02), v3(0.0, 1.35, 0.15), v3(0.42, 0.43, 0.46), METAL, Vec3::ZERO)
+        self.box_of(at, v3(0.46, 0.42, 0.012), v3(0.0, 1.35, 0.15), IRON);
+        for i in 0..7 {
+            self.block(at, v3(0.46, 0.062, 0.008), v3(0.0, 1.17 + 0.06 * i as f32, 0.156), WHITE, METAL, v3(9.0, 0.0, 0.0))
+        }
     }
 
     pub fn staple_box(&mut self, at: Transform) {
-        let look = Look { energy: 0.5, ..TOY };
-        self.block(at, v3(0.34, 0.2, 0.24), v3(0.0, 0.1, 0.0), STAPLE_YELLOW, look, Vec3::ZERO);
-        self.block(at, v3(0.35, 0.05, 0.25), v3(0.0, 0.1, 0.0), v3(0.75, 0.1, 0.08), TOY, Vec3::ZERO)
+        let card = Look { tint: STAPLE_YELLOW, glow: WHITE, energy: 0.3, ..stuff(T_CARDBOARD, WHITE, 2.0) };
+        self.soft(at, v3(0.34, 0.2, 0.24), v3(0.0, 0.1, 0.0), 0.012, card);
+        self.box_of(at, v3(0.345, 0.05, 0.245), v3(0.0, 0.1, 0.0), Look { tint: v3(0.75, 0.12, 0.1), ..TOY });
+        for (i, x) in [-0.08, 0.0, 0.09].into_iter().enumerate() {
+            self.block(at, v3(0.05, 0.018, 0.13), v3(x, 0.208, 0.02), WHITE, METAL, v3(0.0, i as f32 * 25.0 - 20.0, 0.0))
+        }
     }
 
     /// One unit of side, to be shrunk into each drop.
     pub fn blood_drop(&mut self, at: Transform) {
-        self.block(at, v3(1.0, 1.0, 1.0), Vec3::ZERO, v3(0.75, 0.02, 0.03), BLOOD, Vec3::ZERO)
+        self.ball(at, v3(0.5, 0.5, 0.5), 7, Look { tint: v3(0.8, 0.03, 0.035), ..BLOOD })
     }
 
     pub fn stuck_staple(&mut self, at: Transform) {
-        self.block(at, v3(1.0, 1.0, 1.0), Vec3::ZERO, v3(0.8, 0.82, 0.85), TOY, Vec3::ZERO)
+        self.box_of(at, v3(1.0, 1.0, 1.0), Vec3::ZERO, METAL)
     }
 
-    /// Big square pixels around the middle, a metre and a half across.
+    /// Around the middle, a metre and a half across, with arms where the floor is lower.
     pub fn blood_pool(&mut self, at: Transform) {
-        let rows: [(f32, f32); 7] = [(-0.1, 0.3), (0.05, 0.8), (-0.05, 1.2), (0.0, 1.5), (0.1, 1.2), (-0.1, 0.9), (0.15, 0.4)];
-        for (i, (x, wide)) in rows.into_iter().enumerate() {
-            let shade = if i % 2 == 0 { v3(0.62, 0.015, 0.02) } else { v3(0.69, 0.02, 0.025) };
-            self.block(at, v3(wide, 0.01, 0.2), v3(x, 0.006, (i as f32 - 3.0) * 0.2), shade, BLOOD, Vec3::ZERO)
+        let rim =
+            |turn: f32| 0.62 + 0.09 * (turn * 3.0 + 0.6).sin() + 0.07 * (turn * 5.0 + 2.0).sin() + 0.03 * (turn * 11.0).sin();
+        for (y, part, tint) in [(0.004, 1.0, v3(0.55, 0.02, 0.025)), (0.007, 0.82, v3(0.75, 0.025, 0.03))] {
+            let first = self.vertices.len();
+            let look = Look { tint, ..BLOOD };
+            self.put(at.transform_point3(v3(0.0, y, 0.0)), at.y, Vec2::new(0.5, 0.5), WHITE, look);
+            let sides = 36;
+            for i in 0..=sides {
+                let turn = TAU * (i % sides) as f32 / sides as f32;
+                let (x, z) = (turn.cos() * rim(turn) * part, turn.sin() * rim(turn) * part);
+                self.put(at.transform_point3(v3(x, y, z)), at.y, Vec2::new(0.5 + x * 0.6, 0.5 + z * 0.6), WHITE, look)
+            }
+            for i in 0..sides {
+                self.triangles(first, &[0, i + 2, i + 1])
+            }
         }
     }
 }

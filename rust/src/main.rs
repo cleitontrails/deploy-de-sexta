@@ -22,7 +22,6 @@ mod names_tests;
 #[cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))]
 mod oldlibc;
 mod rules;
-mod sample;
 mod world;
 
 /// Every module sees the others.

@@ -385,14 +385,17 @@ pub fn open_desks(covers: &[Stand], grid: &NavGrid) -> Vec<HidingPlace> {
 
 impl Mesh {
     pub fn mug(&mut self, at: Transform) {
-        self.block(at, v3(0.1, 0.12, 0.1), v3(0.0, 0.06, 0.0), v3(0.95, 0.93, 0.88), PALE, Vec3::ZERO);
-        self.paint(at, v3(0.08, 0.005, 0.08), v3(0.0, 0.122, 0.0), v3(0.15, 0.08, 0.04));
-        self.paint(at, v3(0.04, 0.07, 0.02), v3(0.07, 0.06, 0.0), v3(0.95, 0.93, 0.88))
+        let china = Look { tint: v3(1.0, 0.97, 0.88), ..PALE };
+        self.turned(at, &[(0.042, 0.0), (0.05, 0.012), (0.052, 0.12), (0.045, 0.12), (0.043, 0.03)], 12, china);
+        self.turned(at, &[(0.02, 0.09), (0.044, 0.1), (0.01, 0.101)], 12, stuff(T_PLAIN, v3(0.15, 0.08, 0.04), 1.0));
+        self.wire(at, &[(0.048, 0.1, 0.0), (0.085, 0.095, 0.0), (0.09, 0.05, 0.0), (0.048, 0.03, 0.0)], 0.008, 6, china)
     }
 
     pub fn stapler(&mut self, at: Transform) {
-        self.block(at, v3(0.07, 0.03, 0.22), v3(0.0, 0.015, 0.0), v3(0.7, 0.12, 0.1), PALE, Vec3::ZERO);
-        self.block(at, v3(0.06, 0.04, 0.2), v3(0.0, 0.06, 0.01), v3(0.8, 0.14, 0.1), PALE, v3(-7.0, 0.0, 0.0))
+        let red = Look { tint: v3(0.8, 0.14, 0.1), ..PALE };
+        self.soft(at, v3(0.055, 0.02, 0.22), v3(0.0, 0.01, 0.0), 0.0, PLASTIC_DARK);
+        self.rounded(at.mul(placed(v3(0.0, 0.06, 0.01), v3(-7.0, 0.0, 0.0))), v3(0.05, 0.04, 0.2), 0.018, red);
+        self.block(at, v3(0.032, 0.018, 0.19), v3(0.0, 0.034, 0.0), WHITE, METAL, v3(-5.0, 0.0, 0.0))
     }
 }
 

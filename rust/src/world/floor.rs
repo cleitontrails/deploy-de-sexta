@@ -249,13 +249,13 @@ impl Plan {
             (3, PLANKS),
             (4, PLANKS),
             (5, PLANKS),
-            (14, WOOD),
+            (14, PARQUET),
             (15, TILES),
             (16, TILES),
             (17, CARPET),
             (18, CARPET),
             (6, CARPET),
-            (7, WOOD_DARK),
+            (7, DARK_PARQUET),
             (13, TILES),
         ];
         for (i, ground) in grounds {
@@ -288,7 +288,15 @@ impl Plan {
         let out = Hole { side: Side::East, middle: EXIT_AT.z, width: DOOR_WIDTH };
         self.room(STAIRS, L_STAIRS, CONCRETE, CONCRETE, &[out]);
         self.room(CABIN, L_CABIN, METAL, METAL, &[Hole { side: Side::West, ..elevator }]);
+        for (at, yaw, half, layers) in [(EXIT_AT, EXIT.yaw, 60, L_STAIRS), (ELEVATOR_AT, ELEVATOR.yaw, 70, L_HALL | L_CABIN)] {
+            self.thing("batente de aço", half, placed_yaw(at, yaw), layers | L_OPEN, Mesh::steel_frame)
+        }
+        let way_in = placed_yaw(v3(-15.0, 0.0, -12.0), 90.0);
+        self.thing("batente de aço", 120, way_in, L_OPEN | L_IT, Mesh::steel_frame);
         for (x, z, vertical, to, starts_open) in DOORS {
+            let place = placed_yaw(v3(x, 0.0, z), if vertical { 90.0 } else { 0.0 });
+            let layers = [0.6, -0.6].map(|off| zone_of(place.transform_point3(v3(0.0, 0.0, off))).map_or(L_OPEN, layers_of));
+            self.thing("batente", 0, place, layers[0] | layers[1], Mesh::door_frame);
             self.doors.push(DoorSpot {
                 at: v3(x, 0.0, z),
                 yaw: if vertical { 90.0 } else { 0.0 },

@@ -4,7 +4,7 @@
 use crate::prelude::*;
 
 pub fn fresh_session() -> Session {
-    Session::new(&empty_plan(), 40)
+    Session::new(empty_plan(), 40)
 }
 
 /// Playing, with nobody coming.

@@ -1,11 +1,11 @@
-//! The textures, painted by code when the sample opens: 128x128 each, all dirty.
+//! The textures, painted by code when the game opens: 128x128 each, all dirty.
 
 use crate::gfx::rl::{self, Image, Texture};
 use crate::prelude::*;
 
 pub const SIDE: usize = 128;
 pub const ACROSS: usize = 8;
-const DOWN: usize = 4;
+const DOWN: usize = 6;
 const S: f32 = SIDE as f32;
 
 macro_rules! tiles {
@@ -18,29 +18,50 @@ macro_rules! tiles {
 }
 
 tiles! {
-    A_CARPET = carpet;
-    A_CEILING = ceiling;
-    A_WALL = wall;
-    A_LAMINATE = laminate;
-    A_WEAVE = weave;
-    A_PLASTIC = plastic;
-    A_METAL = metal;
-    A_DOOR = door;
-    A_SCREEN = screen;
-    A_SCREEN_OFF = screen_off;
-    A_KEYS = keys;
-    A_PAPER = paper;
-    A_SKIN = skin;
-    A_FACE = face;
-    A_HAIR = hair;
-    A_SUIT = suit;
-    A_SHIRT = shirt;
-    A_TROUSERS = trousers;
-    A_BADGE = badge;
-    A_DIFFUSER = diffuser;
-    A_WHITEBOARD = whiteboard;
-    A_LEAF = leaf;
-    A_VOID = void;
+    T_PLAIN = plain;
+    T_CARPET = carpet;
+    T_PLANKS = planks;
+    T_CEILING = ceiling;
+    T_WALL = wall;
+    T_PANELLING = panelling;
+    T_TILE = floor_tiles;
+    T_TILE_WALL = wall_tiles;
+    T_CONCRETE = concrete;
+    T_WOOD = wood;
+    T_LAMINATE = laminate;
+    T_WEAVE = weave;
+    T_PLASTIC = plastic;
+    T_METAL = metal;
+    T_DOOR = door;
+    T_SCREEN = screen;
+    T_SCREEN_OFF = screen_off;
+    T_KEYS = keys;
+    T_PAPER = paper;
+    T_CARDBOARD = cardboard;
+    T_SKIN = skin;
+    T_FACE = face;
+    T_HAIR = hair;
+    T_SUIT = suit;
+    T_SHIRT = shirt;
+    T_TROUSERS = trousers;
+    T_BADGE = badge;
+    T_DIFFUSER = diffuser;
+    T_WHITEBOARD = whiteboard;
+    T_LEAF = leaf;
+    T_VOID = void;
+    T_GLASS = glass;
+    T_NIGHT_WINDOW = night_window;
+    T_VENDING = vending;
+    T_POSTER = poster;
+    T_EXIT_SIGN = exit_sign;
+    T_PLAID = plaid;
+    T_VEST = vest;
+    T_FACE_HOODED = face_hooded;
+    T_FACE_STUBBLE = face_stubble;
+    T_FACE_LONGBEARD = face_longbeard;
+    T_FACE_YOUNG = face_young;
+    T_BLOOD = blood;
+    T_FONT = letters;
 }
 
 /// Middle of the eyes and of the mouth on the face: turn from the front, and height from -1 to 1.
@@ -92,6 +113,17 @@ impl Art {
         }
     }
 
+    /// The same, only inside a rectangle in pixels.
+    fn within(&mut self, lo: (f32, f32), hi: (f32, f32), paint: impl Fn(f32, f32, Vec3) -> Vec3) {
+        let cell = |c: f32| c.clamp(0.0, S) as usize;
+        for y in cell(lo.1)..cell(hi.1 + 1.0) {
+            for x in cell(lo.0)..cell(hi.0 + 1.0) {
+                let p = &mut self.pixels[y * SIDE + x];
+                *p = paint(x as f32 / S, y as f32 / S, *p);
+            }
+        }
+    }
+
     fn grain(&mut self, amount: f32, seed: u32) {
         self.each(|x, y, p| p.scale(1.0 + (hash((x * S) as i32, (y * S) as i32, seed) - 0.5) * amount));
     }
@@ -103,7 +135,9 @@ impl Art {
 
     /// An uneven round spot, in pixels.
     fn spot(&mut self, at: (f32, f32), size: (f32, f32), color: Vec3, strength: f32) {
-        self.each(|x, y, p| {
+        // The rough edge takes a quarter off or adds it.
+        let (w, h) = (size.0 * 1.31, size.1 * 1.31);
+        self.within((at.0 - w, at.1 - h), (at.0 + w, at.1 + h), |x, y, p| {
             let (dx, dy) = ((x * S - at.0) / size.0, (y * S - at.1) / size.1);
             let rough = (noise(x, y, 16, 16, 91) - 0.5) * 0.5;
             p.lerp(color, (1.0 - step(0.7, 1.05, dx.hypot(dy) + rough)) * strength)
@@ -112,21 +146,24 @@ impl Art {
 
     /// The mark left by the bottom of a cup, or the edge of a leak.
     fn halo(&mut self, at: (f32, f32), radius: f32, thick: f32, color: Vec3, strength: f32) {
-        self.each(|x, y, p| {
+        let far = radius * 1.18 + thick;
+        self.within((at.0 - far, at.1 - far), (at.0 + far, at.1 + far), |x, y, p| {
             let gap = ((x * S - at.0).hypot(y * S - at.1) + (noise(x, y, 12, 12, 17) - 0.5) * radius * 0.35 - radius).abs();
             p.lerp(color, (1.0 - step(0.0, thick, gap)) * strength * (0.5 + noise(x, y, 20, 20, 3) * 0.7))
         })
     }
 
     fn block(&mut self, x: f32, y: f32, w: f32, h: f32, color: Vec3, strength: f32) {
-        self.each(|u, v, p| {
+        self.within((x, y), (x + w, y + h), |u, v, p| {
             let (px, py) = (u * S, v * S);
             if px >= x && px < x + w && py >= y && py < y + h { p.lerp(color, strength) } else { p }
         })
     }
 
     fn stroke(&mut self, a: (f32, f32), b: (f32, f32), thick: f32, color: Vec3, strength: f32) {
-        self.each(|u, v, p| {
+        let far = thick * 0.5 + 1.0;
+        let (lo, hi) = ((a.0.min(b.0) - far, a.1.min(b.1) - far), (a.0.max(b.0) + far, a.1.max(b.1) + far));
+        self.within(lo, hi, |u, v, p| {
             let gap =
                 closest_on_segment(v3(u * S, v * S, 0.0), v3(a.0, a.1, 0.0), v3(b.0, b.1, 0.0)).distance(v3(u * S, v * S, 0.0));
             p.lerp(color, (1.0 - step(thick * 0.5, thick * 0.5 + 1.0, gap)) * strength)
@@ -457,16 +494,31 @@ fn trousers(a: &mut Art) {
     a.grain(0.25, 194)
 }
 
+impl Art {
+    /// A picture of the game, as large as the tile.
+    fn copy(&mut self, file: &[u8]) {
+        if let Some(old) = Image::from_png(file) {
+            let (w, h) = (old.width(), old.height());
+            let pixels = old.pixels();
+            self.each(|x, y, _| {
+                let p = pixels[(y * h as f32) as usize * w + (x * w as f32) as usize];
+                v3(f32::from(p[0]), f32::from(p[1]), f32::from(p[2])).scale(1.0 / 255.0)
+            })
+        }
+    }
+
+    /// What years without cleaning did to a picture.
+    fn age(&mut self, amount: f32, seed: u32) {
+        self.each(|x, y, p| p.scale(1.0 - amount * 0.5 * cloud(x, y, 4, seed)));
+        self.stains(v3(0.16, 0.12, 0.07), 3, 0.36, amount, seed + 7);
+        self.each(|x, y, p| p.scale(1.0 - amount * 0.6 * noise(x, 0.0, 24, 1, seed + 9).powi(3) * noise(x, y, 40, 4, seed + 11)));
+        self.grain(0.16, seed + 13)
+    }
+}
+
 /// The badge of the game, after some time in a pocket.
 fn badge(a: &mut Art) {
-    if let Some(old) = Image::from_png(include_bytes!("../../../assets/textures/badge.png")) {
-        let (w, h) = (old.width(), old.height());
-        let pixels = old.pixels();
-        a.each(|x, y, _| {
-            let p = pixels[(y * h as f32) as usize * w + (x * w as f32) as usize];
-            v3(f32::from(p[0]), f32::from(p[1]), f32::from(p[2])).scale(1.0 / 255.0)
-        })
-    }
+    a.copy(include_bytes!("../../../assets/textures/badge.png"));
     a.stains(v3(0.25, 0.16, 0.09), 3, 0.4, 0.6, 201);
     a.spot((100.0, 108.0), (30.0, 18.0), v3(0.24, 0.03, 0.03), 0.85);
     // The eyes of the photo were scratched out.
@@ -522,19 +574,306 @@ fn void(a: &mut Art) {
     a.each(|_, _, _| v3(0.012, 0.008, 0.01))
 }
 
-/// All of them in one picture, in the video memory.
-pub fn paint_sheet() -> Texture {
+/// Paint of any colour: what tints it says which.
+fn plain(a: &mut Art) {
+    a.each(|x, y, _| v3(0.86, 0.85, 0.82).scale(0.76 + cloud(x, y, 4, 301) * 0.42));
+    a.stains(v3(0.4, 0.34, 0.27), 4, 0.34, 0.5, 302);
+    for i in 0..7 {
+        let (x, y) = (hash(i, 1, 303) * S, hash(i, 2, 303) * S);
+        a.stroke((x, y), (x + hash(i, 3, 303) * 22.0, y + hash(i, 4, 303) * 20.0 - 10.0), 0.4, v3(0.35, 0.32, 0.28), 0.6)
+    }
+    a.grain(0.14, 304)
+}
+
+/// Floorboards along the X of the texture.
+fn planks(a: &mut Art) {
+    a.each(|x, y, _| {
+        let row = (y * 8.0).floor();
+        let shift = hash(row as i32, 0, 311);
+        let board = ((x + shift) * 2.0).floor() as i32 % 2;
+        let own = 0.72 + 0.4 * hash(row as i32, board, 312);
+        let vein = noise((x + shift).fract(), y, 5, 90, 313) * 0.3 + noise(x, y, 14, 128, 314) * 0.14;
+        let (across, along) = ((y * 8.0).fract(), ((x + shift) * 2.0).fract());
+        let seam = step(0.0, 0.1, across.min(1.0 - across)).min(step(0.0, 0.012, along.min(1.0 - along)));
+        v3(0.46, 0.31, 0.19).scale(own * (0.66 + vein) * (0.3 + 0.7 * seam))
+    });
+    // Where the varnish is gone, and where something was dragged.
+    a.stains(v3(0.37, 0.33, 0.28), 4, 0.34, 0.5, 316);
+    a.stains(v3(0.09, 0.06, 0.045), 3, 0.42, 0.72, 317);
+    for i in 0..6 {
+        let y = 20.0 + i as f32 * 3.0;
+        a.stroke((10.0, y + 40.0), (92.0, y + 52.0 - i as f32), 0.5, v3(0.13, 0.08, 0.06), 0.55)
+    }
+    a.spot((30.0, 98.0), (14.0, 9.0), v3(0.12, 0.04, 0.035), 0.6);
+    a.grain(0.22, 318)
+}
+
+/// Square tiles with the joints black, some of them broken.
+fn tiling(a: &mut Art, count: f32, color: Vec3, seed: u32) {
+    a.each(|x, y, _| {
+        let (i, k) = ((x * count) as i32, (y * count) as i32);
+        let (u, v) = ((x * count).fract(), (y * count).fract());
+        let own = 0.8 + 0.28 * hash(i, k, seed);
+        let edge = u.min(1.0 - u).min(v).min(1.0 - v) * S / count;
+        // A crack from side to side.
+        let broken = hash(i, k, seed + 1) > 0.84;
+        let crack = broken && (u - 0.3 - v * 0.5 + (noise(x, y, 40, 40, seed + 2) - 0.5) * 0.3).abs() < 0.035;
+        let glaze = color.scale(own * (0.78 + 0.3 * cloud(x, y, 4, seed + 3)));
+        match () {
+            () if edge < 0.8 || crack => v3(0.07, 0.065, 0.05),
+            () if edge < 2.0 => glaze.scale(0.72),
+            () => glaze,
+        }
+    })
+}
+
+fn floor_tiles(a: &mut Art) {
+    tiling(a, 4.0, v3(0.52, 0.53, 0.48), 321);
+    a.stains(v3(0.2, 0.17, 0.11), 3, 0.42, 0.68, 325);
+    a.stains(v3(0.1, 0.11, 0.07), 6, 0.3, 0.5, 329);
+    a.spot((82.0, 74.0), (18.0, 13.0), v3(0.14, 0.06, 0.04), 0.65);
+    a.grain(0.18, 330)
+}
+
+/// From the ceiling to the floor, as the wall.
+fn wall_tiles(a: &mut Art) {
+    tiling(a, 14.0, v3(0.62, 0.68, 0.6), 331);
+    a.each(|x, y, p| {
+        let run = (1.0 - step(0.2, 1.0, y)) * noise(x, 0.0, 28, 1, 334).powi(3) * noise(x, y, 60, 5, 335);
+        let low = step(0.62, 1.0, y) * (0.3 + 0.7 * cloud(x, y, 6, 336));
+        let mould = (1.0 - step(0.0, 0.3, y)) * step(0.4, 0.66, cloud(x, y, 6, 338));
+        p.lerp(v3(0.27, 0.17, 0.08), run).lerp(v3(0.09, 0.08, 0.05), low * 0.85).lerp(v3(0.05, 0.06, 0.04), mould * 0.8)
+    });
+    // Somebody leaned here and slid down.
+    for i in 0..4 {
+        let x = 84.0 + i as f32 * 3.4;
+        a.stroke((x, 58.0 + (i % 2) as f32 * 4.0), (x - 3.0, 88.0 + (i * 7 % 11) as f32), 1.8, v3(0.24, 0.035, 0.03), 0.6)
+    }
+    a.grain(0.12, 339)
+}
+
+fn concrete(a: &mut Art) {
+    a.each(|x, y, _| v3(0.42, 0.42, 0.39).scale(0.7 + cloud(x, y, 4, 341) * 0.55));
+    a.each(|x, y, p| {
+        let run = noise(x, 0.0, 22, 1, 343).powi(3) * noise(x, y, 50, 5, 344) * (1.0 - y * 0.6);
+        p.lerp(v3(0.13, 0.12, 0.09), run).lerp(v3(0.07, 0.065, 0.055), step(0.75, 1.0, y) * 0.7 * cloud(x, y, 6, 345))
+    });
+    for (from, to) in
+        [((20.0, 0.0), (34.0, 42.0)), ((34.0, 42.0), (28.0, 90.0)), ((34.0, 42.0), (58.0, 60.0)), ((90.0, 128.0), (102.0, 70.0))]
+    {
+        a.stroke(from, to, 0.6, v3(0.08, 0.075, 0.07), 0.9)
+    }
+    a.stains(v3(0.24, 0.17, 0.1), 3, 0.3, 0.5, 347);
+    a.grain(0.24, 348)
+}
+
+/// Upright boards, darker where hands and water passed.
+fn panelling(a: &mut Art) {
+    a.each(|x, y, _| {
+        let board = (x * 10.0).floor() as i32;
+        let u = (x * 10.0).fract();
+        let vein = noise(x, y, 110, 5, 351) * 0.3 + ((x * 90.0 + cloud(x, y, 3, 352) * 14.0).sin() * 0.5 + 0.5) * 0.14;
+        let seam = step(0.0, 0.14, u.min(1.0 - u));
+        v3(0.4, 0.25, 0.14).scale((0.74 + 0.3 * hash(board, 0, 353)) * (0.62 + vein) * (0.25 + 0.75 * seam))
+    });
+    a.each(|x, y, p| {
+        let run = noise(x, 0.0, 20, 1, 354).powi(3) * (1.0 - y * 0.5);
+        p.lerp(v3(0.06, 0.045, 0.03), run * 0.8 + step(0.75, 1.0, y) * 0.55 * cloud(x, y, 6, 355))
+    });
+    a.block(0.0, 118.0, 128.0, 10.0, v3(0.1, 0.06, 0.04), 0.7);
+    a.stains(v3(0.42, 0.36, 0.27), 5, 0.24, 0.35, 357);
+    a.grain(0.16, 358)
+}
+
+fn wood(a: &mut Art) {
+    a.each(|x, y, _| {
+        let vein = ((y * 40.0 + cloud(x, y, 3, 361) * 18.0).sin() * 0.5 + 0.5) * 0.2 + noise(x, y, 5, 70, 362) * 0.28;
+        v3(0.48, 0.32, 0.19).scale(0.66 + vein + cloud(x, y, 3, 363) * 0.2)
+    });
+    a.stains(v3(0.12, 0.07, 0.045), 3, 0.4, 0.65, 364);
+    a.halo((88.0, 36.0), 10.0, 1.6, v3(0.11, 0.055, 0.03), 0.9);
+    a.halo((34.0, 88.0), 10.0, 1.3, v3(0.62, 0.55, 0.42), 0.5);
+    for i in 0..8 {
+        let (x, y) = (hash(i, 1, 366) * S, hash(i, 2, 366) * S);
+        a.stroke((x, y), (x + hash(i, 3, 366) * 30.0, y + hash(i, 4, 366) * 12.0 - 6.0), 0.4, v3(0.16, 0.1, 0.07), 0.7)
+    }
+    a.grain(0.16, 367)
+}
+
+fn cardboard(a: &mut Art) {
+    a.each(|x, y, _| v3(0.6, 0.46, 0.3).scale(0.74 + noise(x, y, 60, 6, 371) * 0.12 + cloud(x, y, 3, 372) * 0.3));
+    // The tape, letting go.
+    a.block(56.0, 0.0, 14.0, 128.0, v3(0.68, 0.6, 0.42), 0.6);
+    a.stains(v3(0.2, 0.13, 0.07), 3, 0.42, 0.7, 373);
+    a.block(12.0, 84.0, 30.0, 20.0, v3(0.72, 0.7, 0.62), 0.7);
+    for i in 0..4 {
+        a.block(15.0, 88.0 + i as f32 * 4.0, 14.0 + 9.0 * hash(i, 0, 374), 1.6, v3(0.12, 0.12, 0.14), 0.8)
+    }
+    a.grain(0.16, 375)
+}
+
+/// The brightness is how little of the other side shows: dust above and below, hands in the middle.
+fn glass(a: &mut Art) {
+    a.each(|x, y, _| {
+        let dust = 0.05 + 0.10 * cloud(x, y, 4, 381);
+        let edges = step(0.72, 1.0, y) * 0.16 + (1.0 - step(0.0, 0.2, y)) * 0.12;
+        let run = noise(x, 0.0, 40, 1, 383).powi(4) * noise(x, y, 40, 3, 384) * 0.2;
+        grey(dust + edges * cloud(x, y, 6, 385) * 1.4 + run)
+    });
+    for (x, y) in [(34.0, 60.0), (46.0, 64.0), (92.0, 52.0)] {
+        a.spot((x, y), (4.5, 5.5), grey(0.34), 0.5);
+        for i in 0..4 {
+            let lean = (i as f32 - 1.5) * 2.6;
+            a.stroke((x + lean, y - 5.0), (x + lean * 1.5, y - 12.0), 1.4, grey(0.34), 0.5)
+        }
+        a.stroke((x - 2.0, y + 4.0), (x - 4.0, y + 26.0), 3.0, grey(0.24), 0.3)
+    }
+    a.grain(0.3, 386)
+}
+
+fn night_window(a: &mut Art) {
+    a.copy(include_bytes!("../../../assets/textures/night_window.png"));
+    a.each(|x, y, p| p.scale(0.62 + 0.3 * cloud(x, y, 5, 391)));
+    a.each(|x, y, p| p.lerp(v3(0.05, 0.05, 0.04), step(0.6, 1.0, y) * 0.6 * cloud(x, y, 6, 392)));
+    a.grain(0.2, 393)
+}
+
+fn vending(a: &mut Art) {
+    a.copy(include_bytes!("../../../assets/textures/vending.png"));
+    a.age(0.5, 401);
+    // Somebody hit it.
+    for (x, y) in [(40.0, 12.0), (74.0, 30.0), (22.0, 44.0), (70.0, 66.0), (30.0, 70.0), (50.0, 74.0)] {
+        a.stroke((48.0, 40.0), (x, y), 0.7, v3(0.75, 0.78, 0.75), 0.6)
+    }
+}
+
+fn poster(a: &mut Art) {
+    a.copy(include_bytes!("../../../assets/textures/poster.png"));
+    a.age(0.6, 411);
+    // A corner came off.
+    a.each(|x, y, p| if x + (1.0 - y) * 0.9 > 1.72 { v3(0.3, 0.27, 0.21) } else { p })
+}
+
+fn exit_sign(a: &mut Art) {
+    a.copy(include_bytes!("../../../assets/textures/exit_sign.png"));
+    a.each(|x, y, p| p.scale(0.72 + 0.4 * cloud(x, y, 5, 421)));
+}
+
+fn plaid(a: &mut Art) {
+    a.copy(include_bytes!("../../../assets/textures/plaid.png"));
+    a.each(|x, y, p| {
+        let (i, k) = ((x * S) as i32, (y * S) as i32);
+        p.scale(if (i + k) % 2 == 0 { 1.0 } else { 0.82 }).scale(0.62 + 0.5 * cloud(x, y, 4, 431))
+    });
+    a.stains(v3(0.12, 0.1, 0.08), 3, 0.34, 0.5, 432)
+}
+
+fn vest(a: &mut Art) {
+    a.copy(include_bytes!("../../../assets/textures/vest.png"));
+    a.age(0.45, 441)
+}
+
+/// Not smooth: it dried in layers.
+fn blood(a: &mut Art) {
+    a.each(|x, y, _| v3(0.74, 0.7, 0.7).scale(0.5 + 0.7 * cloud(x, y, 5, 451)));
+    a.grain(0.2, 452)
+}
+
+/// The front half of the head of somebody who still is somebody.
+fn human_face(a: &mut Art, tone: Vec3, hair: Vec3, seed: u32) {
+    a.each(|x, y, _| tone.scale(0.84 + cloud(x, y, 4, seed) * 0.26));
+    a.stains(tone.stretch(v3(0.82, 0.55, 0.5)), 5, 0.3, 0.3, seed + 5);
+    for side in [-1.0, 1.0] {
+        a.spot(on_face(side * 0.95, -0.25), (12.0, 18.0), tone.scale(0.72), 0.4);
+        // Awake for far too long.
+        let eye = on_face(side * HUMAN_EYE.0, HUMAN_EYE.1);
+        a.spot((eye.0, eye.1 + 1.5), (11.5, 8.5), tone.stretch(v3(0.5, 0.36, 0.4)), 0.75);
+        a.spot(eye, (7.4, 3.9), v3(0.74, 0.7, 0.66), 1.0);
+        a.spot((eye.0 - side * 0.5, eye.1), (3.0, 3.2), v3(0.1, 0.07, 0.05), 1.0);
+        a.block(eye.0 - side * 0.5 - 1.6, eye.1 - 2.0, 1.4, 1.4, v3(0.95, 0.95, 0.9), 0.9);
+        a.stroke((eye.0 - 7.5, eye.1 - 2.0), (eye.0 + 7.5, eye.1 - 2.6), 2.0, v3(0.1, 0.06, 0.05), 0.9);
+        a.stroke((eye.0 - 6.0, eye.1 + 4.6), (eye.0 + 6.5, eye.1 + 4.2), 0.8, tone.scale(0.4), 0.7);
+        a.stroke((eye.0 - side * 9.0, eye.1 - 9.0), (eye.0 + side * 9.0, eye.1 - 10.5), 3.4, hair.scale(0.8), 0.9)
+    }
+    let nose = on_face(0.0, -0.24);
+    for side in [-1.0, 1.0] {
+        a.spot((nose.0 + side * 4.0, nose.1), (2.4, 1.6), tone.scale(0.2), 0.9);
+        a.stroke((nose.0 + side * 8.0, nose.1 - 2.0), (nose.0 + side * 17.0, nose.1 + 12.0), 1.0, tone.scale(0.5), 0.55)
+    }
+    let mouth = on_face(0.0, HUMAN_MOUTH);
+    a.spot(mouth, (12.0, 4.0), tone.stretch(v3(0.7, 0.42, 0.4)), 0.85);
+    a.stroke((mouth.0 - 11.0, mouth.1 + 0.6), (mouth.0 + 11.0, mouth.1 + 0.6), 2.0, v3(0.09, 0.03, 0.03), 0.95);
+}
+
+/// Middle of the eye and of the mouth on the face of a person, as `EYE` and `MOUTH`.
+pub const HUMAN_EYE: (f32, f32) = (0.40, 0.1);
+pub const HUMAN_MOUTH: f32 = -0.52;
+
+/// `full` is how much of the skin it hides; it leaves the mouth.
+fn beard(a: &mut Art, hair: Vec3, full: f32, seed: u32) {
+    let (middle, top) = (on_face(0.0, HUMAN_MOUTH), on_face(0.0, -0.3).1);
+    a.each(|x, y, p| {
+        let (px, py) = (x * S, y * S);
+        let side = (px - S * 0.5).abs();
+        // It climbs along the jaw to the ears.
+        let line = top + 4.0 - step(16.0, 52.0, side) * 34.0 + (noise(x, y, 30, 30, seed) - 0.5) * 5.0;
+        let lips = ((px - middle.0) / 11.0).hypot((py - middle.1 - 0.5) / 3.4);
+        let under_nose = side < 6.0 && py < top + 5.0;
+        let grown = step(line - 1.5, line + 3.0, py) * step(0.85, 1.15, lips) * if under_nose { 0.2 } else { 1.0 };
+        let strand = 0.5 + 0.8 * noise(x, y, 60, 14, seed + 1);
+        p.lerp(hair.scale(strand), grown * full)
+    })
+}
+
+fn face_hooded(a: &mut Art) {
+    let hair = v3(0.2, 0.13, 0.1);
+    human_face(a, v3(0.72, 0.55, 0.44), hair, 461);
+    beard(a, hair, 0.95, 465);
+    a.grain(0.12, 468)
+}
+
+fn face_stubble(a: &mut Art) {
+    let hair = v3(0.16, 0.12, 0.1);
+    human_face(a, v3(0.76, 0.59, 0.48), hair, 471);
+    beard(a, hair, 0.5, 475);
+    a.grain(0.12, 478)
+}
+
+fn face_longbeard(a: &mut Art) {
+    let hair = v3(0.5, 0.33, 0.2);
+    human_face(a, v3(0.78, 0.6, 0.48), hair, 481);
+    beard(a, hair, 1.0, 485);
+    a.grain(0.12, 488)
+}
+
+fn face_young(a: &mut Art) {
+    human_face(a, v3(0.8, 0.63, 0.52), v3(0.32, 0.2, 0.12), 491);
+    a.grain(0.12, 498)
+}
+
+/// The font has its own colours and holes: see `paint_sheet`.
+fn letters(_: &mut Art) {}
+
+/// All of them in one picture, in the video memory. None when the font cannot be read.
+pub fn paint_sheet() -> Option<Texture> {
     const { assert!(PAINTERS.len() <= ACROSS * DOWN) };
-    let mut sheet = vec![[0, 0, 0, 255u8]; SIDE * SIDE * ACROSS * DOWN];
-    for (i, paint) in PAINTERS.iter().enumerate() {
+    let painted = in_parallel(PAINTERS.len(), |i| {
         let mut art = Art { pixels: vec![Vec3::ZERO; SIDE * SIDE] };
-        paint(&mut art);
+        PAINTERS[i](&mut art);
+        art
+    });
+    let mut sheet = vec![[0, 0, 0, 255u8]; SIDE * SIDE * ACROSS * DOWN];
+    let start = |i: usize, row: usize| ((i / ACROSS) * SIDE + row) * SIDE * ACROSS + i % ACROSS * SIDE;
+    for (i, art) in painted.iter().enumerate() {
         for (row, line) in art.pixels.chunks(SIDE).enumerate() {
-            let start = ((i / ACROSS) * SIDE + row) * SIDE * ACROSS + i % ACROSS * SIDE;
-            for (to, p) in sheet[start..start + SIDE].iter_mut().zip(line) {
+            for (to, p) in sheet[start(i, row)..][..SIDE].iter_mut().zip(line) {
                 *to = [p.x, p.y, p.z, 1.0].map(|c| (c.clamp(0.0, 1.0) * 255.0) as u8);
             }
         }
     }
-    rl::texture_from(&mut sheet, SIDE * ACROSS)
+    let font = Image::from_png(include_bytes!("../../../assets/fonts/deploy_pixel.png"))?;
+    for (row, line) in font.pixels().chunks(font.width()).enumerate() {
+        sheet[start(T_FONT as usize, row)..][..line.len()].copy_from_slice(line);
+    }
+    Some(rl::texture_from(&mut sheet, SIDE * ACROSS))
 }

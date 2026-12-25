@@ -20,7 +20,7 @@ pub fn play_seeds(first: usize, last: usize, careless: bool, use_helps: bool, se
     let mut t = Tally::default();
     let plan = empty_plan();
     for seed in first..=last {
-        let mut o = Office::new(&plan, seed);
+        let mut o = Office::new(plan, seed);
         o.begin();
         let mut r = Robot { careless, use_helps, seed, order: order_for(seed), ..Default::default() };
         r.play(&mut o, seconds);

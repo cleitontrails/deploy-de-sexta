@@ -1,56 +1,11 @@
 //! Draws the floor and what moves on it into a 320x240 picture.
 
-use super::rl::{self, Color, GpuMesh, Image, RenderTexture, Texture};
+use super::rl::{self, Color, GpuMesh, RenderTexture, Texture};
 use super::shaders::*;
 use crate::prelude::*;
 
 pub const VIEW_WIDTH: i32 = 320;
 pub const VIEW_HEIGHT: i32 = 240;
-const ATLAS: usize = 512;
-const TILE: usize = 64;
-
-/// The atlas in the order of the `T_` constants; the font comes below them.
-const TILE_FILES: [&[u8]; 33] = {
-    macro_rules! textures {
-        ($($name:literal),*) => { [$(include_bytes!(concat!("../../../assets/", $name, ".png"))),*] };
-    }
-    textures![
-        "textures/plain",
-        "textures/carpet",
-        "textures/planks",
-        "textures/ceiling",
-        "textures/wall",
-        "textures/panelling",
-        "textures/tile",
-        "textures/wood",
-        "textures/metal",
-        "textures/fabric",
-        "textures/suit",
-        "textures/skin",
-        "textures/night_window",
-        "textures/door",
-        "textures/vending",
-        "textures/glass",
-        "textures/face",
-        "textures/shirt",
-        "textures/leaf",
-        "textures/balloon",
-        "textures/monitor",
-        "textures/poster",
-        "textures/whiteboard",
-        "textures/badge",
-        "textures/exit_sign",
-        "textures/badge",
-        "textures/plaid",
-        "textures/vest",
-        "textures/face_hooded",
-        "textures/face_stubble",
-        "textures/face_longbeard",
-        "textures/face_young",
-        "fonts/deploy_pixel"
-    ]
-};
-
 /// A piece of the floor in video memory, with the box that holds it.
 struct GpuChunk {
     mesh: GpuMesh,
@@ -59,6 +14,19 @@ struct GpuChunk {
     layers: u32,
     reach: Reach,
 }
+
+/// A piece of furniture in its place.
+struct GpuPiece {
+    model: usize,
+    at: Transform,
+    middle: Vec3,
+    lo: Vec3,
+    hi: Vec3,
+    layers: u32,
+}
+
+/// From this near a piece shows all its detail, and from the next on only its shape.
+const DETAIL_REACH: [f32; 2] = [4.0, 8.5];
 
 /// Where each uniform of the surface program is.
 #[derive(Clone, Copy)]
@@ -75,6 +43,7 @@ struct Slots {
     shadow_view: i32,
     glow: i32,
     smoke: i32,
+    him: i32,
 }
 
 /// The flashlight as a second camera, which only sees how far things are.
@@ -109,12 +78,12 @@ struct Movers {
     batteries: GpuMesh,
     panel_tube: GpuMesh,
     strip_tube: GpuMesh,
-    left_leg: GpuMesh,
-    right_leg: GpuMesh,
-    torso: GpuMesh,
-    head: GpuMesh,
-    left_arm: GpuMesh,
-    right_arm: GpuMesh,
+}
+
+/// One pose of Daniel, from near and from afar.
+struct GpuBody {
+    meshes: [GpuMesh; 2],
+    wounds: [Transform; 6],
 }
 
 /// A text of a board already in video memory.
@@ -128,12 +97,17 @@ pub struct Renderer {
     surface: u32,
     post: u32,
     danger: i32,
+    time: i32,
     slots: Slots,
     atlas: Texture,
     /// The finished picture, where the interface is also drawn.
     pub screen: RenderTexture,
     scene: RenderTexture,
     chunks: Vec<GpuChunk>,
+    /// Each kind of furniture, with less and less detail.
+    models: Vec<[GpuMesh; 3]>,
+    pieces: Vec<GpuPiece>,
+    bodies: Vec<GpuBody>,
     barriers: Vec<Barrier>,
     /// The doors that hide what is behind them in this picture.
     shut: Vec<bool>,
@@ -141,8 +115,10 @@ pub struct Renderer {
     shadow: Shadow,
     /// Drawing for the flashlight and not for the player.
     casting: bool,
-    /// The meshes of the clusters.
-    catalogue: Vec<GpuMesh>,
+    /// The player's, in this picture.
+    eye: Vec3,
+    /// The meshes of the clusters, from near and from afar.
+    catalogue: [Vec<GpuMesh>; 2],
     /// The letters of the boards.
     font: Font,
     /// What the boards have shown so far: the texts repeat, so none is built twice.
@@ -153,7 +129,9 @@ pub struct Renderer {
     /// The lists of each picture, used again in the next.
     lights: Vec<Light>,
     scenery: Scene,
-    /// The chunks of this picture and how far each one is.
+    /// Which lights the program has now, to not send them again.
+    sent: Vec<usize>,
+    /// The chunks of this picture, then its pieces, and how far each one is.
     visible: Vec<(f32, usize)>,
     /// How many meshes the last picture took.
     pub drawn: usize,
@@ -176,24 +154,8 @@ fn stretched(at: Vec3, size: Vec3) -> Transform {
     Transform { x: Vec3::X.scale(size.x), y: Vec3::Y.scale(size.y), z: Vec3::Z.scale(size.z), translation: at }
 }
 
-/// Puts all the textures in one picture; tells where each one is.
-fn build_atlas() -> Option<(Texture, [[f32; 4]; 33])> {
-    let mut sheet = vec![[0u8; 4]; ATLAS * ATLAS];
-    let mut tiles = [[0.0; 4]; 33];
-    for (i, file) in TILE_FILES.iter().enumerate() {
-        let image = Image::from_png(file)?;
-        let (x, y) = if i == T_FONT as usize { (0, 256) } else { (i % 8 * TILE, i / 8 * TILE) };
-        for (row, line) in image.pixels().chunks(image.width()).enumerate() {
-            let start = (y + row) * ATLAS + x;
-            sheet[start..start + line.len()].copy_from_slice(line);
-        }
-        tiles[i] = [x as f32, y as f32, image.width() as f32, image.height() as f32];
-    }
-    Some((rl::texture_from(&mut sheet, ATLAS), tiles))
-}
-
 fn upload(m: &Mesh) -> GpuMesh {
-    let packed: Vec<PackedVertex> = m.vertices.as_chunks().0.iter().map(PackedVertex::new).collect();
+    let packed: Vec<PackedVertex> = m.vertices.iter().map(PackedVertex::new).collect();
     rl::upload(&packed, &m.indices, &PackedVertex::PARTS)
 }
 
@@ -201,12 +163,12 @@ fn upload(m: &Mesh) -> GpuMesh {
 fn made(build: impl FnOnce(&mut Mesh)) -> GpuMesh {
     let mut m = Mesh::default();
     build(&mut m);
+    m.bake_parts();
     upload(&m)
 }
 
 fn build_movers() -> Movers {
     let origin = Transform::IDENTITY;
-    let daniel = DanielMeshes::build();
     Movers {
         door: made(|m| m.door_leaf(origin)),
         exit: made(|m| m.exit_leaf(origin)),
@@ -226,12 +188,6 @@ fn build_movers() -> Movers {
         batteries: made(|m| m.batteries(origin)),
         panel_tube: made(|m| m.lamp_tube(origin, false)),
         strip_tube: made(|m| m.lamp_tube(origin, true)),
-        left_leg: upload(&daniel.left_leg),
-        right_leg: upload(&daniel.right_leg),
-        torso: upload(&daniel.torso),
-        head: upload(&daniel.head),
-        left_arm: upload(&daniel.left_arm),
-        right_arm: upload(&daniel.right_arm),
     }
 }
 
@@ -251,7 +207,7 @@ impl Renderer {
     /// None when the video card refuses the shaders. Takes the meshes of the floor out of the plan:
     /// from here on they are only in the video memory.
     pub fn new(plan: &mut Plan) -> Option<Renderer> {
-        let (atlas, tiles) = build_atlas()?;
+        let atlas = paint_sheet()?;
         let surface = rl::program(SURFACE_VERTEX, SURFACE_FRAGMENT)?;
         let post = rl::program(POST_VERTEX, POST_FRAGMENT)?;
         let slot = |name| rl::uniform(surface, name);
@@ -268,11 +224,23 @@ impl Renderer {
             shadow_view: slot(c"u_shadow_view"),
             glow: slot(c"u_glow"),
             smoke: slot(c"u_smoke"),
+            him: slot(c"u_him"),
         };
         rl::enable_program(surface);
-        rl::set_uniform(slot(c"u_tiles"), &tiles);
         rl::set_uniform_int(slot(c"u_shadow"), 1);
         rl::disable_program();
+        let built = in_parallel(plan.models.len() * 3, |i| plan.models[i / 3].mesh((i % 3) as u8));
+        let pieces = std::mem::take(&mut plan.pieces).into_iter().map(|p| place_piece(p, &built[p.model * 3])).collect();
+        let models = built.chunks(3).map(|m| [upload(&m[0]), upload(&m[1]), upload(&m[2])]).collect();
+        drop(built);
+        let near = build_bodies(FINE);
+        let far = build_bodies(PLAIN);
+        let bodies = near
+            .iter()
+            .zip(&far)
+            .map(|(a, b)| GpuBody { meshes: [upload(&a.mesh), upload(&b.mesh)], wounds: a.wounds })
+            .collect();
+        drop((near, far));
         let chunks = std::mem::take(&mut plan.chunks)
             .iter()
             .map(|c| GpuChunk { mesh: upload(&c.mesh), lo: c.mesh.lo, hi: c.mesh.hi, layers: c.layers, reach: c.reach })
@@ -283,23 +251,29 @@ impl Renderer {
             surface,
             post,
             danger: rl::uniform(post, c"u_danger"),
+            time: rl::uniform(post, c"u_time"),
             slots,
             atlas,
             scene: rl::render_texture(VIEW_WIDTH, VIEW_HEIGHT),
             screen: rl::render_texture(VIEW_WIDTH, VIEW_HEIGHT),
             chunks,
+            models,
+            pieces,
+            bodies,
             barriers: plan.barriers.clone(),
             shut: Vec::new(),
             movers: build_movers(),
             shadow: build_shadow()?,
             casting: false,
-            catalogue: build_catalogue(plan).iter().map(upload).collect(),
+            eye: Vec3::ZERO,
+            catalogue: [FINE, PLAIN].map(|detail| build_catalogue(plan, detail).iter().map(upload).collect()),
             font: plan.font.clone(),
             written: Vec::new(),
             boards: Vec::new(),
             board_state: None,
             lights: Vec::new(),
             scenery: Scene::default(),
+            sent: Vec::new(),
             visible: Vec::new(),
             drawn: 0,
         })
@@ -313,6 +287,7 @@ impl Renderer {
         let torch = camera.eye.add(right.scale(0.18)).sub(right.cross(ahead).scale(0.16));
         let view = Mat4::perspective(radians(72.0), 4.0 / 3.0, 0.04, 60.0).mul(Mat4::look_to(camera.eye, ahead, Vec3::Y));
         let from = View::of_player(camera.eye, ahead);
+        self.eye = camera.eye;
         self.shut.clear();
         self.shut.extend(o.doors.iter().map(|d| d.angle.abs() < 0.5));
         self.lights.clear();
@@ -327,7 +302,7 @@ impl Renderer {
             self.cast_shadow(o, &torch_view, View::of_light(torch, ahead, camera.torch_reach, radians(camera.torch_angle)));
         }
         rl::begin_texture(self.scene);
-        rl::clear(Color { r: 9, g: 11, b: 15, a: 255 });
+        rl::clear(Color { r: 10, g: 13, b: 13, a: 255 });
         rl::flush();
         rl::enable_depth_test();
         rl::disable_blend();
@@ -343,31 +318,35 @@ impl Renderer {
         rl::enable_texture(self.shadow.depth);
         rl::texture_slot(0);
         rl::enable_texture(self.atlas.id);
-        self.place(Transform::IDENTITY, 1.0);
-        self.draw_chunks(from, false);
+        self.sent = vec![usize::MAX];
+        let him = o.daniel.pose;
+        // On his back, the shadow is all under him.
+        let stands = o.arrived && him.stance != Stance::Fallen;
+        rl::set_uniform(self.slots.him, &[[him.at.x, 0.0, him.at.z, f32::from(stands)]]);
+        self.draw_floor(from, false);
         self.draw_movers(o, from);
         self.draw_clusters(from);
         self.draw_boards(from);
         self.draw_gun(o, camera, ahead, right);
-        self.place(Transform::IDENTITY, 1.0);
         rl::enable_blend();
         rl::disable_depth_mask();
-        self.draw_chunks(from, true);
+        self.draw_floor(from, true);
         rl::enable_depth_mask();
         rl::disable_vertex_array();
         rl::disable_texture();
         rl::disable_program();
         rl::disable_depth_test();
         rl::end_texture();
-        self.finish(danger);
+        self.finish(danger, o.elapsed);
     }
 
     /// The full-screen pass, from the scene to the screen.
-    fn finish(&mut self, danger: f32) {
+    fn finish(&mut self, danger: f32, elapsed: f32) {
         rl::begin_texture(self.screen);
         rl::disable_blend();
         rl::enable_program(self.post);
         rl::set_uniform(self.danger, &[[danger]]);
+        rl::set_uniform(self.time, &[[(elapsed * 24.0).floor().rem_euclid(997.0)]]);
         rl::enable_texture(self.scene.texture.id);
         rl::draw_triangle();
         rl::disable_texture();
@@ -377,7 +356,7 @@ impl Renderer {
     }
 
     /// The floor and what is on it as the flashlight sees them. Glass and letters cast nothing, and
-    /// far furniture stands for the detailed one.
+    /// the furniture does it without its smallest parts.
     fn cast_shadow(&mut self, o: &Office, view: &Mat4, torch: View) {
         rl::flush();
         rl::enable_framebuffer(self.shadow.buffer);
@@ -388,8 +367,7 @@ impl Renderer {
         rl::enable_program(self.shadow.program);
         rl::set_uniform(self.shadow.view, &view.0);
         self.casting = true;
-        self.place(Transform::IDENTITY, 1.0);
-        self.draw_chunks(torch, false);
+        self.draw_floor(torch, false);
         self.draw_movers(o, torch);
         self.draw_clusters(torch);
         self.casting = false;
@@ -400,7 +378,7 @@ impl Renderer {
     }
 
     /// Sends the strongest lights that reach the box.
-    fn light_up(&self, lo: Vec3, hi: Vec3, layers: u32) {
+    fn light_up(&mut self, lo: Vec3, hi: Vec3, layers: u32) {
         if self.casting {
             return;
         }
@@ -431,6 +409,11 @@ impl Renderer {
                 chosen[weakest] = (score, i);
             }
         }
+        if self.sent.len() == count && self.sent.iter().zip(&chosen).all(|(sent, (_, i))| sent == i) {
+            return;
+        }
+        self.sent.clear();
+        self.sent.extend(chosen[..count].iter().map(|(_, i)| *i));
         rl::set_uniform(self.slots.light_count, &[[count as f32]]);
         if count == 0 {
             return;
@@ -464,33 +447,56 @@ impl Renderer {
         self.drawn += 1;
     }
 
-    /// The nearest first, so that what they hide is not even painted. Glass goes the other way.
-    fn draw_chunks(&mut self, from: View, glass: bool) {
+    /// The floor and its furniture. The nearest first, so that what they hide is not even painted.
+    /// Glass goes the other way.
+    fn draw_floor(&mut self, from: View, glass: bool) {
         let mut visible = std::mem::take(&mut self.visible);
         visible.clear();
+        let eye = from.eye;
+        let gap_to =
+            |lo: Vec3, hi: Vec3| eye.distance(v3(eye.x.clamp(lo.x, hi.x), eye.y.clamp(lo.y, hi.y), eye.z.clamp(lo.z, hi.z)));
+        let shows = |lo: Vec3, hi: Vec3, gap: f32| {
+            gap < from.reach && from.holds(lo.add(hi).scale(0.5), hi.sub(lo).length() * 0.5) && !self.is_behind_wall(eye, lo, hi)
+        };
         for (i, c) in self.chunks.iter().enumerate() {
-            let (lo, hi, eye) = (c.lo, c.hi, from.eye);
-            let gap = eye.distance(v3(eye.x.clamp(lo.x, hi.x), eye.y.clamp(lo.y, hi.y), eye.z.clamp(lo.z, hi.z)));
-            let shown = match c.reach {
-                Reach::Near => !glass && gap < 5.0 && !self.casting,
-                Reach::Far => !glass && (gap >= 5.0 || self.casting) && gap < 17.0,
+            let gap = gap_to(c.lo, c.hi);
+            let is_wanted = match c.reach {
                 Reach::Guide => !glass && !self.casting,
                 Reach::Always => !glass && gap < 18.0,
                 Reach::Glass => glass && gap < 18.0,
             };
-            if shown
-                && gap < from.reach
-                && from.holds(lo.add(hi).scale(0.5), hi.sub(lo).length() * 0.5)
-                && !self.is_behind_wall(eye, lo, hi)
-            {
+            if is_wanted && shows(c.lo, c.hi, gap) {
                 visible.push((if glass { -gap } else { gap }, i));
             }
         }
+        // From there on, the fog and the dark leave nothing of them.
+        for (i, p) in self.pieces.iter().enumerate().filter(|_| !glass) {
+            let gap = gap_to(p.lo, p.hi);
+            if gap < 15.0 && shows(p.lo, p.hi, gap) {
+                visible.push((gap, self.chunks.len() + i));
+            }
+        }
         visible.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-        for &(_, i) in &visible {
-            let c = &self.chunks[i];
-            self.light_up(c.lo, c.hi, c.layers);
-            self.submit(c.mesh);
+        let mut is_home = false;
+        for &(gap, i) in &visible {
+            if let Some(c) = self.chunks.get(i) {
+                let (lo, hi, layers, mesh) = (c.lo, c.hi, c.layers, c.mesh);
+                if !is_home {
+                    self.place(Transform::IDENTITY, 1.0);
+                    is_home = true
+                }
+                self.light_up(lo, hi, layers);
+                self.submit(mesh);
+                continue;
+            }
+            let p = &self.pieces[i - self.chunks.len()];
+            let (lo, hi, at, layers) = (p.lo, p.hi, p.at, p.layers);
+            let gap = if hi.sub(lo).length() > 4.0 { gap } else { eye.distance(p.middle) };
+            let detail = DETAIL_REACH.iter().filter(|reach| gap > **reach).count().max(usize::from(self.casting));
+            let mesh = self.models[p.model][detail];
+            is_home = false;
+            self.light_up(lo, hi, layers);
+            self.mover(mesh, at, 1.0);
         }
         self.visible = visible;
     }
@@ -537,7 +543,7 @@ impl Renderer {
                 continue;
             }
             let mesh = match p.spot.item {
-                Item::Receipt => self.catalogue[P_RECEIPT],
+                Item::Receipt => self.catalogue[0][P_RECEIPT],
                 Item::Batteries => m.batteries,
             };
             self.mover(mesh, placed_yaw(p.spot.at, p.spot.yaw), 1.0);
@@ -639,7 +645,7 @@ impl Renderer {
     }
 
     /// Prepares the lights for an object, or tells that it does not show.
-    fn reaches(&self, from: View, center: Vec3, radius: f32, reach: f32) -> bool {
+    fn reaches(&mut self, from: View, center: Vec3, radius: f32, reach: f32) -> bool {
         if from.eye.distance(center) > reach || !from.holds(center, radius) {
             return false;
         }
@@ -657,8 +663,9 @@ impl Renderer {
         for (c, props) in scenery.clusters() {
             // How far it goes was already seen to.
             if self.reaches(from, c.center, c.radius, f32::MAX) {
+                let level = usize::from(self.casting || from.eye.distance(c.center) > DETAIL_REACH[0]);
                 for p in props {
-                    self.mover(self.catalogue[p.mesh], p.at, 1.0);
+                    self.mover(self.catalogue[level][p.mesh], p.at, 1.0);
                 }
             }
         }
@@ -700,68 +707,38 @@ impl Renderer {
         }
     }
 
-    /// Few poses per second: a stiff walk, arms forward in a chase, one hand on a locker, or bent
-    /// down to look under a desk.
+    /// Few poses per second, each one a mesh of its own.
     fn draw_daniel(&mut self, pose: Pose, wounds: usize) {
-        let m = self.movers;
         let mut root = placed_yaw(pose.at, pose.yaw * 180.0 / PI);
         if pose.stance == Stance::Fallen {
             // Slow at first, like a wardrobe.
             let fall = pose.stride * pose.stride;
-            root = root.mul(placed(v3(0.0, 0.15 * fall, 0.0), v3(88.0 * fall, 0.0, 0.0)));
+            root = root.mul(placed(v3(0.0, FALLEN_LIFT * fall, 0.0), v3(88.0 * fall, 0.0, 0.0)));
         }
-        let chasing = pose.stance == Stance::Chase;
-        let stooping = pose.stance == Stance::Stoop;
-        let swing = if pose.moving { (pose.stride * PI).sin() * 27.0 } else { 0.0 };
-        let bounce = if pose.moving { (pose.stride * PI).cos().abs() * 0.04 } else { 0.0 };
-        let (hip, back, nod) = match pose.stance {
-            Stance::Stoop => (0.46, 0.42, 74.0),
-            Stance::Kneel => (0.5, 0.1, -20.0),
-            _ => (1.02, 0.0, 0.0),
-        };
-        let legs = match pose.stance {
-            Stance::Stoop => (62.0, -64.0),
-            // One foot ahead and the other leg folded behind.
-            Stance::Kneel => (58.0, -72.0),
-            _ => (swing, -swing),
-        };
-        let (lean, arms) = match pose.stance {
-            Stance::Walk => (0.0, (-swing * 0.7, 58.0)),
-            Stance::Chase => (-13.0, (72.0, 72.0)),
-            Stance::Reach => (-9.0, (84.0, 58.0)),
-            Stance::Stoop => (-84.0, (40.0, 100.0)),
-            Stance::Hurt => (16.0, (-28.0, 40.0)),
-            Stance::Kneel => (-24.0, (14.0, 34.0)),
-            Stance::Fallen => (0.0, (18.0 * pose.stride, -14.0 * pose.stride)),
-        };
-        let tilt = if pose.stance == Stance::Fallen {
-            22.0 * pose.stride
-        } else if stooping {
-            14.0
-        } else {
-            (pose.stride * PI * 0.5).sin() * if chasing { 9.0 } else { 5.0 }
-        };
-        let bent = |x, y, z, degrees| placed(v3(x, y, z), v3(degrees, 0.0, 0.0));
-        self.mover(m.left_leg, root.mul(bent(-0.12, hip, back, legs.0)), 1.0);
-        self.mover(m.right_leg, root.mul(bent(0.12, hip, back, legs.1)), 1.0);
-        let torso = root.mul(bent(0.0, hip + bounce, back, lean));
-        self.mover(m.torso, torso, 1.0);
+        let is_far = self.casting || self.eye.distance(pose.at) > DETAIL_REACH[1];
+        let body = &self.bodies[body_of(pose)];
+        let (mesh, stains) = (body.meshes[usize::from(is_far)], body.wounds);
+        if self.casting {
+            self.mover(mesh, root, 1.0);
+            return;
+        }
+        // The shadow at his feet is not for himself.
+        rl::set_uniform(self.slots.him, &[[0.0; 4]]);
+        self.mover(mesh, root, 1.0);
         // One stain on the shirt for each staple.
-        if !self.casting {
-            const STAINS: [(f32, f32, f32); 6] = [
-                (-0.08, 0.42, 0.1),
-                (0.1, 0.3, 0.12),
-                (0.02, 0.52, 0.09),
-                (-0.13, 0.2, 0.13),
-                (0.14, 0.48, 0.1),
-                (0.0, 0.34, 0.17),
-            ];
-            for (x, y, size) in STAINS.into_iter().take(wounds) {
-                self.mover(m.blood_drop, torso.mul(stretched(v3(x, y, -0.15), v3(size, size * 1.4, 0.02))), 1.0);
-            }
+        for (at, size) in stains.into_iter().zip([0.1, 0.12, 0.09, 0.13, 0.1, 0.17]).take(wounds) {
+            self.mover(self.movers.blood_drop, root.mul(at).mul(stretched(Vec3::ZERO, v3(size, size * 1.4, 0.03))), 1.0);
         }
-        self.mover(m.head, torso.mul(placed(v3(0.0, 0.8, 0.0), v3(nod, 0.0, tilt))), 1.0);
-        self.mover(m.left_arm, torso.mul(bent(-0.33, 0.68, 0.0, arms.0)), 1.0);
-        self.mover(m.right_arm, torso.mul(bent(0.33, 0.68, 0.0, arms.1)), 1.0);
     }
+}
+
+/// The box around a piece where it stands.
+fn place_piece(p: Fixture, mesh: &Mesh) -> GpuPiece {
+    let mut b = Mesh::default();
+    for i in 0..8 {
+        let pick = |bit: usize, lo: f32, hi: f32| if i >> bit & 1 == 0 { lo } else { hi };
+        let corner = v3(pick(0, mesh.lo.x, mesh.hi.x), pick(1, mesh.lo.y, mesh.hi.y), pick(2, mesh.lo.z, mesh.hi.z));
+        b.put(p.at.transform_point3(corner), Vec3::Y, Vec2::new(0.0, 0.0), WHITE, PAINT)
+    }
+    GpuPiece { model: p.model, at: p.at, middle: b.lo.add(b.hi).scale(0.5), lo: b.lo, hi: b.hi, layers: p.layers }
 }

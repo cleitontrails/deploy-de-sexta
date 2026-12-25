@@ -269,7 +269,7 @@ impl Office {
 /// The middle of everything solid with this footprint.
 pub fn solids_of(wide: f32, deep: f32) -> Vec<Vec3> {
     let mut found: Vec<Vec3> = Vec::new();
-    for s in empty_plan().solids {
+    for s in &empty_plan().solids {
         let size = s.hi.sub(s.lo);
         if (wide <= 0.0 || (size.x - wide).abs() < 0.001) && (size.z - deep).abs() < 0.001 {
             found.push(s.lo.add(size.scale(0.5)))

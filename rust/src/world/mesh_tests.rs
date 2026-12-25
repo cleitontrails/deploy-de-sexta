@@ -1,23 +1,35 @@
 use crate::prelude::*;
 
-/// Every triangle has to turn counterclockwise seen from the side its normal points to, or the
-/// GPU hides it.
+/// Every triangle has to turn counterclockwise seen from the side its normals point to, or the GPU
+/// hides it.
 pub fn faces_out(m: &Mesh) -> bool {
-    for t in 0..m.indices.len() / 3 {
-        let a = (m.indices[t * 3] as usize) * VERTEX_FLOATS;
-        let p = corner_at(m, a);
-        let q = corner_at(m, (m.indices[t * 3 + 1] as usize) * VERTEX_FLOATS);
-        let r = corner_at(m, (m.indices[t * 3 + 2] as usize) * VERTEX_FLOATS);
-        let n = v3(m.vertices[a + 3], m.vertices[a + 4], m.vertices[a + 5]);
-        if q.sub(p).cross(r.sub(p)).dot(n) < -0.000001 {
-            return false;
-        }
-    }
-    true
+    m.indices.as_chunks::<3>().0.iter().all(|t| {
+        let [a, b, c] = t.map(|i| m.vertices[i as usize]);
+        let out = b.at.sub(a.at).cross(c.at.sub(a.at));
+        out.dot(a.normal.add(b.normal).add(c.normal)) > -0.000001
+    })
 }
 
-pub fn corner_at(m: &Mesh, i: usize) -> Vec3 {
-    v3(m.vertices[i], m.vertices[i + 1], m.vertices[i + 2])
+/// How much of its surface is turned the wrong way, from 0 to 1. Some folds of a bent skin always are.
+pub fn inside_out(m: &Mesh) -> f32 {
+    let (mut wrong, mut all) = (0.0, 0.0);
+    for t in m.indices.as_chunks::<3>().0 {
+        let [a, b, c] = t.map(|i| m.vertices[i as usize]);
+        let out = b.at.sub(a.at).cross(c.at.sub(a.at));
+        all += out.length();
+        wrong += if out.dot(a.normal.add(b.normal).add(c.normal)) < 0.0 { out.length() } else { 0.0 };
+    }
+    wrong / all
+}
+
+/// Nothing out of place, and few enough corners for the 16 bits of the indices.
+pub fn is_sound(m: &Mesh) -> bool {
+    let is_whole = |v: Vec3| v.x.is_finite() && v.y.is_finite() && v.z.is_finite();
+    !m.vertices.is_empty()
+        && m.vertices.len() < 65536
+        && m.indices.len() % 3 == 0
+        && m.indices.iter().all(|i| (*i as usize) < m.vertices.len())
+        && m.vertices.iter().all(|c| is_whole(c.at) && is_whole(c.color) && (c.normal.length() - 1.0).abs() < 0.01)
 }
 
 #[test]
@@ -30,21 +42,38 @@ fn every_primitive_faces_outwards() {
     panel.panel(turned, 1.0, 2.0, POSTER);
     assert!(faces_out(&panel));
     let mut leaf = Mesh::default();
-    leaf.leaf(turned, 0.5, 0.2, 0.1, GREEN);
+    leaf.leaf(turned, 0.5, 0.2, 0.1, WHITE);
     assert!(faces_out(&leaf));
     let mut cone = Mesh::default();
-    cone.lathe(turned, &[(1.0, 0.0), (0.1, 1.0)], 7, GREEN, PAINT);
+    cone.turned(turned, &[(1.0, 0.0), (0.1, 1.0)], 7, PAINT);
     assert!(faces_out(&cone));
 }
 
 #[test]
 fn the_box_around_a_mesh_is_right_and_the_texture_repeats_by_the_metre() {
     let mut m = Mesh::default();
-    m.block(Transform::IDENTITY, v3(4.0, 2.0, 1.0), v3(10.0, 1.0, 0.0), WHITE, CARPET, Vec3::ZERO);
-    assert!(m.lo == v3(8.0, 0.0, -0.5) && m.hi == v3(12.0, 2.0, 0.5));
-    let mut widest: f32 = 0.0;
-    for i in 0..m.vertex_count() {
-        widest = widest.max(m.vertices[i * VERTEX_FLOATS + 6]);
+    m.box_of(HERE, v3(4.0, 2.0, 1.0), v3(10.0, 1.0, 0.0), Look { scale: Vec2::new(0.25, 0.25), ..CARPET });
+    assert!(m.lo.distance(v3(8.0, 0.0, -0.5)) < 0.0001 && m.hi.distance(v3(12.0, 2.0, 0.5)) < 0.0001);
+    let u = m.vertices.iter().filter(|c| c.normal.y > 0.99).map(|c| c.uv.x);
+    let (least, most) = u.fold((f32::MAX, f32::MIN), |(a, b), u| (a.min(u), b.max(u)));
+    assert!((most - least - 1.0).abs() < 0.04);
+}
+
+#[test]
+fn every_piece_of_furniture_is_sound_and_simpler_from_afar() {
+    let plan = empty_plan();
+    assert!(plan.pieces.len() > 600 && plan.models.len() < 120);
+    let built = in_parallel(plan.models.len() * 3, |i| plan.models[i / 3].mesh((i % 3) as u8));
+    for (model, levels) in plan.models.iter().zip(built.chunks(3)) {
+        assert!(levels.iter().all(is_sound), "{} {}", model.name, model.variant);
+        assert!(
+            levels[2].indices.len() <= levels[1].indices.len() && levels[1].indices.len() <= levels[0].indices.len(),
+            "{}",
+            model.name
+        );
+        assert!(levels.iter().all(|m| inside_out(m) < 0.035), "{} {}", model.name, model.variant);
     }
-    assert!(widest == 1.0);
+    for p in plan.pieces.iter().filter(|p| p.at.translation.y == 0.0) {
+        assert!(built[p.model * 3].lo.y > -0.02, "{}", plan.models[p.model].name);
+    }
 }

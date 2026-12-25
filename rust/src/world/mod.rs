@@ -1,5 +1,6 @@
 //! The floor: its geometry, who walks on it and what happens there. Nothing here draws or plays.
 
+mod bake;
 mod balloons;
 mod bot;
 mod breakers;
@@ -21,6 +22,7 @@ mod fixtures;
 mod floor;
 #[cfg(test)]
 mod floor_tests;
+mod forms;
 mod furniture;
 #[cfg(test)]
 mod helps_tests;
@@ -35,6 +37,9 @@ mod mesh;
 mod mesh_tests;
 #[cfg(test)]
 mod mission_tests;
+mod monster;
+#[cfg(test)]
+mod monster_tests;
 mod navigation;
 #[cfg(test)]
 mod noise_tests;
@@ -67,6 +72,7 @@ mod tricks;
 mod tricks_tests;
 mod walls;
 
+pub use bake::*;
 pub use balloons::*;
 pub use bot::*;
 pub use breakers::*;
@@ -78,10 +84,12 @@ pub use errands::*;
 pub use fire::*;
 pub use fixtures::*;
 pub use floor::*;
+pub use forms::*;
 pub use furniture::*;
 pub use light::*;
 pub use look::*;
 pub use mesh::*;
+pub use monster::*;
 pub use navigation::*;
 pub use office::*;
 pub use people::*;
@@ -97,6 +105,6 @@ pub use walls::*;
 /// The tests share their helpers.
 #[cfg(test)]
 pub use {
-    colleagues_floor_tests::*, mission_tests::*, office_tests::*, plan_tests::*, reach_tests::*, robot::*, scenery_tests::*,
-    showdown_tests::*,
+    colleagues_floor_tests::*, mesh_tests::*, mission_tests::*, office_tests::*, plan_tests::*, reach_tests::*, robot::*,
+    scenery_tests::*, showdown_tests::*,
 };

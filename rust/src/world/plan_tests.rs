@@ -1,7 +1,9 @@
 use crate::prelude::*;
 
-pub fn empty_plan() -> Plan {
-    Plan::build(Font { glyphs: Vec::new() })
+/// The floor without its letters, built once for all the tests.
+pub fn empty_plan() -> &'static Plan {
+    static PLAN: std::sync::OnceLock<Plan> = std::sync::OnceLock::new();
+    PLAN.get_or_init(|| Plan::build(Font { glyphs: Vec::new() }))
 }
 
 /// One thing of the approved plan; `y` there is `z` here.

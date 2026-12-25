@@ -30,12 +30,10 @@ fn count_lights(o: &Office) -> usize {
 #[test]
 fn scenery_every_prop_has_a_mesh_small_enough_for_16_bit_indices() {
     let plan = empty_plan();
-    let catalogue = build_catalogue(&plan);
+    let catalogue = build_catalogue(plan, FINE);
     let balloons = plan.balloons.len();
     assert!(catalogue.len() == P_BALLOONS + balloons);
-    for m in &catalogue {
-        assert!(m.vertex_count() > 0 && m.vertex_count() < 65536);
-    }
+    assert!(catalogue.iter().all(|m| is_sound(m) && inside_out(m) < 0.01));
     let mut o = joined_office(3, false);
     for who in OTHERS {
         finish(&mut o, who)

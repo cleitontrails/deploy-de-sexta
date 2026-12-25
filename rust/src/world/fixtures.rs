@@ -122,14 +122,11 @@ pub fn seat_turn(slot: Slot) -> Option<f32> {
 impl Plan {
     /// The screen of the rollback, the totem, the panel, the phones and the receipt.
     pub fn fixtures(&mut self) {
-        let i = self.chunk(L_IT, TERMINAL.at, Reach::Always);
-        self.chunks[i].mesh.panel(TERMINAL.place().mul(placed_yaw(v3(0.0, 1.07, -0.112), 0.0)), 0.55, 0.32, SCREEN_BLANK);
+        self.panel(0.55, 0.32, TERMINAL.point(v3(0.0, 1.07, -0.112)), SCREEN_BLANK, TERMINAL.yaw, L_IT);
         self.light(TERMINAL.point(v3(0.0, 1.2, 0.4)), v3(0.5, 1.0, 0.7), 1.1, 3.2, L_IT);
-        let k = self.chunk(L_OPEN, TOTEM.at, Reach::Always);
-        self.chunks[k].mesh.totem(TOTEM.place());
+        self.thing("totem", 0, TOTEM.place(), L_OPEN, Mesh::totem);
         self.solids.push(Solid::turned(TOTEM.at, radians(TOTEM.yaw), v3(0.0, 0.75, -0.02), v3(0.6, 1.5, 0.3), ON_WORLD));
-        let b = self.chunk(L_OPEN, PANEL.at, Reach::Always);
-        self.chunks[b].mesh.switch_box(PANEL.place());
+        self.thing("interruptores", 0, PANEL.place(), L_OPEN, Mesh::switch_box);
         self.write(
             &names().meetings,
             Lettering {
@@ -143,8 +140,7 @@ impl Plan {
             },
         );
         for phone in PHONES {
-            let c = self.chunk(L_OPEN, phone.at, Reach::Always);
-            self.chunks[c].mesh.phone(phone.place())
+            self.thing("telefone", 0, phone.place(), L_OPEN, Mesh::phone)
         }
         self.items.push(ItemSpot { item: Item::Receipt, at: RECEIPT_AT, yaw: 25.0 })
     }

@@ -1,10 +1,10 @@
-//! The GLSL programs: the PS1-style surfaces, the shadow of the flashlight and the full-screen pass.
+//! The GLSL programs: the surfaces of the time of the first PlayStation, the shadow of the flashlight and the full-screen pass.
 
 use std::ffi::CStr;
 
 pub const LIGHTS_PER_MESH: usize = 8;
 
-/// Vertex snapping and partial affine mapping, as in `assets/shaders/psx.gdshaderinc`.
+/// The corners go to whole pixels, and the textures bend as if there was almost no depth.
 pub const SURFACE_VERTEX: &CStr = c"#version 330 core
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec3 a_normal;
@@ -20,7 +20,7 @@ out vec3 v_normal;
 out vec3 v_albedo;
 out vec3 v_glow;
 flat out int v_kind;
-const vec2 GRID = vec2(120.0, 90.0);
+const vec2 GRID = vec2(160.0, 120.0);
 void main() {
     mat4 model = mat4(u_model[0], u_model[1], u_model[2], u_model[3]);
     vec4 world = model * vec4(a_pos, 1.0);
@@ -29,10 +29,12 @@ void main() {
     // Vertices behind the camera cannot be snapped or mapped affinely.
     if (clip.w > 0.05) {
         clip.xy = floor(clip.xy / clip.w * GRID + 0.5) / GRID * clip.w;
-        w = mix(1.0, clip.w, 0.35);
-        // Snapping moves a wall and the letters on it apart in depth: letters count as 8 cm nearer.
-        if (a_albedo.w > 299.5) {
-            vec4 nearer = mat4(u_view[0], u_view[1], u_view[2], u_view[3]) * vec4(world.xyz + normalize(u_eye - world.xyz) * 0.08, 1.0);
+        w = mix(1.0, clip.w, 0.7);
+        // Snapping moves a wall and what is drawn on it apart in depth: letters count as 8 cm nearer,
+        // and screens as 4.
+        if (a_albedo.w > 199.5) {
+            float gap = a_albedo.w > 299.5 ? 0.08 : 0.04;
+            vec4 nearer = mat4(u_view[0], u_view[1], u_view[2], u_view[3]) * vec4(world.xyz + normalize(u_eye - world.xyz) * gap, 1.0);
             if (nearer.w > 0.05) clip.z = nearer.z / nearer.w * clip.w;
         }
     }
@@ -60,7 +62,7 @@ pub const SHADOW_FRAGMENT: &CStr = c"#version 330 core
 void main() {}
 ";
 
-/// Light and fog follow Godot's formulas, in linear space.
+/// The lights of the floor follow Godot's formula, in linear space; the flashlight is a cheap lens.
 pub const SURFACE_FRAGMENT: &CStr = c"#version 330 core
 in vec3 v_uvw;
 in vec3 v_pos;
@@ -70,7 +72,6 @@ in vec3 v_glow;
 flat in int v_kind;
 out vec4 o_color;
 uniform sampler2D u_atlas;
-uniform vec4 u_tiles[33];
 uniform vec4 u_light_at[8];
 uniform vec4 u_light_color[8];
 uniform float u_light_count;
@@ -79,13 +80,14 @@ uniform vec4 u_torch_at;
 uniform vec3 u_torch_axis;
 uniform float u_glow;
 uniform float u_smoke;
+uniform vec4 u_him;        // Where his feet are; 1 when he is there and the surface is not his.
 uniform vec2 u_torch_shape;
 uniform vec4 u_shadow_view[4];
 uniform sampler2D u_shadow;
-const vec3 FOG = vec3(0.00016, 0.00027, 0.00052);
+const vec3 FOG = vec3(0.0009, 0.0014, 0.0016);
 // Next to nothing: a wall an arm away is a little less black than the rest.
 const vec3 AMBIENT = vec3(0.0007, 0.0011, 0.0021);
-const vec3 TORCH = vec3(1.0, 0.8127, 0.4855);
+const vec3 TORCH = vec3(1.0, 0.80, 0.50);
 float falloff(float d, float reach, float decay) {
     float n = d / reach;
     n *= n;
@@ -95,15 +97,15 @@ float falloff(float d, float reach, float decay) {
 }
 // Hard edges, as in the original.
 float torch_reaches(vec3 normal, vec3 to) {
-    vec4 clip = mat4(u_shadow_view[0], u_shadow_view[1], u_shadow_view[2], u_shadow_view[3]) * vec4(v_pos + normal * 0.03 + to * 0.05, 1.0);
+    vec4 clip = mat4(u_shadow_view[0], u_shadow_view[1], u_shadow_view[2], u_shadow_view[3]) * vec4(v_pos + normal * 0.02 + to * 0.03, 1.0);
     vec3 at = clip.xyz / clip.w * 0.5 + 0.5;
     return at.z > texture(u_shadow, at.xy).r ? 0.0 : 1.0;
 }
 void main() {
     int finish = v_kind / 100;
-    vec4 tile = u_tiles[v_kind - finish * 100];
+    int tile = v_kind - finish * 100;
     vec2 uv = fract(v_uvw.xy / v_uvw.z);
-    vec4 pixel = texelFetch(u_atlas, ivec2(tile.xy + floor(uv * tile.zw)), 0);
+    vec4 pixel = texelFetch(u_atlas, ivec2(tile % 8, tile / 8) * 128 + ivec2(uv * 128.0), 0);
     if (finish == 3 && pixel.a < 0.5) discard;
     vec3 texel = pow(pixel.rgb, vec3(2.2));
     float distance_ = length(v_pos - u_eye);
@@ -113,32 +115,45 @@ void main() {
         return;
     }
     vec3 normal = normalize(v_normal);
-    vec3 light = AMBIENT;
+    vec3 view = (u_eye - v_pos) / distance_;
+    vec3 light = AMBIENT * (0.65 + 0.35 * normal.y);
+    // The lamps are above him: it is dark between his feet.
+    float under = 1.0;
+    if (u_him.w > 0.5) {
+        vec2 off = v_pos.xz - u_him.xz;
+        under = 1.0 - 0.8 * exp(-dot(off, off) * 7.0) * step(v_pos.y, 0.05);
+    }
     int count = int(u_light_count);
     for (int i = 0; i < count; i++) {
         vec3 to = u_light_at[i].xyz - v_pos;
         float d = length(to);
         if (d < u_light_at[i].w) {
-            light += u_light_color[i].rgb * max(dot(normal, to / d), 0.0) * falloff(d, u_light_at[i].w, u_light_color[i].a);
+            light += u_light_color[i].rgb * under * max(dot(normal, to / d), 0.0) * falloff(d, u_light_at[i].w, u_light_color[i].a);
         }
     }
+    vec3 shine = vec3(0.0);
     if (u_torch_at.w > 0.0) {
         vec3 to = u_torch_at.xyz - v_pos;
         float d = length(to);
         to /= d;
         float edge = dot(-to, u_torch_axis);
         if (d < u_torch_shape.x && edge > u_torch_shape.y) {
-            float rim = max(0.0001, (1.0 - edge) / (1.0 - u_torch_shape.y));
-            light += TORCH * u_torch_at.w * max(dot(normal, to), 0.0) * falloff(d, u_torch_shape.x, 0.9) * (1.0 - pow(rim, 0.8)) * torch_reaches(normal, to);
+            float rim = (1.0 - edge) / (1.0 - u_torch_shape.y);
+            // A hot middle, a dark ring and a weak edge.
+            float cone = 0.75 * exp(-rim * 6.0) + 0.42 * (1.0 - smoothstep(0.35, 1.0, rim)) - 0.1 * exp(-pow((rim - 0.4) * 9.0, 2.0));
+            float fall = pow(max(1.0 - d / u_torch_shape.x, 0.0), 1.4) / (0.62 + d * 0.3);
+            vec3 beam = TORCH * 1.5 * u_torch_at.w * cone * fall * torch_reaches(normal, to);
+            light += beam * (max(dot(normal, to), 0.0) * 0.96 + 0.015);
+            shine = beam * pow(max(dot(normal, normalize(to + view)), 0.0), 26.0) * 0.07;
         }
     }
     vec3 surface = finish == 1 ? v_albedo : texel * v_albedo;
-    vec3 color = surface * light + texel * v_glow * u_glow;
+    vec3 color = surface * light + texel * v_glow * u_glow + shine * (0.3 + texel) * smoothstep(0.0, 0.2, v_albedo.g);
     // The smoke of the fire comes down from the ceiling, lit from below.
     float smoke = u_smoke * smoothstep(0.6, 3.0, v_pos.y);
-    float fog = pow(smoothstep(2.0 - smoke, 16.0 - smoke * 8.0, distance_), 0.8) * 0.92;
+    float fog = pow(smoothstep(1.2 - smoke * 0.6, 13.0 - smoke * 5.0, distance_), 0.8) * 0.94;
     color = mix(color, mix(FOG, vec3(0.030, 0.011, 0.005), u_smoke), fog);
-    float alpha = finish == 1 ? texel.r * 0.8 : 1.0;
+    float alpha = finish == 1 ? pixel.r * 0.8 : 1.0;
     o_color = vec4(pow(color, vec3(1.0 / 2.2)), alpha);
 }
 ";
@@ -153,19 +168,29 @@ void main() {
 }
 ";
 
-/// Ordered dithering, fewer colours, vignette and the red of danger; `assets/shaders/psx_post.gdshader`.
+/// Film dust, ordered dithering, fewer colours, dark corners and the red of danger.
 pub const POST_FRAGMENT: &CStr = c"#version 330 core
 in vec2 fragTexCoord;
 out vec4 o_color;
 uniform sampler2D texture0;
 uniform float u_danger;
-const float LEVELS = 28.0;
+uniform float u_time;
+const float LEVELS = 31.0;
 const float BAYER[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+float hash(vec3 p) {
+    p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
 void main() {
     vec3 color = texture(texture0, fragTexCoord).rgb;
-    float edge = smoothstep(0.35, 0.8, distance(fragTexCoord, vec2(0.5)));
-    color *= 1.0 - edge * 0.35;
     float grey = dot(color, vec3(0.3, 0.59, 0.11));
+    color = mix(vec3(grey), color, 0.86);
+    color += vec3(-0.004, 0.006, 0.004) * (1.0 - smoothstep(0.0, 0.4, grey));
+    float dust = hash(vec3(gl_FragCoord.xy, u_time)) - 0.5;
+    color += dust * mix(0.035, 0.07, smoothstep(0.0, 0.35, grey));
+    float edge = smoothstep(0.28, 0.82, distance(fragTexCoord, vec2(0.5)));
+    color *= 1.0 - edge * 0.6;
     color = mix(color, vec3(grey * 1.15, grey * 0.8, grey * 0.8), u_danger * (0.35 + 0.65 * edge));
     ivec2 cell = ivec2(gl_FragCoord.xy) % 4;
     float threshold = (BAYER[cell.y * 4 + cell.x] + 0.5) / 16.0 - 0.5;

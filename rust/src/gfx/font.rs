@@ -1,7 +1,8 @@
 //! The game's own pixel font: reads the BMFont table and lays out lines. No drawing here.
 
 pub const FONT_WIDTH: f32 = 128.0;
-pub const FONT_HEIGHT: f32 = 91.0;
+/// Of the tile, which is larger than the picture.
+pub const FONT_HEIGHT: f32 = 128.0;
 pub const LINE_HEIGHT: f32 = 12.0;
 
 #[derive(Clone, Copy, PartialEq)]

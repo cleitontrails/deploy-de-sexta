@@ -416,14 +416,27 @@ impl Mesh {
             let away = if i == 0 { 0.0 } else { 0.35 + 0.095 * i as f32 };
             let at = v3(turn.cos() * away, 0.0, turn.sin() * away);
             let tall = if i == 0 { 2.1 } else { rng.range_f32(0.8, 1.8) };
-            for (part, color) in [v3(1.0, 0.2, 0.03), v3(1.0, 0.42, 0.06), v3(1.0, 0.75, 0.25)].into_iter().enumerate() {
-                let k = part as f32;
-                let size = v3(0.44 - 0.13 * k, tall * (0.45 - 0.07 * k), 0.44 - 0.13 * k);
-                let center = at.add(v3(rng.range_f32(-0.05, 0.05), tall * (0.2 + 0.3 * k), rng.range_f32(-0.05, 0.05)));
-                self.block(HERE, size, center, color, FLAME, v3(rng.range_f32(-9.0, 9.0), rng.range_f32(0.0, 90.0), 0.0))
+            // Yellow where it burns and red at the tip.
+            let bend = v3(rng.range_f32(-0.2, 0.2), 0.0, rng.range_f32(-0.2, 0.2));
+            let first = self.vertices.len();
+            for (size, wide) in [(1.0_f32, 1.0), (0.62, 1.12), (0.36, 1.2)] {
+                let points = [(0.0, 0.12), (0.14, 0.2), (0.36, 0.2), (0.62, 0.13), (0.84, 0.06), (1.0, 0.006)].map(
+                    |(up, half): (f32, f32)| {
+                        let sway = bend.scale((up * 5.0 + size * 9.0).sin() * up);
+                        (at.add(sway).add(v3(0.0, tall * up * size, 0.0)), half * wide * 1.1, half * wide)
+                    },
+                );
+                self.limb(&points, Vec3::X, round(7), 2.0, FLAME)
+            }
+            for c in &mut self.vertices[first..] {
+                let up = (c.at.y / tall).clamp(0.0, 1.0);
+                let color = v3(1.0, 0.82, 0.32)
+                    .lerp(v3(1.0, 0.36, 0.05), (up * 2.4).min(1.0))
+                    .lerp(v3(0.75, 0.07, 0.02), (up * 1.7 - 0.7).max(0.0));
+                c.glow = to_linear(color).scale(FLAME.energy)
             }
         }
     }
 }
 
-const FLAME: Look = Look { glow: WHITE, energy: 1.5, ..PAINT };
+const FLAME: Look = Look { glow: WHITE, energy: 1.9, ..PAINT };

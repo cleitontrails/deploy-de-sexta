@@ -82,7 +82,7 @@ fn orders_everybody_leaves_in_all_120_saved_in_the_six_possible_orders() {
     let plan = empty_plan();
     let mut rescues: Vec<usize> = Vec::new();
     for order in orders_of(5) {
-        let mut o = floor_alone(&plan);
+        let mut o = floor_alone(plan);
         let mut sequence: usize = 0;
         // What was refused is tried again, in the same order.
         for _ in 0..3 {
@@ -106,7 +106,7 @@ fn orders_everybody_leaves_in_all_120_saved_in_the_six_possible_orders() {
 fn orders_the_switches_of_the_meeting_in_any_order() {
     let plan = empty_plan();
     for order in orders_of(3) {
-        let mut o = floor_alone(&plan);
+        let mut o = floor_alone(plan);
         let _ = try_colleague(&mut o, 4);
         for i in &order {
             o.use_switch(*i)

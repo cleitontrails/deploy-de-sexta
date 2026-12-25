@@ -18,15 +18,13 @@ pub struct PackedVertex {
 impl PackedVertex {
     pub const PARTS: [Part; 5] = [Part::Floats(3), Part::Bytes(4), Part::Floats(2), Part::Halves(4), Part::Halves(4)];
 
-    /// From one vertex of a `Mesh`.
-    pub fn new(v: &[f32; VERTEX_FLOATS]) -> PackedVertex {
-        let byte = |part: f32| (part * 127.0).round() as i8;
+    pub fn new(c: &Corner) -> PackedVertex {
         PackedVertex {
-            at: [v[0], v[1], v[2]],
-            normal: [byte(v[3]), byte(v[4]), byte(v[5]), 0],
-            uv: [v[6], v[7]],
-            albedo: [half(v[8]), half(v[9]), half(v[10]), half(v[14])],
-            glow: [half(v[11]), half(v[12]), half(v[13]), 0],
+            at: [c.at.x, c.at.y, c.at.z],
+            normal: [c.normal.x, c.normal.y, c.normal.z, 0.0].map(|part| (part * 127.0).round() as i8),
+            uv: [c.uv.x, c.uv.y],
+            albedo: [half(c.color.x), half(c.color.y), half(c.color.z), half(c.kind)],
+            glow: [half(c.glow.x), half(c.glow.y), half(c.glow.z), 0],
         }
     }
 }

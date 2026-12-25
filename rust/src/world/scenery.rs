@@ -105,59 +105,46 @@ pub struct Board {
 }
 
 /// Every mesh of the clusters, in the order of the constants above.
-pub fn build_catalogue(p: &Plan) -> Vec<Mesh> {
-    let mut all = build_people();
-    let mut screen = Mesh::default();
-    screen.panel(HERE, 5.6, 2.0, BIG_SCREEN);
-    all.push(screen);
-    let mut lens = Mesh::default();
-    lens.block(HERE, v3(0.12, 0.09, 0.03), Vec3::ZERO, v3(0.5, 0.7, 1.0), TUBE, NO_TURN);
-    all.push(lens);
-    let mut lamp = Mesh::default();
-    lamp.block(HERE, v3(0.09, 0.05, 0.03), Vec3::ZERO, v3(1.0, 0.25, 0.15), BULB, NO_TURN);
-    all.push(lamp);
-    let mut phone = Mesh::default();
-    phone.block(HERE, v3(0.09, 0.06, 0.05), Vec3::ZERO, v3(0.35, 1.0, 0.45), BULB, NO_TURN);
-    all.push(phone);
-    let mut mark = Mesh::default();
-    mark.block(HERE, v3(0.34, 0.16, 0.075), Vec3::ZERO, v3(0.3, 1.0, 0.45), BULB, NO_TURN);
-    all.push(mark);
-    let mut receipt = Mesh::default();
-    receipt.block(HERE, v3(0.2, 0.012, 0.42), v3(0.0, 0.02, 0.0), WHITE, RECEIPT_PAPER, v3(3.0, 0.0, 0.0));
-    for i in 0..5 {
-        let k = i as f32;
-        receipt.paint(
-            HERE,
-            v3(if i % 2 == 0 { 0.14 } else { 0.1 }, 0.004, 0.02),
-            v3(0.0, 0.03 - 0.0037 * (k - 2.0), -0.14 + 0.07 * k),
-            v3(0.3, 0.3, 0.34),
-        )
-    }
-    all.push(receipt);
-    for which in 0..2 {
-        let mut string = Mesh::default();
-        string.tree_string(which);
-        all.push(string)
-    }
-    let mut rng = Rng::seeded(404);
-    for _ in 0..2 {
-        let mut leds = Mesh::default();
-        let colors: [Vec3; 4] = [v3(0.3, 1.0, 0.4), v3(0.3, 1.0, 0.4), v3(0.3, 0.6, 1.0), v3(1.0, 0.5, 0.1)];
-        for _ in 0..26 {
-            let at = v3(-0.26 + 0.06 * (rng.below(10) as f32), 0.22 + 0.16 * (rng.below(11) as f32), 0.37);
-            leds.block(HERE, v3(0.03, 0.03, 0.02), at, colors[rng.below(4)], BULB, NO_TURN)
+pub fn build_catalogue(p: &Plan, detail: u8) -> Vec<Mesh> {
+    let mut all = build_people(detail);
+    let mut add = |build: &dyn Fn(&mut Mesh)| {
+        let mut m = Mesh { detail, ..Mesh::default() };
+        build(&mut m);
+        all.push(m)
+    };
+    let green = v3(0.35, 1.0, 0.45);
+    add(&|m| m.panel(HERE, 5.6, 2.0, BIG_SCREEN));
+    add(&|m| m.ball(HERE, v3(0.05, 0.045, 0.02), 9, Look { tint: v3(0.7, 0.98, 1.35), ..TUBE }));
+    add(&|m| m.ball(HERE, v3(0.045, 0.026, 0.018), 8, Look { tint: v3(1.0, 0.25, 0.15), ..BULB }));
+    add(&|m| m.ball(HERE, v3(0.045, 0.03, 0.028), 8, Look { tint: green, ..BULB }));
+    add(&|m| m.rounded(HERE, v3(0.34, 0.16, 0.075), 0.02, Look { tint: v3(0.3, 1.0, 0.45), ..BULB }));
+    add(&|m| {
+        // Curled at the ends.
+        for i in 0..4 {
+            let z = -0.15 + 0.1 * i as f32;
+            let lift = [0.045, 0.014, 0.014, 0.05][i];
+            let lean = [22.0, 0.0, 0.0, -24.0][i];
+            m.block(HERE, v3(0.2, 0.006, 0.108), v3(0.0, lift, z), WHITE, RECEIPT_PAPER, v3(lean, 0.0, 0.0))
         }
-        all.push(leds)
+    });
+    for which in 0..2 {
+        add(&|m| m.tree_string(which))
+    }
+    for which in 0..2 {
+        add(&|m| {
+            let mut rng = Rng::seeded(404 + which);
+            let colors: [Vec3; 4] = [v3(0.3, 1.0, 0.4), v3(0.3, 1.0, 0.4), v3(0.3, 0.6, 1.0), v3(1.0, 0.5, 0.1)];
+            for _ in 0..26 {
+                let at = v3(-0.26 + 0.06 * (rng.below(10) as f32), 0.22 + 0.16 * (rng.below(11) as f32), 0.37);
+                m.block(HERE, v3(0.022, 0.022, 0.02), at, colors[rng.below(4)], BULB, NO_TURN)
+            }
+        })
     }
     for moment in 0..3 {
-        let mut flames = Mesh::default();
-        flames.flames(moment);
-        all.push(flames)
+        add(&|m| m.flames(moment))
     }
     for b in &p.balloons {
-        let mut bunch = Mesh::default();
-        bunch.balloons(HERE, b.seed);
-        all.push(bunch)
+        add(&|m| m.balloons(HERE, b.seed))
     }
     all
 }

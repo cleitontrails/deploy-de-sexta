@@ -439,7 +439,7 @@ fn fights(kind: Fighter) -> f32 {
     let plan = empty_plan();
     let (mut won, mut caught, mut shots, mut times) = (0, 0, 0, Vec::new());
     for i in 0..48 {
-        let mut o = Office::new(&plan, 700 + i);
+        let mut o = Office::new(plan, 700 + i);
         o.without_daniel();
         o.begin();
         ready(&mut o);

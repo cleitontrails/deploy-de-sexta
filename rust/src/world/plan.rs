@@ -22,9 +22,8 @@ pub const L_MOVING: u32 = 1;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Reach {
     Always,
-    Near,
-    Far,
     Glass,
+    /// Shines from afar and casts no shadow.
     Guide,
 }
 
@@ -106,6 +105,11 @@ pub struct ItemSpot {
 pub struct Plan {
     pub font: Font,
     pub chunks: Vec<Chunk>,
+    /// The furniture: what there is, and where each one stands.
+    pub models: Vec<Model>,
+    pub pieces: Vec<Fixture>,
+    /// The leaves of the walls, until all of them are known.
+    leaves: Vec<Leaf>,
     pub solids: Vec<Solid>,
     pub lights: Vec<Light>,
     pub lamps: Vec<LampSpot>,
@@ -210,6 +214,9 @@ impl Plan {
         let mut p = Plan {
             font,
             chunks: Vec::new(),
+            models: Vec::new(),
+            pieces: Vec::new(),
+            leaves: Vec::new(),
             solids: Vec::new(),
             lights: Vec::new(),
             lamps: Vec::new(),
@@ -222,9 +229,12 @@ impl Plan {
             loose: Vec::new(),
         };
         p.shell();
+        p.raise_walls();
         p.furniture();
+        p.clutter();
         p.fixtures();
         p.breakers();
+        p.shade();
         p.loose_things();
         p.texts();
         p
@@ -258,28 +268,36 @@ impl Plan {
         self.chunks.len() - 1
     }
 
+    /// One more of a kind of furniture, which is only built once.
+    pub fn thing(&mut self, name: &'static str, variant: u64, at: Transform, layers: u32, build: fn(&mut Mesh, u64)) {
+        let known = self.models.iter().position(|m| m.name == name && m.variant == variant);
+        let model = known.unwrap_or_else(|| {
+            self.models.push(Model { name, variant, build });
+            self.models.len() - 1
+        });
+        self.pieces.push(Fixture { model, at, layers })
+    }
+
+    /// The shadows of the furniture on the floor and on the walls.
+    fn shade(&mut self) {
+        let nearby = Nearby::new(&self.solids);
+        for c in self.chunks.iter_mut().filter(|c| c.reach == Reach::Always) {
+            nearby.shade(&mut c.mesh)
+        }
+    }
+
     pub fn solid(&mut self, center: Vec3, size: Vec3) {
         self.solids.push(Solid::centered(center, size, ON_WORLD))
     }
 
     pub fn case(&mut self, size: Vec3, center: Vec3, look: Look, layers: u32) {
         let i = self.chunk(layers, center, Reach::Always);
-        self.chunks[i].mesh.box_of(Transform::IDENTITY, size, center, look)
-    }
-
-    pub fn solid_box(&mut self, size: Vec3, center: Vec3, look: Look, layers: u32) {
-        self.case(size, center, look, layers);
-        self.solid(center, size)
-    }
-
-    pub fn painted(&mut self, size: Vec3, center: Vec3, color: Vec3, layers: u32) {
-        let i = self.chunk(layers, center, Reach::Always);
-        self.chunks[i].mesh.paint(Transform::IDENTITY, size, center, color)
+        self.chunks[i].mesh.box_of(HERE, size, center, look)
     }
 
     pub fn panel(&mut self, width: f32, height: f32, center: Vec3, look: Look, yaw: f32, layers: u32) {
         let i = self.chunk(layers, center, if look.finish == Finish::Beacon { Reach::Guide } else { Reach::Always });
-        self.chunks[i].mesh.panel(placed_yaw(center, yaw), width, height, look)
+        self.chunks[i].mesh.face_with(placed_yaw(center, yaw), width, height, look)
     }
 
     pub fn light(&mut self, at: Vec3, color: Vec3, energy: f32, reach: f32, layers: u32) {
@@ -287,19 +305,54 @@ impl Plan {
     }
 
     pub fn lamp(&mut self, at: Vec3, condition: Condition, energy: f32, layers: u32, strip: bool) {
-        let i = self.chunk(layers, at, Reach::Always);
-        self.chunks[i].mesh.lamp_frame(placed_yaw(at, 0.0), strip);
+        self.thing("luminária", u64::from(strip), placed_yaw(at, 0.0), layers, Mesh::lamp_frame);
         self.lamps.push(LampSpot { at, strip, condition, energy, layers: layers | L_MOVING })
     }
 
-    /// Flat floor or ceiling, cut every metre.
+    /// Flat floor or ceiling, cut finely enough for the shadows of the furniture.
     pub fn slab(&mut self, area: Area, y: f32, look: Look, layers: u32, down: bool) {
-        let center = v3(area.x + area.width * 0.5, y, area.z + area.depth * 0.5);
-        let i = self.chunk(layers, center, Reach::Always);
-        let n = if down { Vec3::Y.scale(-1.0) } else { Vec3::Y };
-        let v = if down { Vec3::Z } else { Vec3::Z.scale(-1.0) };
-        self.chunks[i].mesh.face(placed_yaw(center, 0.0), v3(area.width, 0.0, area.depth), n, Vec3::X, v, WHITE, look, center)
+        let i = self.chunk(layers, v3(area.x + area.width * 0.5, y, area.z + area.depth * 0.5), Reach::Always);
+        let cell = if down { 0.95 } else { 0.42 };
+        let (columns, rows) = (even_cuts(area.width, cell), even_cuts(area.depth, cell));
+        let (width, depth) = (Vec3::X.scale(area.width), Vec3::Z.scale(area.depth));
+        let corner = v3(area.x, y, area.z);
+        let mesh = &mut self.chunks[i].mesh;
+        if down {
+            mesh.flat(corner, width, depth, &columns, &rows, look)
+        } else {
+            mesh.flat(corner.add(depth), width, depth.scale(-1.0), &columns, &rows, look)
+        }
     }
+}
+
+/// From 0 to 1 in equal parts, none longer than `cell`.
+fn even_cuts(length: f32, cell: f32) -> Vec<f32> {
+    let count = (length / cell).ceil().max(1.0) as usize;
+    (0..=count).map(|i| i as f32 / count as f32).collect()
+}
+
+/// A piece of a wall that waits for its neighbours: only the sides that somebody can see are built.
+#[derive(Clone, Copy)]
+struct Leaf {
+    vertical: bool,
+    center: Vec3,
+    length: f32,
+    height: f32,
+    look: Look,
+    layers: u32,
+}
+
+impl Leaf {
+    fn holds(&self, p: Vec3) -> bool {
+        let to = p.sub(self.center);
+        let (along, across) = if self.vertical { (to.z, to.x) } else { (to.x, to.z) };
+        along.abs() < self.length * 0.5 + 0.001 && across.abs() < WALL * 0.5 && to.y.abs() < self.height * 0.5
+    }
+}
+
+/// Whether somebody may be there, or see it.
+fn is_indoors(p: Vec3) -> bool {
+    zone_of(p).is_some() || STAIRS.holds(p) || CABIN.holds(p)
 }
 
 #[derive(Clone, Copy)]
@@ -330,9 +383,40 @@ impl Plan {
                 self.glass(center, length, height, w.vertical, layers);
                 self.solids.push(Solid::centered(center, size, ON_GLASS))
             } else {
-                let c = self.chunk(layers, center, Reach::Always);
-                self.chunks[c].mesh.sides(placed_yaw(center, 0.0), size, WHITE, look, center.sub(v3(0.0, HEIGHT * 0.5, 0.0)));
+                self.leaves.push(Leaf { vertical: w.vertical, center, length, height, look, layers });
                 self.solid(center, size)
+            }
+        }
+    }
+
+    fn raise_walls(&mut self) {
+        let leaves = std::mem::take(&mut self.leaves);
+        let shows = |p: Vec3| is_indoors(p) && !leaves.iter().any(|l| l.holds(p));
+        for l in &leaves {
+            let along = if l.vertical { Vec3::Z } else { Vec3::X };
+            let bottom = l.center.y - l.height * 0.5;
+            // The shadows of the floor and of the ceiling need narrower rows.
+            let rows: &[f32] = if l.height > 2.0 { &[0.0, 0.05, 0.13, 0.24, 0.5, 0.78, 0.92, 1.0] } else { &[0.0, 0.6, 1.0] };
+            let chunk = self.chunk(l.layers, l.center, Reach::Always);
+            let mesh = &mut self.chunks[chunk].mesh;
+            for side in [1.0, -1.0] {
+                // What the normal of `flat` asks for: across x up.
+                let across = along.scale(side);
+                let out = across.cross(Vec3::Y);
+                let is_seen = (0..9).any(|i| {
+                    let part = (i as f32 / 8.0 - 0.5) * (l.length - 0.02);
+                    shows(l.center.add(across.scale(part)).add(out.scale(WALL * 0.5 + 0.03)))
+                });
+                if is_seen {
+                    let mut corner = l.center.sub(across.scale(l.length * 0.5)).add(out.scale(WALL * 0.5));
+                    corner.y = bottom;
+                    mesh.flat(corner, across.scale(l.length), Vec3::Y.scale(l.height), &even_cuts(l.length, 0.9), rows, l.look)
+                }
+                if shows(l.center.add(across.scale(l.length * 0.5 + 0.03))) {
+                    let mut corner = l.center.add(across.scale(l.length * 0.5)).add(out.scale(WALL * 0.5));
+                    corner.y = bottom;
+                    mesh.flat(corner, out.scale(-WALL), Vec3::Y.scale(l.height), &[0.0, 1.0], rows, l.look)
+                }
             }
         }
     }
@@ -343,13 +427,14 @@ impl Plan {
         let pane = self.chunk(layers | L_OPEN, center, Reach::Glass);
         self.chunks[pane].mesh.box_of(place, v3(length, height, 0.02), Vec3::ZERO, GLASS);
         let frame = self.chunk(layers | L_OPEN, center, Reach::Always);
+        let frame = &mut self.chunks[frame].mesh;
         for side in [-1.0_f32, 1.0] {
-            self.chunks[frame].mesh.paint(place, v3(length, 0.06, 0.07), v3(0.0, side * (height * 0.5 - 0.03), 0.0), DARK_METAL)
+            frame.box_of(place, v3(length, 0.06, 0.07), v3(0.0, side * (height * 0.5 - 0.03), 0.0), IRON)
         }
         let posts = (length / 1.7).round().max(1.0) as usize;
         for i in 0..=posts {
             let x = -length * 0.5 + 0.025 + (length - 0.05) * (i as f32) / (posts as f32);
-            self.chunks[frame].mesh.paint(place, v3(0.05, height, 0.07), v3(x, 0.0, 0.0), DARK_METAL)
+            frame.box_of(place, v3(0.05, height, 0.07), v3(x, 0.0, 0.0), IRON)
         }
     }
 }
@@ -408,8 +493,7 @@ impl Plan {
 
     pub fn hiding_desk(&mut self, at: Vec3, yaw: f32, layers: u32) {
         let place = placed_yaw(at, yaw);
-        let i = self.chunk(layers, at, Reach::Always);
-        self.chunks[i].mesh.desk(place, false);
+        self.thing("esconderijo", 0, place, layers, Mesh::bare_desk);
         self.solids.push(Solid::turned(
             at,
             radians(yaw),
@@ -429,8 +513,7 @@ impl Plan {
 
     pub fn locker(&mut self, at: Vec3, yaw: f32, layers: u32) {
         let place = placed_yaw(at, yaw);
-        let i = self.chunk(layers, at, Reach::Always);
-        self.chunks[i].mesh.locker(place);
+        self.thing("armário", 0, place, layers, Mesh::locker);
         self.solids.push(Solid::turned(
             at,
             radians(yaw),
@@ -450,21 +533,21 @@ impl Plan {
 
     // --- Furniture
     pub fn chair(&mut self, at: Vec3, yaw: f32, layers: u32) {
-        let i = self.chunk(layers, at, Reach::Always);
-        self.chunks[i].mesh.chair(placed_yaw(at, yaw));
+        let variant = ((at.x * 7.0 + at.z * 13.0).abs() as u64) % 5;
+        // Only the last one is torn.
+        self.thing("cadeira", variant.saturating_sub(2), placed_yaw(at, yaw), layers, Mesh::chair);
         self.solid(at.add(v3(0.0, 0.475, 0.0)), v3(0.4, 0.95, 0.4))
     }
 
     pub fn plant(&mut self, x: f32, z: f32, tall: f32, layers: u32) {
         let at = v3(x, 0.0, z);
-        let i = self.chunk(layers, at, Reach::Always);
-        self.chunks[i].mesh.plant(placed_yaw(at, (x * 77.0 + z * 31.0).rem_euclid(360.0)), 0.42, tall, (tall * 10.0) as usize);
+        let turn = (x * 77.0 + z * 31.0).rem_euclid(360.0);
+        self.thing("planta", (tall * 10.0).round() as u64, placed_yaw(at, turn), layers, Mesh::potted_plant);
         self.solid(at.add(v3(0.0, 0.21 + tall * 0.4, 0.0)), v3(0.42, 0.42 + tall * 0.8, 0.42))
     }
 
     pub fn flower(&mut self, at: Vec3, layers: u32) {
-        let i = self.chunk(layers, at, Reach::Always);
-        self.chunks[i].mesh.poinsettia(placed_yaw(at, 0.0))
+        self.thing("flor", 0, placed_yaw(at, 0.0), layers, Mesh::poinsettia)
     }
 }
 
@@ -514,6 +597,24 @@ impl Mesh {
         }
     }
 }
+
+/// The desks where the computer is still on, in the order of their texts.
+pub const LIT_SLOTS: [Slot; 14] = [
+    EXPENSE_SLOT,
+    LOOP_SLOT,
+    slot(6, 3, 1),
+    slot(11, 1, -1),
+    slot(12, 1, 1),
+    slot(7, 2, -1),
+    slot(16, 1, 1),
+    slot(1, 2, 1),
+    slot(18, 2, -1),
+    slot(24, 1, -1),
+    slot(23, 2, 1),
+    slot(27, 0, 1),
+    slot(28, 1, -1),
+    slot(30, 2, 1),
+];
 
 impl Plan {
     /// Few and short: they have to be read at 320x240.
@@ -575,23 +676,23 @@ impl Plan {
             Lettering { at: MARKET_TOTEM.add(v3(0.0, 1.36, -0.012)), yaw: 180.0, color: v3(0.6, 1.0, 0.8), ..plain },
         );
         // Lit monitors; an empty text is a screen of code, and only some give light.
-        let monitors: [(Slot, String, bool); 14] = [
-            (EXPENSE_SLOT, format!("{}\nREJEITADO\nsem nota", n.expenses), true),
-            (LOOP_SLOT, "rolling".to_string(), true),
-            (slot(6, 3, 1), format!("{}\nERRO 500", n.deploy_system), true),
-            (slot(11, 1, -1), format!("{}\n1 pendência", n.expenses), false),
-            (slot(12, 1, 1), "".to_string(), true),
-            (slot(7, 2, -1), format!("{}\natrasado", n.projects), false),
-            (slot(16, 1, 1), "".to_string(), true),
-            (slot(1, 2, 1), format!("{}\n9 não lidas", n.meetings), true),
-            (slot(18, 2, -1), format!("{}\nvencido", n.expenses), false),
-            (slot(24, 1, -1), "".to_string(), true),
-            (slot(23, 2, 1), "Atendimento\n212 na fila".to_string(), true),
-            (slot(27, 0, 1), "".to_string(), true),
-            (slot(28, 1, -1), format!("{}\n47 alertas", n.access), false),
-            (slot(30, 2, 1), "Contrato\nminuta 38".to_string(), true),
+        let monitors: [(String, bool); 14] = [
+            (format!("{}\nREJEITADO\nsem nota", n.expenses), true),
+            ("rolling".to_string(), true),
+            (format!("{}\nERRO 500", n.deploy_system), true),
+            (format!("{}\n1 pendência", n.expenses), false),
+            ("".to_string(), true),
+            (format!("{}\natrasado", n.projects), false),
+            ("".to_string(), true),
+            (format!("{}\n9 não lidas", n.meetings), true),
+            (format!("{}\nvencido", n.expenses), false),
+            ("".to_string(), true),
+            ("Atendimento\n212 na fila".to_string(), true),
+            ("".to_string(), true),
+            (format!("{}\n47 alertas", n.access), false),
+            ("Contrato\nminuta 38".to_string(), true),
         ];
-        for (slot, text, gives_light) in monitors {
+        for (slot, (text, gives_light)) in LIT_SLOTS.into_iter().zip(monitors) {
             let place = slot_place(slot);
             let yaw: f32 = if slot.side > 0 { 0.0 } else { 180.0 };
             let layers = bank_layer(slot.bank);

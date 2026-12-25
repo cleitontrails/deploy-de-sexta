@@ -2,15 +2,33 @@
 
 use crate::prelude::*;
 
-/// Position 3, normal 3, texture 2, light it reflects 3, light it gives 3, tile and finish 1.
-pub const VERTEX_FLOATS: usize = 15;
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Corner {
+    pub at: Vec3,
+    pub normal: Vec3,
+    pub uv: Vec2,
+    /// Light it reflects; the baked shadow goes in here.
+    pub color: Vec3,
+    /// Light it gives.
+    pub glow: Vec3,
+    /// Tile and finish.
+    pub kind: f32,
+}
+
+/// How much detail a mesh is built with: the farther it will be seen from, the less.
+pub const FINE: u8 = 0;
+pub const PLAIN: u8 = 1;
+pub const ROUGH: u8 = 2;
 
 #[derive(Clone)]
 pub struct Mesh {
-    pub vertices: Vec<f32>,
+    pub vertices: Vec<Corner>,
     pub indices: Vec<u16>,
     pub lo: Vec3,
     pub hi: Vec3,
+    pub detail: u8,
+    /// What its parts hide of the light, for the baked shadows.
+    pub blockers: Vec<Blocker>,
 }
 
 impl Default for Mesh {
@@ -20,13 +38,15 @@ impl Default for Mesh {
             indices: Vec::new(),
             lo: Vec3 { x: 100000.0, y: 100000.0, z: 100000.0 },
             hi: Vec3 { x: -100000.0, y: -100000.0, z: -100000.0 },
+            detail: FINE,
+            blockers: Vec::new(),
         }
     }
 }
 
 impl Mesh {
     pub fn vertex_count(&self) -> usize {
-        self.vertices.len() / VERTEX_FLOATS
+        self.vertices.len()
     }
 }
 
@@ -46,7 +66,7 @@ impl Mesh {
     pub fn put(&mut self, p: Vec3, n: Vec3, uv: Vec2, color: Vec3, look: Look) {
         let paint = to_linear(color);
         let tint = to_linear(look.tint);
-        let mut glow = to_linear(look.glow).scale(look.energy);
+        let mut glow = to_linear(look.glow).stretch(tint).scale(look.energy);
         let kind: f32 = match look.finish {
             Finish::Lit => 0.0,
             Finish::Glass => 100.0,
@@ -56,25 +76,25 @@ impl Mesh {
         if look.finish == Finish::Beacon {
             glow = tint.scale(look.energy);
         }
-        self.vertices.extend([
-            p.x,
-            p.y,
-            p.z,
-            n.x,
-            n.y,
-            n.z,
-            uv.x,
-            uv.y,
-            paint.x * tint.x,
-            paint.y * tint.y,
-            paint.z * tint.z,
-            paint.x * glow.x,
-            paint.y * glow.y,
-            paint.z * glow.z,
-            kind + (look.tile as f32),
-        ]);
+        self.vertices.push(Corner {
+            at: p,
+            normal: n,
+            uv,
+            color: paint.stretch(tint),
+            glow: paint.stretch(glow),
+            kind: kind + (look.tile as f32),
+        });
         self.lo = v3(self.lo.x.min(p.x), self.lo.y.min(p.y), self.lo.z.min(p.z));
         self.hi = v3(self.hi.x.max(p.x), self.hi.y.max(p.y), self.hi.z.max(p.z));
+    }
+
+    /// The box around the corners, after they moved.
+    pub fn measure(&mut self) {
+        (self.lo, self.hi) = (Mesh::default().lo, Mesh::default().hi);
+        for p in self.vertices.iter().map(|c| c.at) {
+            self.lo = v3(self.lo.x.min(p.x), self.lo.y.min(p.y), self.lo.z.min(p.z));
+            self.hi = v3(self.hi.x.max(p.x), self.hi.y.max(p.y), self.hi.z.max(p.z));
+        }
     }
 
     pub fn triangles(&mut self, first: usize, order: &[usize]) {
@@ -83,60 +103,39 @@ impl Mesh {
         }
     }
 
-    /// A box; `center` and `degrees` are inside `at`. Faces are cut every metre, which keeps the
-    /// snapping and the affine mapping of the textures under control.
+    /// A box, a little round at the edges; `center` and `degrees` are inside `at`.
     pub fn block(&mut self, at: Transform, size: Vec3, center: Vec3, color: Vec3, look: Look, degrees: Vec3) {
-        let place = at.mul(placed(center, degrees));
-        self.sides(place, size, color, look, Vec3::ZERO)
+        let thin = size.x.min(size.y).min(size.z);
+        self.rounded(
+            at.mul(placed(center, degrees)),
+            size,
+            (thin * 0.3).min(0.03),
+            Look { tint: look.tint.stretch(color), ..look },
+        )
     }
 
-    /// `shift` moves the texture, so that neighbouring walls continue each other.
-    pub fn sides(&mut self, place: Transform, size: Vec3, color: Vec3, look: Look, shift: Vec3) {
-        let x = v3(1.0, 0.0, 0.0);
-        let y = v3(0.0, 1.0, 0.0);
-        let z = v3(0.0, 0.0, 1.0);
-        // Normal, then the two directions that turn counterclockwise around it.
-        let faces: [(Vec3, Vec3, Vec3); 6] = [
-            (x, z.scale(-1.0), y),
-            (x.scale(-1.0), z, y),
-            (y, x, z.scale(-1.0)),
-            (y.scale(-1.0), x, z),
-            (z, x, y),
-            (z.scale(-1.0), x.scale(-1.0), y),
-        ];
-        for face in faces {
-            self.face(place, size, face.0, face.1, face.2, color, look, shift)
-        }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub fn face(&mut self, place: Transform, size: Vec3, n: Vec3, u: Vec3, v: Vec3, color: Vec3, look: Look, shift: Vec3) {
-        let across = u.stretch(size);
-        let upward = v.stretch(size);
-        let columns = across.length().ceil().max(1.0) as usize;
-        let rows = upward.length().ceil().max(1.0) as usize;
-        let corner = n.stretch(size).sub(across).sub(upward).scale(0.5);
-        let normal = place.transform_vector3(n);
+    /// A side of a wall, a floor or a ceiling, cut at the given parts of its width and height, from 0 to
+    /// 1. `corner` is where both begin, and the texture goes on by the metre from the origin.
+    pub fn flat(&mut self, corner: Vec3, across: Vec3, upward: Vec3, columns: &[f32], rows: &[f32], look: Look) {
+        let normal = across.cross(upward).normalize_or_zero();
         let first = self.vertex_count();
-        for row in 0..=rows {
-            for column in 0..=columns {
-                let p =
-                    corner.add(across.scale((column as f32) / (columns as f32))).add(upward.scale((row as f32) / (rows as f32)));
-                let q = p.add(shift);
-                let flat = if n.y.abs() > 0.5 {
-                    Vec2::new(q.x, q.z)
-                } else if n.x.abs() > 0.5 {
-                    Vec2::new(q.z, -q.y)
+        for row in rows {
+            for column in columns {
+                let p = corner.add(across.scale(*column)).add(upward.scale(*row));
+                let flat = if normal.y.abs() > 0.5 {
+                    Vec2::new(p.x, p.z)
+                } else if normal.x.abs() > 0.5 {
+                    Vec2::new(p.z, HEIGHT - p.y)
                 } else {
-                    Vec2::new(q.x, -q.y)
+                    Vec2::new(p.x, HEIGHT - p.y)
                 };
                 let uv = Vec2::new(flat.x * look.scale.x + look.offset.x, flat.y * look.scale.y + look.offset.y);
-                self.put(place.transform_point3(p), normal, uv, color, look)
+                self.put(p, normal, uv, WHITE, look)
             }
         }
-        let line = columns + 1;
-        for row in 0..rows {
-            for column in 0..columns {
+        let line = columns.len();
+        for row in 0..rows.len() - 1 {
+            for column in 0..line - 1 {
                 let a = row * line + column;
                 self.triangles(first, &[a, a + 1, a + line + 1, a, a + line + 1, a + line])
             }
@@ -145,7 +144,7 @@ impl Mesh {
 
     /// A flat picture facing +Z of its place, showing the whole texture.
     pub fn panel(&mut self, place: Transform, width: f32, height: f32, look: Look) {
-        self.picture(place, width, height, Vec2::new(0.0, 0.0), Vec2::new(1.0, 1.0), WHITE, look)
+        self.picture(place, width, height, Vec2::new(0.0, 0.0), Vec2::new(0.999, 0.999), WHITE, look)
     }
 
     /// The same, with a part of the texture: `from` is its top left corner and `to` the bottom right.
@@ -182,37 +181,6 @@ impl Mesh {
                 } else {
                     self.triangles(first, &[a, a + 2, a + 1, a + 1, a + 2, a + 3])
                 }
-            }
-        }
-    }
-
-    /// A solid of revolution around Y. Each point of the outline is (radius, height), from the bottom.
-    pub fn lathe(&mut self, place: Transform, outline: &[(f32, f32)], segments: usize, color: Vec3, look: Look) {
-        let first = self.vertex_count();
-        let last = outline.len() - 1;
-        for i in 0..=last {
-            let below = outline[if i == 0 { 0 } else { i - 1 }];
-            let above = outline[if i == last { last } else { i + 1 }];
-            for s in 0..=segments {
-                let turn = (s as f32) / (segments as f32);
-                let x = (turn * TAU).sin();
-                let z = (turn * TAU).cos();
-                let n = v3(x * (above.1 - below.1), below.0 - above.0, z * (above.1 - below.1)).normalize_or_zero();
-                let p = v3(x * outline[i].0, outline[i].1, z * outline[i].0);
-                self.put(
-                    place.transform_point3(p),
-                    place.transform_vector3(n),
-                    Vec2::new(turn, 1.0 - (i as f32) / (last as f32)),
-                    color,
-                    look,
-                )
-            }
-        }
-        let line = segments + 1;
-        for i in 0..last {
-            for s in 0..segments {
-                let a = i * line + s;
-                self.triangles(first, &[a, a + 1, a + line + 1, a, a + line + 1, a + line])
             }
         }
     }

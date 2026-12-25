@@ -1,4 +1,5 @@
-//! The objects of the floor, as in `tools/build_level.gd` and `tools/people_kit.gd`.
+//! The objects of the floor, each around its own origin: rounded, dirty and a little out of place.
+//! What is built with less detail is what is seen from afar.
 
 use crate::prelude::*;
 
@@ -10,396 +11,663 @@ pub const DESK_HEIGHT: f32 = 0.76;
 pub const LOCKER_WIDTH: f32 = 0.8;
 pub const LOCKER_HEIGHT: f32 = 1.95;
 pub const LOCKER_DEPTH: f32 = 0.62;
-pub const DRAWER_GREY: Vec3 = Vec3 { x: 0.45, y: 0.43, z: 0.38 };
-pub const DIVIDER: Vec3 = Vec3 { x: 0.62, y: 0.62, z: 0.6 };
+
+/// What stands in many places: built once, with its shadows, and drawn wherever it is.
+#[derive(Clone, Copy)]
+pub struct Model {
+    pub name: &'static str,
+    /// Small differences between things of the same kind.
+    pub variant: u64,
+    pub build: fn(&mut Mesh, u64),
+}
+
+impl Model {
+    pub fn mesh(&self, detail: u8) -> Mesh {
+        let mut m = Mesh { detail, ..Mesh::default() };
+        (self.build)(&mut m, self.variant);
+        m.bake();
+        m
+    }
+}
+
+/// A model in its place, with the lights that fall on it.
+#[derive(Clone, Copy)]
+pub struct Fixture {
+    pub model: usize,
+    pub at: Transform,
+    pub layers: u32,
+}
+
+const NONE: Vec3 = Vec3::ZERO;
+
+fn at_point(at: Transform, x: f32, y: f32, z: f32) -> Transform {
+    at.mul(placed(v3(x, y, z), NONE))
+}
 
 impl Mesh {
-    /// A painted box without a turn of its own, by far the most common.
-    pub fn paint(&mut self, at: Transform, size: Vec3, center: Vec3, color: Vec3) {
-        self.block(at, size, center, color, PAINT, Vec3::ZERO)
-    }
-
     pub fn box_of(&mut self, at: Transform, size: Vec3, center: Vec3, look: Look) {
-        self.block(at, size, center, WHITE, look, Vec3::ZERO)
+        self.block(at, size, center, WHITE, look, NONE)
     }
 
-    /// A shared desk with its half of the low divider; the chair side is +Z.
-    pub fn desk(&mut self, at: Transform, equipped: bool) {
-        let back = -DESK_DEPTH * 0.5;
-        self.paint(at, v3(DESK_WIDTH - 0.01, 0.04, DESK_DEPTH), v3(0.0, 0.74, 0.0), CREAM);
-        self.paint(at, v3(DESK_WIDTH - 0.01, 0.24, 0.02), v3(0.0, 0.88, back + 0.01), DIVIDER);
-        for side in [-1.0_f32, 1.0] {
-            let x = side * (DESK_WIDTH * 0.5 - 0.04);
-            self.paint(at, v3(0.05, 0.72, 0.05), v3(x, 0.36, back + 0.06), DARK_METAL);
-            self.paint(at, v3(0.05, 0.72, 0.05), v3(x, 0.36, -back - 0.06), DARK_METAL)
+    /// With the edges as round as wanted, for what is soft or moulded.
+    pub fn soft(&mut self, at: Transform, size: Vec3, center: Vec3, radius: f32, look: Look) {
+        self.rounded(at_point(at, center.x, center.y, center.z), size, radius, look)
+    }
+
+    /// A whole texture facing +Z of its place, in cells of half a metre at most.
+    pub fn face_with(&mut self, place: Transform, width: f32, height: f32, look: Look) {
+        let corner = place.transform_point3(v3(-width * 0.5, -height * 0.5, 0.0));
+        let cuts = |l: f32| if self.detail == ROUGH { 1 } else { (l / 0.45).ceil().max(1.0) as usize };
+        let cells = (cuts(width), cuts(height));
+        let (u, v) = (place.x.scale(width), place.y.scale(height));
+        self.sheet(corner, u, v, cells, Vec2::new(0.0, 0.999), Vec2::new(0.999, 0.0), look)
+    }
+
+    /// A thin tube through points of the place, all with the same radius.
+    pub fn wire(&mut self, at: Transform, points: &[(f32, f32, f32)], radius: f32, sides: usize, look: Look) {
+        let ends = (points[0], points[points.len() - 1]);
+        let along = v3(ends.1.0 - ends.0.0, ends.1.1 - ends.0.1, ends.1.2 - ends.0.2).normalize_or_zero();
+        let side = if along.x.abs() < 0.6 { at.x } else { at.z };
+        let points: Vec<_> = points.iter().map(|(x, y, z)| (at.transform_point3(v3(*x, *y, *z)), radius, radius)).collect();
+        self.limb(&points, side, round(sides), 1.0, look)
+    }
+
+    /// A shared desk with its half of the low divider; the chair side is +Z. The first variant has its
+    /// screen straight, for the texts.
+    pub fn desk(&mut self, variant: u64) {
+        let at = HERE;
+        let mut rng = Rng::seeded(variant * 977 + 5);
+        self.desk_frame();
+        self.soft(at, v3(0.38, 0.56, 0.52), v3(0.44, 0.32, -0.04), 0.025, DRAWERS);
+        for i in 0..3 {
+            if self.detail == ROUGH {
+                break;
+            }
+            // One was left open.
+            let out = if i == 2 && rng.unit_f32() < 0.4 { 0.13 } else { 0.0 };
+            let y = 0.14 + 0.18 * i as f32;
+            self.box_of(at, v3(0.345, 0.16, 0.022 + out), v3(0.44, y, 0.225 + out * 0.5), DRAWERS);
+            if self.is_fine() {
+                let z = 0.238 + out;
+                let y = y + 0.03;
+                self.wire(at, &[(0.38, y, z), (0.395, y, z + 0.02), (0.485, y, z + 0.02), (0.5, y, z)], 0.006, 5, IRON)
+            }
         }
-        if !equipped {
-            self.paint(at, v3(DESK_WIDTH - 0.08, 0.66, 0.03), v3(0.0, 0.39, back + 0.05), CREAM);
+        let is_straight = variant == 0;
+        let turn = if is_straight { 0.0 } else { rng.range_f32(-13.0, 13.0) };
+        let lean = if is_straight { NONE } else { v3(rng.range_f32(-7.0, 3.0), 0.0, rng.range_f32(-2.5, 2.5)) };
+        let stand = at.mul(placed_yaw(v3(0.0, 0.763, -0.16), turn));
+        let head = stand.mul(placed(v3(0.0, 0.31, 0.02), lean));
+        self.rounded(head, v3(0.6, 0.37, 0.04), 0.018, PLASTIC_DARK);
+        self.face_with(at_point(head, 0.0, 0.005, 0.0208), 0.55, 0.315, stuff(T_SCREEN_OFF, WHITE, 1.0));
+        if self.detail == ROUGH {
             return;
         }
-        self.paint(at, v3(0.38, 0.54, 0.52), v3(0.44, 0.3, -0.04), CREAM);
-        for y in [0.2_f32, 0.38] {
-            self.paint(at, v3(0.39, 0.012, 0.53), v3(0.44, y, -0.04), DRAWER_GREY)
+        self.wire(stand, &[(0.0, 0.0, -0.02), (0.0, 0.12, -0.035), (0.0, 0.31, -0.015)], 0.022, 6, PLASTIC_DARK);
+        let board = at.mul(placed(v3(-0.04, 0.773, 0.12), v3(3.0, rng.range_f32(-9.0, 9.0), 0.0)));
+        self.rounded(board, v3(0.44, 0.02, 0.15), 0.008, PLASTIC_DARK);
+        self.face_with(board.mul(placed(v3(0.0, 0.0115, 0.0), v3(-90.0, 0.0, 0.0))), 0.42, 0.13, stuff(T_KEYS, WHITE, 1.0));
+        for i in 0..rng.range(0, 4) {
+            let place = v3(rng.range_f32(-0.58, -0.36), 0.766 + 0.003 * i as f32, rng.range_f32(-0.12, 0.2));
+            self.face_with(at.mul(placed(place, v3(-90.0, rng.range_f32(-40.0, 40.0), 0.0))), 0.21, 0.297, SHEET)
         }
-        self.paint(at, v3(0.24, 0.02, 0.16), v3(0.0, 0.77, -0.14), CHAIR_BLACK);
-        self.paint(at, v3(0.06, 0.16, 0.05), v3(0.0, 0.85, -0.17), CHAIR_BLACK);
-        self.paint(at, v3(0.6, 0.37, 0.04), v3(0.0, 1.07, -0.14), CHAIR_BLACK);
-        self.paint(at, v3(0.42, 0.02, 0.14), v3(-0.04, 0.77, 0.14), CHAIR_BLACK);
-        self.paint(at, v3(0.06, 0.025, 0.1), v3(0.28, 0.77, 0.14), CHAIR_BLACK)
-    }
-
-    /// As seen from afar.
-    pub fn simple_desk(&mut self, at: Transform) {
-        self.paint(at, v3(DESK_WIDTH - 0.01, 0.04, DESK_DEPTH), v3(0.0, 0.74, 0.0), CREAM);
-        self.paint(at, v3(DESK_WIDTH - 0.01, 0.24, 0.02), v3(0.0, 0.88, -DESK_DEPTH * 0.5 + 0.01), DIVIDER);
-        self.paint(at, v3(0.38, 0.54, 0.52), v3(0.44, 0.3, -0.04), CREAM);
-        self.paint(at, v3(0.05, 0.72, 0.6), v3(-DESK_WIDTH * 0.5 + 0.04, 0.36, 0.0), DARK_METAL);
-        self.paint(at, v3(0.6, 0.37, 0.04), v3(0.0, 1.07, -0.14), CHAIR_BLACK)
-    }
-
-    pub fn chair(&mut self, at: Transform) {
-        self.paint(at, v3(0.46, 0.08, 0.44), v3(0.0, 0.46, 0.0), CHAIR_BLACK);
-        self.block(at, v3(0.42, 0.5, 0.06), v3(0.0, 0.8, 0.21), CHAIR_BLACK, PAINT, v3(-6.0, 0.0, 0.0));
-        self.paint(at, v3(0.06, 0.34, 0.06), v3(0.0, 0.26, 0.0), DARK_METAL);
-        self.paint(at, v3(0.5, 0.04, 0.07), v3(0.0, 0.09, 0.0), DARK_METAL);
-        self.paint(at, v3(0.07, 0.04, 0.5), v3(0.0, 0.09, 0.0), DARK_METAL);
-        for side in [-0.23_f32, 0.23] {
-            self.paint(at, v3(0.07, 0.07, 0.07), v3(side, 0.035, 0.0), CHAIR_BLACK);
-            self.paint(at, v3(0.07, 0.07, 0.07), v3(0.0, 0.035, side), CHAIR_BLACK)
+        if rng.unit_f32() < 0.5 {
+            // A pile of folders about to fall.
+            for i in 0..5 {
+                let place = v3(-0.5 + rng.range_f32(-0.02, 0.03), 0.777 + 0.026 * i as f32, -0.17 + rng.range_f32(-0.02, 0.02));
+                let tint = [v3(0.6, 0.42, 0.26), v3(0.75, 0.7, 0.58), v3(0.34, 0.4, 0.42)][rng.below(3)];
+                let turn = v3(0.0, rng.range_f32(-14.0, 14.0), 0.0);
+                self.block(at, v3(0.24, 0.024, 0.32), place, tint, stuff(T_PAPER, WHITE, 2.0), turn)
+            }
+        }
+        if !self.is_fine() {
+            return;
+        }
+        self.turned(stand, &[(0.12, 0.0), (0.125, 0.008), (0.1, 0.018), (0.03, 0.026)], 12, PLASTIC_DARK);
+        self.ball(at_point(head, 0.0, 0.0, -0.02), v3(0.22, 0.13, 0.035), 10, PLASTIC_DARK);
+        // Its cable falls behind the desk.
+        let cable = [(0.1, 0.95, -0.2), (0.16, 0.8, -0.27), (0.2, 0.768, -0.3), (0.3, 0.768, -0.31), (0.34, 0.765, -0.2)];
+        self.wire(at, &cable, 0.006, 4, PLASTIC_DARK);
+        let mouse = at.mul(placed_yaw(v3(0.28, 0.775, 0.14), rng.range_f32(-30.0, 30.0)));
+        self.ball(mouse, v3(0.03, 0.02, 0.052), 8, PLASTIC_DARK);
+        if rng.unit_f32() < 0.55 {
+            let place = at_point(at, rng.range_f32(0.4, 0.58), 0.763, rng.range_f32(-0.1, 0.22));
+            self.cup(place, stuff(T_PLASTIC, v3(1.5, 1.42, 1.25), 3.0))
         }
     }
 
-    pub fn simple_chair(&mut self, at: Transform) {
-        self.paint(at, v3(0.46, 0.08, 0.44), v3(0.0, 0.46, 0.0), CHAIR_BLACK);
-        self.block(at, v3(0.42, 0.5, 0.06), v3(0.0, 0.8, 0.21), CHAIR_BLACK, PAINT, v3(-6.0, 0.0, 0.0));
-        self.paint(at, v3(0.12, 0.42, 0.12), v3(0.0, 0.22, 0.0), DARK_METAL)
+    /// The top, the divider and the legs.
+    fn desk_frame(&mut self) {
+        let back = -DESK_DEPTH * 0.5;
+        self.soft(HERE, v3(DESK_WIDTH - 0.012, 0.045, DESK_DEPTH), v3(0.0, 0.74, 0.0), 0.018, LAMINATE);
+        self.box_of(HERE, v3(DESK_WIDTH - 0.02, 0.3, 0.025), v3(0.0, 0.9, back + 0.013), FELT);
+        for x in [-0.66, 0.66] {
+            for z in [back + 0.07, -back - 0.07] {
+                self.wire(HERE, &[(x, 0.0, z), (x, 0.72, z)], 0.023, 6, IRON)
+            }
+        }
     }
 
-    /// Broad green leaves around a pot.
-    pub fn plant(&mut self, at: Transform, pot: f32, tall: f32, seed: usize) {
-        let mut rng = Rng::seeded(seed.try_into().unwrap());
-        if pot > 0.0 {
-            self.paint(at, v3(0.34, pot, 0.34), v3(0.0, pot * 0.5, 0.0), v3(0.86, 0.85, 0.82));
-            self.paint(at, v3(0.29, 0.02, 0.29), v3(0.0, pot + 0.005, 0.0), v3(0.2, 0.15, 0.12))
-        }
-        for i in 0..11 {
-            let level = (i as f32) / 10.0;
-            let pitch = 25.0 + 47.0 * level + rng.range_f32(-6.0, 6.0);
-            let yaw = ((i as f32) * 2.4 + rng.range_f32(-0.2, 0.2)) * 180.0 / PI;
-            let place = at.mul(placed(v3(0.0, pot + tall * 0.42 * level, 0.0), v3(pitch, yaw, 0.0)));
-            let length = rng.range_f32(0.42, 0.56);
-            let width = rng.range_f32(0.2, 0.27);
-            self.leaf(place, length, width, 0.16, GREEN.scale(rng.range_f32(0.75, 1.2)))
-        }
-        self.paint(at, v3(0.05, tall * 0.5, 0.05), v3(0.0, pot + tall * 0.25, 0.0), v3(0.24, 0.32, 0.18))
+    /// Closed behind and with nothing on it: somebody fits underneath.
+    pub fn bare_desk(&mut self, _: u64) {
+        self.desk_frame();
+        self.box_of(HERE, v3(DESK_WIDTH - 0.1, 0.62, 0.025), v3(0.0, 0.39, -DESK_DEPTH * 0.5 + 0.05), PLASTIC_LIGHT)
     }
 
-    /// Poinsettia: green leaves below, a red star above.
-    pub fn poinsettia(&mut self, at: Transform) {
-        self.paint(at, v3(0.17, 0.14, 0.17), v3(0.0, 0.07, 0.0), v3(0.75, 0.62, 0.3));
+    /// With its handle to +X.
+    pub fn cup(&mut self, at: Transform, look: Look) {
+        self.turned(at, &[(0.034, 0.0), (0.038, 0.01), (0.04, 0.095), (0.034, 0.095), (0.032, 0.03)], 9, look);
+        self.wire(at, &[(0.036, 0.075, 0.0), (0.066, 0.07, 0.0), (0.068, 0.035, 0.0), (0.036, 0.025, 0.0)], 0.006, 5, look)
+    }
+
+    /// The cloth of the last variant is torn.
+    pub fn chair(&mut self, variant: u64) {
+        let at = HERE;
+        self.rounded(at.mul(placed(v3(0.0, 0.47, 0.0), v3(-2.0, 0.0, 0.0))), v3(0.49, 0.1, 0.47), 0.045, WEAVE);
+        let back = [
+            (0.58, 0.215, 0.15, 0.025),
+            (0.62, 0.225, 0.2, 0.034),
+            (0.76, 0.255, 0.226, 0.036),
+            (0.92, 0.262, 0.22, 0.034),
+            (1.03, 0.24, 0.185, 0.03),
+            (1.07, 0.225, 0.13, 0.018),
+        ]
+        .map(|(y, z, w, d)| (v3(0.0, y, z), w, d));
+        if self.detail == ROUGH {
+            self.box_of(at, v3(0.44, 0.5, 0.06), v3(0.0, 0.82, 0.24), WEAVE);
+            self.wire(at, &[(0.0, 0.03, 0.0), (0.0, 0.42, 0.0)], 0.05, 4, IRON);
+            return;
+        }
+        self.limb(&back, at.x, Wrap { square: 0.7, ..round(12) }, 1.0, WEAVE);
+        self.wire(at, &[(0.0, 0.42, 0.12), (0.0, 0.43, 0.26), (0.0, 0.52, 0.3), (0.0, 0.75, 0.29)], 0.02, 6, PLASTIC_DARK);
+        for side in [-1.0, 1.0] {
+            let arm = [(0.2, 0.43, 0.08), (0.27, 0.5, 0.08), (0.28, 0.64, 0.08), (0.27, 0.68, 0.02), (0.27, 0.68, -0.14)]
+                .map(|(x, y, z)| (v3(x * side, y, z), 0.022, 0.015));
+            self.limb(&arm, at.z, round(6), 1.0, PLASTIC_DARK)
+        }
+        self.turned(at, &[(0.05, 0.07), (0.045, 0.14), (0.024, 0.16), (0.024, 0.42)], 8, IRON);
+        for i in 0..5 {
+            let leg = placed_yaw(NONE, 72.0 * i as f32 + 20.0);
+            self.wire(leg, &[(0.0, 0.12, -0.03), (0.0, 0.1, -0.16), (0.0, 0.075, -0.27)], 0.019, 5, PLASTIC_DARK);
+            if self.is_fine() {
+                self.ball(at_point(leg, 0.0, 0.032, -0.27), v3(0.022, 0.033, 0.033), 6, PLASTIC_DARK)
+            }
+        }
+        if variant == 2 {
+            // The foam comes out.
+            self.ball(at_point(at, 0.09, 0.51, -0.06), v3(0.09, 0.022, 0.06), 7, stuff(T_PLAIN, v3(0.72, 0.6, 0.38), 3.0));
+            self.ball(at_point(at, -0.07, 0.9, 0.222), v3(0.05, 0.08, 0.02), 7, stuff(T_PLAIN, v3(0.72, 0.6, 0.38), 3.0))
+        }
+    }
+
+    /// Nobody has watered it since.
+    pub fn dry_plant(&mut self, at: Vec3, tall: f32, rng: &mut Rng) {
+        let stems = if self.detail == ROUGH { 5 } else { 7 };
+        for i in 0..stems {
+            let turn = i as f32 * 2.4 + rng.range_f32(-0.4, 0.4);
+            let way = v3(turn.cos(), 0.0, turn.sin());
+            let (high, far) = (tall * rng.range_f32(0.55, 1.0), rng.range_f32(0.18, 0.36));
+            let bend = |t: f32| at.add(way.scale(far * t * t)).add(v3(0.0, high * (t - 0.42 * t * t * t), 0.0));
+            let side = way.cross(Vec3::Y);
+            if self.detail != ROUGH {
+                let stem: Vec<_> = (0..=5).map(|k| (bend(k as f32 / 5.0), 0.007, 0.007)).collect();
+                self.limb(&stem, side, round(4), 1.0, DRY)
+            }
+            for k in 0..3 {
+                let from = bend(0.55 + 0.22 * k as f32);
+                let out = way.scale(0.8).add(side.scale([0.9, -0.9, 0.0][k])).normalize_or_zero();
+                // Along -Z of its place.
+                let place = Transform { x: Vec3::Y.cross(out).scale(-1.0), y: Vec3::Y, z: out.scale(-1.0), translation: from };
+                self.leaf(place, 0.2, 0.1, 0.2, WHITE)
+            }
+        }
+    }
+
+    pub fn potted_plant(&mut self, variant: u64) {
+        let r = 0.17;
+        let pot = [(r * 0.7, 0.0), (r, 0.36), (r * 1.08, 0.37), (r * 1.08, 0.42), (r * 0.9, 0.42), (r * 0.88, 0.37)];
+        self.turned(HERE, &pot, 12, PLASTIC_LIGHT);
+        self.dry_plant(v3(0.0, 0.37, 0.0), variant as f32 * 0.1, &mut Rng::seeded(variant + 31))
+    }
+
+    /// At the end of a bank of desks, as deep as two of them.
+    pub fn planter(&mut self, variant: u64) {
+        let size = v3(BANK_LENGTH - DESK_WIDTH * DESKS_PER_SIDE as f32 - 0.06, DESK_HEIGHT - 0.04, DESK_DEPTH * 2.0 - 0.06);
+        self.soft(HERE, size, v3(0.0, size.y * 0.5, 0.0), 0.04, PLASTIC_LIGHT);
+        self.box_of(HERE, v3(size.x - 0.1, 0.03, size.z - 0.1), v3(0.0, size.y, 0.0), EARTH);
+        let mut rng = Rng::seeded(variant * 31 + 7);
+        for z in [-0.42, 0.02, 0.45] {
+            self.dry_plant(v3(0.0, size.y, z), 0.75, &mut rng)
+        }
+    }
+
+    /// Poinsettia: it was red.
+    pub fn poinsettia(&mut self, _: u64) {
+        let pot = [(0.06, 0.0), (0.085, 0.13), (0.09, 0.14), (0.075, 0.14)];
+        self.turned(HERE, &pot, 9, stuff(T_PLASTIC, v3(1.3, 0.95, 0.4), 3.0));
         for i in 0..6 {
-            self.leaf(at.mul(placed(v3(0.0, 0.15, 0.0), v3(17.2, (i as f32) * 60.0, 0.0))), 0.2, 0.11, 0.05, GREEN)
+            self.leaf(placed(v3(0.0, 0.15, 0.0), v3(4.0, i as f32 * 60.0, 0.0)), 0.2, 0.11, 0.1, WHITE)
         }
         for i in 0..8 {
             let high: f32 = if i % 2 == 0 { 0.0 } else { 0.05 };
-            let pitch = (0.35 + high * 6.0) * 180.0 / PI;
-            self.leaf(
-                at.mul(placed(v3(0.0, 0.23 + high, 0.0), v3(pitch, (i as f32) * 45.0 + 11.5, 0.0))),
-                0.17,
-                0.09,
-                0.03,
-                RED_LEAF,
-            )
+            let place = placed(v3(0.0, 0.22 + high, 0.0), v3(14.0 + high * 300.0, i as f32 * 45.0 + 11.5, 0.0));
+            self.leaf(place, 0.17, 0.09, 0.07, v3(1.9, 0.26, 0.24))
         }
-        self.paint(at, v3(0.035, 0.03, 0.035), v3(0.0, 0.29, 0.0), v3(1.0, 0.85, 0.3))
     }
 
-    /// Black balloons left over from the party, tied under the ceiling.
+    /// Black balloons left over from the party, tied under the ceiling. Some lost their air.
     pub fn balloons(&mut self, at: Transform, seed: usize) {
         let mut rng = Rng::seeded(seed.try_into().unwrap());
-        let string = v3(0.3, 0.3, 0.34);
+        let string = stuff(T_PLASTIC, v3(0.55, 0.55, 0.6), 1.0);
         for i in 0..7 {
             let turn = (i as f32) * 2.4;
             let spread: f32 = if i == 0 { 0.0 } else { 0.2 + 0.03 * (i as f32) };
             let p = v3(turn.cos() * spread, -0.3 - rng.range_f32(0.0, 0.3), turn.sin() * spread);
             let tilt = v3(rng.range_f32(-23.0, 23.0), rng.range_f32(0.0, 360.0), rng.range_f32(-23.0, 23.0));
-            self.lathe(
-                at.mul(placed(p, tilt)),
-                &[(0.0, -0.2), (0.12, -0.14), (0.17, 0.0), (0.12, 0.14), (0.0, 0.2)],
-                8,
-                WHITE,
-                BALLOON,
-            );
+            let air = rng.range_f32(0.7, 1.0);
+            let outline = [(0.012, -0.225), (0.016, -0.2), (0.1, -0.14), (0.16, -0.02), (0.15, 0.08), (0.09, 0.17), (0.01, 0.2)]
+                .map(|(r, y)| (r * air, y * (0.6 + 0.4 * air)));
+            self.turned(at.mul(placed(p, tilt)), &outline, 10, stuff(T_PLASTIC, v3(0.2, 0.2, 0.24), 1.0));
             if i % 2 == 0 {
-                let ribbon = rng.range_f32(0.35, 0.75);
-                self.paint(at, v3(0.012, ribbon, 0.012), p.sub(v3(0.0, 0.2 + ribbon * 0.5, 0.0)), string)
+                let long = rng.range_f32(0.35, 0.75);
+                let points =
+                    [(p.x, p.y - 0.2, p.z), (p.x + 0.03, p.y - 0.2 - long * 0.5, p.z), (p.x, p.y - 0.2 - long, p.z + 0.02)];
+                self.wire(at, &points, 0.005, 3, string)
             }
         }
-        self.paint(at, v3(0.012, 0.3, 0.012), v3(0.0, -0.15, 0.0), string)
+        self.wire(at, &[(0.0, 0.0, 0.0), (0.0, -0.3, 0.0)], 0.006, 3, string)
     }
 
-    pub fn christmas_tree(&mut self, at: Transform) {
-        self.paint(at, v3(0.16, 0.4, 0.16), v3(0.0, 0.2, 0.0), v3(0.36, 0.24, 0.15));
-        // Radius, bottom and height.
-        let tiers: [(f32, f32, f32); 3] = [(0.85, 0.3, 0.9), (0.66, 0.85, 0.75), (0.44, 1.35, 0.65)];
-        for t in tiers {
-            self.lathe(
-                at.mul(placed_yaw(v3(0.0, t.1, 0.0), t.0 * 57.3)),
-                &[(0.0, 0.0), (t.0, 0.0), (t.0 * 0.12, t.2)],
-                7,
-                v3(0.2, 0.5, 0.26),
-                PAINT,
-            )
+    /// Radius, bottom and height of each skirt of branches. The strings of bulbs follow them.
+    const TIERS: [(f32, f32, f32); 3] = [(0.85, 0.3, 0.9), (0.66, 0.85, 0.75), (0.44, 1.35, 0.65)];
+
+    /// Still up, and losing its needles.
+    pub fn christmas_tree(&mut self, _: u64) {
+        let at = HERE;
+        self.wire(at, &[(0.0, 0.0, 0.0), (0.0, 0.5, 0.0)], 0.07, 8, stuff(T_WOOD, v3(0.6, 0.55, 0.5), 1.0));
+        let mut rng = Rng::seeded(25);
+        for t in Mesh::TIERS {
+            let first = self.vertices.len();
+            let sides = if self.is_fine() { 18 } else { 10 };
+            let rings = [(t.0 * 0.5, t.1 + 0.1), (t.0 * 0.95, t.1), (t.0 * 0.55, t.1 + t.2 * 0.45), (t.0 * 0.08, t.1 + t.2)];
+            self.turned(at.mul(placed_yaw(NONE, t.0 * 57.3)), &rings, sides, PINE);
+            // The branches are not all as long.
+            for c in &mut self.vertices[first..] {
+                let turn = c.at.z.atan2(c.at.x);
+                let long = 1.0 + 0.13 * (turn * 9.0 + t.0 * 20.0).sin();
+                c.at = v3(c.at.x * long, c.at.y - 0.05 * (long - 1.0) / 0.13, c.at.z * long)
+            }
+        }
+        if self.is_fine() {
+            for i in 0..60 {
+                let turn = i as f32 * 2.4;
+                let t = Mesh::TIERS[i % 3];
+                let up = rng.unit_f32() * 0.7;
+                let r = t.0 * (0.92 - 0.8 * up);
+                let place = placed(v3(turn.cos() * r, t.1 + t.2 * up, turn.sin() * r), v3(-22.0, -90.0 - turn.to_degrees(), 0.0));
+                self.leaf(place, 0.18, 0.05, 0.06, v3(0.62, 0.95, 0.7))
+            }
         }
         for tilt in [0.0_f32, 45.0] {
             self.block(at, v3(0.17, 0.17, 0.05), v3(0.0, 2.06, 0.0), v3(1.0, 0.85, 0.3), WARM_BULB, v3(0.0, 0.0, tilt))
+        }
+        // Presents nobody opened.
+        for (x, z, size, color) in
+            [(-0.9, 0.5, v3(0.4, 0.3, 0.35), v3(0.7, 0.12, 0.12)), (0.55, 0.62, v3(0.26, 0.18, 0.26), v3(0.2, 0.36, 0.26))]
+        {
+            let place = placed_yaw(v3(x, 0.0, z), x * 20.0);
+            self.soft(place, size, v3(0.0, size.y * 0.5, 0.0), 0.02, Look { tint: color, ..PAINT });
+            self.box_of(
+                place,
+                v3(0.05, size.y + 0.01, size.z + 0.01),
+                v3(0.0, size.y * 0.5, 0.0),
+                stuff(T_PLAIN, v3(0.8, 0.7, 0.42), 2.0),
+            )
         }
     }
 
     /// One of the two strings of bulbs that take turns.
     pub fn tree_string(&mut self, which: usize) {
-        let tiers: [(f32, f32, f32); 3] = [(0.85, 0.3, 0.9), (0.66, 0.85, 0.75), (0.44, 1.35, 0.65)];
         let colors: [Vec3; 4] = [v3(1.0, 0.75, 0.3), v3(1.0, 0.25, 0.15), v3(1.0, 0.8, 0.4), v3(0.35, 0.9, 0.4)];
-        for i in 0..54 {
-            if i % 2 != which {
-                continue;
-            }
+        for i in (0..54).filter(|i| i % 2 == which) {
             let t = (i as f32) / 54.0;
             let y = 0.42 + 1.5 * t;
-            let mut radius: f32 = 0.0;
-            for tier in tiers {
-                if y >= tier.1 && y <= tier.1 + tier.2 {
-                    radius = radius.max(tier.0 * (1.0 - 0.88 * (y - tier.1) / tier.2));
-                }
-            }
+            let radius = Mesh::TIERS
+                .iter()
+                .filter(|tier| y >= tier.1 && y <= tier.1 + tier.2)
+                .map(|tier| tier.0 * (1.04 - 0.88 * (y - tier.1) / tier.2))
+                .fold(0.0, f32::max);
             let turn = t * TAU * 6.5;
-            self.block(
-                Transform::IDENTITY,
-                v3(0.075, 0.075, 0.075),
-                v3(turn.cos() * radius, y, turn.sin() * radius),
-                colors[i / 2 % 4],
-                BULB,
-                Vec3::ZERO,
-            )
+            let bulb = v3(turn.cos() * radius, y, turn.sin() * radius);
+            self.block(HERE, v3(0.05, 0.065, 0.05), bulb, colors[i / 2 % 4], BULB, v3(20.0, 0.0, 10.0))
         }
     }
 
-    pub fn wreath(&mut self, at: Transform) {
-        for i in 0..14 {
-            let turn = TAU * (i as f32) / 14.0;
-            let shade: f32 = if i % 2 == 0 { 0.85 } else { 1.15 };
-            self.block(
-                at,
-                v3(0.17, 0.13, 0.1),
-                v3(turn.cos() * 0.32, turn.sin() * 0.32, 0.0),
-                v3(0.3, 0.7, 0.36).scale(shade),
-                PAINT,
-                v3(0.0, 0.0, turn * 180.0 / PI + 90.0),
-            );
-            if i % 3 == 0 {
-                self.block(
-                    at,
-                    v3(0.05, 0.05, 0.05),
-                    v3(turn.cos() * 0.3, turn.sin() * 0.3, 0.07),
-                    v3(1.0, 0.7, 0.3),
-                    WARM_BULB,
-                    Vec3::ZERO,
-                )
+    pub fn wreath(&mut self, _: u64) {
+        let hoop: Vec<_> = (0..=14)
+            .map(|i| {
+                let turn = TAU * i as f32 / 14.0;
+                (v3(turn.cos() * 0.32, turn.sin() * 0.32, 0.0), 0.075 + 0.02 * (turn * 5.0).sin(), 0.055)
+            })
+            .collect();
+        self.limb(&hoop, Vec3::Z, round(7), 2.0, PINE);
+        for i in 0..18 {
+            let turn = i as f32 * 2.4;
+            let at = v3(turn.cos() * 0.32, turn.sin() * 0.32, 0.04);
+            if self.is_fine() {
+                self.leaf(placed(at, v3(20.0, 0.0, turn.to_degrees())), 0.12, 0.04, 0.03, v3(0.62, 0.95, 0.7))
+            }
+            if i % 4 == 0 {
+                self.block(HERE, v3(0.045, 0.045, 0.045), at.add(v3(0.0, 0.0, 0.05)), v3(1.0, 0.7, 0.3), WARM_BULB, NONE)
             }
         }
         for side in [-1.0_f32, 1.0] {
-            self.block(at, v3(0.16, 0.1, 0.05), v3(0.09 * side, -0.32, 0.08), RED_LEAF, PAINT, v3(0.0, 0.0, 25.0 * side))
+            self.ball(placed(v3(0.08 * side, -0.32, 0.08), v3(0.0, 0.0, 25.0 * side)), v3(0.08, 0.045, 0.025), 8, RIBBON_RED)
         }
     }
 
     /// Cabinet of a server, without its lights.
-    pub fn rack(&mut self, at: Transform) {
-        self.paint(at, v3(0.7, 2.0, 0.7), v3(0.0, 1.0, 0.0), v3(0.1, 0.1, 0.12));
+    pub fn rack(&mut self, _: u64) {
+        self.soft(HERE, v3(0.7, 2.0, 0.7), v3(0.0, 1.0, 0.0), 0.02, stuff(T_METAL, v3(0.34, 0.34, 0.38), 0.9));
         for i in 0..11 {
-            self.paint(at, v3(0.6, 0.12, 0.02), v3(0.0, 0.22 + 0.16 * (i as f32), 0.355), v3(0.24, 0.25, 0.28))
+            let y = 0.22 + 0.16 * (i as f32);
+            self.box_of(HERE, v3(0.6, 0.12, 0.02), v3(0.0, y, 0.355), stuff(T_METAL, v3(0.6, 0.62, 0.68), 1.4));
+            if self.is_fine() {
+                self.box_of(HERE, v3(0.16, 0.05, 0.012), v3(0.2, y, 0.366), HOLE)
+            }
+        }
+        // Cables somebody pulled out.
+        if self.detail != ROUGH {
+            for (x, top, bottom) in [(-0.2, 1.66, 0.7), (-0.12, 1.34, 0.3), (0.04, 1.5, 0.86)] {
+                let middle = (top + bottom) * 0.5;
+                let points = [(x, top, 0.36), (x + 0.03, top - 0.06, 0.43), (x + 0.06, middle, 0.42), (x + 0.02, bottom, 0.44)];
+                self.wire(HERE, &points, 0.009, 4, stuff(T_PLASTIC, v3(0.4, 0.55, 0.85), 1.0))
+            }
         }
     }
 
     /// The kiosk of the access system: a post with a screen.
-    pub fn totem(&mut self, at: Transform) {
-        self.paint(at, v3(0.5, 0.05, 0.36), v3(0.0, 0.025, 0.0), DARK_METAL);
-        self.paint(at, v3(0.2, 0.95, 0.12), v3(0.0, 0.5, -0.04), v3(0.72, 0.72, 0.7));
-        self.paint(at, v3(0.66, 0.6, 0.08), v3(0.0, 1.26, -0.04), CHAIR_BLACK);
-        self.paint(at, v3(0.14, 0.03, 0.12), v3(0.16, 0.93, 0.05), v3(0.2, 0.45, 0.95));
-        self.panel(at.mul(placed_yaw(v3(0.0, 1.26, 0.004), 0.0)), 0.58, 0.52, SCREEN_BLANK)
+    pub fn totem(&mut self, _: u64) {
+        self.soft(HERE, v3(0.5, 0.05, 0.36), v3(0.0, 0.025, 0.0), 0.02, IRON);
+        self.soft(HERE, v3(0.2, 0.95, 0.12), v3(0.0, 0.5, -0.04), 0.03, DRAWERS);
+        self.soft(HERE, v3(0.66, 0.6, 0.08), v3(0.0, 1.26, -0.04), 0.03, PLASTIC_DARK);
+        self.soft(HERE, v3(0.14, 0.03, 0.12), v3(0.16, 0.93, 0.05), 0.012, stuff(T_PLASTIC, v3(0.4, 0.8, 1.6), 1.0));
+        self.wire(HERE, &[(-0.1, 0.9, -0.1), (-0.16, 0.5, -0.12), (-0.13, 0.04, -0.14)], 0.01, 4, PLASTIC_DARK);
+        self.face_with(at_point(HERE, 0.0, 1.26, 0.004), 0.58, 0.52, SCREEN_BLANK)
     }
 
     /// Three switches in a row on a wall box; their lamps are drawn apart, because they go off.
-    pub fn switch_box(&mut self, at: Transform) {
-        self.paint(at, v3(0.86, 0.5, 0.07), v3(0.0, 1.45, 0.035), v3(0.62, 0.62, 0.6));
+    pub fn switch_box(&mut self, _: u64) {
+        self.soft(HERE, v3(0.86, 0.5, 0.07), v3(0.0, 1.45, 0.035), 0.02, DRAWERS);
         for x in [-0.27_f32, 0.0, 0.27] {
-            self.paint(at, v3(0.2, 0.3, 0.02), v3(x, 1.4, 0.08), DARK_METAL);
-            self.paint(at, v3(0.09, 0.14, 0.04), v3(x, 1.42, 0.1), v3(0.85, 0.85, 0.8))
+            self.box_of(HERE, v3(0.2, 0.3, 0.02), v3(x, 1.4, 0.075), IRON);
+            self.block(HERE, v3(0.09, 0.14, 0.05), v3(x, 1.42, 0.1), v3(0.85, 0.85, 0.8), PAINT, v3(12.0, 0.0, 0.0))
         }
+        self.wire(HERE, &[(0.3, 1.7, 0.04), (0.32, 2.2, 0.04), (0.32, 2.7, 0.04)], 0.018, 5, IRON)
     }
 
     /// Red wall phone, without its lamp.
-    pub fn phone(&mut self, at: Transform) {
-        let red = v3(0.75, 0.13, 0.1);
-        let dark = red.scale(0.65);
-        self.paint(at, v3(0.24, 0.34, 0.07), v3(0.0, 1.4, 0.035), red);
-        self.paint(at, v3(0.07, 0.3, 0.06), v3(-0.07, 1.4, 0.1), dark);
-        for y in [1.52_f32, 1.28] {
-            self.paint(at, v3(0.09, 0.07, 0.08), v3(-0.07, y, 0.1), dark)
+    pub fn phone(&mut self, _: u64) {
+        let red = stuff(T_PLAIN, v3(0.75, 0.13, 0.1), 2.0);
+        let dark = Look { tint: v3(0.5, 0.09, 0.07), ..red };
+        self.soft(HERE, v3(0.24, 0.34, 0.07), v3(0.0, 1.4, 0.035), 0.025, red);
+        let handset = [
+            (1.545, 0.095, 0.03),
+            (1.52, 0.1, 0.038),
+            (1.47, 0.118, 0.022),
+            (1.33, 0.118, 0.022),
+            (1.28, 0.1, 0.038),
+            (1.255, 0.095, 0.03),
+        ]
+        .map(|(y, z, r)| (v3(-0.07, y, z), r, r));
+        self.limb(&handset, Vec3::X, round(8), 1.0, dark);
+        self.box_of(HERE, v3(0.09, 0.14, 0.02), v3(0.06, 1.35, 0.075), stuff(T_KEYS, v3(1.6, 1.5, 1.3), 4.0));
+        if self.is_fine() {
+            // The cord, in loops.
+            let cord: Vec<_> = (0..=24)
+                .map(|i| {
+                    let t = i as f32 / 24.0;
+                    let sag = -0.4 * (t * PI).sin();
+                    (-0.07 + 0.14 * t + 0.012 * (t * 60.0).sin(), 1.25 + sag, 0.07 + 0.012 * (t * 60.0).cos())
+                })
+                .collect();
+            self.wire(HERE, &cord, 0.006, 3, dark)
         }
-        self.paint(at, v3(0.09, 0.14, 0.02), v3(0.06, 1.35, 0.075), v3(0.88, 0.86, 0.8))
+    }
+
+    /// The box of a breaker, without its lamp.
+    pub fn breaker_box(&mut self, _: u64) {
+        self.soft(HERE, v3(0.42, 0.6, 0.08), v3(0.0, 1.45, 0.04), 0.02, METAL);
+        self.box_of(HERE, v3(0.34, 0.4, 0.02), v3(0.0, 1.4, 0.085), IRON);
+        self.block(HERE, v3(0.07, 0.2, 0.05), v3(0.0, 1.4, 0.12), v3(0.85, 0.16, 0.1), PAINT, v3(14.0, 0.0, 0.0));
+        self.box_of(HERE, v3(0.44, 0.06, 0.01), v3(0.0, 1.1, 0.03), stuff(T_PLAIN, v3(0.85, 0.7, 0.1), 2.0));
+        for (x, r) in [(-0.12, 0.022), (0.02, 0.014), (0.1, 0.018)] {
+            self.wire(HERE, &[(x, 1.72, 0.035), (x, 2.2, 0.035), (x, 2.7, 0.035)], r, 5, IRON)
+        }
     }
 
     /// The body of the locker, without the leaf in front.
-    pub fn locker(&mut self, at: Transform) {
-        let w = LOCKER_WIDTH;
-        let h = LOCKER_HEIGHT;
-        let d = LOCKER_DEPTH;
-        self.box_of(at, v3(w, h, 0.03), v3(0.0, h * 0.5, -d * 0.5 + 0.015), LOCKER);
-        self.box_of(at, v3(0.03, h, d), v3(-w * 0.5, h * 0.5, 0.0), LOCKER);
-        self.box_of(at, v3(0.03, h, d), v3(w * 0.5, h * 0.5, 0.0), LOCKER);
-        self.box_of(at, v3(w, 0.03, d), v3(0.0, h, 0.0), LOCKER)
+    pub fn locker(&mut self, _: u64) {
+        let (w, h, d) = (LOCKER_WIDTH, LOCKER_HEIGHT, LOCKER_DEPTH);
+        self.box_of(HERE, v3(w, h, 0.03), v3(0.0, h * 0.5, -d * 0.5 + 0.015), LOCKER);
+        for side in [-0.5, 0.5] {
+            self.box_of(HERE, v3(0.03, h, d), v3(w * side, h * 0.5, 0.0), LOCKER)
+        }
+        self.box_of(HERE, v3(w + 0.03, 0.045, d), v3(0.0, h, 0.0), LOCKER);
+        self.box_of(HERE, v3(w, 0.05, d - 0.02), v3(0.0, 0.025, 0.0), IRON)
     }
 
     /// Hinged at the origin and growing along +X.
     pub fn locker_front(&mut self, at: Transform) {
         let w = LOCKER_WIDTH;
         let middle = w * 0.5 - 0.02;
-        self.box_of(at, v3(w - 0.04, 1.3, 0.03), v3(middle, 0.65, 0.0), LOCKER);
-        self.box_of(at, v3(w - 0.04, 0.24, 0.03), v3(middle, 1.82, 0.0), LOCKER);
-        self.box_of(at, v3(0.025, LOCKER_HEIGHT, 0.035), v3(middle, LOCKER_HEIGHT * 0.5, 0.002), PLASTIC_DARK);
+        let door = Look { tint: v3(0.8, 0.96, 0.98), ..LOCKER };
+        for side in [-1.0, 1.0] {
+            let x = middle + side * (w * 0.25 - 0.01);
+            self.box_of(at, v3(w * 0.5 - 0.03, 1.3, 0.03), v3(x, 0.65, 0.0), door);
+            self.box_of(at, v3(w * 0.5 - 0.03, 0.24, 0.03), v3(x, 1.82, 0.0), door);
+            self.wire(
+                at,
+                &[
+                    (middle + side * 0.05, 1.02, 0.015),
+                    (middle + side * 0.05, 1.04, 0.045),
+                    (middle + side * 0.05, 1.16, 0.045),
+                    (middle + side * 0.05, 1.18, 0.015),
+                ],
+                0.009,
+                5,
+                IRON,
+            )
+        }
+        self.box_of(at, v3(0.022, LOCKER_HEIGHT - 0.03, 0.034), v3(middle, LOCKER_HEIGHT * 0.5, -0.003), IRON);
         for i in 0..3 {
-            self.box_of(at, v3(w - 0.04, 0.035, 0.02), v3(middle, 1.385 + 0.095 * (i as f32), 0.0), LOCKER)
-        }
-    }
-
-    /// Hinged at the origin and growing along +X.
-    pub fn door_leaf(&mut self, at: Transform) {
-        self.box_of(at, v3(DOOR_WIDTH - 0.02, DOOR_HEIGHT - 0.02, 0.05), v3(DOOR_WIDTH * 0.5, DOOR_HEIGHT * 0.5, 0.0), DOOR)
-    }
-
-    pub fn exit_leaf(&mut self, at: Transform) {
-        let center = v3(DOOR_WIDTH * 0.5, DOOR_HEIGHT * 0.5, 0.0);
-        self.box_of(at, v3(DOOR_WIDTH - 0.02, DOOR_HEIGHT - 0.02, 0.07), center, EXIT_DOOR);
-        self.box_of(at, v3(0.95, 0.07, 0.07), center.add(v3(0.0, -0.05, 0.07)), METAL)
-    }
-
-    pub fn elevator_leaf(&mut self, at: Transform) {
-        self.box_of(at, v3(0.7, DOOR_HEIGHT, 0.05), v3(0.0, DOOR_HEIGHT * 0.5, 0.0), METAL)
-    }
-
-    pub fn badge(&mut self, at: Transform) {
-        self.panel(at.mul(placed(v3(0.0, 0.015, 0.0), v3(-90.0, 0.0, 0.0))), 0.2, 0.26, BADGE);
-        self.paint(at, v3(0.03, 0.01, 0.3), v3(0.06, 0.008, -0.24), LANYARD);
-        self.block(at, v3(0.03, 0.01, 0.3), v3(-0.04, 0.008, -0.25), LANYARD, PAINT, v3(0.0, 24.0, 0.0))
-    }
-
-    pub fn batteries(&mut self, at: Transform) {
-        for x in [-0.05_f32, 0.05] {
-            self.box_of(at, v3(0.06, 0.17, 0.06), v3(x, 0.085, 0.0), BATTERY)
-        }
-    }
-
-    pub fn lamp_frame(&mut self, at: Transform, strip: bool) {
-        let size = if strip { v3(0.2, 0.05, 6.0) } else { v3(1.24, 0.05, 0.64) };
-        self.box_of(at, size, v3(0.0, -0.025, 0.0), PLASTIC_LIGHT)
-    }
-
-    pub fn lamp_tube(&mut self, at: Transform, strip: bool) {
-        let size = if strip { v3(0.12, 0.03, 5.98) } else { v3(1.12, 0.03, 0.52) };
-        self.box_of(at, size, v3(0.0, -0.055, 0.0), TUBE)
-    }
-}
-
-// --- Daniel, in the pieces that move. Origin of each one at its joint, facing -Z.
-#[derive(Default)]
-pub struct DanielMeshes {
-    pub left_leg: Mesh,
-    pub right_leg: Mesh,
-    pub torso: Mesh,
-    pub head: Mesh,
-    pub left_arm: Mesh,
-    pub right_arm: Mesh,
-}
-
-impl DanielMeshes {
-    pub fn build() -> DanielMeshes {
-        let mut d = DanielMeshes::default();
-        let origin = Transform::IDENTITY;
-        daniel_leg(&mut d.left_leg);
-        daniel_leg(&mut d.right_leg);
-        daniel_arm(&mut d.left_arm);
-        daniel_arm(&mut d.right_arm);
-        // The phone he never puts down.
-        d.right_arm.box_of(origin, v3(0.09, 0.03, 0.17), v3(0.0, -0.89, 0.0), TUBE);
-        d.torso.box_of(origin, v3(0.52, 0.74, 0.26), v3(0.0, 0.33, 0.0), SUIT);
-        d.torso.box_of(origin, v3(0.62, 0.12, 0.28), v3(0.0, 0.66, 0.0), SUIT);
-        d.torso.panel(placed_yaw(v3(0.0, 0.35, -0.145), 180.0), 0.5, 0.72, SHIRT);
-        d.torso.paint(origin, v3(0.12, 0.12, 0.12), v3(0.0, 0.76, 0.0), FLESH);
-        daniel_lanyard(&mut d.torso, 0.7, 0.34, -0.155);
-        daniel_head(&mut d.head);
-        d
-    }
-}
-
-pub fn daniel_leg(m: &mut Mesh) {
-    m.paint(Transform::IDENTITY, v3(0.17, 0.96, 0.19), v3(0.0, -0.48, 0.0), v3(0.13, 0.13, 0.16));
-    m.paint(Transform::IDENTITY, v3(0.16, 0.09, 0.33), v3(0.0, -0.975, -0.06), BLACK)
-}
-
-pub fn daniel_arm(m: &mut Mesh) {
-    m.box_of(Transform::IDENTITY, v3(0.12, 0.72, 0.14), v3(0.0, -0.34, 0.0), SUIT);
-    m.paint(Transform::IDENTITY, v3(0.1, 0.03, 0.12), v3(0.0, -0.71, 0.0), CLOTH_WHITE);
-    m.box_of(Transform::IDENTITY, v3(0.09, 0.16, 0.1), v3(0.0, -0.79, 0.0), SKIN)
-}
-
-/// A ribbon from the neck down to the badge.
-pub fn daniel_lanyard(m: &mut Mesh, top: f32, bottom: f32, front: f32) {
-    let run = top - bottom;
-    let origin = Transform::IDENTITY;
-    for side in [-1.0_f32, 1.0] {
-        let tilt = (0.09_f32).atan2(run) * 180.0 / PI;
-        m.block(
-            origin,
-            v3(0.024, (run * run + 0.0081).sqrt(), 0.012),
-            v3(0.045 * side, (top + bottom) * 0.5, front),
-            LANYARD,
-            PAINT,
-            v3(0.0, 0.0, -tilt * side),
-        )
-    }
-    m.paint(origin, v3(0.1, 0.13, 0.012), v3(0.0, bottom - 0.065, front), CLOTH_WHITE);
-    m.panel(placed_yaw(v3(0.0, bottom - 0.065, front - 0.008), 180.0), 0.1, 0.13, BADGE)
-}
-
-/// Spiky hair, dark on top and grey on the sides; thick moustache and a tuft under the lip.
-pub fn daniel_head(m: &mut Mesh) {
-    let origin = Transform::IDENTITY;
-    let dark = v3(0.13, 0.12, 0.12);
-    let grey = v3(0.72, 0.72, 0.74);
-    m.box_of(origin, v3(0.25, 0.33, 0.25), v3(0.0, 0.165, 0.0), SKIN);
-    m.panel(placed_yaw(v3(0.0, 0.165, -0.13), 180.0), 0.25, 0.33, FACE);
-    m.paint(origin, v3(0.265, 0.05, 0.265), v3(0.0, 0.335, 0.002), dark);
-    m.paint(origin, v3(0.035, 0.19, 0.22), v3(-0.136, 0.245, 0.03), grey);
-    m.paint(origin, v3(0.035, 0.19, 0.22), v3(0.136, 0.245, 0.03), grey);
-    m.paint(origin, v3(0.26, 0.2, 0.02), v3(0.0, 0.235, 0.133), grey);
-    m.paint(origin, v3(0.15, 0.036, 0.03), v3(0.0, 0.143, -0.142), dark);
-    m.paint(origin, v3(0.03, 0.035, 0.03), v3(-0.08, 0.126, -0.14), dark);
-    m.paint(origin, v3(0.03, 0.035, 0.03), v3(0.08, 0.126, -0.14), dark);
-    m.paint(origin, v3(0.035, 0.035, 0.025), v3(0.0, 0.025, -0.138), dark);
-    let mut rng = Rng::seeded(7);
-    for x in 0..5 {
-        for z in 0..4 {
-            let tall = rng.range_f32(0.07, 0.13);
-            let tilt = v3(rng.range_f32(-22.0, 10.0), 0.0, (2.0 - (x as f32)) * 7.0 + rng.range_f32(-8.0, 8.0));
-            m.block(
-                origin,
-                v3(0.035, tall, 0.035),
-                v3(-0.1 + 0.05 * (x as f32), 0.355 + tall * 0.4, -0.1 + 0.066 * (z as f32)),
-                dark,
-                PAINT,
-                tilt,
+            self.block(
+                at,
+                v3(w - 0.04, 0.035, 0.02),
+                v3(middle, 1.385 + 0.095 * (i as f32), 0.0),
+                WHITE,
+                LOCKER,
+                v3(24.0, 0.0, 0.0),
             )
         }
     }
+
+    // --- Doors
+    /// Hinged at the origin and growing along +X.
+    pub fn door_leaf(&mut self, at: Transform) {
+        let (w, h) = (DOOR_WIDTH - 0.03, DOOR_HEIGHT - 0.02);
+        let middle = at_point(at, DOOR_WIDTH * 0.5, h * 0.5, 0.0);
+        self.rounded(middle, v3(w, h, 0.044), 0.0, FRAME);
+        let leaf = stuff(T_DOOR, v3(1.7, 1.55, 1.4), 1.0);
+        for turn in [0.0, 180.0] {
+            let side = middle.mul(placed_yaw(NONE, turn));
+            self.face_with(at_point(side, 0.0, 0.0, 0.0235), w, h, leaf);
+            let x = if turn == 0.0 { 0.48 } else { -0.48 };
+            let s = if turn == 0.0 { 1.0 } else { -1.0 };
+            self.box_of(side, v3(0.05, 0.2, 0.014), v3(x, -0.04, 0.03), IRON);
+            let lever = [(x, 0.0, 0.03), (x, 0.0, 0.07), (x - 0.03 * s, 0.0, 0.085), (x - 0.13 * s, -0.015, 0.08)];
+            self.wire(side, &lever, 0.012, 6, stuff(T_METAL, v3(1.3, 1.2, 1.0), 2.0))
+        }
+    }
+
+    /// Around the hole, on both sides of the wall. Origin in the middle of the doorway.
+    pub fn door_frame(&mut self, _: u64) {
+        for side in [-1.0, 1.0] {
+            self.box_of(HERE, v3(0.1, 2.25, 0.27), v3(side * 0.645, 1.125, 0.0), FRAME)
+        }
+        self.box_of(HERE, v3(1.39, 0.1, 0.27), v3(0.0, 2.25, 0.0), FRAME)
+    }
+
+    pub fn steel_frame(&mut self, variant: u64) {
+        let half = variant as f32 * 0.01;
+        for side in [-1.0, 1.0] {
+            self.box_of(HERE, v3(0.1, 2.25, 0.27), v3(side * (half + 0.045), 1.125, 0.0), IRON)
+        }
+        self.box_of(HERE, v3(half * 2.0 + 0.19, 0.1, 0.27), v3(0.0, 2.25, 0.0), IRON)
+    }
+
+    pub fn exit_leaf(&mut self, at: Transform) {
+        let middle = at_point(at, DOOR_WIDTH * 0.5, DOOR_HEIGHT * 0.5, 0.0);
+        let red = stuff(T_METAL, v3(1.05, 0.5, 0.42), 0.9);
+        self.rounded(middle, v3(DOOR_WIDTH - 0.02, DOOR_HEIGHT - 0.02, 0.07), 0.015, red);
+        for y in [-0.62, 0.52] {
+            self.box_of(middle, v3(0.9, 0.7, 0.012), v3(0.0, y, 0.038), Look { tint: v3(0.86, 0.4, 0.34), ..red })
+        }
+        // The bar that opens it.
+        self.wire(middle, &[(-0.5, -0.05, 0.1), (0.5, -0.05, 0.1)], 0.028, 7, METAL);
+        for x in [-0.44, 0.44] {
+            self.box_of(middle, v3(0.07, 0.12, 0.08), v3(x, -0.05, 0.07), IRON)
+        }
+    }
+
+    pub fn elevator_leaf(&mut self, at: Transform) {
+        let middle = at_point(at, 0.0, DOOR_HEIGHT * 0.5, 0.0);
+        self.rounded(middle, v3(0.7, DOOR_HEIGHT, 0.05), 0.0, METAL);
+        for z in [-0.028, 0.028] {
+            self.box_of(middle, v3(0.52, DOOR_HEIGHT - 0.3, 0.008), v3(0.0, 0.0, z), stuff(T_METAL, v3(0.84, 0.84, 0.88), 0.6))
+        }
+    }
+
+    // --- Small things
+    pub fn badge(&mut self, at: Transform) {
+        let card = at.mul(placed(v3(0.0, 0.012, 0.0), v3(-90.0, 0.0, 0.0)));
+        self.box_of(card, v3(0.2, 0.26, 0.01), NONE, stuff(T_PLASTIC, grey(1.3), 2.0));
+        self.face_with(at_point(card, 0.0, 0.0, 0.0065), 0.19, 0.25, BADGE);
+        let ribbon = [
+            (0.0, -0.13, 0.004),
+            (0.06, -0.2, 0.004),
+            (0.05, -0.32, 0.004),
+            (-0.05, -0.36, 0.004),
+            (-0.07, -0.24, 0.004),
+            (0.0, -0.13, 0.004),
+        ];
+        let points: Vec<_> = ribbon.iter().map(|(x, z, y)| (at.transform_point3(v3(*x, *y + 0.004, *z)), 0.013, 0.003)).collect();
+        self.limb(&points, at.x, round(4), 1.0, stuff(T_WEAVE, v3(0.3, 0.75, 2.0), 3.0))
+    }
+
+    pub fn batteries(&mut self, at: Transform) {
+        for (x, z, turn) in [(-0.05_f32, 0.0, 0.0), (0.05, 0.01, 40.0)] {
+            let place = at.mul(placed_yaw(v3(x, 0.0, z), turn));
+            self.turned(place, &[(0.032, 0.0), (0.034, 0.01), (0.034, 0.12), (0.032, 0.125)], 10, BATTERY);
+            self.turned(
+                at_point(place, 0.0, 0.125, 0.0),
+                &[(0.032, 0.0), (0.032, 0.02), (0.012, 0.022), (0.012, 0.038)],
+                10,
+                METAL,
+            )
+        }
+    }
+
+    // --- On the ceiling, hanging from the origin
+    fn lamp_size(variant: u64) -> (f32, f32) {
+        if variant == 1 { (0.2, 6.0) } else { (1.24, 0.64) }
+    }
+
+    /// 0 is a panel and 1 a strip.
+    pub fn lamp_frame(&mut self, variant: u64) {
+        let (w, d) = Mesh::lamp_size(variant);
+        for side in [-0.5, 0.5] {
+            self.box_of(HERE, v3(w, 0.07, 0.045), v3(0.0, -0.035, side * (d - 0.045)), PLASTIC_LIGHT);
+            self.box_of(HERE, v3(0.045, 0.07, d - 0.09), v3(side * (w - 0.045), -0.035, 0.0), PLASTIC_LIGHT)
+        }
+    }
+
+    pub fn lamp_tube(&mut self, at: Transform, strip: bool) {
+        let (w, d) = Mesh::lamp_size(u64::from(strip));
+        let place = at.mul(placed(v3(0.0, -0.045, 0.0), v3(90.0, 0.0, 0.0)));
+        let glass = Look { glow: v3(0.92, 1.0, 0.86), energy: 2.4, ..DIFFUSER };
+        if strip {
+            for i in 0..4 {
+                self.face_with(at_point(place, 0.0, (i as f32 - 1.5) * d * 0.25, 0.0), w - 0.08, d * 0.25, glass)
+            }
+        } else {
+            self.face_with(place, w - 0.08, d - 0.08, glass)
+        }
+    }
+
+    /// One that does not work any more: in some, the glass hangs from a side.
+    pub fn dead_lamp(&mut self, variant: u64) {
+        self.lamp_frame(0);
+        let (w, d) = Mesh::lamp_size(0);
+        self.face_with(
+            placed(v3(0.0, -0.02, 0.0), v3(90.0, 0.0, 0.0)),
+            w - 0.08,
+            d - 0.08,
+            if variant == 0 { DIFFUSER } else { HOLE },
+        );
+        if variant != 0 {
+            let fallen = placed(v3(-w * 0.5 + 0.05, -0.05, 0.0), v3(0.0, 0.0, -74.0));
+            self.box_of(fallen, v3(w - 0.1, 0.012, d - 0.1), v3(w * 0.5 - 0.05, 0.0, 0.0), DIFFUSER);
+            self.wire(HERE, &[(0.2, 0.0, 0.1), (0.24, -0.14, 0.12), (0.18, -0.34, 0.1)], 0.007, 4, PLASTIC_DARK);
+            for z in [-0.12, 0.12] {
+                self.wire(HERE, &[(-0.5, -0.03, z), (0.5, -0.03, z)], 0.016, 6, stuff(T_PLAIN, grey(0.6), 1.0))
+            }
+        }
+    }
+
+    /// A plate that fell: the dark above, what is left of it hanging, and a loose cable.
+    pub fn fallen_plate(&mut self, variant: u64) {
+        self.face_with(placed(v3(0.0, -0.006, 0.0), v3(90.0, 0.0, 0.0)), 0.6, 0.6, HOLE);
+        let plate = stuff(T_CEILING, grey(0.85), 0.8);
+        if variant != 1 {
+            self.box_of(placed(v3(-0.19, -0.24, 0.0), v3(0.0, 0.0, -66.0)), v3(0.56, 0.02, 0.58), NONE, plate)
+        }
+        let long = 0.5 + 0.2 * variant as f32;
+        let swing: Vec<_> = (0..9)
+            .map(|i| {
+                let t = i as f32 / 8.0;
+                (0.1 + 0.09 * (t * 5.0).sin(), -long * t, 0.04 + 0.05 * (t * 4.0).cos())
+            })
+            .collect();
+        self.wire(HERE, &swing, 0.011, 5, PLASTIC_DARK);
+        if variant == 2 {
+            self.wire(
+                HERE,
+                &[(-0.1, 0.0, 0.1), (-0.12, -0.2, 0.14), (-0.06, -0.42, 0.12)],
+                0.008,
+                4,
+                stuff(T_PLASTIC, v3(1.1, 0.3, 0.2), 1.0),
+            )
+        }
+    }
+
+    /// Eight metres of it, along X, with its joints.
+    pub fn pipe(&mut self, _: u64) {
+        let run: Vec<_> = (0..=8).map(|i| (-4.0 + i as f32, 0.0, 0.0)).collect();
+        self.wire(HERE, &run, 0.045, 8, stuff(T_METAL, v3(0.8, 0.75, 0.7), 0.8));
+        for x in [-3.0, 0.0, 3.0] {
+            self.turned(placed(v3(x, 0.0, 0.0), v3(0.0, 0.0, 90.0)), &[(0.06, -0.05), (0.066, 0.0), (0.06, 0.05)], 8, IRON);
+            self.box_of(HERE, v3(0.03, 0.2, 0.03), v3(x + 0.2, 0.1, 0.0), IRON)
+        }
+    }
+
+    /// Over the corridors, without the signs themselves.
+    pub fn sign_frame(&mut self, _: u64) {
+        for x in [-0.3, 0.3] {
+            self.wire(HERE, &[(x, 0.2, 0.0), (x, 0.42, 0.0)], 0.013, 4, IRON)
+        }
+        self.soft(HERE, v3(1.24, 0.5, 0.05), NONE, 0.015, IRON)
+    }
 }
+
+const RIBBON_RED: Look = stuff(T_WEAVE, v3(1.7, 0.2, 0.18), 3.0);

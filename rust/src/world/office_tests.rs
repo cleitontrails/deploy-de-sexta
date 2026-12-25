@@ -3,7 +3,7 @@
 use crate::prelude::*;
 
 pub fn new_office(seed: usize) -> Office {
-    let mut o = Office::new(&empty_plan(), seed);
+    let mut o = Office::new(empty_plan(), seed);
     // Light has its own tests, and the robots play without this.
     o.sees_in_the_dark = true;
     o.begin();
