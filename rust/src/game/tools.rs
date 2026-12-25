@@ -9,11 +9,16 @@ use std::time::{Duration, Instant};
 struct Shots<'a> {
     game: &'a mut Game,
     folder: &'a Path,
+    /// Only the names with one of these in them; all of them when there are none.
+    wanted: &'a [String],
     all_saved: bool,
 }
 
 impl Shots<'_> {
     fn save(&mut self, name: &str) {
+        if !self.wanted.is_empty() && !self.wanted.iter().any(|part| name.contains(part.as_str())) {
+            return;
+        }
         self.game.draw();
         let path = self.folder.join(name).with_extension("png");
         let saved = Image::from_render(self.game.renderer.screen).is_some_and(|image| image.save(&path));
@@ -712,8 +717,8 @@ fn milliseconds(time: Duration) -> f64 {
 
 impl Game {
     /// False when one of them could not be saved.
-    pub fn shots(&mut self, folder: &Path) -> bool {
-        let mut shots = Shots { game: self, folder, all_saved: true };
+    pub fn shots(&mut self, folder: &Path, wanted: &[String]) -> bool {
+        let mut shots = Shots { game: self, folder, wanted, all_saved: true };
         shots.floor();
         shots.daniel();
         shots.poses();

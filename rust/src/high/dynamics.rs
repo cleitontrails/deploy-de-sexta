@@ -1,13 +1,17 @@
-//! What moves in the samples and does not in the game: the body of Daniel between two of its steps, and
+//! What moves only in the high graphics: the body of Daniel between two of its steps, and
 //! the papers on the floor.
 
 use crate::prelude::*;
 
 const NEW_STANCE_SECONDS: f32 = 0.28;
 
-/// The body of Daniel as it is now: between two of the poses that the game has, and with weight.
+/// The body of Daniel as it is now: between two of the poses that there are, and with weight.
 pub struct Living {
-    poses: Vec<Vec<PackedVertex>>,
+    /// The corners as they are in every pose, and which of `skins` each pose has.
+    corners: Vec<PackedVertex>,
+    poses: Vec<(Vec<Pinned>, usize)>,
+    /// The light that each corner reflects, with the shadows of a stance.
+    skins: Vec<Vec<[u16; 4]>>,
     pub indices: Vec<u16>,
     now: Vec<PackedVertex>,
     /// The body when the stance changed, and how much of it is left.
@@ -33,13 +37,27 @@ impl Living {
             eprintln!("deploy: as poses do monstro não têm os mesmos vértices");
             return None;
         }
-        let poses: Vec<Vec<PackedVertex>> =
-            bodies.iter().map(|b| b.mesh.vertices.iter().map(PackedVertex::new).collect()).collect();
+        let mut skins: Vec<Vec<[u16; 4]>> = Vec::new();
+        let poses = bodies
+            .iter()
+            .map(|b| {
+                let packed = b.mesh.vertices.iter().map(PackedVertex::new);
+                let skin: Vec<_> = packed.clone().map(|v| v.albedo()).collect();
+                let which = skins.iter().position(|s| *s == skin).unwrap_or(skins.len());
+                if which == skins.len() {
+                    skins.push(skin)
+                }
+                (packed.map(|v| v.stand()).collect(), which)
+            })
+            .collect();
+        let corners: Vec<PackedVertex> = first.vertices.iter().map(PackedVertex::new).collect();
         Some(Living {
             indices: first.indices.clone(),
-            now: poses[0].clone(),
-            before: poses[0].clone(),
+            now: corners.clone(),
+            before: corners.clone(),
+            corners,
             poses,
+            skins,
             left: 0.0,
             stance: Stance::Walk,
             was_moving: false,
@@ -86,8 +104,11 @@ impl Living {
         let neck = v3(0.0, 1.6, if pose.stance == Stance::Chase { -0.2 } else { -0.06 });
         let part = phase.fract();
         let kept = self.left * self.left * (3.0 - 2.0 * self.left);
+        let ((from, skin), (to, _)) = (&self.poses[from], &self.poses[to]);
+        let skin = &self.skins[*skin];
         for (i, now) in self.now.iter_mut().enumerate() {
-            let mut v = self.poses[from][i].toward(&self.poses[to][i], part);
+            let corner = &self.corners[i];
+            let mut v = corner.with(&from[i], skin[i]).toward(&corner.with(&to[i], skin[i]), part);
             let mut p = v.place();
             if has_neck {
                 let front = rise(0.02, -0.14, p.z) * bump(p.x / 0.32, 0.0);

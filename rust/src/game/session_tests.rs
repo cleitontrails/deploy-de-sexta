@@ -114,7 +114,7 @@ fn options_the_file_is_written_read_back_and_nothing_breaks_without_it() {
     let folder = std::env::temp_dir().join(format!("deploy-settings-{}", std::process::id()));
     let path = folder.join("novo/settings.cfg");
     assert!(load_settings(&path) == Settings::default());
-    let wanted = Settings { mouse_sensitivity: 1.7, volume: 0.25, fullscreen: true, frame_limit: 60 };
+    let wanted = Settings { mouse_sensitivity: 1.7, volume: 0.25, fullscreen: true, frame_limit: 60, ..Settings::default() };
     write_settings(&path, &wanted).unwrap();
     assert!(load_settings(&path) == wanted);
     write_settings(&path, &Settings::default()).unwrap();

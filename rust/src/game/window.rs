@@ -1,6 +1,7 @@
 //! The window around `Session`: keys, mouse, picture, sound and the file of preferences.
 
-use crate::gfx::rl;
+use crate::gfx::rl::{self, Owner};
+use crate::high::gl::has_card;
 use crate::prelude::*;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -54,10 +55,12 @@ struct Shown {
 pub struct Game {
     pub session: Session,
     pub renderer: Renderer,
-    /// Where the samples keep the picture of the window; not used in the game.
-    pub sampled: Option<rl::RenderTexture>,
     pub audio: Audio,
     ui: Interface,
+    /// What the renderer was made for: a quality of the high graphics, or None for the light ones.
+    look: Option<Quality>,
+    pace: Pace,
+    font: Font,
     /// Where the preferences are kept; None when there is no home folder.
     settings_path: Option<PathBuf>,
     volume_now: f32,
@@ -68,19 +71,23 @@ pub struct Game {
 }
 
 impl Game {
-    /// None when the video card refuses the shaders. Needs the window open.
-    pub fn new(seed: usize, settings: Settings, settings_path: Option<PathBuf>, style: Option<&'static Style>) -> Option<Game> {
+    /// None when the video card refuses even the light graphics. Needs the window open.
+    pub fn new(seed: usize, mut settings: Settings, settings_path: Option<PathBuf>) -> Option<Game> {
         let font = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
-        let mut plan = Plan::build(font.clone());
-        let renderer = Renderer::new(&mut plan, style)?;
+        let has_card = has_card();
+        let mut ui = Interface::new(font.clone())?;
+        let (renderer, plan) = make_renderer(&mut ui, &font, &mut settings, has_card)?;
         let mut session = Session::new(&plan, seed);
         session.settings = settings;
+        session.has_card = has_card;
         let mut game = Game {
             session,
             renderer,
-            sampled: None,
+            look: settings.look(has_card),
+            pace: Pace::default(),
+            font,
             audio: Audio::new(),
-            ui: Interface::new(font)?,
+            ui,
             settings_path,
             volume_now: -1.0,
             fullscreen_now: false,
@@ -98,6 +105,52 @@ impl Game {
         let camera = Camera { torch: 1.0, ..self.camera() };
         self.renderer.draw(&self.session.office, camera, 0.0);
         rl::finish();
+        self.pace = Pace::default()
+    }
+
+    /// Makes the graphics that the settings ask for, when they are others. False when not even the light
+    /// ones can be made.
+    fn change_look(&mut self) -> bool {
+        let wanted = self.session.settings.look(self.session.has_card);
+        if wanted == self.look {
+            return true;
+        }
+        let is_made = match wanted {
+            // Between two qualities of the same graphics only a few things change.
+            Some(quality) if self.look.is_some() => {
+                show_loading(&self.ui, &format!("Qualidade {}", quality.name()), 0.5);
+                self.renderer.change_quality(quality)
+            }
+            _ => false,
+        };
+        if !is_made {
+            rl::release(Owner::Look);
+            rl::release(Owner::Quality);
+            let Some((renderer, _)) = make_renderer(&mut self.ui, &self.font, &mut self.session.settings, self.session.has_card)
+            else {
+                return false;
+            };
+            self.renderer = renderer
+        }
+        self.look = self.session.settings.look(self.session.has_card);
+        self.shown = None;
+        self.warm_up();
+        true
+    }
+
+    /// The automatic choice gives up what this machine does not keep up with.
+    fn watch_pace(&mut self, delta: f32) {
+        let settings = &mut self.session.settings;
+        let Some(speed) = self.pace.note(delta, settings.frame_limit) else { return };
+        if self.session.has_card && settings.lighten(speed) {
+            let now = match settings.look(true) {
+                Some(quality) => format!("qualidade {}", quality.name()),
+                None => "Leve".to_string(),
+            };
+            self.session.must_save = true;
+            self.session.hud.notice = format!("Gráficos: {now}, para o jogo não engasgar. Muda em Opções.");
+            self.session.hud.notice_left = 5.0
+        }
     }
 
     /// Until the player leaves, or the pilot that plays in their place.
@@ -117,8 +170,21 @@ impl Game {
                 },
                 None => self.read_input(presses),
             };
+            let was_playing = self.session.screen == Screen::Playing;
             if !self.advance(delta, input) {
                 break;
+            }
+            // The first one after a menu took as long as the menu did.
+            if was_playing && self.session.screen == Screen::Playing && pilot.is_none() {
+                self.watch_pace(delta)
+            }
+            if self.look != self.session.settings.look(self.session.has_card) {
+                if !self.change_look() {
+                    eprintln!("deploy: a placa de vídeo recusou os gráficos");
+                    break;
+                }
+                before = Instant::now();
+                due = before
             }
             let wait = if self.session.screen == Screen::Playing {
                 self.draw();
@@ -291,6 +357,10 @@ impl Game {
 
     /// Draws the scene and the interface, without showing them yet.
     pub fn draw(&mut self) {
+        // As many pixels as the window shows, for the letters to be as sharp as it can.
+        if self.renderer.fit(window_frame().2 as i32) {
+            self.ui.fit(self.renderer.scale)
+        }
         let danger = match self.session.screen {
             Screen::Playing | Screen::Paused => {
                 let o = &self.session.office;
@@ -462,6 +532,34 @@ fn typed_in(presses: rl::Presses) -> Typed {
 /// Whether a key gives a letter: the ones of the keyboard itself, and the numbers beside it.
 fn is_written(key: i32) -> bool {
     (KEY_SPACE..KEY_ESCAPE).contains(&key) || (KEY_KEYPAD_0..KEY_KEYPAD_ENTER).contains(&key)
+}
+
+/// The renderer that the settings ask for, and the floor without its meshes. What the video card refuses
+/// in the high graphics leaves the light ones, and the settings say so.
+fn make_renderer(ui: &mut Interface, font: &Font, settings: &mut Settings, has_card: bool) -> Option<(Renderer, Plan)> {
+    // The canvas of the renderer that is no more goes with it.
+    rl::release(Owner::Canvas);
+    ui.fit(1);
+    if let Some(quality) = settings.look(has_card) {
+        let scale = (window_frame().2 as i32).clamp(2, 6);
+        rl::owned_by(Owner::Look, || ui.fit(scale));
+        let mut show = |part| show_loading(ui, "Preparando os gráficos", part);
+        show(0.0);
+        let mut plan = Plan::build(font.clone());
+        let made = Renderer::new(&mut plan, Some(quality), &mut Loading::new(&mut show));
+        ui.fit(1);
+        if let Some(renderer) = made {
+            return Some((renderer, plan));
+        }
+        eprintln!("deploy: a placa de vídeo recusou os gráficos no Alto; vai o Leve");
+        rl::release(Owner::Look);
+        rl::release(Owner::Quality);
+        rl::release(Owner::Canvas);
+        settings.graphics = Graphics::Light
+    }
+    let mut plan = Plan::build(font.clone());
+    let renderer = Renderer::new(&mut plan, None, &mut Loading::new(&mut |_| {}))?;
+    Some((renderer, plan))
 }
 
 fn window_frame() -> (f32, f32, f32) {

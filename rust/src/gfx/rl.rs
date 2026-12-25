@@ -6,8 +6,8 @@
 
 use std::ffi::{CStr, CString, c_char, c_int, c_uchar, c_uint, c_void};
 use std::path::Path;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -111,11 +111,10 @@ unsafe extern "C" {
     fn GetScreenWidth() -> c_int;
     fn GetScreenHeight() -> c_int;
     fn ClearBackground(color: Color);
-    fn DrawRectangle(x: c_int, y: c_int, width: c_int, height: c_int, color: Color);
+    fn DrawRectangleRec(place: Rect, color: Color);
     fn DrawTexturePro(texture: Texture, source: Rect, dest: Rect, origin: Vector2, rotation: f32, tint: Color);
     fn BeginTextureMode(target: RenderTexture);
     fn EndTextureMode();
-    fn UnloadRenderTexture(target: RenderTexture);
     fn LoadRenderTexture(width: c_int, height: c_int) -> RenderTexture;
     fn LoadImageFromMemory(kind: *const c_char, data: *const c_uchar, size: c_int) -> RawImage;
     fn LoadImageFromTexture(texture: Texture) -> RawImage;
@@ -141,6 +140,9 @@ unsafe extern "C" {
     fn PlayAudioStream(stream: AudioStream);
 
     fn rlScalef(x: f32, y: f32, z: f32);
+    fn rlTranslatef(x: f32, y: f32, z: f32);
+    fn rlPushMatrix();
+    fn rlPopMatrix();
     fn rlSetTexture(id: c_uint);
     fn rlBegin(mode: c_int);
     fn rlEnd();
@@ -171,6 +173,11 @@ unsafe extern "C" {
     fn rlUpdateVertexBuffer(buffer: c_uint, data: *const c_void, size: c_int, offset: c_int);
     fn rlDrawVertexArray(offset: c_int, count: c_int);
     fn rlDrawVertexArrayElements(offset: c_int, count: c_int, data: *const c_void);
+    fn rlUnloadShaderProgram(id: c_uint);
+    fn rlUnloadTexture(id: c_uint);
+    fn rlUnloadFramebuffer(id: c_uint);
+    fn rlUnloadVertexArray(id: c_uint);
+    fn rlUnloadVertexBuffer(id: c_uint);
     fn rlLoadFramebuffer() -> c_uint;
     fn rlLoadTextureDepth(width: c_int, height: c_int, renderbuffer: bool) -> c_uint;
     fn rlFramebufferAttach(buffer: c_uint, texture: c_uint, attachment: c_int, kind: c_int, mip: c_int);
@@ -220,10 +227,9 @@ calls! {
     screen_width() -> i32 = GetScreenWidth;
     screen_height() -> i32 = GetScreenHeight;
     clear(color: Color) = ClearBackground;
-    rectangle(x: i32, y: i32, width: i32, height: i32, color: Color) = DrawRectangle;
+    rectangle(place: Rect, color: Color) = DrawRectangleRec;
     begin_texture(target: RenderTexture) = BeginTextureMode;
     end_texture() = EndTextureMode;
-    render_texture(width: i32, height: i32) -> RenderTexture = LoadRenderTexture;
     flush() = rlDrawRenderBatchActive;
     enable_depth_test() = rlEnableDepthTest;
     disable_depth_test() = rlDisableDepthTest;
@@ -242,8 +248,97 @@ calls! {
     is_framebuffer_complete(id: u32) -> bool = rlFramebufferComplete;
     viewport(x: i32, y: i32, width: i32, height: i32) = rlViewport;
     clear_buffers() = rlClearScreenBuffers;
+    /// Hears the system without keeping the keys, so that it knows the window is alive.
+    poll_quietly() = PollInputEvents;
+    /// Until the picture that is being drawn ends.
+    move_drawing(x: f32, y: f32, z: f32) = rlTranslatef;
+    /// What is moved and scaled from here on goes back with `leave_place`.
+    enter_place() = rlPushMatrix;
+    leave_place() = rlPopMatrix;
     /// Until the picture that is being drawn ends.
     scale_drawing(x: f32, y: f32, z: f32) = rlScalef;
+}
+
+/// What is in the video memory goes away with its owner, when the graphics change.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Owner {
+    /// Lives as long as the window.
+    Game,
+    /// The meshes and the textures of the graphics in use.
+    Look,
+    /// The programs and the pictures they draw on, which depend on the quality.
+    Quality,
+    /// What has the size of the window.
+    Canvas,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Made {
+    Program(u32),
+    Texture(u32),
+    /// Its depth goes with it.
+    Framebuffer(u32),
+    Array(u32),
+    Buffer(u32),
+}
+
+/// Whose is what is made now, and everything made so far.
+static MADE: Mutex<(Owner, Vec<(Owner, Made)>)> = Mutex::new((Owner::Game, Vec::new()));
+
+fn made() -> std::sync::MutexGuard<'static, (Owner, Vec<(Owner, Made)>)> {
+    MADE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn keep(what: Made) {
+    let mut all = made();
+    let owner = all.0;
+    all.1.push((owner, what))
+}
+
+/// Whatever is made in `make` belongs to this owner.
+pub fn owned_by<T>(owner: Owner, make: impl FnOnce() -> T) -> T {
+    let before = std::mem::replace(&mut made().0, owner);
+    let out = make();
+    made().0 = before;
+    out
+}
+
+/// A texture that somebody else made now has the owner of the moment.
+pub fn keep_texture(id: u32) {
+    keep(Made::Texture(id))
+}
+
+/// Gives back everything of an owner. Nobody may use any of it again.
+pub fn release(owner: Owner) {
+    let mut all = made();
+    let gone: Vec<Made> = all.1.iter().filter(|(of, _)| *of == owner).map(|(_, what)| *what).collect();
+    all.1.retain(|(of, _)| *of != owner);
+    drop(all);
+    places().retain(|((program, _), _)| !gone.contains(&Made::Program(*program)));
+    // SAFETY: only numbers that OpenGL gave, each one given back once.
+    unsafe {
+        rlDrawRenderBatchActive();
+        for what in gone {
+            match what {
+                Made::Program(id) => rlUnloadShaderProgram(id),
+                Made::Texture(id) => rlUnloadTexture(id),
+                Made::Framebuffer(id) => rlUnloadFramebuffer(id),
+                Made::Array(id) => rlUnloadVertexArray(id),
+                Made::Buffer(id) => rlUnloadVertexBuffer(id),
+            }
+        }
+    }
+}
+
+fn checked(target: RenderTexture) -> RenderTexture {
+    keep(Made::Texture(target.texture.id));
+    keep(Made::Framebuffer(target.id));
+    target
+}
+
+pub fn render_texture(width: i32, height: i32) -> RenderTexture {
+    // SAFETY: only numbers go in and out.
+    checked(unsafe { LoadRenderTexture(width, height) })
 }
 
 /// False when there is no screen, or no OpenGL 3.3 to draw with.
@@ -449,7 +544,9 @@ impl Image {
 
     pub fn texture(&self) -> Texture {
         // SAFETY: the picture is only read, and copied to the video memory.
-        unsafe { LoadTextureFromImage(self.0) }
+        let texture = unsafe { LoadTextureFromImage(self.0) };
+        keep(Made::Texture(texture.id));
+        texture
     }
 
     pub fn save(&self, path: &Path) -> bool {
@@ -494,22 +591,42 @@ pub fn save_pixels(pixels: &mut [[u8; 4]], width: usize, path: &Path) -> bool {
 pub fn texture_from(pixels: &mut [[u8; 4]], width: usize) -> Texture {
     let raw = raw_from(pixels, width);
     // SAFETY: the size was checked, and raylib copies the pixels to the video memory.
-    unsafe { LoadTextureFromImage(raw) }
+    let texture = unsafe { LoadTextureFromImage(raw) };
+    keep(Made::Texture(texture.id));
+    texture
 }
 
-/// None when the video card refuses it. The programs live as long as the window.
+/// None when the video card refuses it.
 pub fn program(vertex: &CStr, fragment: &CStr) -> Option<u32> {
     // SAFETY: both texts end in zero and are only read.
     unsafe {
         let shader = LoadShaderFromMemory(vertex.as_ptr(), fragment.as_ptr());
-        IsShaderValid(shader).then_some(shader.id)
+        if !IsShaderValid(shader) {
+            return None;
+        }
+        keep(Made::Program(shader.id));
+        Some(shader.id)
     }
 }
 
+type Places = Vec<((u32, &'static CStr), i32)>;
+
+/// Where the uniforms already asked for are: the video driver takes long to tell.
+fn places() -> std::sync::MutexGuard<'static, Places> {
+    static PLACES: Mutex<Places> = Mutex::new(Vec::new());
+    PLACES.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// Where a uniform is in a program.
-pub fn uniform(program: u32, name: &CStr) -> i32 {
+pub fn uniform(program: u32, name: &'static CStr) -> i32 {
+    let mut all = places();
+    if let Some((_, place)) = all.iter().find(|((of, known), _)| *of == program && *known == name) {
+        return *place;
+    }
     // SAFETY: the name ends in zero and is only read.
-    unsafe { rlGetLocationUniform(program, name.as_ptr()) }
+    let place = unsafe { rlGetLocationUniform(program, name.as_ptr()) };
+    all.push(((program, name), place));
+    place
 }
 
 /// Sends as many vectors of `N` numbers as there are.
@@ -524,7 +641,7 @@ pub fn set_uniform_int(slot: i32, value: i32) {
     unsafe { rlSetUniform(slot, (&raw const value).cast(), 4, 1) }
 }
 
-/// A mesh in the video memory. It lives as long as the window.
+/// A mesh in the video memory.
 #[derive(Clone, Copy)]
 pub struct GpuMesh {
     array: u32,
@@ -571,10 +688,13 @@ pub fn upload<V: Copy>(vertices: &[V], indices: &[u16], parts: &[Part]) -> GpuMe
     unsafe {
         let array = rlLoadVertexArray();
         rlEnableVertexArray(array);
-        rlLoadVertexBuffer(vertices.as_ptr().cast(), size_of_val(vertices) as c_int, false);
+        let corners = rlLoadVertexBuffer(vertices.as_ptr().cast(), size_of_val(vertices) as c_int, false);
         point_at_parts::<V>(parts);
-        rlLoadVertexBufferElement(indices.as_ptr().cast(), size_of_val(indices) as c_int, false);
+        let order = rlLoadVertexBufferElement(indices.as_ptr().cast(), size_of_val(indices) as c_int, false);
         rlDisableVertexArray();
+        for what in [Made::Array(array), Made::Buffer(corners), Made::Buffer(order)] {
+            keep(what)
+        }
         GpuMesh { array, count: indices.len() as c_int }
     }
 }
@@ -588,6 +708,7 @@ pub fn upload_living<V: Copy>(vertices: &[V], indices: &[u16], parts: &[Part]) -
         let buffer = rlLoadVertexBuffer(vertices.as_ptr().cast(), size_of_val(vertices) as c_int, true);
         point_at_parts::<V>(parts);
         rlDisableVertexArray();
+        keep(Made::Buffer(buffer));
         (mesh, buffer)
     }
 }
@@ -643,6 +764,7 @@ pub fn depth_target(size: i32) -> (u32, u32) {
         rlEnableFramebuffer(buffer);
         rlFramebufferAttach(buffer, depth, DEPTH, TEXTURE, 0);
         rlDisableFramebuffer();
+        keep(Made::Framebuffer(buffer));
         (buffer, depth)
     }
 }
@@ -669,13 +791,16 @@ pub fn close_sound() {
 
 /// Waits until everything asked for is drawn, by reading one pixel of a new picture.
 pub fn finish() {
-    let target = render_texture(1, 1);
+    static PIXEL: OnceLock<(u32, Texture, Texture)> = OnceLock::new();
+    let (id, texture, depth) = *PIXEL.get_or_init(|| {
+        let RenderTexture { id, texture, depth } = owned_by(Owner::Game, || render_texture(1, 1));
+        (id, texture, depth)
+    });
+    let target = RenderTexture { id, texture, depth };
     begin_texture(target);
     clear(Color { r: 0, g: 0, b: 0, a: 255 });
     end_texture();
-    drop(Image::from_render(target));
-    // SAFETY: made just above, and nobody else knows it.
-    unsafe { UnloadRenderTexture(target) }
+    drop(Image::from_render(target))
 }
 
 /// Gives the memory that is no longer used back to the system, which glibc would keep for later.
@@ -718,6 +843,7 @@ pub fn render_texture_with_depth(width: i32, height: i32) -> (RenderTexture, u32
         rlFramebufferAttach(buffer, depth, DEPTH, TEXTURE, 0);
         rlDisableFramebuffer();
         target.id = buffer;
+        keep(Made::Framebuffer(buffer));
         (target, depth, flat)
     }
 }

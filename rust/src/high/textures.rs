@@ -1,8 +1,7 @@
-//! The textures of the samples: those of the game painted again with four times the pixels, plus the
+//! The textures of the high graphics: those of the light ones painted again with four times the pixels, plus the
 //! grain that did not fit in 128, and new skins, faces and cloth.
 
-use super::gl::{self, Pixels};
-use crate::gfx::rl::Image;
+use super::gl;
 use crate::prelude::*;
 
 /// Clouds of the fog, after all the others.
@@ -26,75 +25,68 @@ fn finish_of(tile: u32) -> (i32, i32, f32) {
     }
 }
 
-/// Paints everything and sends it to the video memory.
-pub fn fine_sheet(side: usize, dirt: f32, is_half: bool) -> Option<u32> {
-    let mut all = paint_all(side, dirt);
-    let mut clouds = Art { pixels: vec![Vec3::ZERO; side * side], side, dirt };
-    clouds.each(|x, y, _| grey(step(0.22, 0.8, cloud(x, y, 4, 801))));
-    all.push(clouds);
-    all.push(Art { pixels: vec![Vec3::ZERO; side * side], side, dirt });
-    let own = in_parallel(all.len(), |i| {
-        let blank = || Art { pixels: all[i].pixels.clone(), side, dirt };
-        repaint(i as u32, blank())
-    });
-    for (art, own) in all.iter_mut().zip(own) {
-        *art = own
-    }
-    let font = Image::from_png(include_bytes!("../../../assets/fonts/deploy_pixel.png"))?;
-    let (width, height) = (font.width(), font.height());
-    let letters = &mut all[T_FONT as usize];
-    for (i, p) in letters.pixels.iter_mut().enumerate() {
-        // The brightness is what there is of a letter.
-        let (x, y) = (i % side / (side / 128), i / side / (side / 128));
-        *p = grey(if x < width && y < height { f32::from(font.pixels()[y * width + x][3]) / 255.0 } else { 0.0 })
-    }
-    let count = all.len();
-    let each = all.iter().flat_map(|art| art.pixels.iter().enumerate());
-    let pixels = if is_half {
-        Pixels::Half(
-            each.map(|(i, p)| {
-                // What the few bits lose becomes a fine mesh instead of steps.
-                let odd = ((i % side + i / side) % 2) as f32 * 0.5 + 0.25;
-                let cut = |c: f32, most: f32| (c.clamp(0.0, 1.0) * most + odd).min(most) as u16;
-                cut(p.x, 31.0) << 11 | cut(p.y, 63.0) << 5 | cut(p.z, 31.0)
-            })
-            .collect(),
-        )
-    } else {
-        Pixels::Full(each.map(|(_, p)| [p.x, p.y, p.z, 1.0].map(|c| (c.clamp(0.0, 1.0) * 255.0) as u8)).collect())
+/// The pixels of each side of a texture.
+const SIDE_OF_FINE: usize = 512;
+/// How much of the dirt of the light graphics is left.
+const DIRT: f32 = 0.8;
+
+/// Paints everything, sending each texture to the video memory as soon as it is ready.
+pub fn fine_sheet(font: &Font, loading: &mut Loading, share: f32) -> Option<u32> {
+    let side = SIDE_OF_FINE;
+    let letters = fine_letters(font, side / FONT_WIDTH as usize)?;
+    let count = T_ALIVE as usize + 1;
+    let sheet = gl::layers(side, count);
+    let paint = |i: usize| {
+        let tile = i as u32;
+        let mut art = Art::blank(side, DIRT);
+        match tile {
+            T_FONT => {
+                for (p, inside) in art.pixels.iter_mut().zip(&letters) {
+                    // Half is the edge of the letter, whatever the size it is seen in.
+                    *p = grey(0.5 + inside * 0.5)
+                }
+            }
+            T_CLOUDS => art.each(|x, y, _| grey(step(0.22, 0.8, cloud(x, y, 4, 801)))),
+            _ => repaint(tile, &mut art),
+        }
+        let bytes = art.pixels.iter().map(|p| [p.x, p.y, p.z, 1.0].map(|c| (c.clamp(0.0, 1.0) * 255.0) as u8));
+        bytes.collect::<Vec<[u8; 4]>>()
     };
-    Some(gl::layers(&pixels, side, count))
+    loading.each(share, count, paint, |i, pixels| gl::fill_layer(sheet, side, i, &pixels));
+    gl::finish_layers(sheet);
+    Some(sheet)
 }
 
-fn repaint(tile: u32, mut a: Art) -> Art {
+fn repaint(tile: u32, a: &mut Art) {
     match tile {
-        T_FACE => daniel_face(&mut a),
-        T_SKIN => daniel_skin(&mut a),
+        T_FACE => daniel_face(a),
+        T_SKIN => daniel_skin(a),
         T_ALIVE => {
             let tone = v3(0.78, 0.605, 0.495);
             a.each(|x, y, _| tone.scale(0.9 + cloud(x, y, 4, 511) * 0.17));
             a.stains(tone.stretch(v3(0.95, 0.72, 0.68)), 6, 0.36, 0.28, 512);
-            pores(&mut a, 0.13, 513)
+            pores(a, 0.13, 513)
         }
-        T_HAIR => hair(&mut a),
-        T_SUIT => blazer(&mut a),
+        T_HAIR => hair(a),
+        T_SUIT => blazer(a),
         T_FACE_HOODED => {
             let hair = v3(0.17, 0.11, 0.08);
-            person(&mut a, v3(0.72, 0.55, 0.44), hair, 461);
-            whiskers(&mut a, hair, 0.96, 465)
+            person(a, v3(0.72, 0.55, 0.44), hair, 461);
+            whiskers(a, hair, 0.96, 465)
         }
         T_FACE_STUBBLE => {
             let hair = v3(0.15, 0.11, 0.09);
-            person(&mut a, v3(0.76, 0.59, 0.48), hair, 471);
-            whiskers(&mut a, hair, 0.42, 475)
+            person(a, v3(0.76, 0.59, 0.48), hair, 471);
+            whiskers(a, hair, 0.42, 475)
         }
         T_FACE_LONGBEARD => {
             let hair = v3(0.46, 0.3, 0.18);
-            person(&mut a, v3(0.78, 0.6, 0.48), hair, 481);
-            whiskers(&mut a, hair, 1.0, 485)
+            person(a, v3(0.78, 0.6, 0.48), hair, 481);
+            whiskers(a, hair, 1.0, 485)
         }
-        T_FACE_YOUNG => person(&mut a, v3(0.8, 0.63, 0.52), v3(0.32, 0.2, 0.12), 491),
+        T_FACE_YOUNG => person(a, v3(0.8, 0.63, 0.52), v3(0.32, 0.2, 0.12), 491),
         _ => {
+            a.paint(tile);
             let (across, down, amount) = finish_of(tile);
             if amount > 0.0 {
                 let own = tile * 31 + 900;
@@ -105,7 +97,6 @@ fn repaint(tile: u32, mut a: Art) -> Art {
             }
         }
     }
-    a
 }
 
 /// Long threads, light and dark, for the paint to colour.

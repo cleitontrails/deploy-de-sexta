@@ -30,6 +30,8 @@ impl Interface {
     /// Before anything else is drawn in the picture.
     pub fn paint_phone(&self, target: RenderTexture, h: &Hud, o: &Office) {
         rl::begin_texture(target);
+        let scale = target.texture.width as f32 / WIDTH;
+        rl::scale_drawing(scale, scale, 1.0);
         self.fill(0.0, 0.0, WIDTH, HEIGHT, ink(0.06, 0.08, 0.1, 1.0));
         let pale = ink(0.86, 0.86, 0.8, 1.0);
         let grey = ink(0.6, 0.66, 0.68, 1.0);
@@ -79,7 +81,8 @@ impl Interface {
         let sway = phone_sway(p);
         if raise >= 1.0 {
             // Pixel for pixel. What is painted in a texture is upside down.
-            let from = Rect { x: 0.0, y: 0.0, width: WIDTH, height: -HEIGHT };
+            let whole = painted.texture;
+            let from = Rect { x: 0.0, y: 0.0, width: whole.width as f32, height: -whole.height as f32 };
             let to = Rect { x: PHONE_CORNER.0 + sway.0, y: PHONE_CORNER.1 - sway.1, width: WIDTH, height: HEIGHT };
             rl::draw_texture(painted.texture, from, to, tint);
             return;

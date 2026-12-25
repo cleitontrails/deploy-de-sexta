@@ -1,7 +1,6 @@
 //! Rounded low-poly shapes: bevelled boxes, tubes and skins stretched over rings.
 
 use crate::prelude::*;
-use std::collections::HashMap;
 
 pub const fn stuff(tile: u32, tint: Vec3, scale: f32) -> Look {
     Look { tile, tint, scale: Vec2 { x: scale, y: scale }, ..PAINT }
@@ -72,7 +71,10 @@ impl Mesh {
         if size.x.max(size.y).max(size.z) > 0.08 {
             self.blockers.push(Blocker::of_box(place, size))
         }
-        let r = if radius < 0.0125 || !self.is_fine() { 0.0 } else { radius.min(half.x).min(half.y).min(half.z) };
+        // The high graphics see the edges of what is smaller, and the bend of what is larger.
+        let least = if self.detail == RICH { 0.0035 } else { 0.0125 };
+        let is_bent = self.detail == RICH && radius >= 0.0125;
+        let r = if radius < least || !self.is_fine() { 0.0 } else { radius.min(half.x).min(half.y).min(half.z) };
         let axes = [Vec3::X, Vec3::Y, Vec3::Z];
         let along = |axis: usize| [half.x, half.y, half.z][axis];
         let cell = [0.5, 1.0, 4.0, 0.5][self.detail as usize];
@@ -81,6 +83,11 @@ impl Mesh {
             let cuts = (inner * 2.0 / cell).ceil().max(1.0) as usize;
             let mut all: Vec<f32> = (0..=cuts).map(|i| -inner + inner * 2.0 * i as f32 / cuts as f32).collect();
             if r > 0.0 {
+                if is_bent {
+                    // Half of the way around the corner.
+                    all.insert(0, -inner - r * 0.414);
+                    all.push(inner + r * 0.414)
+                }
                 all.insert(0, -h);
                 all.push(h);
             }
@@ -161,7 +168,7 @@ impl Mesh {
         } else {
             rings
         };
-        // The finer rings of the samples hide no more light than the ones they come from.
+        // The finer rings of the high graphics hide no more light than the ones they come from.
         for r in if self.detail == RICH { whole } else { rings } {
             let radius = r.x.length().min(r.z.length());
             if radius > 0.03 {
@@ -222,19 +229,29 @@ impl Mesh {
 
     /// Normals from the triangles since `begin`, shared by the corners in the same place.
     pub fn smooth(&mut self, first: usize, begin: usize) {
-        let key = |p: Vec3| [p.x, p.y, p.z].map(|c| (c * 4000.0).round() as i32);
-        let mut sums: HashMap<[i32; 3], Vec3> = HashMap::new();
+        // Which place each corner is in, and what the triangles there add up to.
+        let mut places: QuickMap<(i32, i32, i32), usize> = QuickMap::default();
+        let cell = |c: f32| (c * 4000.0).round_ties_even() as i32;
+        let place_of: Vec<usize> = self.vertices[first..]
+            .iter()
+            .map(|c| {
+                let next = places.len();
+                *places.entry((cell(c.at.x), cell(c.at.y), cell(c.at.z))).or_insert(next)
+            })
+            .collect();
+        let mut sums = vec![Vec3::ZERO; places.len()];
+        let mut is_used = vec![false; places.len()];
         for t in self.indices[begin..].as_chunks::<3>().0 {
             let [a, b, c] = t.map(|i| self.vertices[i as usize].at);
             let n = b.sub(a).cross(c.sub(a));
-            for p in [a, b, c] {
-                let sum = sums.entry(key(p)).or_insert(Vec3::ZERO);
-                *sum = sum.add(n);
+            for place in t.map(|i| place_of[i as usize - first]) {
+                sums[place] = sums[place].add(n);
+                is_used[place] = true
             }
         }
-        for c in &mut self.vertices[first..] {
-            if let Some(n) = sums.get(&key(c.at)) {
-                c.normal = n.normalize_or_zero();
+        for (c, place) in self.vertices[first..].iter_mut().zip(place_of) {
+            if is_used[place] {
+                c.normal = sums[place].normalize_or_zero()
             }
         }
     }

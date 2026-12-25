@@ -1,4 +1,4 @@
-//! The same places with each look: pictures to compare, and what each one costs.
+//! The same places in each graphics: pictures to compare, and what each one costs.
 
 use crate::gfx::rl::{self, Image};
 use crate::prelude::*;
@@ -61,7 +61,7 @@ impl Game {
                 true
             }
             other => {
-                eprintln!("deploy: amostra <atual|a|b|c> <fotos|video|medir|andar|abrir>, e não \"{other}\"");
+                eprintln!("deploy: amostra <fotos|video|medir|andar|abrir>, e não \"{other}\"");
                 false
             }
         }
@@ -148,7 +148,7 @@ impl Game {
         let Some(mut film) = writer.stdin.take() else { return false };
         let mut is_whole = true;
         let mut take =
-            |game: &mut Game| is_whole &= game.sample_window().is_some_and(|i| film.write_all(i.pixels().as_flattened()).is_ok());
+            |game: &mut Game| is_whole &= game.sample_window().is_some_and(|i| film.write_all(i.as_flattened()).is_ok());
 
         // Daniel comes, runs, and arrives.
         let eye = v3(7.4, 0.0, -31.0);
@@ -233,27 +233,21 @@ impl Game {
 
     /// The window as it would be, from the finished picture.
     fn sample_save(&mut self, path: &Path) -> bool {
-        let saved = self.sample_window().is_some_and(|image| image.save(path));
+        let saved = self.sample_window().is_some_and(|mut pixels| rl::save_pixels(&mut pixels, WINDOW.0 as usize, path));
         eprintln!("{}: {} malhas, salvo = {saved}", path.display(), self.renderer.drawn);
         saved
     }
 
-    fn sample_window(&mut self) -> Option<Image> {
-        // Only the room: what is written over it is the same in all the looks.
+    /// The picture of the window, whatever the graphics: the small one enlarged pixel by pixel.
+    fn sample_window(&mut self) -> Option<Vec<[u8; 4]>> {
+        // Only the room: what is written over it is the same in all the graphics.
         let camera = self.camera();
+        self.renderer.fit(WINDOW.0 / VIEW_WIDTH);
         self.renderer.draw(&self.session.office, camera, 0.0);
-        let window = *self.sampled.get_or_insert_with(|| rl::render_texture(WINDOW.0, WINDOW.1));
-        let t = self.renderer.screen.texture;
-        rl::begin_texture(window);
-        rl::disable_blend();
-        // A picture inside another is upside down, and so is what is read of it: it comes out right.
-        let whole = rl::Rect { x: 0.0, y: 0.0, width: t.width as f32, height: -t.height as f32 };
-        let place = rl::Rect { x: 0.0, y: 0.0, width: WINDOW.0 as f32, height: WINDOW.1 as f32 };
-        super::gl::filter(t.id, t.width != VIEW_WIDTH);
-        rl::draw_texture(t, whole, place, ink(1.0, 1.0, 1.0, 1.0));
-        rl::flush();
-        rl::enable_blend();
-        rl::end_texture();
-        Image::from_render(window)
+        let image = Image::from_render(self.renderer.screen)?;
+        let (from, line) = (image.pixels(), image.width());
+        let (wide, tall) = (WINDOW.0 as usize, WINDOW.1 as usize);
+        let each = wide / line;
+        Some((0..wide * tall).map(|i| from[i / wide / each * line + i % wide / each]).collect())
     }
 }

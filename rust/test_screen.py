@@ -128,7 +128,7 @@ def play(screen: Screen, process: subprocess.Popen) -> None:
     for i in range(5):
         screen.click(left + 160 * scale, top + 150 * scale)  # Opções
         assert difference(title, screen.picture(scale)) > 1.0, f"o clique {i} em Opções se perdeu"
-        screen.click(left + 160 * scale, top + 179 * scale)  # Voltar
+        screen.click(left + 160 * scale, top + 191 * scale)  # Voltar
         assert screen.picture(scale) == title, f"o clique {i} em Voltar se perdeu"
     screen.click(left + 160 * scale, top + 135 * scale)  # Entrar
     before = screen.picture(scale)

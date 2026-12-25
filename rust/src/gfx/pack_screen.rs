@@ -76,7 +76,8 @@ impl Interface {
                 continue;
             };
             let side = THING_PIXELS as f32;
-            let from = Rect { x: 0.0, y: 0.0, width: side, height: -side };
+            let pixels = pictures[slot].texture.width as f32;
+            let from = Rect { x: 0.0, y: 0.0, width: pixels, height: -pixels };
             let to = Rect { x: x + 3.0, y: TOP + 3.0, width: side, height: side };
             rl::draw_texture(pictures[slot].texture, from, to, ink(1.0, 1.0, 1.0, 1.0));
             if carried.thing == Thing::Extinguisher {

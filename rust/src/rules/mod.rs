@@ -13,6 +13,9 @@ mod director_tests;
 mod endings;
 mod jobs;
 mod mission;
+mod pace;
+#[cfg(test)]
+mod pace_tests;
 mod patrol;
 #[cfg(test)]
 mod rescue_tests;
@@ -32,6 +35,7 @@ pub use director::*;
 pub use endings::*;
 pub use jobs::*;
 pub use mission::*;
+pub use pace::*;
 pub use patrol::*;
 pub use roster::*;
 pub use settings::*;

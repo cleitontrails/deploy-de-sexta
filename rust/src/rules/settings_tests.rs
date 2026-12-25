@@ -4,7 +4,9 @@ use crate::prelude::*;
 
 #[test]
 fn settings_what_is_written_is_read_back() {
-    let s = Settings { mouse_sensitivity: 1.7, volume: 0.35, fullscreen: true, frame_limit: 60 };
+    let s = Settings { mouse_sensitivity: 1.7, volume: 0.35, fullscreen: true, frame_limit: 60, ..Settings::default() };
+    assert!(Settings::parse(&s.format()) == s);
+    let s = Settings { graphics: Graphics::Light, quality: Quality::High, is_high_too_heavy: true, ..s };
     assert!(Settings::parse(&s.format()) == s);
 }
 
@@ -25,6 +27,9 @@ fn settings_a_damaged_or_incomplete_file_falls_back_to_the_defaults() {
     assert!(Settings::parse("[video]\nfps=60\n").frame_limit == 60);
     for wrong in ["0", "-30", "45", "144", "30.0", ""] {
         assert!(Settings::parse(&format!("[video]\nfps={wrong}\n")) == Settings::default());
+    }
+    for wrong in ["graphics=ultra", "graphics=", "quality=5", "high_too_heavy=1"] {
+        assert!(Settings::parse(&format!("[video]\n{wrong}\n")) == Settings::default());
     }
     assert!(Settings::parse("mouse_sensitivity=1.5\n") == Settings::default());
 }

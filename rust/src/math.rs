@@ -187,6 +187,29 @@ impl Mul for Mat4 {
     }
 }
 
+/// For the maps whose keys are numbers of our own: many times faster than the one of the library, which
+/// guards against whoever picks the keys to slow it down.
+#[derive(Clone, Copy, Default)]
+pub struct QuickHash(u64);
+
+impl std::hash::Hasher for QuickHash {
+    fn finish(&self) -> u64 {
+        self.0 ^ (self.0 >> 32)
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for b in bytes {
+            self.write_i32(i32::from(*b))
+        }
+    }
+
+    fn write_i32(&mut self, n: i32) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(n as u32)).wrapping_mul(0x517C_C1B7_2722_0A95)
+    }
+}
+
+pub type QuickMap<K, V> = std::collections::HashMap<K, V, std::hash::BuildHasherDefault<QuickHash>>;
+
 /// The results of `make` for each number below `count`, in order, worked out by all the processors.
 pub fn in_parallel<T: Send>(count: usize, make: impl Fn(usize) -> T + Sync) -> Vec<T> {
     let threads = std::thread::available_parallelism().map_or(1, usize::from).min(count.max(1));
@@ -209,6 +232,31 @@ pub fn in_parallel<T: Send>(count: usize, make: impl Fn(usize) -> T + Sync) -> V
     });
     all.sort_unstable_by_key(|(i, _)| *i);
     all.into_iter().map(|(_, made)| made).collect()
+}
+
+/// The same, one at a time and in any order: `take` gets each one here, as soon as it is ready. Only as many
+/// wait for it as there are processors, so that what is made need not all fit in memory.
+pub fn in_parallel_into<T: Send>(count: usize, make: impl Fn(usize) -> T + Sync, mut take: impl FnMut(usize, T)) {
+    let threads = std::thread::available_parallelism().map_or(1, usize::from).min(count.max(1));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let (give, taken) = std::sync::mpsc::sync_channel(threads);
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            let (give, next, make) = (give.clone(), &next, &make);
+            scope.spawn(move || {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if i >= count || give.send((i, make(i))).is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+        drop(give);
+        for (i, made) in taken {
+            take(i, made)
+        }
+    })
 }
 
 pub fn radians(degrees: f32) -> f32 {
