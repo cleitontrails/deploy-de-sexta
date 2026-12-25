@@ -14,6 +14,9 @@ pub const DIAGONAL: f32 = std::f32::consts::SQRT_2;
 pub struct NavGrid {
     pub west: f32,
     pub north: f32,
+    /// Rows before `north`. Moving `north` instead would round every centre differently, and in a gap
+    /// too narrow for him that is enough to pick the open cell on the wrong side of a wall.
+    pub beyond: usize,
     pub columns: usize,
     pub rows: usize,
     pub open: Vec<bool>,
@@ -47,11 +50,11 @@ impl Ord for Step {
 
 impl NavGrid {
     /// Doors do not count: whoever walks here opens them. What is lower than a step or higher than a
-    /// head does not count either.
-    pub fn bake(solids: &[Solid], lo: Vec3, hi: Vec3) -> NavGrid {
+    /// head does not count either. `beyond` is how many rows there are to the north of `lo`.
+    pub fn bake(solids: &[Solid], lo: Vec3, hi: Vec3, beyond: usize) -> NavGrid {
         let columns = ((hi.x - lo.x) / CELL).ceil() as usize;
-        let rows = ((hi.z - lo.z) / CELL).ceil() as usize;
-        let mut g = NavGrid { west: lo.x, north: lo.z, columns, rows, open: vec![true; columns * rows] };
+        let rows = ((hi.z - lo.z) / CELL).ceil() as usize + beyond;
+        let mut g = NavGrid { west: lo.x, north: lo.z, beyond, columns, rows, open: vec![true; columns * rows] };
         for s in solids {
             if s.layer & BLOCKS_WALKER == 0 || s.hi.y < 0.2 || s.lo.y > 2.0 {
                 continue;
@@ -74,7 +77,7 @@ impl NavGrid {
     }
 
     pub fn row_of(&self, z: f32) -> usize {
-        (((z - self.north) / CELL) as usize).min(self.rows - 1)
+        ((((z - self.north) / CELL).floor() + self.beyond as f32).max(0.0) as usize).min(self.rows - 1)
     }
 
     pub fn cell_of(&self, p: Vec3) -> usize {
@@ -85,7 +88,7 @@ impl NavGrid {
         v3(
             self.west + (((cell % self.columns) as f32) + 0.5) * CELL,
             0.0,
-            self.north + (((cell / self.columns) as f32) + 0.5) * CELL,
+            self.north + (((cell / self.columns) as f32) - self.beyond as f32 + 0.5) * CELL,
         )
     }
 

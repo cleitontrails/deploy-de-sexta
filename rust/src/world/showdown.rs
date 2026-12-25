@@ -201,7 +201,10 @@ impl Office {
         let him = [self.daniel.at, self.daniel.pose.at].into_iter().filter_map(|at| {
             let body = Solid::centered(at.add(v3(0.0, BODY.y * 0.5, 0.0)), BODY, 0);
             let inside = (at.x - from.x).abs() < BODY.x * 0.5 && (at.z - from.z).abs() < BODY.z * 0.5;
-            if inside { Some(0.0) } else { body.hit(from, to) }
+            let t = if inside { 0.0 } else { body.hit(from, to)? };
+            // The box is wider than he is, and comes out of the other side of a door he leans on.
+            let end = from.lerp(to, t);
+            line_clear(&self.solids, end, v3(at.x, end.y, at.z), BLOCKS_BODY).then_some(t)
         });
         let hit = him.reduce(f32::min).filter(|t| self.daniel.active && *t < nearest);
         (from.lerp(to, hit.unwrap_or(nearest)), hit.is_some())

@@ -444,6 +444,13 @@ impl Office {
         self.evacuees[i].body.head_for(&self.grid, WAITING[i].at);
         let e = &mut self.evacuees[i];
         e.pose.snap(&e.body);
+        // In the middle of the fight the door stays open, and there is nothing to wait for. If the
+        // rescue locks it, `call_back` sends him to wait.
+        if self.exit.lock == Lock::Open {
+            let e = &mut self.evacuees[i];
+            e.state = Leaving::Outside;
+            e.body.head_out(&self.grid)
+        }
         self.evacuee_says(who, V_THANKS + i, true)
     }
 
@@ -476,7 +483,7 @@ impl Office {
 }
 
 impl Walker {
-    /// The navigation ends at the door; the stairs are right behind it.
+    /// To the door and then down the stairs, right behind it.
     pub fn head_out(&mut self, grid: &NavGrid) {
         self.path = vec![STAIRS_AT];
         if self.at.z > EXIT_AT.z {

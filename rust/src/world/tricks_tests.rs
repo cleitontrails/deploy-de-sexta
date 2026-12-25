@@ -434,7 +434,8 @@ fn thrown_onto_a_table_he_puts_the_stapler_away_and_leaves_the_others() {
 #[test]
 fn thrown_the_stapler_always_ends_where_somebody_can_get_it() {
     let mut o = quiet_office(3);
-    let open: Vec<usize> = (0..o.grid.open.len()).filter(|&c| o.grid.open[c]).collect();
+    let reached = cells_he_reaches(&o.grid);
+    let open: Vec<usize> = (0..reached.len()).filter(|&c| reached[c]).collect();
     for n in 0..1500 {
         let from = o.grid.center(open[n * 7919 % open.len()]);
         o.loose.clear();
@@ -445,6 +446,18 @@ fn thrown_the_stapler_always_ends_where_somebody_can_get_it() {
         assert!(wait_for(&mut o, 6.0, |x| x.flight.is_none()));
         let at = o.loose[0].at;
         assert!(can_be_picked_up(&mut o), "do ponto {}, {} foi para {}, {}, {}", from.x, from.z, at.x, at.y, at.z);
+    }
+}
+
+/// Against the front of a closed desk and on top of the totem, E was always for them.
+#[test]
+fn thrown_the_stapler_does_not_stay_where_something_else_takes_the_key() {
+    let mut o = quiet_office(3);
+    for at in [v3(-5.27, 0.02, -32.23), TOTEM.at.add(v3(0.0, 1.5, 0.0))] {
+        o.loose.clear();
+        o.flight = Some(Flight { thing: Thing::Stapler, at, velocity: v3(0.0, -0.5, 0.0), from: at, has_landed: true });
+        assert!(wait_for(&mut o, 6.0, |x| x.flight.is_none()));
+        assert!(can_be_picked_up(&mut o), "em {at:?}");
     }
 }
 

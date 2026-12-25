@@ -86,4 +86,6 @@ pub use wing::*;
 
 /// The tests share their helpers.
 #[cfg(test)]
-pub use {colleagues_floor_tests::*, mission_tests::*, office_tests::*, plan_tests::*, robot::*, scenery_tests::*};
+pub use {
+    colleagues_floor_tests::*, mission_tests::*, office_tests::*, plan_tests::*, reach_tests::*, robot::*, scenery_tests::*,
+};

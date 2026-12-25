@@ -262,6 +262,21 @@ fn threshold_caught_beside_the_open_exit_nobody_escapes_afterwards() {
     assert!(s.screen == Screen::Caught);
 }
 
+/// Whoever is still walking presses S and E with the end already on the screen: that closed the game.
+pub fn check_end_waits_for_the_keys(s: &mut Session) {
+    let screen = s.screen;
+    for _ in 0..25 {
+        s.advance(TICK, Input { down: true, ..Default::default() });
+        s.advance(
+            TICK,
+            Input { confirm: true, use_key: true, click: true, pointer_x: 160.0, pointer_y: 195.0, ..Default::default() },
+        );
+        assert!(s.screen == screen && !s.wants_to_quit && s.rows().is_empty());
+    }
+    run_for(s, 0.5);
+    assert!(s.screen == screen && chosen(s) == Action::Again);
+}
+
 #[test]
 fn end_tells_who_left_how_long_it_took_and_goes_back_to_the_title() {
     let mut s = playing_session();
@@ -271,6 +286,7 @@ fn end_tells_who_left_how_long_it_took_and_goes_back_to_the_title() {
     leave_now(&mut s.office);
     s.advance(TICK, Input::default());
     assert!(s.screen == Screen::Escaped && s.office.colleagues.roster.count() == 1);
+    check_end_waits_for_the_keys(&mut s);
     assert!(clock_text(65.9) == "1:05" && clock_text(605.0) == "10:05");
     s.advance(TICK, Input { confirm: true, ..Default::default() });
     assert!(s.screen == Screen::Title && s.play_time == 0.0 && !s.office.mission.rolled_back);

@@ -278,9 +278,18 @@ impl Plan {
         p
     }
 
-    /// The navigation covers the rooms, the corridor and the elevator, not the stairs.
+    /// The navigation covers the rooms, the corridor, the elevator and the stairs behind the exit: a
+    /// corner of them out of his reach would be a place to shoot him from.
     pub fn navigation(&self) -> NavGrid {
-        NavGrid::bake(&self.solids, v3(-12.4, 0.0, -48.4), v3(44.4, 0.0, 2.4))
+        let mut grid = NavGrid::bake(&self.solids, v3(-12.4, 0.0, -48.4), v3(44.4, 0.0, 2.4), 14);
+        // On both sides of the stairs there is only the outside of the building.
+        for cell in 0..grid.open.len() {
+            let at = grid.center(cell);
+            if at.z < -48.4 && (at.x < STAIRS.x || at.x > STAIRS.x + STAIRS.width) {
+                grid.open[cell] = false;
+            }
+        }
+        grid
     }
 
     // --- Helpers

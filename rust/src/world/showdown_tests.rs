@@ -1,7 +1,7 @@
 //! The gun beside the open exit: the choice, the shots, the blood, his end, and how often a robot with
 //! human hands wins. `cargo test --locked showdown_ -- --nocapture` tells the numbers.
 
-use crate::game::session_tests::playing_session;
+use crate::game::session_tests::{check_end_waits_for_the_keys, playing_session};
 use crate::prelude::*;
 
 /// Beside the exit, already open, with the first colleague there and Daniel at a point.
@@ -245,9 +245,13 @@ fn showdown_the_session_tells_the_choice_and_ends_in_a_screen_of_its_own() {
     s.advance(TICK, Input { controls: Controls { fire_pressed: true, ..look }, ..Default::default() });
     assert!(s.office.showdown.has_fallen() && s.screen == Screen::Playing);
     for _ in 0..400 {
-        s.advance(TICK, Input::default())
+        if s.screen == Screen::Playing {
+            s.advance(TICK, Input::default())
+        }
     }
-    assert!(s.screen == Screen::Won && s.rows()[0].action == Action::Again);
+    assert!(s.screen == Screen::Won);
+    check_end_waits_for_the_keys(&mut s);
+    assert!(s.rows()[0].action == Action::Again);
     let r = s.office.colleagues.roster;
     assert!(r.victory_summary().contains("Vitória") && !r.summary().contains("Vitória"));
     s.advance(TICK, Input { confirm: true, ..Default::default() });
@@ -256,6 +260,77 @@ fn showdown_the_session_tells_the_choice_and_ends_in_a_screen_of_its_own() {
     s.start_attempt();
     let fight = &s.office.showdown;
     assert!(fight.stage == Stage::Peace && fight.hits == 0 && fight.specks.is_empty() && !s.office.mission.won);
+}
+
+/// The corners of the stairs were out of the navigation: he stopped in the doorway, being shot at.
+#[test]
+fn showdown_the_stairs_have_no_corner_out_of_his_reach() {
+    for corner in [v3(6.2, 0.0, -50.7), v3(8.6, 0.0, -50.7), v3(6.2, 0.0, -48.6), v3(8.6, 0.0, -49.5), STAIRS_AT] {
+        let mut o = armed(4, FAR);
+        // Brian stayed behind, so going through the door does not end the match.
+        o.companion.brain.state = Company::Wait;
+        o.companion.body.at = v3(7.4, 0.0, -30.0);
+        put(&mut o, corner);
+        assert!(wait_for(&mut o, 20.0, |x| !x.running), "não pegou em {corner:?}: parou em {:?}", o.daniel.at);
+        assert!(caught_by(&o) == Some(Reason::Showdown) && !has_escaped(&o));
+    }
+}
+
+/// Leaning on a slammed door, the box that takes the shots comes out of the other side of it.
+#[test]
+fn showdown_no_shot_goes_through_a_shut_door_he_leans_on() {
+    let mut pokes = 0;
+    for i in 0..empty_plan().doors.len() {
+        let mut o = armed(6, FAR);
+        o.showdown.stun_left = 9.0;
+        let leaf = o.solids[o.doors[i].solid];
+        // Some start the night open.
+        if leaf.layer == 0 {
+            continue;
+        }
+        let middle = leaf.lo.add(leaf.hi).scale(0.5);
+        let across = if leaf.hi.x - leaf.lo.x < leaf.hi.z - leaf.lo.z { Vec3::X } else { Vec3::Z };
+        for side in [-1.0, 1.0] {
+            let at = |gap: f32| v3(middle.x, 0.0, middle.z).add(across.scale(side * gap));
+            o.daniel.at = at(0.025 + 0.281);
+            o.daniel.pose.at = o.daniel.at;
+            o.player.at = at(-1.2);
+            let point = chest(&o);
+            let look = Bot::look_at(&o, point);
+            o.player.yaw += look.turn;
+            o.player.pitch += look.tilt;
+            assert!(!o.aim().1, "porta {i}, lado {side}");
+            // The same shot with the door out of the way.
+            let layer = std::mem::replace(&mut o.solids[o.doors[i].solid].layer, 0);
+            pokes += usize::from(o.aim().1);
+            o.solids[o.doors[i].solid].layer = layer;
+        }
+    }
+    assert!(pokes > 20, "{pokes}");
+}
+
+#[test]
+fn showdown_a_click_inside_a_hiding_place_says_why_nothing_comes_out() {
+    let mut o = armed(4, v3(-9.0, 0.0, -14.1));
+    o.enter_hiding(3);
+    o.cues.clear();
+    o.tick(STEP, Controls { fire_pressed: true, ..Controls::default() });
+    let told = |o: &Office| o.cues.iter().any(|c| matches!(c, Cue::Notice(text) if text.contains("para atirar")));
+    assert!(told(&o) && o.showdown.shots == 0 && o.showdown.staples == 4);
+    // Without the gun there is nothing to say.
+    let mut o = open_exit(4, v3(-9.0, 0.0, -14.1));
+    o.enter_hiding(3);
+    o.tick(STEP, Controls { fire_pressed: true, ..Controls::default() });
+    assert!(!told(&o));
+}
+
+#[test]
+fn showdown_whoever_is_saved_in_the_middle_of_it_goes_down_the_stairs() {
+    let mut o = armed(4, FAR);
+    o.showdown.stun_left = 999.0;
+    finish(&mut o, Who::Expenses);
+    assert!(o.exit.lock == Lock::Open && o.evacuees[0].state == Leaving::Outside);
+    assert!(wait_for(&mut o, 60.0, |x| x.evacuees[0].body.at.z < EXIT_AT.z - 1.0));
 }
 
 // --- The robot

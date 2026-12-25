@@ -321,6 +321,7 @@ impl Shots<'_> {
         self.pass_cues();
         self.all_saved &= self.session().screen == Screen::Won;
         self.session().play_time = 611.0;
+        self.session().locked_left = 0.0;
         self.save("66-vitoria");
         // Out of staples, with a box in sight.
         self.pose(v3(7.2, 0.0, -43.0), STAPLE_BOXES[0], true);
@@ -330,6 +331,15 @@ impl Shots<'_> {
         self.wait(10);
         self.session().hud = Hud::default();
         self.save("64-sem-grampos");
+        // A message in the middle of the fight covers neither the staples nor the way to the box.
+        self.office().showdown.staples = 0;
+        let hud = &mut self.session().hud;
+        hud.sender = names().access.clone();
+        hud.message = "Mais um voltou ao sistema. A saída trancou de novo: use o leitor.".to_string();
+        hud.message_left = 5.0;
+        hud.phone = 1.0;
+        self.save("64-sem-grampos-celular");
+        self.session().hud = Hud::default();
     }
 
     /// Puts on the screen what the simulation has just told.

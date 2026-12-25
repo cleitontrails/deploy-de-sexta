@@ -19,6 +19,14 @@ fn the_floor_every_patrol_point_and_every_hiding_place_can_be_reached_from_the_e
 }
 
 #[test]
+fn the_floor_north_of_the_wall_only_the_stairs_are_open_to_him() {
+    let grid = empty_plan().navigation();
+    let north: Vec<Vec3> =
+        (0..grid.open.len()).filter(|&c| grid.open[c]).map(|c| grid.center(c)).filter(|p| p.z < -48.4).collect();
+    assert!(!north.is_empty() && north.iter().all(|p| p.x > STAIRS.x && p.x < STAIRS.x + STAIRS.width && p.z > STAIRS.z));
+}
+
+#[test]
 fn the_floor_whoever_stands_on_a_patrol_point_touches_nothing() {
     let p = empty_plan();
     for point in patrol_points() {

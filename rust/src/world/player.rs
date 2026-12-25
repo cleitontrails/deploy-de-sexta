@@ -201,6 +201,9 @@ impl Office {
         }
         if self.player.spot.is_some() {
             let _ = self.player.stamina.tick(delta, false);
+            if c.fire_pressed && self.showdown.is_on() {
+                self.notice("Saia do esconderijo para atirar.")
+            }
         } else {
             if c.light_pressed {
                 self.press_flashlight()
@@ -437,6 +440,17 @@ impl Office {
         }
     }
 
+    /// What E takes for a locker or a closed desk: sticks out of its front.
+    pub fn closed_hideout_box(&self, i: usize) -> Solid {
+        let h = self.hideouts[i].place;
+        let (center, size) = if h.low {
+            (v3(0.0, 0.34, 0.14), v3(DESK_WIDTH - 0.1, 0.62, 0.8))
+        } else {
+            (v3(0.0, LOCKER_HEIGHT * 0.5, 0.08), v3(LOCKER_WIDTH, LOCKER_HEIGHT, LOCKER_DEPTH))
+        };
+        Solid::turned(h.at, radians(h.yaw), center, size, 0)
+    }
+
     /// The nearest thing within reach along the view, unless something solid comes first.
     pub fn target(&self) -> Option<Target> {
         let from = self.eye();
@@ -470,13 +484,7 @@ impl Office {
             }
         }
         for i in 0..self.closed_hideouts {
-            let h = self.hideouts[i].place;
-            let case = if h.low {
-                (v3(0.0, 0.34, 0.14), v3(DESK_WIDTH - 0.1, 0.62, 0.8))
-            } else {
-                (v3(0.0, LOCKER_HEIGHT * 0.5, 0.08), v3(LOCKER_WIDTH, LOCKER_HEIGHT, LOCKER_DEPTH))
-            };
-            if let Some(t) = Solid::turned(h.at, radians(h.yaw), case.0, case.1, 0).hit(from, to)
+            if let Some(t) = self.closed_hideout_box(i).hit(from, to)
                 && t < nearest
             {
                 nearest = t;
@@ -551,7 +559,7 @@ impl Office {
             boxes.push((Target::Terminal, TERMINAL.case(v3(1.0, 1.0, 0.7), v3(0.0, 1.2, 0.05))))
         }
         if self.player.at.distance(TOTEM.at) < 5.0 && !self.colleagues.renewal.is_done() {
-            boxes.push((Target::Totem, TOTEM.case(v3(0.8, 1.1, 0.5), v3(0.0, 1.2, 0.05))))
+            boxes.push((Target::Totem, totem_box()))
         }
         if self.player.at.distance(PANEL.at) < 5.0 {
             for i in 0..3 {
@@ -581,6 +589,10 @@ impl Office {
         }
         boxes
     }
+}
+
+pub fn totem_box() -> Solid {
+    TOTEM.case(v3(0.8, 1.1, 0.5), v3(0.0, 1.2, 0.05))
 }
 
 pub fn monitor_box() -> Solid {

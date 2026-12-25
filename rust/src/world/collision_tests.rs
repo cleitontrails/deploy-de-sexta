@@ -35,7 +35,7 @@ fn a_turned_box_covers_the_same_floor() {
 #[test]
 fn paths_go_around_a_wall_and_into_a_closed_box_they_end_at_its_wall() {
     let mut solids = wall();
-    let g = NavGrid::bake(&solids, v3(-5.0, 0.0, -5.0), v3(5.0, 0.0, 5.0));
+    let g = NavGrid::bake(&solids, v3(-5.0, 0.0, -5.0), v3(5.0, 0.0, 5.0), 0);
     let mut path = g.path(v3(0.0, 0.0, 2.0), v3(0.0, 0.0, -2.0));
     assert!(path.len() >= 2 && path[0] == v3(0.0, 0.0, -2.0));
     let mut at = v3(0.0, 0.0, 2.0);
@@ -48,7 +48,7 @@ fn paths_go_around_a_wall_and_into_a_closed_box_they_end_at_its_wall() {
         solids.push(Solid::centered(v3(side * 2.0, 1.0, -2.0), v3(0.2, 2.0, 4.0), ON_WORLD))
     }
     solids.push(Solid::centered(v3(0.0, 1.0, -4.0), v3(4.0, 2.0, 0.2), ON_WORLD));
-    let closed = NavGrid::bake(&solids, v3(-5.0, 0.0, -5.0), v3(5.0, 0.0, 5.0));
+    let closed = NavGrid::bake(&solids, v3(-5.0, 0.0, -5.0), v3(5.0, 0.0, 5.0), 0);
     let to_box = closed.path(v3(0.0, 0.0, 2.0), v3(0.0, 0.0, -2.0));
     assert!(!to_box.is_empty() && !Solid::centered(v3(0.0, 1.0, -2.0), v3(4.2, 2.0, 4.2), ON_WORLD).contains_flat(to_box[0]));
     assert!(flat_distance(to_box[0], v3(0.0, 0.0, -2.0)) < 2.7);
@@ -57,6 +57,7 @@ fn paths_go_around_a_wall_and_into_a_closed_box_they_end_at_its_wall() {
         &[Solid::centered(v3(0.0, 1.0, -2.0), v3(4.0, 2.0, 4.0), ON_WORLD)],
         v3(-5.0, 0.0, -5.0),
         v3(5.0, 0.0, 5.0),
+        0,
     );
     let to_middle = wide.path(v3(0.0, 0.0, 2.0), v3(0.0, 0.0, -2.0));
     assert!(!to_middle.is_empty() && flat_distance(to_middle[0], v3(0.0, 0.0, -2.0)) < 2.6);

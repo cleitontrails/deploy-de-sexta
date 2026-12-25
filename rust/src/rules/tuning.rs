@@ -255,6 +255,8 @@ pub struct SliceTuning {
     pub heartbeat_slow: f32,
     pub heartbeat_fast: f32,
     pub capture_look_seconds: f32,
+    /// The end shows up with the keys of the game still down: its menu waits this long.
+    pub end_look_seconds: f32,
     pub throw_speed: f32,
     pub mug_noise: f32,
     pub stapler_noise: f32,
@@ -301,6 +303,7 @@ impl Default for SliceTuning {
             heartbeat_slow: 1.25,
             heartbeat_fast: 0.42,
             capture_look_seconds: 0.9,
+            end_look_seconds: 1.0,
             throw_speed: 9.0,
             mug_noise: 15.0,
             stapler_noise: 11.0,

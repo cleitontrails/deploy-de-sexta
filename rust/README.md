@@ -114,7 +114,7 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | E | usar portas, itens, esconderijos, terminal, totem, ramais e disjuntores; pegar canecas e grampeadores; confirmar nos menus |
 | Ctrl ou C + E | entrar embaixo de qualquer mesa |
 | R ou botão esquerdo do mouse | arremessar o que está na mão |
-| Botão esquerdo do mouse, com a arma do final | atirar; aí só R arremessa |
+| Botão esquerdo do mouse, com a arma do final | atirar, fora do esconderijo; aí só R arremessa |
 | Q | bater a porta aberta ao lado, sem precisar olhar para ela |
 | F | lanterna |
 | Esc | pausa; fecha as opções |
@@ -138,11 +138,11 @@ Quando a porta de saída abre, há duas escolhas:
 
 | No confronto | Como é |
 | --- | --- |
-| Daniel | espera 2 s e vem de onde estiver, sempre sabendo onde você está, também nos esconderijos. Cada acerto o para por 0,45 s e o deixa mais rápido |
+| Daniel | espera 2 s e vem de onde estiver, sempre sabendo onde você está, também nos esconderijos e na escada. Cada acerto o para por 0,45 s e o deixa mais rápido |
 | Tiro | 4 grampos por carga, um a cada 0,7 s; paredes, vidros e portas param o grampo. A mira fica vermelha quando vai acertar |
 | Vida dele | 6 acertos, mostrados no alto da tela. No terceiro, ele cai de joelhos por 3 s: é a hora de recarregar |
 | Recarga | 5 caixas amarelas em volta da saída; basta passar por cima. Devolvem também o fôlego e voltam depois de 15 s |
-| Desistir | a saída continua aberta: passar por ela ainda é fugir |
+| Desistir | a saída continua aberta: passar por ela com o primeiro colega ainda é fugir. Quem for salvo durante o confronto sai direto por ela |
 | Ser pego | recomeça do zero, como sempre |
 
 O sangue são no máximo 44 quadradinhos e uma poça. Os números ficam em `ShowdownTuning` (`src/rules/tuning.rs`). `cargo test --locked showdown_ -- --nocapture` mostra quantas lutas os robôs vencem.

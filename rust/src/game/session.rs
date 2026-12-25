@@ -115,7 +115,7 @@ pub struct Session {
     /// Seconds played in this match.
     pub play_time: f32,
     pub reason: Reason,
-    /// After a capture the player has to look at him for a moment.
+    /// After a capture the player has to look at him for a moment; the end also waits before its menu.
     pub locked_left: f32,
     /// Presses seen by a frame that had no step of the simulation.
     pub pending: Controls,
@@ -196,7 +196,7 @@ impl Session {
         self.cursor = 0;
     }
 
-    /// The rows of whatever menu is open. None while playing, nor just after a capture.
+    /// The rows of whatever menu is open. None while playing, nor just after a capture or the end.
     pub fn rows(&self) -> Vec<Row> {
         if self.in_options {
             return vec![
@@ -241,6 +241,7 @@ impl Session {
                     vec![Row { action: Action::Retry, label: "[E] Tentar de novo".to_string(), y: 208.0 }]
                 }
             }
+            Screen::Escaped | Screen::Won if self.locked_left > 0.0 => Vec::new(),
             Screen::Escaped | Screen::Won => vec![
                 Row { action: Action::Again, label: "Jogar de novo".to_string(), y: 176.0 },
                 Row { action: Action::Quit, label: "Sair".to_string(), y: 191.0 },
@@ -266,12 +267,10 @@ impl Session {
             }
             return;
         }
-        if self.screen == Screen::Caught {
-            self.locked_left -= delta;
-            if input.use_key && self.locked_left <= 0.0 {
-                self.start_attempt();
-                return;
-            }
+        self.locked_left -= delta;
+        if self.screen == Screen::Caught && input.use_key && self.locked_left <= 0.0 {
+            self.start_attempt();
+            return;
         }
         if input.escape {
             if self.in_options {
@@ -436,8 +435,10 @@ impl Session {
                     self.locked_left = self.office.tuning.capture_look_seconds;
                     self.go(Screen::Caught)
                 }
-                Cue::Won if self.screen == Screen::Playing => self.go(Screen::Won),
-                Cue::Escaped if self.screen == Screen::Playing => self.go(Screen::Escaped),
+                Cue::Won | Cue::Escaped if self.screen == Screen::Playing => {
+                    self.locked_left = self.office.tuning.end_look_seconds;
+                    self.go(if matches!(cue, Cue::Won) { Screen::Won } else { Screen::Escaped })
+                }
                 _ => {}
             }
         }

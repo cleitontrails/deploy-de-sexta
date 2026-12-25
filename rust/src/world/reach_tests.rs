@@ -82,6 +82,29 @@ pub fn places_for_the_player(o: &Office) -> Vec<Vec3> {
     places
 }
 
+/// Every cell he can walk to. The outside of the building has open cells too.
+pub fn cells_he_reaches(g: &NavGrid) -> Vec<bool> {
+    let start = g.cell_of(MANAGER_ENTRY);
+    let mut reached: Vec<bool> = vec![false; g.open.len()];
+    reached[start] = true;
+    let mut waiting: Vec<usize> = vec![start];
+    while !waiting.is_empty() {
+        let cell = waiting[waiting.len() - 1];
+        let _ = waiting.pop();
+        if cell < g.columns || cell + g.columns >= g.open.len() {
+            continue;
+        }
+        for next in [cell - 1, cell + 1, cell - g.columns, cell + g.columns] {
+            if !g.open[next] || reached[next] {
+                continue;
+            }
+            reached[next] = true;
+            waiting.push(next)
+        }
+    }
+    reached
+}
+
 /// Where his way to the point ends, given every cell he can walk to: what `NavGrid.path` answers,
 /// without searching 40 thousand times.
 pub fn end_of_way(g: &NavGrid, reached: &[bool], p: Vec3) -> Vec3 {
@@ -107,24 +130,7 @@ fn reach_wherever_the_player_fits_his_way_ends_within_arm_s_length_with_nothing_
         o.set_door(i, true)
     }
     let g = &o.grid;
-    let start = g.cell_of(MANAGER_ENTRY);
-    let mut reached: Vec<bool> = vec![false; g.open.len()];
-    reached[start] = true;
-    let mut waiting: Vec<usize> = vec![start];
-    while !waiting.is_empty() {
-        let cell = waiting[waiting.len() - 1];
-        let _ = waiting.pop();
-        if cell < g.columns || cell + g.columns >= g.open.len() {
-            continue;
-        }
-        for next in [cell - 1, cell + 1, cell - g.columns, cell + g.columns] {
-            if !g.open[next] || reached[next] {
-                continue;
-            }
-            reached[next] = true;
-            waiting.push(next)
-        }
-    }
+    let reached = cells_he_reaches(g);
     let places = places_for_the_player(&o);
     let mut doubts: usize = 0;
     let mut missed: usize = 0;

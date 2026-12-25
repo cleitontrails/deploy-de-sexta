@@ -26,6 +26,20 @@ pub fn slam_hint_top(font: &Font, prompt: &str) -> f32 {
     PROMPT_TOP + font.layout(prompt, PROMPT_WIDTH, true).height + 2.0
 }
 
+/// The phone, from 0 in the pocket to 1 in front of the eyes. It is drawn over everything else.
+pub fn phone_panel(phone: f32) -> Rect {
+    Rect { x: 186.0, y: 244.0 - 94.0 * phone, width: 126.0, height: 96.0 }
+}
+
+/// Where the staples left are told: in the column of the battery, where the phone never gets.
+pub const STAPLES_LEFT: f32 = 8.0;
+pub const STAPLES_TOP: f32 = 183.0;
+
+/// Middle and widest line of the way to the nearest box: aside while the phone is up.
+pub fn staples_hint_place(phone: f32) -> (f32, f32) {
+    if phone > 0.0 { (93.0, 178.0) } else { (160.0, PROMPT_WIDTH) }
+}
+
 /// A colour from 0 to 1.
 pub fn ink(r: f32, g: f32, b: f32, a: f32) -> Color {
     let byte = |level: f32| (level * 255.0) as u8;
@@ -126,7 +140,7 @@ impl Interface {
             self.text(&text, 312.0 - self.font.layout(&text, 0.0, false).width + sway, 222.0, 0.0, Anchor::Left, 1.0, pale);
         }
         if o.showdown.is_on() {
-            self.draw_fight(o, sway)
+            self.draw_fight(o, h.phone, sway)
         }
         let prompt = o.prompt();
         self.line(&prompt, 160.0 + sway, PROMPT_TOP, PROMPT_WIDTH, pale);
@@ -144,8 +158,8 @@ impl Interface {
             self.line(&h.notice, 160.0 + sway, 16.0, 280.0, pale);
         }
         if h.phone > 0.0 {
-            let y = 244.0 - 94.0 * h.phone;
-            self.fill(186.0 + sway, y, 126.0, 96.0, ink(0.25, 0.26, 0.28, 1.0));
+            let Rect { x, y, width, height } = phone_panel(h.phone);
+            self.fill(x + sway, y, width, height, ink(0.25, 0.26, 0.28, 1.0));
             self.fill(187.0 + sway, y + 1.0, 124.0, 95.0, ink(0.07, 0.07, 0.08, 1.0));
             self.fill(190.0 + sway, y + 5.0, 118.0, 91.0, ink(0.13, 0.19, 0.24, 1.0));
             let cold = ink(0.55, 0.85, 0.95, 1.0);
@@ -166,7 +180,7 @@ impl Interface {
     }
 
     /// How much he still takes, at the top, and what is left in the gun.
-    fn draw_fight(&self, o: &Office, sway: f32) {
+    fn draw_fight(&self, o: &Office, phone: f32, sway: f32) {
         let s = &o.showdown;
         let row = |x: f32, y: f32, all: usize, left: usize, color: Color| {
             for i in 0..all {
@@ -179,13 +193,13 @@ impl Interface {
         self.text(name, 160.0 - half + sway, 3.0, 0.0, Anchor::Left, 1.0, ink(0.95, 0.72, 0.6, 1.0));
         let bars = 160.0 + half - 9.0 * s.tuning.hits_to_fell as f32;
         row(bars, 6.0, s.tuning.hits_to_fell, s.hits_left(), ink(0.85, 0.12, 0.1, 1.0));
-        let left = 312.0 - 9.0 * s.tuning.magazine as f32;
         let yellow = ink(1.0, 0.8, 0.2, 1.0);
         let label = "Grampos";
         let width = self.font.layout(label, 0.0, false).width;
-        self.text(label, left - 5.0 - width + sway, 207.0, 0.0, Anchor::Left, 1.0, yellow);
-        row(left, 210.0, s.tuning.magazine, s.staples, yellow);
-        self.line(&o.staples_hint(), 160.0 + sway, 160.0, PROMPT_WIDTH, yellow);
+        self.text(label, STAPLES_LEFT + sway, STAPLES_TOP, 0.0, Anchor::Left, 1.0, yellow);
+        row(STAPLES_LEFT + width + 5.0, STAPLES_TOP + 3.0, s.tuning.magazine, s.staples, yellow);
+        let (middle, limit) = staples_hint_place(phone);
+        self.line(&o.staples_hint(), middle + sway, 160.0, limit, yellow);
     }
 
     /// From how far he would see the player, over the battery; and how long a dark sector still lasts.
