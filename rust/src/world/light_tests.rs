@@ -83,6 +83,42 @@ fn light_what_shines_by_itself_answers_without_the_flashlight() {
     }
 }
 
+/// Whoever runs from him with the light off still gets into them, but does not find them from afar.
+#[test]
+fn light_every_hiding_place_answers_by_hand_in_the_dark() {
+    let mut o = dark_office(3);
+    let mut from_afar = 0;
+    for i in 0..o.hideouts.len() {
+        let place = o.hideouts[i].place;
+        let is_open = i >= o.closed_hideouts;
+        let front = placed_yaw(place.at, place.yaw);
+        let aim = front.transform_point3(if place.low { v3(0.0, 0.5, 0.4) } else { v3(0.0, 1.3, 0.2) });
+        put(&mut o, place.entrance);
+        o.player.crouching = is_open;
+        if is_open {
+            o.player.height = o.player.tuning.crouch_height
+        }
+        let c = Bot::look_at(&o, aim);
+        o.player.yaw += c.turn;
+        o.player.pitch += c.tilt;
+        assert!(o.target() == Some(Target::Place(i)), "{i}: {:?} de {:?}", o.aimed_at(), place.entrance);
+        o.player.at = place.entrance.add(place.entrance.sub(place.at).normalize_or_zero().scale(0.9));
+        from_afar += usize::from(o.target() == Some(Target::Place(i)));
+        o.player.crouching = false;
+        o.player.height = o.player.tuning.stand_height;
+    }
+    eprintln!("{from_afar} de {} respondem de mais longe", o.hideouts.len());
+    assert!(from_afar * 5 < o.hideouts.len());
+    // With the key, as a player does.
+    let locker = o.hideouts.iter().position(|h| !h.place.low).unwrap();
+    let place = o.hideouts[locker].place;
+    put(&mut o, place.entrance);
+    look(&mut o, place.at.add(v3(0.0, 1.2, 0.0)));
+    assert!(!o.prompt().is_empty() && !o.player.battery.is_on);
+    o.tick(STEP, Controls { use_pressed: true, ..Default::default() });
+    assert!(o.player.spot == Some(locker));
+}
+
 /// Of all the places where he walks, few have any light of their own.
 #[test]
 fn light_most_of_the_floor_is_black() {

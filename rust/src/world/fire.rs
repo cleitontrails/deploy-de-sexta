@@ -13,6 +13,10 @@ const SMOKE_SECONDS: f32 = 25.0;
 const FLAME_GAP: f32 = 2.7;
 /// Of all the pieces that burn, those that light what is around them.
 const LIT_PIECES: usize = 3;
+/// Cells of the floor looked at in each step while the fire is planned: less than a millisecond.
+const CELLS_PER_STEP: usize = 12000;
+/// How far from where it was planned the player may be for the plan to serve.
+const SAME_PLACE: f32 = 3.0;
 
 pub struct Piece {
     pub zone: usize,
@@ -31,6 +35,8 @@ pub struct Fire {
     /// 0..1: how near the player is to dying.
     pub heat: f32,
     pub warned: bool,
+    /// Where the player got into the flames that close the way.
+    pub entered: Option<Vec3>,
 }
 
 /// All the zones, cut in pieces.
@@ -49,40 +55,44 @@ pub fn floor_pieces() -> Vec<(usize, Area)> {
     all
 }
 
-impl NavGrid {
-    /// How far each cell is from the goal, walking; infinite where nobody gets.
-    pub fn distances(&self, goal: Vec3, is_shut: impl Fn(usize) -> bool) -> Vec<f32> {
-        let mut far = vec![f32::INFINITY; self.open.len()];
-        let Some(start) = self.nearest_open(goal) else {
-            return far;
-        };
-        let mut queue: BinaryHeap<Step> = BinaryHeap::new();
-        far[start] = 0.0;
-        queue.push(Step { total: 0.0, cell: start });
-        while let Some(Step { total, cell }) = queue.pop() {
-            let (row, column) = (cell / self.columns, cell % self.columns);
-            if total > far[cell] || row == 0 || column == 0 || row + 1 == self.rows || column + 1 == self.columns {
+/// How far each cell is from a goal, walking; infinite where nobody gets. It can be found out little by little.
+struct Flood {
+    far: Vec<f32>,
+    queue: BinaryHeap<Step>,
+}
+
+impl Flood {
+    fn new(grid: &NavGrid, goal: Vec3) -> Flood {
+        let mut flood = Flood { far: vec![f32::INFINITY; grid.open.len()], queue: BinaryHeap::new() };
+        if let Some(start) = grid.nearest_open(goal) {
+            flood.far[start] = 0.0;
+            flood.queue.push(Step { total: 0.0, cell: start })
+        }
+        flood
+    }
+
+    /// Goes through at most so many cells, and tells whether that was all.
+    fn advance(&mut self, grid: &NavGrid, cells: usize, is_shut: impl Fn(usize) -> bool) -> bool {
+        let far = &mut self.far;
+        for _ in 0..cells {
+            let Some(Step { total, cell }) = self.queue.pop() else { return true };
+            let (row, column) = (cell / grid.columns, cell % grid.columns);
+            if total > far[cell] || row == 0 || column == 0 || row + 1 == grid.rows || column + 1 == grid.columns {
                 continue;
             }
-            let free = |next: usize| self.open[next] && !is_shut(next);
-            let sides = [(cell - 1, cell - self.columns), (cell - self.columns, cell + 1), (cell + 1, cell + self.columns)];
-            for (side, turn) in sides.into_iter().chain([(cell + self.columns, cell - 1)]) {
+            let free = |next: usize| grid.open[next] && !is_shut(next);
+            let sides = [(cell - 1, cell - grid.columns), (cell - grid.columns, cell + 1), (cell + 1, cell + grid.columns)];
+            for (side, turn) in sides.into_iter().chain([(cell + grid.columns, cell - 1)]) {
                 for (next, step) in [(side, CELL), (side + turn - cell, CELL * DIAGONAL)] {
                     if free(side) && (next == side || free(turn)) && free(next) && total + step < far[next] {
                         far[next] = total + step;
-                        queue.push(Step { total: total + step, cell: next })
+                        self.queue.push(Step { total: total + step, cell: next })
                     }
                 }
             }
         }
-        far
+        self.queue.is_empty()
     }
-}
-
-/// Which piece each cell belongs to.
-fn pieces_of_cells(grid: &NavGrid, pieces: &[(usize, Area)]) -> Vec<Option<usize>> {
-    let piece_at = |at| zone_of(at).and_then(|zone| pieces.iter().position(|(z, a)| *z == zone && a.holds(at)));
-    (0..grid.open.len()).map(|cell| if grid.open[cell] { piece_at(grid.center(cell)) } else { None }).collect()
 }
 
 /// The nearest cell of each piece to the goal.
@@ -96,53 +106,142 @@ fn nearest_of_pieces(count: usize, owners: &[Option<usize>], far: &[f32]) -> Vec
     near
 }
 
-impl Fire {
-    /// Plans everything at once, from where the player is. The front of the fire comes at `front_speed`
-    /// behind somebody who left `head_start` ago, by a way that the fire itself never closes.
-    pub fn plan(grid: &NavGrid, player: Vec3, tuning: FireTuning, rng: &mut Rng) -> Fire {
-        let pieces = floor_pieces();
-        let owners = pieces_of_cells(grid, &pieces);
-        let door = EXIT.point(v3(0.0, 0.0, 0.7));
-        let open_way = grid.distances(door, |_| false);
-        let home = grid.nearest_open(player).unwrap_or(0);
-        let first = nearest_of_pieces(pieces.len(), &owners, &open_way);
-        let mut way = open_way[home];
-        let mut near = first.clone();
-        let mut head_start = tuning.head_start;
-        let mut blocked = None;
-        // A piece of the shortest way that leaves another one, not much longer.
-        let mut tries = pieces_ahead(grid, &owners, &open_way, home, tuning);
-        for _ in 0..3 {
-            if tries.is_empty() {
-                break;
-            }
-            let (piece, gap) = tries.swap_remove(rng.below(tries.len()));
-            let around = grid.distances(door, |cell| owners[cell] == Some(piece));
-            if around[home] <= way + tuning.longest_detour {
-                near = nearest_of_pieces(pieces.len(), &owners, &around);
-                way = around[home];
-                // Whoever goes there to see it has time to come back.
-                head_start += gap * 2.0 / tuning.look_speed;
-                blocked = Some(piece);
-                break;
-            }
+/// A way out with one of its pieces closed, being measured.
+struct Detour {
+    piece: usize,
+    /// From the player to the piece.
+    gap: f32,
+    flood: Flood,
+}
+
+/// The fire before it starts, thought of bit by bit while the player goes for the badge: all of it at
+/// once would hold a picture back. The front comes at `front_speed` behind somebody who left
+/// `head_start` ago, by a way that the fire itself never closes.
+pub struct FirePlan {
+    /// Where the player will be when it starts.
+    from: Vec3,
+    tuning: FireTuning,
+    rng: Rng,
+    pieces: Vec<(usize, Area)>,
+    /// Which piece each cell belongs to, for the cells already seen.
+    owners: Vec<Option<usize>>,
+    open_way: Option<Flood>,
+    /// The nearest cell of each piece to the stairs, once `open_way` is known.
+    first: Vec<f32>,
+    tries: Vec<(usize, f32)>,
+    tries_left: usize,
+    detour: Option<Detour>,
+    is_done: bool,
+}
+
+impl FirePlan {
+    pub fn new(from: Vec3, tuning: FireTuning, seed: u64) -> FirePlan {
+        FirePlan {
+            from,
+            tuning,
+            rng: Rng::seeded(seed),
+            pieces: floor_pieces(),
+            owners: Vec::new(),
+            open_way: None,
+            first: Vec::new(),
+            tries: Vec::new(),
+            tries_left: 3,
+            detour: None,
+            is_done: false,
         }
-        let shortest = open_way[home];
-        let time_of = |i: usize, rng: &mut Rng| {
+    }
+
+    fn home(&self, grid: &NavGrid) -> usize {
+        grid.nearest_open(self.from).unwrap_or(0)
+    }
+
+    /// Whether only the times are missing, which take no time.
+    #[cfg(test)]
+    pub fn is_ready(&self) -> bool {
+        self.is_done
+    }
+
+    fn is_close_to(&self, at: Vec3) -> bool {
+        flat_distance(self.from, at) < SAME_PLACE
+    }
+
+    /// One bit more, of at most so many cells. Nothing else happens once it is done.
+    fn advance(&mut self, grid: &NavGrid, cells: usize) {
+        let door = EXIT.point(v3(0.0, 0.0, 0.7));
+        if self.is_done {
+            return;
+        }
+        if self.owners.len() < grid.open.len() {
+            let from = self.owners.len();
+            let to = from.saturating_add(cells).min(grid.open.len());
+            let piece_at = |at| zone_of(at).and_then(|zone| self.pieces.iter().position(|(z, a)| *z == zone && a.holds(at)));
+            self.owners.extend((from..to).map(|cell| if grid.open[cell] { piece_at(grid.center(cell)) } else { None }));
+            return;
+        }
+        let flood = self.open_way.get_or_insert_with(|| Flood::new(grid, door));
+        if !flood.queue.is_empty() {
+            flood.advance(grid, cells, |_| false);
+            return;
+        }
+        let home = self.home(grid);
+        let far = &self.open_way.as_ref().unwrap().far;
+        if self.first.is_empty() {
+            self.first = nearest_of_pieces(self.pieces.len(), &self.owners, far);
+            self.tries = pieces_ahead(grid, &self.owners, far, &self.first, home, self.tuning);
+            return;
+        }
+        // A piece of the shortest way that leaves another one, not much longer.
+        if let Some(Detour { piece, flood, .. }) = &mut self.detour {
+            if flood.advance(grid, cells, |cell| self.owners[cell] == Some(*piece)) {
+                self.is_done = flood.far[home] <= far[home] + self.tuning.longest_detour;
+                if !self.is_done {
+                    self.detour = None
+                }
+            }
+        } else if self.tries.is_empty() || self.tries_left == 0 {
+            self.is_done = true
+        } else {
+            self.tries_left -= 1;
+            let (piece, gap) = self.tries.swap_remove(self.rng.below(self.tries.len()));
+            self.detour = Some(Detour { piece, gap, flood: Flood::new(grid, door) })
+        }
+    }
+
+    /// Whatever is still missing, all at once.
+    pub fn finish(mut self, grid: &NavGrid) -> Fire {
+        while !self.is_done {
+            self.advance(grid, usize::MAX)
+        }
+        let tuning = self.tuning;
+        let home = self.home(grid);
+        let shortest = self.open_way.as_ref().unwrap().far[home];
+        let mut way = shortest;
+        let mut near = self.first.clone();
+        let mut head_start = tuning.head_start;
+        let blocked = self.detour.as_ref().map(|d| d.piece);
+        if let Some(Detour { gap, flood, .. }) = &self.detour {
+            near = nearest_of_pieces(self.pieces.len(), &self.owners, &flood.far);
+            way = flood.far[home];
+            // Whoever goes there to see it has time to come back.
+            head_start += gap * 2.0 / tuning.look_speed;
+        }
+        let mut time_of = |i: usize| {
             if blocked == Some(i) {
                 return 0.0;
             }
-            if near[i] > way && first[i] > shortest {
-                return rng.range_f32(tuning.behind_seconds.0, tuning.behind_seconds.1);
+            if near[i] > way && self.first[i] > shortest {
+                return self.rng.range_f32(tuning.behind_seconds.0, tuning.behind_seconds.1);
             }
             head_start + (way - near[i]).max(0.0) / tuning.front_speed
         };
         let deadline = head_start + way / tuning.front_speed;
-        let pieces = pieces.iter().enumerate();
-        let pieces = pieces.map(|(i, (zone, area))| Piece { zone: *zone, area: *area, starts: time_of(i, rng) }).collect();
-        Fire { age: 0.0, pieces, blocked, deadline, heat: 0.0, warned: false }
+        let pieces = self.pieces.iter().enumerate();
+        let pieces = pieces.map(|(i, (zone, area))| Piece { zone: *zone, area: *area, starts: time_of(i) }).collect();
+        Fire { age: 0.0, pieces, blocked, deadline, heat: 0.0, warned: false, entered: None }
     }
+}
 
+impl Fire {
     pub fn piece_at(&self, at: Vec3) -> Option<usize> {
         let zone = zone_of(at)?;
         self.pieces.iter().position(|p| p.zone == zone && p.area.holds(at))
@@ -190,7 +289,14 @@ impl Fire {
 
 /// The pieces of the shortest way out that may be closed: neither beside the player nor at the door.
 /// Each one comes with how far it is.
-fn pieces_ahead(grid: &NavGrid, owners: &[Option<usize>], far: &[f32], home: usize, tuning: FireTuning) -> Vec<(usize, f32)> {
+fn pieces_ahead(
+    grid: &NavGrid,
+    owners: &[Option<usize>],
+    far: &[f32],
+    first: &[f32],
+    home: usize,
+    tuning: FireTuning,
+) -> Vec<(usize, f32)> {
     let mut found: Vec<(usize, f32)> = Vec::new();
     let mut cell = home;
     while far[cell].is_finite() && far[cell] > 0.0 {
@@ -207,10 +313,7 @@ fn pieces_ahead(grid: &NavGrid, owners: &[Option<usize>], far: &[f32], home: usi
         }
     }
     let (nearest, farthest) = tuning.blocked_ahead;
-    found.retain(|(i, walked)| {
-        let last = (0..owners.len()).filter(|cell| owners[*cell] == Some(*i)).map(|cell| far[cell]).fold(f32::INFINITY, f32::min);
-        (nearest..farthest).contains(walked) && last > tuning.clear_of_door
-    });
+    found.retain(|(i, walked)| (nearest..farthest).contains(walked) && first[*i] > tuning.clear_of_door);
     found
 }
 
@@ -226,7 +329,9 @@ impl Office {
     }
 
     pub fn start_fire(&mut self) {
-        let fire = Fire::plan(&self.grid, self.player.at, FireTuning::default(), &mut self.rng);
+        let thought = self.fire_plan.take().filter(|plan| plan.is_close_to(self.player.at));
+        let plan = thought.unwrap_or_else(|| FirePlan::new(self.player.at, FireTuning::default(), self.rng.draw()));
+        let fire = plan.finish(&self.grid);
         self.send("Portaria", "INCÊNDIO no andar! O elevador parou. Só a escada, ao lado da Recepção. Leve o crachá.");
         self.notice(&match fire.blocked {
             Some(i) => format!("FOGO! Há chamas no caminho: {}. Dê a volta.", place_name(fire.pieces[i].zone)),
@@ -236,11 +341,20 @@ impl Office {
     }
 
     pub fn tick_fire(&mut self, delta: f32) {
+        if let Some(plan) = &mut self.fire_plan {
+            plan.advance(&self.grid, CELLS_PER_STEP)
+        }
         let Some(fire) = &mut self.fire else { return };
         fire.age += delta;
-        let is_in = fire.burns_at(self.player.at);
+        let at = self.player.at;
+        let is_in = fire.burns_at(at);
         let tuning = FireTuning::default();
-        fire.heat = (fire.heat + if is_in { delta / tuning.seconds_to_die } else { -delta * tuning.cooling }).clamp(0.0, 1.0);
+        // What closes the way can be touched, but nobody gets to the other side.
+        let is_closed = is_in && fire.blocked.is_some() && fire.piece_at(at) == fire.blocked;
+        fire.entered = if is_closed { fire.entered.or(Some(at)) } else { None };
+        let is_deep = fire.entered.is_some_and(|edge| flat_distance(edge, at) > tuning.closed_depth);
+        let seconds = if is_deep { tuning.closed_seconds_to_die } else { tuning.seconds_to_die };
+        fire.heat = (fire.heat + if is_in { delta / seconds } else { -delta * tuning.cooling }).clamp(0.0, 1.0);
         let is_dead = fire.heat >= 1.0;
         let warns = is_in && !fire.warned;
         fire.warned = is_in || (fire.warned && fire.heat > 0.0);

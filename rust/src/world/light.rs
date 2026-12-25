@@ -7,6 +7,9 @@ use crate::prelude::*;
 const LAMP_GAIN: f32 = 0.3;
 /// The lights that never go out by themselves: vending machine, screens, exit.
 pub const FIXED_GAIN: f32 = 0.6;
+/// This near, a hand finds a locker or a desk without any light: whoever hides from him does not have to
+/// turn on what shows them.
+const BY_HAND: f32 = 1.0;
 /// Less light than this on a thing and it is one more shadow.
 const ENOUGH: f32 = 0.03;
 
@@ -109,6 +112,13 @@ impl Office {
         all.iter().filter(falls).map(|l| l.at_point(p)).sum()
     }
 
+    /// From the player to the front of a locker or of a desk.
+    fn gap_to_hideout(&self, i: usize) -> f32 {
+        let front = if i < self.closed_hideouts { self.closed_hideout_box(i) } else { self.open_desk_box(i) };
+        let at = self.player.at;
+        flat_distance(at, v3(at.x.clamp(front.lo.x, front.hi.x), 0.0, at.z.clamp(front.lo.z, front.hi.z)))
+    }
+
     /// Whether the player sees what they are looking at: with the flashlight, by the light around it or
     /// because it shines by itself.
     fn is_seen(&self, target: Target, p: Vec3) -> bool {
@@ -119,6 +129,7 @@ impl Office {
         let shines = match target {
             Target::Terminal | Target::Monitor | Target::Totem | Target::Switch(_) | Target::Breaker(_) => true,
             Target::Phone(_) => self.colleagues.roster.help(Who::Meeting) == Help::Ready,
+            Target::Place(i) => self.gap_to_hideout(i) <= BY_HAND,
             _ => false,
         };
         shines || self.player.battery.is_on || self.light_at(p) > ENOUGH

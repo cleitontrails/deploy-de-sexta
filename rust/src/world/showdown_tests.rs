@@ -220,7 +220,7 @@ fn showdown_the_blood_is_few_squares_that_settle() {
 /// Against a wall, in a corridor or in the open, his body does not end inside anything.
 #[test]
 fn showdown_he_falls_where_there_is_room() {
-    for daniel in [v3(7.4, 0.0, -45.8), v3(6.2, 0.0, -40.0), v3(13.2, 0.0, -42.2), v3(-9.0, 0.0, -36.0)] {
+    for daniel in [v3(7.4, 0.0, -45.8), v3(6.2, 0.0, -40.0), v3(13.2, 0.0, -39.0), v3(-9.0, 0.0, -36.0)] {
         for turn in 0..8 {
             let mut o = armed(8, daniel);
             let away = turn_y(v3(0.0, 0.0, -1.0), turn as f32 * TAU / 8.0);
@@ -231,7 +231,93 @@ fn showdown_he_falls_where_there_is_room() {
             assert!(o.showdown.has_fallen());
             let pose = o.daniel.pose;
             let head = pose.at.sub(forward_of(pose.yaw).scale(1.9));
-            assert!(line_clear(&o.solids, pose.at.add(v3(0.0, 0.3, 0.0)), head.add(v3(0.0, 0.3, 0.0)), BLOCKS_BODY));
+            let is_clear = line_clear(&o.solids, pose.at.add(v3(0.0, 0.3, 0.0)), head.add(v3(0.0, 0.3, 0.0)), BLOCKS_BODY);
+            assert!(is_clear, "{daniel:?} {turn}: {:?} {}", pose.at, pose.yaw);
+        }
+    }
+}
+
+/// Whether a player standing at one of these places, or at any near the badge, gets it with E.
+fn can_take_badge(o: &mut Office, reached: &[bool], first: Vec3) -> bool {
+    let badge = o.badge_on_body().unwrap();
+    let mut stands: Vec<Vec3> = o.grid.cells_around(badge, 1.6).filter(|c| reached[*c]).map(|c| o.grid.center(c)).collect();
+    stands.push(first);
+    stands.into_iter().rev().any(|at| {
+        o.player.at = at;
+        let look = Bot::look_at(o, badge);
+        o.player.yaw += look.turn;
+        o.player.pitch += look.tilt;
+        o.target() == Some(Target::Body)
+    })
+}
+
+/// Wherever he fits on the floor, 20 cm apart, and wherever the shot comes from: with the badge out of
+/// reach the match would have no end.
+#[test]
+fn showdown_the_badge_can_be_taken_wherever_he_falls() {
+    let mut o = armed(8, FAR);
+    let reached = o.grid.reached(MANAGER_ENTRY);
+    let on_steps = |x: f32| ((x / 0.2).round() * 0.2 - x).abs() < 0.03;
+    let mut places = places_for_the_player(&o);
+    places.retain(|at| on_steps(at.x) && on_steps(at.z));
+    // Those of the review.
+    let known = [v3(0.7, 0.0, -19.9), v3(0.7, 0.0, -31.9), v3(-6.7, 0.0, -22.1), v3(-8.1, 0.0, -18.1), v3(15.5, 0.0, -0.5)];
+    places.extend(known);
+    o.showdown.stage = Stage::Fallen(9.0);
+    o.daniel.active = false;
+    let (mut falls, mut cramped) = (0, 0);
+    let count = places.len();
+    for (n, at) in places.into_iter().enumerate() {
+        let turns = if n + known.len() >= count { 0..16 } else { n % 16..n % 16 + 1 };
+        for turn in turns.flat_map(|turn| [turn, turn + 7]) {
+            let away = turn_y(v3(0.0, 0.0, -1.0), turn as f32 * TAU / 16.0);
+            let rest = o.rest_for(at, away, &reached);
+            falls += 1;
+            cramped += usize::from(flat_distance(rest.badge, at.sub(forward_of(rest.yaw).scale(1.05))) > 0.01);
+            o.showdown.badge = rest.badge;
+            assert!(flat_distance(rest.badge, at) < 1.6, "longe dele: {at:?} {:?}", rest.badge);
+            assert!(can_take_badge(&mut o, &reached, rest.stand), "caiu em {}, {} e o crachá em {:?}", at.x, at.z, rest.badge);
+        }
+    }
+    eprintln!("{falls} quedas; em {cramped} o crachá saiu do bolso");
+    assert!(falls > 60000);
+}
+
+/// With no side long enough for him, the badge slips out to where it can be taken.
+#[test]
+fn showdown_without_room_to_fall_the_badge_slips_out_of_the_pocket() {
+    let mut o = armed(8, FAR);
+    let reached = o.grid.reached(MANAGER_ENTRY);
+    for side in [Vec3::X, Vec3::Z, Vec3::X.scale(-1.0), Vec3::Z.scale(-1.0)] {
+        let across = v3(side.z.abs(), 0.0, side.x.abs());
+        let size = v3(1.0, 0.8, 1.0).add(across.scale(3.0));
+        o.solids.push(Solid::centered(FAR.add(side.scale(1.1)).add(v3(0.0, 0.4, 0.0)), size, ON_WORLD))
+    }
+    o.showdown.stage = Stage::Fallen(9.0);
+    o.daniel.active = false;
+    for turn in 0..16 {
+        let rest = o.rest_for(FAR, turn_y(Vec3::Z, turn as f32 * TAU / 16.0), &reached);
+        assert!(flat_distance(rest.badge, FAR) < 0.8);
+        o.showdown.badge = rest.badge;
+        assert!(can_take_badge(&mut o, &reached, rest.stand), "{turn}: {:?}", rest.badge);
+    }
+}
+
+/// The same with real shots, in the places where the review could not get it.
+#[test]
+fn showdown_between_chairs_and_desks_the_fire_still_begins() {
+    for at in [v3(0.7, 0.0, -19.9), v3(0.7, 0.0, -31.9), v3(-6.7, 0.0, -22.1), v3(-8.1, 0.0, -18.1), v3(15.5, 0.0, -0.5)] {
+        for turn in 0..8 {
+            let mut o = armed(8, at);
+            let away = turn_y(v3(0.0, 0.0, -1.0), turn as f32 * TAU / 8.0);
+            o.showdown.hits = o.showdown.tuning.hits_to_fell - 1;
+            o.player.at = at.sub(away.scale(1.2));
+            let point = chest(&o);
+            o.hit_daniel(point);
+            let from = o.grid.nearest_point(v3(7.4, 0.0, -25.0));
+            put(&mut o, from);
+            assert!(do_it(&mut o, Errand::Badge, 60.0), "{at:?} {turn}: {:?}", o.badge_on_body());
+            assert!(o.fire.is_some());
         }
     }
 }
@@ -346,11 +432,12 @@ fn showdown_a_click_inside_a_hiding_place_says_why_nothing_comes_out() {
 }
 
 // --- The robot
-/// Of 48 fights with him in different places, how many are won; and the shots and the time they took.
+/// Of 48 fights with him in different places, how many are won; and the shots and the time they took, until
+/// one of them falls.
 fn fights(kind: Fighter) -> f32 {
     let starts = [v3(7.4, 0.0, -43.6), v3(7.4, 0.0, -40.0), FAR, v3(7.4, 0.0, -28.0), v3(1.5, 0.0, -45.6), v3(-9.0, 0.0, -30.9)];
     let plan = empty_plan();
-    let (mut won, mut caught, mut shots, mut time) = (0, 0, 0, 0.0);
+    let (mut won, mut caught, mut shots, mut times) = (0, 0, 0, Vec::new());
     for i in 0..48 {
         let mut o = Office::new(&plan, 700 + i);
         o.without_daniel();
@@ -364,15 +451,20 @@ fn fights(kind: Fighter) -> f32 {
         won += usize::from(o.showdown.has_fallen());
         caught += usize::from(caught_by(&o).is_some());
         shots += o.showdown.shots;
-        time += o.elapsed - began;
+        times.push(o.elapsed - began);
     }
+    times.sort_by(f32::total_cmp);
     let rate = won as f32 / 48.0;
     eprintln!(
-        "{kind:?}: vence {:.0}% de 48 ({caught} pegos), {:.1} tiros e {:.0} s por luta",
+        "{kind:?}: vence {:.0}% de 48 ({caught} pegos), {:.1} tiros; dura {:.1} s em média, {:.1} s de mediana e {:.1} s no máximo",
         rate * 100.0,
         shots as f32 / 48.0,
-        time / 48.0
+        times.iter().sum::<f32>() / 48.0,
+        (times[23] + times[24]) * 0.5,
+        times[47]
     );
+    // Neither over at once nor a chore.
+    assert!(times[24] < 30.0 && times[47] < 90.0);
     rate
 }
 

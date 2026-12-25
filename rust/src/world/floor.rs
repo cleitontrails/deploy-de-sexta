@@ -21,14 +21,16 @@ const fn zone(name: &'static str, x: f32, z: f32, width: f32, depth: f32) -> Zon
     Zone { name, area: Area { x, z, width, depth } }
 }
 
+/// Each name is only here once: it is how the game tells the player where something is. The approved
+/// plan only says "Corredor", "Área de trabalho" and "Sala de vidro" for several of them.
 /// The servers come before the reception, which goes around them.
 pub const ZONES: [Zone; 25] = [
-    zone("ÁREA DE TRABALHO", -12.0, -48.0, 18.0, 48.0),
-    zone("ÁREA DE TRABALHO", -33.0, -48.0, 18.0, 24.5),
+    zone("MESAS LESTE", -12.0, -48.0, 18.0, 48.0),
+    zone("MESAS OESTE", -33.0, -48.0, 18.0, 24.5),
     zone("CORREDOR PRINCIPAL", 6.0, -95.0, 3.0, 95.0),
-    zone("CORREDOR", -15.0, -48.0, 3.0, 48.0),
-    zone("CORREDOR", -32.0, -68.0, 38.0, 3.0),
-    zone("CORREDOR", -17.0, -95.0, 3.0, 27.0),
+    zone("CORREDOR DAS MESAS", -15.0, -48.0, 3.0, 48.0),
+    zone("CORREDOR DO MEIO", -32.0, -68.0, 38.0, 3.0),
+    zone("CORREDOR DAS SALAS", -17.0, -95.0, 3.0, 27.0),
     zone("SALA DA TI", -33.0, -23.5, 18.0, 14.0),
     zone("JURÍDICO", -33.0, -9.5, 18.0, 9.0),
     zone("DEPÓSITO", 9.0, -41.0, 7.0, 7.5),
@@ -40,14 +42,14 @@ pub const ZONES: [Zone; 25] = [
     zone("RECEPÇÃO", -15.0, -65.0, 21.0, 17.0),
     zone("COPA", -32.0, -110.5, 34.5, 15.5),
     zone("COZINHA", 2.5, -110.5, 6.5, 15.5),
-    zone("SALA DE VIDRO", -32.0, -95.0, 15.0, 13.5),
-    zone("SALA DE VIDRO", -32.0, -81.5, 15.0, 13.5),
-    zone("SALA DE VIDRO", -14.0, -95.0, 10.0, 9.0),
-    zone("SALA DE VIDRO", -4.0, -95.0, 10.0, 9.0),
-    zone("SALA DE VIDRO", -14.0, -86.0, 10.0, 9.0),
-    zone("SALA DE VIDRO", -4.0, -86.0, 10.0, 9.0),
-    zone("SALA DE VIDRO", -14.0, -77.0, 10.0, 9.0),
-    zone("SALA DE VIDRO", -4.0, -77.0, 10.0, 9.0),
+    zone("TREINAMENTO", -32.0, -95.0, 15.0, 13.5),
+    zone("REUNIÃO GRANDE", -32.0, -81.5, 15.0, 13.5),
+    zone("SALA 1", -14.0, -95.0, 10.0, 9.0),
+    zone("SALA 2", -4.0, -95.0, 10.0, 9.0),
+    zone("SALA 3", -14.0, -86.0, 10.0, 9.0),
+    zone("SALA 4", -4.0, -86.0, 10.0, 9.0),
+    zone("SALA 5", -14.0, -77.0, 10.0, 9.0),
+    zone("SALA 6", -4.0, -77.0, 10.0, 9.0),
 ];
 
 /// Of `ZONES`: the small glass rooms are from this one on.
@@ -72,7 +74,7 @@ pub fn layers_of(zone: usize) -> u32 {
     }
 }
 
-const SHORT_WORDS: [&str; 4] = ["DA", "DE", "DO", "E"];
+const SHORT_WORDS: [&str; 5] = ["DA", "DAS", "DE", "DO", "E"];
 
 /// The name of a zone as it is written in a sentence.
 pub fn place_name(zone: usize) -> String {
@@ -82,6 +84,15 @@ pub fn place_name(zone: usize) -> String {
         _ => capital(&w.to_lowercase()),
     };
     ZONES[zone].name.split(' ').map(word).collect::<Vec<_>>().join(" ")
+}
+
+/// Where somebody is. Outside of the zones there are only the stairs and the elevator.
+pub fn where_is(at: Vec3) -> String {
+    match zone_of(at) {
+        Some(zone) => place_name(zone),
+        None if flat_distance(at, ELEVATOR_AT) < flat_distance(at, EXIT_AT) => "Elevador".to_string(),
+        None => "Escada".to_string(),
+    }
 }
 
 const fn inside(zone: usize) -> Area {

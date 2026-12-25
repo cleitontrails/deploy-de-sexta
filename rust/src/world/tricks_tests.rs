@@ -434,7 +434,7 @@ fn thrown_onto_a_table_he_puts_the_stapler_away_and_leaves_the_others() {
 #[test]
 fn thrown_the_stapler_always_ends_where_somebody_can_get_it() {
     let mut o = quiet_office(3);
-    let reached = cells_he_reaches(&o.grid);
+    let reached = o.grid.reached(MANAGER_ENTRY);
     let open: Vec<usize> = (0..reached.len()).filter(|&c| reached[c]).collect();
     for n in 0..1500 {
         let from = o.grid.center(open[n * 7919 % open.len()]);

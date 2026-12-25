@@ -546,6 +546,9 @@ pub struct FireTuning {
     /// This near the stairs nothing burns before its time.
     pub clear_of_door: f32,
     pub seconds_to_die: f32,
+    /// Farther than this into the flames that close the way, they kill much sooner: nobody runs through.
+    pub closed_depth: f32,
+    pub closed_seconds_to_die: f32,
     /// Of the heat, per second away from the flames.
     pub cooling: f32,
 }
@@ -561,6 +564,8 @@ impl Default for FireTuning {
             look_speed: 3.4,
             clear_of_door: 12.0,
             seconds_to_die: 1.5,
+            closed_depth: 1.2,
+            closed_seconds_to_die: 0.25,
             cooling: 0.35,
         }
     }

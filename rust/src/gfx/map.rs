@@ -12,32 +12,47 @@ const NORTH_WEST: (f32, f32) = (-33.0, -110.5);
 const NAMES_LEFT: f32 = 10.0;
 const NAMES_TOP: f32 = 42.0;
 const NAME_HEIGHT: f32 = 11.0;
+/// The zones by their numbers. The small rooms come first, so that room 6 is number 6; then the other
+/// short names, and in a column of their own the long ones.
+const ORDER: [usize; ZONES.len()] = [
+    19, 20, 21, 22, 23, 24, 6, 7, 8, 9, 13, 14, 15, 16, 17, // the first column
+    0, 1, 2, 3, 4, 5, 10, 11, 12, 18,
+];
+const FIRST_COLUMN: usize = 15;
+/// Where the long names begin.
+pub const LONG_NAMES_LEFT: f32 = 88.0;
+#[cfg(test)]
+pub const NAMES_RIGHT: f32 = LEFT - 2.0;
 
 pub fn on_map(at: Vec3) -> (f32, f32) {
     ((at.x - NORTH_WEST.0) * SCALE + LEFT, (at.z - NORTH_WEST.1) * SCALE + TOP)
 }
 
-/// The number of each zone: those with the same name share one.
+/// The number of each zone.
 pub fn zone_number(zone: usize) -> usize {
-    let mut names: Vec<&str> = Vec::new();
-    for z in &ZONES[..=zone] {
-        if !names.contains(&z.name) {
-            names.push(z.name)
-        }
-    }
-    names.iter().position(|name| *name == ZONES[zone].name).unwrap_or(0) + 1
+    ORDER.iter().position(|z| *z == zone).unwrap_or(0) + 1
 }
 
-/// The names of what is already known, in the order of their numbers.
-pub fn known_names(o: &Office) -> Vec<(usize, String)> {
-    let mut known: Vec<(usize, String)> = Vec::new();
-    for zone in (0..ZONES.len()).filter(|zone| o.visited[*zone]) {
-        let number = zone_number(zone);
-        if known.iter().all(|(other, _)| *other != number) {
-            known.push((number, place_name(zone)))
-        }
-    }
-    known
+/// The piece of the floor whose flames close the way out.
+pub fn closed_piece(o: &Office) -> Option<&Piece> {
+    let fire = o.fire.as_ref()?;
+    Some(&fire.pieces[fire.blocked?])
+}
+
+/// The zones with a name on the map, in the order of their numbers: what was visited, and where the fire
+/// closes the way, which whoever has to go around it needs to know.
+pub fn known_zones(o: &Office) -> Vec<usize> {
+    let closed = closed_piece(o).map(|p| p.zone);
+    ORDER.into_iter().filter(|zone| o.visited[*zone] || closed == Some(*zone)).collect()
+}
+
+/// A zone as it is in the list, and where: the left and the top.
+pub fn name_on_map(zone: usize, known: &[usize]) -> (String, f32, f32) {
+    let number = zone_number(zone);
+    let is_long = |zone: usize| zone_number(zone) > FIRST_COLUMN;
+    let above = known.iter().filter(|z| is_long(**z) == is_long(zone) && zone_number(**z) < number).count();
+    let left = if is_long(zone) { LONG_NAMES_LEFT } else { NAMES_LEFT };
+    (format!("{number} {}", place_name(zone)), left, NAMES_TOP + NAME_HEIGHT * above as f32)
 }
 
 fn color_of(zone: usize) -> (f32, f32, f32) {
@@ -59,6 +74,8 @@ impl Interface {
 
     pub fn draw_map(&self, o: &Office) {
         let pale = ink(0.86, 0.86, 0.8, 1.0);
+        let pale_of_fire = (1.0, 0.92, 0.6);
+        let known = known_zones(o);
         self.fill(0.0, 0.0, 320.0, 240.0, ink(0.0, 0.0, 0.0, 0.78));
         // The first ones are inside the last ones.
         for zone in (0..ZONES.len()).rev() {
@@ -70,8 +87,11 @@ impl Interface {
             }
         }
         if let Some(fire) = &o.fire {
-            for (i, p) in fire.pieces.iter().enumerate().filter(|(_, p)| o.visited[p.zone]) {
-                if fire.strength(i) > 0.0 {
+            if let Some(p) = closed_piece(o) {
+                self.area(p.area, -1.0, pale_of_fire)
+            }
+            for (i, p) in fire.pieces.iter().enumerate() {
+                if fire.strength(i) > 0.0 && (o.visited[p.zone] || fire.blocked == Some(i)) {
                     self.area(p.area, 1.0, (0.95, 0.35 + 0.15 * (o.elapsed * 9.0 + i as f32).sin(), 0.08))
                 }
             }
@@ -87,20 +107,27 @@ impl Interface {
             let (x, y) = on_map(EXIT_AT);
             self.fill(x - 4.0, y - 2.0, 5.0, 5.0, ink(0.2, 0.9, 0.4, 1.0))
         }
-        for zone in (0..ZONES.len()).filter(|zone| o.visited[*zone]) {
-            let a = ZONES[zone].area;
+        for zone in known.iter().copied() {
+            // Of a zone never visited there is only the piece on fire.
+            let a = closed_piece(o).filter(|_| !o.visited[zone]).map_or(ZONES[zone].area, |p| p.area);
             // The middle of the reception is behind the servers' door.
-            let middle = if zone == 14 { v3(-4.0, 0.0, -53.0) } else { v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5) };
+            let middle = if zone == 14 && o.visited[zone] {
+                v3(-4.0, 0.0, -53.0)
+            } else {
+                v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5)
+            };
             let (x, y) = on_map(middle);
             self.text(&zone_number(zone).to_string(), x, y - 6.0, 0.0, Anchor::Middle, 1.0, pale);
         }
         self.draw_player_on_map(o);
-        let here = zone_of(o.player.at).map_or("Escada".to_string(), place_name);
+        let here = where_is(o.player.at);
         self.text("Você está aqui:", NAMES_LEFT, 16.0, 0.0, Anchor::Left, 1.0, ink(1.0, 0.92, 0.4, 1.0));
         self.text(&here, NAMES_LEFT, 27.0, 0.0, Anchor::Left, 1.0, ink(1.0, 0.92, 0.4, 1.0));
-        for (i, (number, name)) in known_names(o).into_iter().enumerate() {
-            let y = NAMES_TOP + NAME_HEIGHT * i as f32;
-            self.text(&format!("{number} {name}"), NAMES_LEFT, y.floor(), 0.0, Anchor::Left, 1.0, pale);
+        let closed = closed_piece(o).map(|p| p.zone);
+        for zone in known.iter().copied() {
+            let (name, x, y) = name_on_map(zone, &known);
+            let color = if closed == Some(zone) { ink(1.0, 0.55, 0.15, 1.0) } else { pale };
+            self.text(&name, x, y, 0.0, Anchor::Left, 1.0, color);
         }
         self.text("Tab fecha", 136.0, 16.0, 0.0, Anchor::Left, 1.0, ink(0.6, 0.6, 0.56, 1.0));
     }

@@ -25,6 +25,20 @@ pub const MAX_SPECKS: usize = 44;
 const GRAVITY: f32 = 9.8;
 /// What can be hit of him, a little more than what is drawn.
 const BODY: Vec3 = Vec3 { x: 0.72, y: 2.05, z: 0.72 };
+/// What he takes of the floor, lying on his back.
+const LENGTH: f32 = 2.1;
+/// From his feet to the pocket, and how far over the floor it is.
+const POCKET: f32 = 1.05;
+const POCKET_HEIGHT: f32 = 0.36;
+/// The directions in which he may fall.
+const TURNS: usize = 48;
+
+/// How he ends up on the floor, and from where the player can take the badge.
+pub struct Rest {
+    pub yaw: f32,
+    pub badge: Vec3,
+    pub stand: Vec3,
+}
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Stage {
@@ -64,6 +78,8 @@ pub struct Showdown {
     pub stun_left: f32,
     /// On his knees while that lasts.
     pub kneels: bool,
+    /// Where the badge can be taken, once he is down.
+    pub badge: Vec3,
     /// Until each box is there again.
     pub boxes: [f32; STAPLE_BOXES.len()],
     pub specks: Vec<Speck>,
@@ -80,6 +96,7 @@ impl Default for Showdown {
             cooldown: 0.0,
             stun_left: 0.0,
             kneels: false,
+            badge: Vec3::ZERO,
             boxes: [0.0; STAPLE_BOXES.len()],
             specks: Vec::new(),
         }
@@ -293,24 +310,74 @@ impl Office {
         self.mission.fell_daniel();
         self.daniel.active = false;
         self.daniel.velocity = Vec3::ZERO;
-        // On his back, away from the shot, or to the nearest side with room for all of him.
-        let straight = yaw_of(away.scale(-1.0));
-        let from = self.daniel.at.add(v3(0.0, 0.3, 0.0));
-        let turns = [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.2, -2.2, PI];
-        let has_room = |yaw: &f32| {
-            [-0.25, 0.25].into_iter().all(|side| {
-                let back = forward_of(*yaw).scale(-2.1);
-                let across = forward_of(*yaw + PI * 0.5).scale(side);
-                line_clear(&self.solids, from.add(across), from.add(back).add(across), BLOCKS_BODY)
-            })
-        };
-        let yaw = turns.map(|turn| straight + turn).into_iter().find(has_room).unwrap_or(straight);
+        let reached = self.grid.reached(MANAGER_ENTRY);
+        let Rest { yaw, badge, stand } = self.rest_for(self.daniel.at, away, &reached);
+        self.showdown.badge = badge;
+        // The fire begins with the badge: thinking of it from now on, a bit at a time, costs no picture.
+        self.fire_plan = Some(FirePlan::new(stand, FireTuning::default(), self.rng.draw()));
         self.daniel.yaw = yaw;
         self.daniel.pose = Pose { at: self.daniel.at, yaw, stance: Stance::Fallen, stride: 0.0, moving: false };
         self.cues.push(Cue::Stop(S_VOICE + V_ANGRY + 2));
         self.cues.push(Cue::Voice { line: 0, subtitle: true });
         self.sound(S_BODY_FALL, self.daniel.at, 4.0);
         self.notice(&format!("{} caiu! O crachá está no bolso dele.", names().manager))
+    }
+
+    /// On his back, away from the shot or to the nearest side with room for all of him, and with the badge
+    /// where the player gets. Between chairs and desks there may be no such side: then the one with the
+    /// most room, and the badge slips out of the pocket to the nearest place that can be reached.
+    pub fn rest_for(&self, at: Vec3, away: Vec3, reached: &[bool]) -> Rest {
+        let straight = yaw_of(away.scale(-1.0));
+        let turn = |k: usize| k.div_ceil(2) as f32 * TAU / TURNS as f32 * if k.is_multiple_of(2) { 1.0 } else { -1.0 };
+        let from = at.add(v3(0.0, 0.3, 0.0));
+        let room = |yaw: f32| {
+            let along = |side: f32| {
+                let start = from.add(forward_of(yaw + PI * 0.5).scale(side));
+                let end = start.sub(forward_of(yaw).scale(LENGTH));
+                let hits = self.solids.iter().filter(|s| s.layer & BLOCKS_BODY != 0).filter_map(|s| s.hit(start, end));
+                hits.fold(1.0, f32::min)
+            };
+            along(-0.25).min(along(0.0)).min(along(0.25))
+        };
+        let pocket = |yaw: f32, far: f32| at.sub(forward_of(yaw).scale(far)).add(v3(0.0, POCKET_HEIGHT, 0.0));
+        let mut most = (0.0, straight);
+        for yaw in (0..TURNS).map(|k| straight + turn(k)) {
+            let room = room(yaw);
+            if room == 1.0
+                && let Some(stand) = self.stand_for_badge(pocket(yaw, POCKET), reached)
+            {
+                return Rest { yaw, badge: pocket(yaw, POCKET), stand };
+            }
+            if room > most.0 {
+                most = (room, yaw)
+            }
+        }
+        let yaw = most.1;
+        for far in [POCKET, 0.8, 0.6, 0.4, 0.2, 0.0] {
+            let badge = pocket(yaw, far);
+            if let Some(stand) = self.stand_for_badge(badge, reached) {
+                return Rest { yaw, badge, stand };
+            }
+        }
+        // Where somebody can stand, whoever is there can also take it.
+        let gap = |cell: &usize| flat_distance(self.grid.center(*cell), at);
+        let nearest = (0..reached.len()).filter(|cell| reached[*cell]).min_by(|a, b| gap(a).total_cmp(&gap(b)));
+        let stand = nearest.map_or(at, |cell| self.grid.center(cell));
+        Rest { yaw, badge: stand.add(v3(0.0, POCKET_HEIGHT, 0.0)), stand }
+    }
+
+    /// The nearest place to stand from which the badge is in sight and within reach.
+    fn stand_for_badge(&self, badge: Vec3, reached: &[bool]) -> Option<Vec3> {
+        let t = &self.player.tuning;
+        let eye = v3(0.0, t.stand_height - t.eye_offset, 0.0);
+        let serves = |at: &Vec3| {
+            let eye = at.add(eye);
+            eye.distance(badge) < t.use_reach - 0.1 && line_clear(&self.solids, eye, badge, BLOCKS_BODY)
+        };
+        let around = self.grid.cells_around(badge, t.use_reach).filter(|cell| reached[*cell]).map(|cell| self.grid.center(cell));
+        let mut near: Vec<Vec3> = around.collect();
+        near.sort_unstable_by(|a, b| flat_distance(*a, badge).total_cmp(&flat_distance(*b, badge)));
+        near.into_iter().find(serves)
     }
 
     /// Under his chest once he is on the floor, and how much it has spread, from 0 to 1.
@@ -374,9 +441,8 @@ impl Office {
         let Stage::Fallen(time) = self.showdown.stage else {
             return None;
         };
-        let pose = self.daniel.pose;
         let is_there = time >= self.showdown.tuning.fall_seconds && !self.mission.has_badge;
-        is_there.then(|| pose.at.sub(forward_of(pose.yaw).scale(1.05)).add(v3(0.0, 0.36, 0.0)))
+        is_there.then_some(self.showdown.badge)
     }
 
     pub fn take_badge(&mut self) {

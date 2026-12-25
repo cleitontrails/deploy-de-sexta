@@ -34,9 +34,8 @@ fn run_for_it(o: &mut Office, run: bool, wait: f32) -> Option<f32> {
 fn places() -> Vec<Vec3> {
     let o = quiet_office(3);
     let middles = floor_pieces().into_iter().map(|(_, a)| v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5));
-    let far = o.grid.distances(EXIT.point(v3(0.0, 0.0, 0.7)), |_| false);
-    let reached = |at: &Vec3| far[o.grid.cell_of(*at)].is_finite();
-    middles.map(|at| o.grid.nearest_point(at)).filter(reached).chain([MANAGER_ENTRY]).collect()
+    let reached = o.grid.reached(MANAGER_ENTRY);
+    middles.map(|at| o.grid.nearest_point(at)).filter(|at| reached[o.grid.cell_of(*at)]).chain([MANAGER_ENTRY]).collect()
 }
 
 #[test]
@@ -92,6 +91,94 @@ fn fire_whoever_runs_into_the_closed_way_still_has_time_to_go_around() {
         assert!(run_for_it(&mut o, true, 0.5).is_some(), "de {}, {}: ficou em {:?}", at.x, at.z, o.player.at);
     }
     assert!(met > 25, "{met}");
+}
+
+/// Running with the breath of a new match, by the way that was the shortest: it is closed for real.
+#[test]
+fn fire_nobody_runs_through_what_closes_the_way() {
+    // From one side to the other of a piece there are at least 3 m.
+    assert!(floor_pieces().iter().all(|(_, a)| a.width.min(a.depth) >= 3.0));
+    let (mut met, mut beside, mut farthest) = (0, 0, 0.0_f32);
+    for (n, at) in places().iter().enumerate() {
+        let mut o = on_fire(n, *at);
+        let Some(blocked) = o.fire.as_ref().unwrap().blocked else { continue };
+        // Nothing else burns, so that only these flames count.
+        for (i, p) in o.fire.as_mut().unwrap().pieces.iter_mut().enumerate() {
+            if i != blocked {
+                p.starts = 900.0
+            }
+        }
+        let mut bot = Bot::default();
+        let mut inside = 0.0_f32;
+        while o.running && o.fire.as_ref().unwrap().age < 45.0 {
+            // As if it had never heard of the fire.
+            o.fire.as_mut().unwrap().blocked = None;
+            let c = bot.run_errand(&o, if o.exit.lock == Lock::Locked { Errand::Reader } else { Errand::Leave }, true, STEP);
+            o.fire.as_mut().unwrap().blocked = Some(blocked);
+            o.tick(STEP, c);
+            if let Some(edge) = o.fire.as_ref().unwrap().entered {
+                inside = inside.max(flat_distance(edge, o.player.at))
+            }
+        }
+        farthest = farthest.max(inside);
+        assert!(inside < 2.5, "de {}, {}: {inside} m dentro de {blocked}", at.x, at.z);
+        if caught_by(&o) == Some(Reason::Fire) {
+            met += 1;
+            assert!(o.fire.as_ref().unwrap().piece_at(o.player.at) == Some(blocked));
+        } else {
+            // Between the desks the way sometimes goes along the edge or by a corner of the flames.
+            beside += 1
+        }
+    }
+    eprintln!("{met} morreram nas chamas que fecham o caminho, a até {farthest:.1} m da borda; {beside} passaram ao lado");
+    assert!(met > 25 && beside * 4 < met, "{met} {beside}");
+}
+
+/// Touching it and going back is still only a burn.
+#[test]
+fn fire_a_step_into_the_closed_way_can_be_taken_back() {
+    let mut o = on_fire(3, v3(7.4, 0.0, -20.0));
+    let fire = o.fire.as_mut().unwrap();
+    let here = fire.piece_at(v3(7.4, 0.0, -30.0)).unwrap();
+    for (i, p) in fire.pieces.iter_mut().enumerate() {
+        p.starts = if i == here { 0.0 } else { 900.0 };
+    }
+    fire.blocked = Some(here);
+    let a = fire.pieces[here].area;
+    let edge = a.z + a.depth;
+    put(&mut o, v3(7.4, 0.0, edge - 0.3));
+    stay(&mut o, 0.5);
+    put(&mut o, v3(7.4, 0.0, edge + 0.5));
+    stay(&mut o, 2.0);
+    assert!(o.running && o.fire.as_ref().unwrap().heat == 0.0);
+    put(&mut o, v3(7.4, 0.0, edge - 0.3));
+    put(&mut o, v3(7.4, 0.0, edge - 2.0));
+    stay(&mut o, 0.3);
+    assert!(!o.running);
+}
+
+/// The way out is thought of while he falls, a bit in each step, and nothing is left for the moment in
+/// which the badge is taken.
+#[test]
+fn fire_is_planned_before_the_badge_can_be_taken() {
+    for (n, at) in patrol_points().into_iter().enumerate().step_by(3) {
+        let mut o = quiet_office(n);
+        ready(&mut o);
+        o.take_gun();
+        o.showdown.hits = o.showdown.tuning.hits_to_fell - 1;
+        o.daniel.at = at;
+        let point = chest(&o);
+        o.hit_daniel(point);
+        assert!(!o.fire_plan.as_ref().unwrap().is_ready());
+        let mut steps = 0;
+        while o.badge_on_body().is_none() {
+            o.tick(STEP, Controls::default());
+            steps += 1
+        }
+        stay(&mut o, 0.4);
+        assert!(o.fire_plan.as_ref().unwrap().is_ready(), "{steps} passos, em {}, {}", at.x, at.z);
+        assert!(do_it(&mut o, Errand::Badge, 120.0) && o.fire.is_some() && o.fire_plan.is_none());
+    }
 }
 
 #[test]

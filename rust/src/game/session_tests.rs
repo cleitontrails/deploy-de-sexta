@@ -454,8 +454,8 @@ fn map_opens_and_closes_with_tab_and_the_game_goes_on_underneath() {
 fn map_shows_only_what_was_visited_with_its_names() {
     let mut s = playing_session();
     s.advance(TICK, Input::default());
-    let names = |s: &Session| known_names(&s.office).into_iter().map(|(_, name)| name).collect::<Vec<_>>();
-    assert!(names(&s) == ["Área de Trabalho"]);
+    let names = |s: &Session| known_zones(&s.office).into_iter().map(place_name).collect::<Vec<_>>();
+    assert!(names(&s) == ["Mesas Leste"]);
     for (at, name) in [(v3(12.0, 0.0, -28.0), "RH"), (v3(-6.0, 0.0, -52.0), "Recepção"), (v3(5.8, 0.0, -100.0), "Cozinha")] {
         s.office.player.at = at;
         s.advance(TICK, Input::default());
@@ -474,5 +474,27 @@ fn map_the_whole_floor_fits_on_the_screen() {
     }
     let mut o = playing_session().office;
     o.visited = [true; ZONES.len()];
-    assert!(known_names(&o).len() == 15);
+    // The names do not touch each other, the plan or what is at the bottom of the screen.
+    let font = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
+    let known = known_zones(&o);
+    assert!(known.len() == ZONES.len());
+    for (i, zone) in known.iter().enumerate() {
+        let (name, x, y) = name_on_map(*zone, &known);
+        let right = x + font.layout(&name, 0.0, false).width;
+        assert!(right < if x < LONG_NAMES_LEFT { LONG_NAMES_LEFT } else { NAMES_RIGHT }, "{name}: {right}");
+        assert!(y <= 196.0 && zone_number(*zone) == i + 1, "{name}: {y}");
+    }
+}
+
+#[test]
+fn map_tells_where_the_fire_closes_the_way_even_if_never_visited() {
+    let mut o = playing_session().office;
+    o.start_fire();
+    let fire = o.fire.as_mut().unwrap();
+    let zone = 3;
+    fire.blocked = fire.pieces.iter().position(|p| p.zone == zone);
+    o.visited = [false; ZONES.len()];
+    assert!(known_zones(&o) == [zone] && closed_piece(&o).unwrap().zone == zone);
+    o.visited[0] = true;
+    assert!(known_zones(&o).len() == 2);
 }

@@ -171,6 +171,8 @@ pub struct Office {
     pub showdown: Showdown,
     /// From the moment the badge is taken.
     pub fire: Option<Fire>,
+    /// From his fall until the badge is taken.
+    pub fire_plan: Option<FirePlan>,
     pub exit: Exit,
     pub elevator: Elevator,
     pub player: Player,
@@ -282,6 +284,7 @@ impl Office {
             breakers: Default::default(),
             showdown: Showdown::default(),
             fire: None,
+            fire_plan: None,
             pickups: plan.items.iter().map(|spot| Pickup { spot: *spot, taken: false }).collect::<Vec<_>>(),
             exit,
             elevator,

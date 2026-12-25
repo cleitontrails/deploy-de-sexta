@@ -100,17 +100,41 @@ impl NavGrid {
         }
         let mut best: Option<usize> = None;
         let mut best_gap: f32 = 1.6;
-        for row in self.row_of(p.z - 1.6)..=self.row_of(p.z + 1.6) {
-            for column in self.column_of(p.x - 1.6)..=self.column_of(p.x + 1.6) {
-                let cell = row * self.columns + column;
-                let gap = flat_distance(self.center(cell), p);
-                if self.open[cell] && gap < best_gap {
-                    best_gap = gap;
-                    best = Some(cell);
-                }
+        for cell in self.cells_around(p, 1.6) {
+            let gap = flat_distance(self.center(cell), p);
+            if self.open[cell] && gap < best_gap {
+                best_gap = gap;
+                best = Some(cell);
             }
         }
         best
+    }
+
+    /// The cells of the square around a point, up to so far to each side.
+    pub fn cells_around(&self, p: Vec3, far: f32) -> impl Iterator<Item = usize> {
+        let columns = self.column_of(p.x - far)..=self.column_of(p.x + far);
+        let rows = self.row_of(p.z - far)..=self.row_of(p.z + far);
+        rows.flat_map(move |row| columns.clone().map(move |column| row * self.columns + column))
+    }
+
+    /// Every cell that can be walked to from there.
+    pub fn reached(&self, from: Vec3) -> Vec<bool> {
+        let mut reached: Vec<bool> = vec![false; self.open.len()];
+        let start = self.cell_of(from);
+        reached[start] = true;
+        let mut waiting: Vec<usize> = vec![start];
+        while let Some(cell) = waiting.pop() {
+            if cell < self.columns || cell + self.columns >= self.open.len() {
+                continue;
+            }
+            for next in [cell - 1, cell + 1, cell - self.columns, cell + self.columns] {
+                if self.open[next] && !reached[next] {
+                    reached[next] = true;
+                    waiting.push(next)
+                }
+            }
+        }
+        reached
     }
 
     /// Where a body can stand, nearest to the point; the point itself when nothing is open around it.

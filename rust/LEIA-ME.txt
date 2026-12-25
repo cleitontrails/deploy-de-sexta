@@ -13,21 +13,24 @@ No Ubuntu 24.04:
   sudo apt install libx11-6 libxrandr2 libxinerama1 libxcursor1 libxi6 libgl1 libasound2t64
 
 Controles: WASD e mouse, Shift corre, Ctrl ou C agacha, E usa, F lanterna, Tab mapa, Esc pausa.
-O mapa mostra só as áreas já visitadas, e o jogo continua enquanto ele está aberto.
+O mapa mostra só as áreas já visitadas, e o jogo continua enquanto ele está aberto. No incêndio, mostra
+também o trecho em chamas que fecha o caminho.
 
 O que fazer:
 1. ache o Brian na mesa dele e solte-o;
 2. faça o rollback do SGL no seu computador, na sala da TI; não precisa de crachá;
 3. solte os outros três: quem é solto sai sozinho;
-4. com os quatro fora, pegue a pistola de grampos na caixa vermelha da Recepção e derrube o Daniel;
+4. com os quatro fora, pegue a pistola de grampos na caixa vermelha do corredor principal e derrube o Daniel;
 5. pegue o crachá no bolso dele: o escritório começa a pegar fogo;
-6. corra até a escada, ao lado da Recepção. O fogo fecha caminhos, e a tela conta o tempo.
+6. corra até a escada, ao lado da Recepção. O fogo fecha um caminho, que não dá para
+   atravessar: dê a volta. A tela conta o tempo.
 Ser pego ou queimar recomeça tudo do zero.
 
 A arma: o botão esquerdo do mouse atira. São 4 grampos por vez e 6 acertos para derrubar o Daniel;
 passe por cima de uma caixa amarela para recarregar. Tem sangue, em quadradinhos.
 
-Sem a lanterna quase tudo é preto, e no escuro as portas e os itens não respondem. O Daniel vê você de
+Sem a lanterna quase tudo é preto, e no escuro as portas e os itens não respondem; armários e mesas, só
+bem de perto. O Daniel vê você de
 mais longe com ela acesa; a distância aparece em cima da bateria. Sem pilha, sobra a luz do celular.
 
 Para despistar o Daniel:

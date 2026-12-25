@@ -450,6 +450,12 @@ impl Office {
         Solid::turned(h.at, radians(h.yaw), center, size, 0)
     }
 
+    /// The same for an open desk, with its chair.
+    pub fn open_desk_box(&self, i: usize) -> Solid {
+        let h = self.hideouts[i].place;
+        Solid::turned(h.at, radians(h.yaw), v3(0.0, 0.42, 0.35), v3(DESK_WIDTH - 0.1, 0.84, 1.36), 0)
+    }
+
     /// The nearest thing within reach along the view, unless something solid comes first, and where the
     /// view meets it. Whether there is light on it is for `target` to say.
     pub fn aimed_at(&self) -> Option<(Target, Vec3)> {
@@ -540,11 +546,7 @@ impl Office {
         if best.is_none() && self.player.crouching {
             for i in self.closed_hideouts..self.hideouts.len() {
                 let h = self.hideouts[i].place;
-                if h.at.distance(self.player.at) < 3.0
-                    && Solid::turned(h.at, radians(h.yaw), v3(0.0, 0.42, 0.35), v3(DESK_WIDTH - 0.1, 0.84, 1.36), 0)
-                        .hit(from, to)
-                        .is_some_and(|t| t < nearest)
-                {
+                if h.at.distance(self.player.at) < 3.0 && self.open_desk_box(i).hit(from, to).is_some_and(|t| t < nearest) {
                     return Some((Target::Place(i), from.lerp(to, nearest.min(1.0) * 0.6)));
                 }
             }

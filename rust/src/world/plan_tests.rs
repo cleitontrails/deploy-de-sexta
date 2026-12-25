@@ -44,9 +44,35 @@ fn map_every_area_of_the_approved_plan_is_a_zone_of_the_floor_and_there_is_no_ot
         approved().into_iter().filter(|d| ["sala", "corredor", "aberto"].contains(&d.kind.as_str())).collect();
     assert_eq!(areas.len(), ZONES.len());
     let plain = |name: &str| name.to_uppercase().replace("JURIDICO", "JURÍDICO").replace("DEPOSITO", "DEPÓSITO");
+    // Where the plan repeats a name, the floor has one of its own for each.
+    let is_named = |drawn: &str, name: &str| match drawn {
+        "CORREDOR" => name.starts_with("CORREDOR D"),
+        "ÁREA DE TRABALHO" => name.starts_with("MESAS "),
+        "SALA DE VIDRO" => name.starts_with("SALA ") || ["TREINAMENTO", "REUNIÃO GRANDE"].contains(&name),
+        _ => name == drawn,
+    };
     for d in areas {
-        assert!(ZONES.iter().any(|z| z.area == d.area && z.name == plain(&d.name)), "{} em {}, {}", d.name, d.area.x, d.area.z);
+        let is_it = |z: &Zone| z.area == d.area && is_named(&plain(&d.name), z.name);
+        assert!(ZONES.iter().any(is_it), "{} em {}, {}", d.name, d.area.x, d.area.z);
     }
+}
+
+/// The fire, the map and the mission tell places by their names.
+#[test]
+fn map_no_two_zones_have_the_same_name_and_those_of_the_mission_are_there() {
+    let names: Vec<String> = (0..ZONES.len()).map(place_name).collect();
+    for (i, name) in names.iter().enumerate() {
+        assert!(!names[..i].contains(name), "{name}");
+    }
+    let o = quiet_office(3);
+    for (who, name) in [(Who::Contract, "Sala 6"), (Who::Meeting, "Reunião Grande")] {
+        assert!(o.status(who).to_lowercase().contains(&name.to_lowercase()) && names.iter().any(|n| n == name));
+    }
+    // The signs over the doors are those of the rooms behind them.
+    assert!(where_is(v3(5.0, 0.0, -72.5)) == "Sala 6" && where_is(v3(-18.0, 0.0, -74.5)) == "Reunião Grande");
+    assert!(where_is(v3(-18.0, 0.0, -88.5)) == "Treinamento");
+    assert!(where_is(MANAGER_ENTRY) == "Elevador" && where_is(STAIRS_AT) == "Escada");
+    assert!(where_is(v3(16.1, 0.0, ELEVATOR_AT.z)) == "Elevador" && where_is(v3(-15.1, 0.0, EXIT_AT.z)) == "Escada");
 }
 
 #[test]

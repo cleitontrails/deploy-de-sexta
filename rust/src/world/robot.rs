@@ -786,8 +786,8 @@ impl Gunslinger {
     /// Until somebody falls. Never leaves by the exit: that would be giving up.
     pub fn fight(&mut self, o: &mut Office, seconds: f32) {
         let limit = o.elapsed + seconds;
-        while o.running && o.elapsed < limit {
-            let c = if o.showdown.has_fallen() { Controls::default() } else { self.controls(o) };
+        while o.running && !o.showdown.has_fallen() && o.elapsed < limit {
+            let c = self.controls(o);
             o.tick(STEP, c)
         }
     }

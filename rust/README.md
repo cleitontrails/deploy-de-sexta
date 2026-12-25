@@ -132,22 +132,22 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 
 ## O andar
 
-A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte para cima. Um teste compara o andar construído com ela, e outro confere que se chega a pé a todos os lugares. O Tab mostra só as áreas já visitadas, com os nomes, onde você está e para onde olha.
+A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte para cima. Um teste compara o andar construído com ela, e outro confere que se chega a pé a todos os lugares. O Tab mostra só as áreas já visitadas, com os nomes, onde você está e para onde olha; no incêndio, também o trecho que fecha o caminho, mesmo sem ter passado lá. A planta repete "Corredor", "Área de trabalho" e "Sala de vidro"; no jogo cada área tem um nome só dela (`ZONES`, em `src/world/floor.rs`).
 
 ## A missão
 
 1. Achar o Brian na mesa dele e soltá-lo.
 2. Fazer o rollback do SGL no seu computador, na sala da TI. Não precisa de crachá.
 3. Soltar os outros três, em qualquer ordem. Quem é solto sai do prédio sozinho.
-4. Com os quatro fora, a caixa vermelha ao lado da saída, na Recepção, abre: pegar a pistola de grampos e derrubar o Daniel.
+4. Com os quatro fora, a caixa vermelha do corredor principal abre: pegar a pistola de grampos e derrubar o Daniel.
 5. Pegar o crachá no bolso dele. O escritório começa a pegar fogo.
 6. Correr até a escada, ao lado da Recepção, e usar o crachá. É o único final.
 
-O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que dá tempo de percorrer. A tela conta os segundos até ele chegar à saída. Encostar nele por 1,5 s é o fim, e a partida recomeça do zero. O elevador não funciona. Os números ficam em `FireTuning` (`src/rules/tuning.rs`), e `cargo test --locked fire_ -- --nocapture` mostra quanto tempo sobra.
+O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que dá tempo de percorrer. A tela conta os segundos até ele chegar à saída. Ficar nele por 1,5 s é o fim, e a partida recomeça do zero. No trecho que fecha o caminho, passar de 1,2 m para dentro mata em 0,25 s: não dá para atravessar correndo. O elevador não funciona. Os números ficam em `FireTuning` (`src/rules/tuning.rs`), e `cargo test --locked fire_ -- --nocapture` mostra quanto tempo sobra.
 
 ## No escuro
 
-Sem a lanterna só aparecem telas, placas, o celular e poucas lâmpadas. Portas, itens e avisos só respondem com luz: a da lanterna, a de uma lâmpada por perto ou a do fogo. O que brilha sozinho, como telas e disjuntores, responde sempre. A pilha dura 300 s; quando acaba, sobra a luz do celular, fraca e curta, que ainda serve para tudo.
+Sem a lanterna só aparecem telas, placas, o celular e poucas lâmpadas. Portas, itens e avisos só respondem com luz: a da lanterna, a de uma lâmpada por perto ou a do fogo. O que brilha sozinho, como telas e disjuntores, responde sempre. Armários e mesas também, a até 1 m: quem foge com a lanterna apagada consegue se esconder. A pilha dura 300 s; quando acaba, sobra a luz do celular, fraca e curta, que ainda serve para tudo.
 
 ## O confronto
 
