@@ -160,7 +160,7 @@ impl Art {
     }
 
     /// The mark left by the bottom of a cup, or the edge of a leak.
-    fn halo(&mut self, at: (f32, f32), radius: f32, thick: f32, color: Vec3, strength: f32) {
+    pub fn halo(&mut self, at: (f32, f32), radius: f32, thick: f32, color: Vec3, strength: f32) {
         let far = radius * 1.18 + thick;
         self.within((at.0 - far, at.1 - far), (at.0 + far, at.1 + far), |x, y, p| {
             let gap = ((x * S - at.0).hypot(y * S - at.1) + (noise(x, y, 12, 12, 17) - 0.5) * radius * 0.35 - radius).abs();
@@ -523,7 +523,7 @@ impl Art {
     }
 
     /// What years without cleaning did to a picture.
-    fn age(&mut self, amount: f32, seed: u32) {
+    pub fn age(&mut self, amount: f32, seed: u32) {
         self.each(|x, y, p| p.scale(1.0 - amount * 0.5 * cloud(x, y, 4, seed)));
         self.stains(v3(0.16, 0.12, 0.07), 3, 0.36, amount, seed + 7);
         self.each(|x, y, p| p.scale(1.0 - amount * 0.6 * noise(x, 0.0, 24, 1, seed + 9).powi(3) * noise(x, y, 40, 4, seed + 11)));

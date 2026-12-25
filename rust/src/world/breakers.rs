@@ -51,7 +51,7 @@ impl Plan {
             self.write(
                 "DISJUNTOR",
                 Lettering {
-                    at: s.breaker.point(v3(0.0, 1.84, 0.02)),
+                    at: s.breaker.point(v3(0.0, 1.84, 0.064)),
                     yaw: s.breaker.yaw,
                     pixel: 0.0095,
                     color: v3(0.8, 0.65, 0.2),

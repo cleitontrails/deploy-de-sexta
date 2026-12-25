@@ -44,6 +44,15 @@ pub fn phone_pose(raise: f32, sway: (f32, f32)) -> Transform {
 }
 
 impl Mesh {
+    /// In the high graphics, the hands of the player are of who is alive.
+    fn come_alive(&mut self) {
+        if self.is_rich() {
+            for c in self.vertices.iter_mut().filter(|c| c.kind == T_SKIN as f32) {
+                c.kind = T_ALIVE as f32
+            }
+        }
+    }
+
     /// The phone and the right hand around it, with the screen in the plane of Z = 0.
     pub fn phone_in_hand(&mut self) {
         let u = PHONE_PIXEL;
@@ -92,7 +101,8 @@ impl Mesh {
             (v3(0.09, -0.26, -0.03), 0.05, 0.045),
             (v3(0.13, -0.38, -0.015), 0.058, 0.054),
         ];
-        self.limb(&sleeve, Vec3::X, round(10), 1.0, SLEEVE)
+        self.limb(&sleeve, Vec3::X, round(10), 1.0, SLEEVE);
+        self.come_alive()
     }
 }
 
@@ -167,6 +177,7 @@ impl Mesh {
             (v3(0.11, -0.18, 0.23), 0.046, 0.043),
             (v3(0.16, -0.29, 0.38), 0.055, 0.052),
         ];
-        self.limb(&sleeve, Vec3::X, round(10), 1.0, SLEEVE)
+        self.limb(&sleeve, Vec3::X, round(10), 1.0, SLEEVE);
+        self.come_alive()
     }
 }

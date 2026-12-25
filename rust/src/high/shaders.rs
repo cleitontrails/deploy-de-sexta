@@ -149,7 +149,7 @@ vec3 in_relief(vec3 normal, vec3 across, vec3 down, vec2 rise, float distance_) 
     vec3 r2 = cross(normal, across);
     float det = dot(across, r1);
     vec3 slope = sign(det) * (rise.x * r1 + rise.y * r2);
-    vec3 leant = max(abs(det), 1e-9) * normal - slope * BUMP / (1.0 + distance_ * 0.35);
+    vec3 leant = max(abs(det), 1e-9) * normal - slope * BUMP * mix(0.14, 1.0, smoothstep(0.25, 1.5, distance_)) / (1.0 + distance_ * 0.35);
     float size = length(leant);
     return size > 1e-12 ? leant / size : normal;
 }
@@ -209,7 +209,7 @@ void main() {
     vec3 down = dFdy(v_pos);
     vec2 rise = vec2(dFdx(height), dFdy(height));
     vec2 wide = fwidth(v_uv) * 128.0;
-    if (finish == 3) {
+    if (tile == LETTERS) {
         // Half is the edge of the letter. From afar it gets thicker, or there would be gaps in it.
         if (textureLod(u_atlas, vec3(v_uv, float(tile)), 0.0).r < 0.5 - 0.22 * clamp(max(wide.x, wide.y) - 0.5, 0.0, 1.0)) discard;
         pixel = vec4(1.0);
@@ -277,6 +277,9 @@ void main() {
         // What comes back from wherever the flashlight points at.
         light += TORCH * u_torch_at.w * BOUNCE * exp(-d * 0.42);
     }
+    // Beside a lamp, the colours stay instead of burning.
+    float peak = max(light.r, max(light.g, light.b));
+    light /= 1.0 + max(peak - 0.55, 0.0) * 0.62;
     vec3 surface = finish == 1 ? v_albedo : texel * v_albedo;
     vec3 color = surface * light + texel * v_glow * u_glow + shine * (0.25 + texel) * smoothstep(0.0, 0.2, v_albedo.g);
     // The varnish and the glaze give back the room, less where they are worn.
@@ -536,7 +539,11 @@ pub fn surface(s: &Style) -> (CString, CString) {
         skins.join(", "),
         gloss.join(", ")
     );
-    (joined(&[HEAD, &table, SURFACE_VERTEX]), joined(&[HEAD, LOOK, s.switches, LAMPS, COLOURS, TORCH, SURFACE_FRAGMENT]))
+    let letters = format!("#define LETTERS {T_FONT}\n");
+    (
+        joined(&[HEAD, &table, SURFACE_VERTEX]),
+        joined(&[HEAD, LOOK, &letters, s.switches, LAMPS, COLOURS, TORCH, SURFACE_FRAGMENT]),
+    )
 }
 
 pub fn post(s: &Style) -> (CString, CString) {

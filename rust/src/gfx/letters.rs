@@ -5,7 +5,7 @@
 use super::rl::Image;
 use crate::prelude::*;
 
-type Point = (f32, f32);
+pub type Point = (f32, f32);
 /// Between two pixels.
 type Edge = ((i32, i32), (i32, i32));
 
@@ -197,7 +197,8 @@ fn strokes(letter: char, is_on: &dyn Fn(i32, i32) -> bool, size: (i32, i32)) -> 
     all
 }
 
-fn gap(p: Point, line: &[Point]) -> f32 {
+/// How far a point is from a line of several parts.
+pub fn gap(p: Point, line: &[Point]) -> f32 {
     let to = |a: Point, b: Point| {
         let (x, y) = (b.0 - a.0, b.1 - a.1);
         let long = x * x + y * y;
