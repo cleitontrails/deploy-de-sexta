@@ -144,3 +144,34 @@ fn grab_the_cry_comes_at_once_and_the_heavy_breaths_take_turns_after_it() {
     let [a, b, c] = HURT_BREATHS;
     assert_eq!(voice(&o), [S_HURT_GASP, a, b, c, a]);
 }
+
+#[test]
+fn grab_the_struggle_depends_on_the_side_he_comes_from() {
+    for (turned, clips) in [(0.0, GRIPS_IN_FRONT), (PI, GRIPS_BEHIND)] {
+        let mut o = new_office(5);
+        o.player.at = v3(7.4, 0.0, -20.0);
+        // He is toward +z.
+        o.player.yaw = PI + turned;
+        o.summon(v3(7.4, 0.0, -14.0), 0.0);
+        for _ in 0..1200 {
+            if grabs(&o) > 0 {
+                break;
+            }
+            o.tick(STEP, Controls::default())
+        }
+        let grip = o.grip.expect("a grab");
+        assert!(clips.contains(&grip.clip), "{}", grip.clip);
+        // The clips look where the player looked, or away from him when he came from behind.
+        assert!(forward_of(grip.yaw).dot(forward_of(PI + turned)) > 0.9);
+        assert!(flat_distance(grip.at, o.player.at) < 0.05)
+    }
+}
+
+#[test]
+fn grab_every_one_of_the_three_gets_drawn() {
+    let mut seen = std::collections::HashSet::new();
+    for seed in 0..40 {
+        seen.insert(grabbed(seed).grip.expect("a grab").clip);
+    }
+    assert!(seen.len() >= 3, "{seen:?}")
+}

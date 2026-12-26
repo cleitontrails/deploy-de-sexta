@@ -10,9 +10,8 @@ use crate::estoque::Body;
 use crate::materiais::{Paint, placed, tangents, vec};
 use crate::partida::Match;
 use crate::passos::POSES;
-use bevy::animation::RepeatAnimation;
+use bevy::animation::{ActiveAnimation, RepeatAnimation};
 use bevy::animation::graph::{AnimationGraph, AnimationGraphHandle, AnimationNodeIndex};
-use bevy::animation::transition::AnimationTransitions;
 use bevy::asset::{LoadState, RenderAssetUsages};
 use bevy::camera::visibility::NoFrustumCulling;
 use bevy::gltf::Gltf;
@@ -24,7 +23,6 @@ use bevy::world_serialization::{WorldAssetRoot, WorldInstanceReady};
 use nucleo::prelude as jogo;
 use nucleo::prelude::{Foe, Stance};
 use std::path::Path;
-use std::time::Duration;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Role {
@@ -165,17 +163,23 @@ struct Cue {
     root: Transform,
     clip: &'static str,
     stride: f32,
+    /// No agarrão: o segundo da animação em par, contado pelas regras.
+    held: Option<f32>,
 }
 
-/// A troca de animação é seca.
-const BLEND: Duration = Duration::ZERO;
+/// A troca de animação é seca: as outras param antes. As `AnimationTransitions` do Bevy não param uma animação
+/// pausada, como são todas aqui, e as antigas continuavam misturadas à nova.
+fn show_only(player: &mut AnimationPlayer, node: AnimationNodeIndex) -> &mut ActiveAnimation {
+    player.stop_all();
+    player.play(node)
+}
 
 fn cues(o: &jogo::Office) -> Vec<Cue> {
     let foes = jogo::foes(o).into_iter().map(|foe| {
         let clip = clip_of(foe.pose.stance, foe.pose.moving);
         // Quem tem a animação da queda cai por ela, e não como uma tábua.
         let root = placed(jogo::placed_yaw(foe.pose.at, foe.pose.yaw.to_degrees()));
-        Cue { role: Role::Manager, id: foe.id, root, clip, stride: foe.pose.stride }
+        Cue { role: Role::Manager, id: foe.id, root, clip, stride: foe.pose.stride, held: None }
     });
     foes.collect()
 }
@@ -199,7 +203,31 @@ fn player_cue(o: &jogo::Office) -> Cue {
     // O jogo olha para -Z com o giro zero, e os arquivos também.
     let ahead = jogo::forward_of(figure.yaw);
     let root = Transform::from_translation(at).looking_to(Vec3::new(ahead.x, 0.0, ahead.z), Vec3::Y);
-    Cue { role: Role::Player, id: 0, root, clip, stride: 0.0 }
+    Cue { role: Role::Player, id: 0, root, clip, stride: 0.0, held: None }
+}
+
+const GRIP: &str = "agarrao_";
+
+/// No agarrão os dois partem do mesmo ponto, e a animação em par os põe um diante do outro. O Daniel segue nela
+/// enquanto está parado; quem joga, só até se soltar.
+fn hold(o: &jogo::Office, cue: &mut Cue) {
+    let t = o.life.tuning;
+    let elapsed = match cue.role {
+        Role::Player if o.grabbed_left > 0.0 => t.grab_seconds - o.grabbed_left,
+        Role::Manager if o.stagger_left > 0.0 => t.grab_seconds + t.stagger_seconds - o.stagger_left,
+        _ => return,
+    };
+    let Some(grip) = o.grip else { return };
+    let at = vec(grip.at) + Vec3::Y * jogo::step_at(grip.at);
+    let ahead = jogo::forward_of(grip.yaw);
+    cue.root = Transform::from_translation(at).looking_to(Vec3::new(ahead.x, 0.0, ahead.z), Vec3::Y);
+    cue.clip = grip.clip;
+    cue.held = Some(elapsed);
+}
+
+/// O segundo mostrado de uma animação em par: em degraus, e parada na última pose em vez de recomeçar.
+fn held_at(elapsed: f32, seconds: f32) -> f32 {
+    ((elapsed * POSES).floor() / POSES).clamp(0.0, (seconds - 0.001).max(0.0))
 }
 
 pub fn direct(
@@ -210,13 +238,20 @@ pub fn direct(
     time: Res<Time<Real>>,
     floor: Single<Entity, With<Floor>>,
     mut actors: Query<(Entity, &mut Actor, &mut Transform)>,
-    mut players: Query<(&mut AnimationPlayer, &mut AnimationTransitions)>,
+    mut players: Query<&mut AnimationPlayer>,
 ) {
     let mut cues = cues(now.office());
     if chase.active {
         cues.push(player_cue(now.office()));
     }
     cues.retain(|cue| cast.ready.contains_key(&cue.role));
+    for cue in &mut cues {
+        // Um modelo sem a animação em par (um arquivo trocado) fica com as de antes.
+        let has = |clip: &str| cast.ready[&cue.role].clips.contains_key(clip);
+        if now.office().grip.is_some_and(|grip| has(grip.clip)) {
+            hold(now.office(), cue)
+        }
+    }
     let tick = (time.elapsed_secs_f64() * f64::from(POSES)) as u64;
     for (entity, mut actor, mut at) in &mut actors {
         let Some(i) = cues.iter().position(|cue| cue.role == actor.role && cue.id == actor.id) else {
@@ -236,7 +271,7 @@ pub fn direct(
         if actor.role != Role::Player {
             actor.stride += if gap.abs() > 2.0 { gap } else { gap * (1.0 - (-time.delta_secs() * 16.0).exp()) };
         }
-        let Some((mut player, mut transitions)) = actor.player.and_then(|p| players.get_mut(p).ok()) else { continue };
+        let Some(mut player) = actor.player.and_then(|p| players.get_mut(p).ok()) else { continue };
         actor.since += time.delta_secs();
         // Entre uma pose e outra o esqueleto fica parado; o corpo continua deslizando pelo mundo.
         let is_new_pose = actor.tick != Some(tick);
@@ -257,6 +292,29 @@ pub fn direct(
             let v = p.velocity;
             mix.toward = (v.x * ahead.x + v.z * ahead.z, v.z * ahead.x - v.x * ahead.z);
             let walked = if mix.backwards() { -walked } else { walked };
+            if let Some(elapsed) = cue.held
+                && let Some(&(node, seconds)) = rig.clips.get(cue.clip)
+            {
+                // Sozinha: as dos passos saem da mistura até ele se soltar.
+                if actor.playing != cue.clip || is_new_pose {
+                    actor.playing = cue.clip.to_string();
+                    actor.tick = Some(tick);
+                    for name in crate::passos::CLIPS {
+                        if let Some(animation) = rig.clips.get(name).and_then(|(node, _)| player.animation_mut(*node)) {
+                            animation.set_weight(0.0);
+                        }
+                    }
+                    player.play(node).set_weight(1.0).pause().seek_to(held_at(elapsed, seconds));
+                }
+                continue;
+            }
+            if actor.playing.starts_with(GRIP) {
+                for (_, (node, _)) in rig.clips.iter().filter(|(name, _)| name.starts_with(GRIP)) {
+                    player.stop(*node);
+                }
+                actor.playing.clear();
+                actor.tick = None;
+            }
             let mut gait = actor.gait;
             gait.step(mix, walked, time.delta_secs());
             actor.gait = gait;
@@ -293,14 +351,17 @@ pub fn direct(
         if changed {
             actor.playing = name.to_string();
             actor.since = 0.0;
-            transitions.play(&mut player, node, BLEND).set_repeat(RepeatAnimation::Forever).pause();
+            show_only(&mut player, node).set_repeat(RepeatAnimation::Forever).pause();
         }
         if !changed && !is_new_pose {
             continue;
         }
         actor.tick = Some(tick);
         if let Some(animation) = player.animation_mut(node) {
-            let at = phase_of(name, actor.stride).map_or_else(|| clock_of(name, actor.since, seconds), |p| p * seconds);
+            let at = match cue.held {
+                Some(elapsed) => held_at(elapsed, seconds),
+                None => phase_of(name, actor.stride).map_or_else(|| clock_of(name, actor.since, seconds), |p| p * seconds),
+            };
             animation.pause().seek_to(at);
         }
     }
@@ -357,7 +418,7 @@ fn find_player(
     let Ok(mut actor) = actors.get_mut(parent.parent()) else { return };
     let Some(rig) = cast.ready.get(&actor.role) else { return };
     let Some(player) = children.iter_descendants(ready.entity).find(|child| players.contains(*child)) else { return };
-    commands.entity(player).insert((AnimationGraphHandle(rig.graph.clone()), AnimationTransitions::new()));
+    commands.entity(player).insert(AnimationGraphHandle(rig.graph.clone()));
     actor.player = Some(player)
 }
 
@@ -494,5 +555,22 @@ mod tests {
         assert_eq!(clock_of(IDLE, 7.3, 10.0), 0.0);
         assert_eq!(clock_of("agarrando", 0.08, 1.0), 0.0);
         assert_eq!(clock_of("agarrando", 1.55, 1.0), 0.5)
+    }
+
+    #[test]
+    fn changing_clips_leaves_only_the_new_one_playing() {
+        let (walk, grip) = (AnimationNodeIndex::new(1), AnimationNodeIndex::new(2));
+        let mut player = AnimationPlayer::default();
+        show_only(&mut player, walk).pause();
+        show_only(&mut player, grip).pause();
+        let playing: Vec<_> = player.playing_animations().map(|(node, _)| *node).collect();
+        assert_eq!(playing, [grip])
+    }
+
+    #[test]
+    fn a_struggle_is_played_once_and_stays_in_its_last_pose() {
+        assert_eq!(held_at(0.0, 1.5), 0.0);
+        assert_eq!(held_at(0.55, 1.5), 0.5);
+        assert!(held_at(9.0, 1.5) < 1.5 && held_at(9.0, 1.5) > 1.49)
     }
 }

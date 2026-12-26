@@ -144,6 +144,18 @@ impl Daniel {
     }
 }
 
+/// The struggles that are drawn, from the front and from behind. Each is a clip of both models.
+pub const GRIPS_IN_FRONT: [&str; 3] = ["agarrao_peito", "agarrao_pescoco", "agarrao_ombro"];
+pub const GRIPS_BEHIND: [&str; 3] = ["agarrao_costas", "agarrao_mata_leao", "agarrao_giro"];
+
+/// Where the two of them struggle: the clips start from the player's feet, looking along `yaw`.
+#[derive(Clone, Copy)]
+pub struct Grip {
+    pub clip: &'static str,
+    pub at: Vec3,
+    pub yaw: f32,
+}
+
 impl Office {
     pub fn tick_daniel(&mut self, delta: f32) {
         if !self.daniel.active {
@@ -400,8 +412,19 @@ impl Office {
     pub fn grab(&mut self) {
         let t = self.life.tuning;
         let lit = self.player.battery.is_on;
+        // Pulled out of a hiding place, they are always face to face.
+        let was_hidden = self.player.spot.is_some() || self.player.passage.is_some();
         self.player.passage = None;
         self.leave_hiding(true);
+        let to_him = self.daniel.at.sub(self.player.at);
+        let behind = !was_hidden && forward_of(self.player.yaw).dot(v3(to_him.x, 0.0, to_him.z)) < 0.0;
+        let clips = if behind { GRIPS_BEHIND } else { GRIPS_IN_FRONT };
+        let toward = yaw_of(to_him);
+        self.grip = Some(Grip {
+            clip: clips[self.grips.below(clips.len())],
+            at: self.player.at,
+            yaw: if behind { toward + PI } else { toward },
+        });
         self.face_each_other();
         self.player.battery.is_on = lit;
         self.player.velocity = Vec3::ZERO;
