@@ -72,7 +72,15 @@ pub fn named_zones(o: &Office) -> Vec<usize> {
 
 /// As short as the phone needs.
 pub fn name_on_map(zone: usize) -> String {
-    format!("{} {}", zone_number(zone), place_name(zone).replace("Corredor", "Corr."))
+    format!(
+        "{} {}",
+        zone_number(zone),
+        place_name(zone)
+            .replace("Corredor", "Corr.")
+            .replace("Banheiro", "Banh.")
+            .replace("Feminino", "Fem.")
+            .replace("Masculino", "Masc.")
+    )
 }
 
 fn color_of(zone: usize) -> (f32, f32, f32) {

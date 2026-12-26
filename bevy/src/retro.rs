@@ -49,10 +49,11 @@ fn tint_of(zone: Option<usize>) -> Vec3 {
     let Some(zone) = zone.and_then(|i| jogo::ZONES.get(i)) else { return BLUE };
     match zone.name {
         "MESAS LESTE" | "MESAS OESTE" => TEAL,
-        "SALA DA TI" | "SERVIDORES" | "BANHEIRO FEMININO" | "BANHEIRO MASCULINO" => GREEN,
-        "JURÍDICO" | "RH" | "COPA" | "COZINHA" | "DEPÓSITO" => AMBER,
-        "HALL DO ELEVADOR" => RED,
-        "RECEPÇÃO" | "TREINAMENTO" | "REUNIÃO GRANDE" => VIOLET,
+        "SALA DA TI" | "SERVIDORES" => GREEN,
+        name if name.starts_with("BANHEIRO") => GREEN,
+        "JURÍDICO" | "RH" | "COPA" | "COZINHA" | "DESPENSA" | "DEPÓSITO" => AMBER,
+        "ELEVADOR" | "ESCADA" => RED,
+        "RECEPÇÃO" | "AUDITÓRIO" | "PALANQUE" => VIOLET,
         name if name.starts_with("SALA ") => VIOLET,
         _ => BLUE,
     }

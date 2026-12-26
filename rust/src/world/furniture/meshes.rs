@@ -370,13 +370,6 @@ impl Mesh {
         }
     }
 
-    /// Red or blue, on the wall behind it.
-    pub fn wall_disk(&mut self, variant: u64) {
-        let tint = if variant == 0 { v3(0.85, 0.16, 0.14) } else { v3(0.16, 0.28, 0.8) };
-        let place = placed(Vec3::ZERO, v3(90.0, 0.0, 0.0));
-        self.turned(place, &[(0.75, -0.03), (0.75, 0.02), (0.72, 0.035), (0.01, 0.035)], 24, Look { tint, ..PAINT })
-    }
-
     pub fn cooler(&mut self, _: u64) {
         self.soft(HERE, v3(0.34, 0.95, 0.34), v3(0.0, 0.475, 0.0), 0.03, PLASTIC_LIGHT);
         self.box_of(HERE, v3(0.24, 0.2, 0.012), v3(0.0, 0.72, 0.17), PLASTIC_DARK);
@@ -617,6 +610,7 @@ impl Mesh {
         let length = variant as f32 * 0.1;
         self.soft(HERE, v3(length, 0.9, 0.34), v3(0.0, 0.45, 0.0), 0.02, WOOD_DARK);
         self.box_of(HERE, v3(length + 0.04, 0.05, 0.38), v3(0.0, 0.9, 0.0), PLASTIC_DARK);
+        self.box_of(HERE, v3(length - 0.04, 0.02, 0.28), v3(0.0, 0.93, 0.0), EARTH);
         let mut rng = Rng::seeded(variant);
         let count = (length / 0.55) as usize;
         for i in 0..count {

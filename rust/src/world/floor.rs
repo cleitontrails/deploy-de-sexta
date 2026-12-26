@@ -22,6 +22,8 @@ pub struct Zone {
     /// How its solid walls look from inside.
     pub wall: Look,
     /// Walls all around, and doors to get in.
+    /// Read by the Bevy version, for the transition of the doors.
+    #[allow(dead_code)]
     pub is_room: bool,
 }
 
@@ -92,6 +94,7 @@ pub const Z_WEST_CORRIDOR: usize = 4;
 pub const Z_MIDDLE_CORRIDOR: usize = 5;
 pub const Z_IT: usize = 6;
 pub const Z_LEGAL: usize = 7;
+#[allow(dead_code)]
 pub const Z_STORAGE: usize = 8;
 pub const Z_HR: usize = 9;
 pub const Z_LOCKERS_NORTH: usize = 10;
@@ -107,22 +110,35 @@ pub const Z_AUDITORIUM: usize = 19;
 pub const Z_FOYER: usize = 20;
 pub const Z_WOMEN_NORTH: usize = 21;
 pub const Z_MEN_NORTH: usize = 22;
+#[allow(dead_code)]
 pub const Z_ACCESSIBLE: usize = 23;
 pub const Z_CANTEEN: usize = 24;
 pub const Z_KITCHEN: usize = 25;
+#[allow(dead_code)]
 pub const Z_PANTRY: usize = 26;
 pub const Z_HALL_1: usize = 27;
+#[allow(dead_code)]
 pub const Z_HALL_2: usize = 28;
+#[allow(dead_code)]
 pub const Z_HALL_3: usize = 29;
 pub const Z_ROOM_1: usize = 30;
+#[allow(dead_code)]
 pub const Z_ROOM_2: usize = 31;
+#[allow(dead_code)]
 pub const Z_ROOM_3: usize = 32;
+#[allow(dead_code)]
 pub const Z_ROOM_4: usize = 33;
+#[allow(dead_code)]
 pub const Z_ROOM_5: usize = 34;
+#[allow(dead_code)]
 pub const Z_ROOM_6: usize = 35;
+#[allow(dead_code)]
 pub const Z_ROOM_7: usize = 36;
+#[allow(dead_code)]
 pub const Z_ROOM_8: usize = 37;
+#[allow(dead_code)]
 pub const Z_ROOM_9: usize = 38;
+#[allow(dead_code)]
 pub const Z_ROOM_10: usize = 39;
 
 /// Of `ZONES`: the small glass rooms are from this one on.
@@ -164,13 +180,9 @@ const fn inside(zone: usize) -> Area {
 }
 
 // What is left of the rooms inside their walls.
-pub const STORAGE: Area = inside(Z_STORAGE);
-pub const HR: Area = inside(Z_HR);
 pub const WOMEN: Area = inside(Z_WOMEN);
 pub const MEN: Area = inside(Z_MEN);
 pub const SERVERS: Area = inside(Z_SERVERS);
-pub const STAIRS: Area = inside(Z_STAIRS);
-pub const CABIN: Area = inside(Z_ELEVATOR);
 
 /// The corridor beside the mark of the start, which falls on the chairs.
 pub const START_AT: Vec3 = Vec3 { x: -3.0, y: 0.0, z: -25.5 };
@@ -305,30 +317,55 @@ pub fn slot_place(s: Slot) -> Transform {
 
 // --- Doors
 // Of `DOORS`.
+#[allow(dead_code)]
 pub const D_LEGAL: usize = 0;
+#[allow(dead_code)]
 pub const D_STORAGE: usize = 1;
+#[allow(dead_code)]
 pub const D_HR: usize = 2;
+#[allow(dead_code)]
 pub const D_WOMEN: usize = 3;
+#[allow(dead_code)]
 pub const D_MEN: usize = 4;
+#[allow(dead_code)]
 pub const D_SERVERS: usize = 5;
+#[allow(dead_code)]
 pub const D_RECEPTION: usize = 6;
+#[allow(dead_code)]
 pub const D_AUDITORIUM: usize = 7;
+#[allow(dead_code)]
 pub const D_WOMEN_NORTH: usize = 8;
+#[allow(dead_code)]
 pub const D_MEN_NORTH: usize = 9;
+#[allow(dead_code)]
 pub const D_ACCESSIBLE: usize = 10;
+#[allow(dead_code)]
 pub const D_ROOM_1: usize = 11;
+#[allow(dead_code)]
 pub const D_ROOM_2: usize = 12;
+#[allow(dead_code)]
 pub const D_ROOM_3: usize = 13;
+#[allow(dead_code)]
 pub const D_ROOM_4: usize = 14;
+#[allow(dead_code)]
 pub const D_ROOM_5: usize = 15;
+#[allow(dead_code)]
 pub const D_ROOM_6: usize = 16;
+#[allow(dead_code)]
 pub const D_ROOM_7: usize = 17;
+#[allow(dead_code)]
 pub const D_ROOM_8: usize = 18;
+#[allow(dead_code)]
 pub const D_ROOM_9: usize = 19;
+#[allow(dead_code)]
 pub const D_ROOM_10: usize = 20;
+#[allow(dead_code)]
 pub const D_HALL_1: usize = 21;
+#[allow(dead_code)]
 pub const D_HALL_2: usize = 22;
+#[allow(dead_code)]
 pub const D_HALL_3: usize = 23;
+#[allow(dead_code)]
 pub const D_PANTRY: usize = 24;
 
 /// Where it is, whether its wall runs along Z, the side to which it opens and whether it starts open.

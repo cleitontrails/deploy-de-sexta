@@ -16,7 +16,7 @@ pub const AMMO_BOXES: [Vec3; 7] = [
     Vec3 { x: 7.6, y: 0.0, z: -22.4 },
     Vec3 { x: -13.4, y: 0.0, z: -31.0 },
     Vec3 { x: 7.6, y: 0.0, z: -55.0 },
-    Vec3 { x: 11.4, y: 0.0, z: -32.2 },
+    Vec3 { x: 7.6, y: 0.0, z: -12.0 },
 ];
 
 /// The whole fight never has more than this on the floor and in the air.

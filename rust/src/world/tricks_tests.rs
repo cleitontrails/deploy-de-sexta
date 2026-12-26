@@ -352,7 +352,7 @@ fn slammed_with_him_on_the_same_side_it_is_not_offered_and_keeps_the_latch() {
 #[test]
 fn thrown_onto_a_table_he_puts_the_stapler_away_and_leaves_the_others() {
     // On a desk, and in the middle of the table of the big meeting room.
-    for at in [quiet_office(3).loose[1].at.add(v3(0.25, 0.0, 0.0)), v3(-22.5, 0.77, -96.0)] {
+    for at in [quiet_office(3).loose[1].at.add(v3(0.25, 0.0, 0.0)), v3(-20.7, 0.77, -96.0)] {
         let mut o = quiet_office(3);
         let left = o.loose.len();
         o.flight = Some(Flight {

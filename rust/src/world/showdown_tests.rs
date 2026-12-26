@@ -158,7 +158,7 @@ fn showdown_walls_doors_and_bad_aim_waste_the_shot() {
     fire_at(&mut o, at);
     assert!(o.showdown.shots == 1 && o.showdown.hits == 0 && o.showdown.specks[0].stuff == Stuff::Hole);
     stay(&mut o, 0.75);
-    o.daniel.at = v3(12.4, 0.0, -36.5);
+    o.daniel.at = v3(12.4, 0.0, -18.0);
     o.daniel.pose.at = o.daniel.at;
     let at = chest(&o);
     fire_at(&mut o, at);

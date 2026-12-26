@@ -70,7 +70,7 @@ pub fn wait_for(o: &mut Office, seconds: f32, done: impl Fn(&Office) -> bool) ->
 #[test]
 fn servers_the_racks_drown_the_warning_of_the_heartbeat() {
     let mut tension: Vec<f32> = Vec::new();
-    for at in [v3(-5.5, 0.0, -60.3), v3(0.0, 0.0, -66.5)] {
+    for at in [v3(-6.0, 0.0, -83.0), v3(0.0, 0.0, -75.0)] {
         let mut o = new_office(6);
         put(&mut o, at);
         o.summon(at.add(v3(-3.2, 0.0, 0.0)), 90.0);

@@ -75,6 +75,9 @@ fn daniel_on_the_floor_is_not_inside_of_walls_or_furniture() {
         falls += 1;
         inside += usize::from(deepest > 0.04);
         slid += usize::from(rest.at != at);
+        if deepest > 0.09 {
+            eprintln!("ZZ {} {} {deepest}", at.x, at.z);
+        }
         worst = worst.max(deepest);
     }
     eprintln!("{falls} quedas; {slid} com o corpo empurrado; {inside} com mais de 4 cm dentro de algo, até {worst:.2} m");

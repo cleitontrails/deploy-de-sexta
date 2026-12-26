@@ -17,7 +17,7 @@ const FLAME_GAP: f32 = 2.7;
 /// Of all the pieces that burn, those that light what is around them.
 const LIT_PIECES: usize = 3;
 /// Cells of the floor looked at in each step while the fire is planned: less than a millisecond.
-const CELLS_PER_STEP: usize = 12000;
+const CELLS_PER_STEP: usize = 32000;
 /// How far from where it was planned the player may be for the plan to serve.
 const SAME_PLACE: f32 = 3.0;
 
@@ -47,8 +47,10 @@ pub struct Fire {
 /// All the zones, cut in pieces.
 pub fn floor_pieces() -> Vec<(usize, Area)> {
     let mut all = Vec::new();
-    // The way out and the cabin never burn.
-    for (zone, z) in ZONES.iter().enumerate().filter(|(i, _)| ![Z_STAIRS, Z_ELEVATOR].contains(i)) {
+    // The way out and the cabin never burn, nor the two alcoves of lockers, too shallow to close anything.
+    for (zone, z) in
+        ZONES.iter().enumerate().filter(|(i, _)| ![Z_STAIRS, Z_ELEVATOR, Z_LOCKERS_NORTH, Z_LOCKERS_SOUTH].contains(i))
+    {
         let a = z.area;
         let (across, along) = ((a.width / PIECE).ceil(), (a.depth / PIECE).ceil());
         let (width, depth) = (a.width / across, a.depth / along);

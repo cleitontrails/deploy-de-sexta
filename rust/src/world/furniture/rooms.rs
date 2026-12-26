@@ -242,6 +242,9 @@ impl Plan {
         self.solid(v3(-25.2, 1.15, -22.7), v3(9.6, 2.3, 0.1));
         self.shelf(v3(-27.5, 0.0, -22.25), 0.0, 4.0, 41, L_IT);
         self.bulk(v3(3.4, 0.62, 1.1), v3(-22.5, 0.0, -22.1), Bulk::DarkTable, L_IT);
+        for x in [-23.25_f32, -21.75] {
+            self.solid(v3(x, 0.31, -22.2), v3(1.1, 0.62, 1.0));
+        }
         for (x, y) in [(-23.25_f32, 1.1), (-21.75, 1.1), (-23.25, 2.0), (-21.75, 2.0)] {
             self.thing("televisão", 1, placed_yaw(v3(x, y, -22.6), 0.0), L_IT, Mesh::small_television);
             self.panel(1.3, 0.72, v3(x, y, -22.562), SCREEN_BLANK, 0.0, L_IT)
@@ -288,7 +291,7 @@ impl Plan {
                 let y = 0.12 + 0.2 * i as f32;
                 for (from, to) in [(-25.9_f32, -21.2), (-19.8, -15.1)] {
                     let layers = if x < 9.0 { L_OPEN } else { L_HR };
-                    self.case(v3(0.02, 0.03, to - from), v3(x, y, (from + to) * 0.5), PLASTIC_DARK, layers)
+                    self.case(v3(0.02, 0.14, to - from), v3(x, y, (from + to) * 0.5), BLINDS, layers)
                 }
             }
         }
@@ -307,9 +310,11 @@ impl Plan {
     /// The lockers for helmets and riding clothes: each one is a place to hide.
     pub(super) fn locker_areas(&mut self) {
         for x in [11.9_f32, 12.65, 13.4, 14.15, 14.9] {
-            self.locker(v3(x, 0.0, -14.6), 0.0, L_OPEN);
+            self.locker(v3(x, 0.0, -14.7), 0.0, L_OPEN);
             self.locker(v3(x, 0.0, -0.4), 180.0, L_OPEN)
         }
+        // Closes the nook between the last one and the wall.
+        self.cabinet(v3(15.62, 0.0, -14.65), 0.0, L_OPEN)
     }
 
     /// Stalls, sinks under a mirror and, for the men, urinals.
@@ -403,9 +408,7 @@ impl Plan {
                 }
             }
         }
-        self.plant(10.0, -69.0, 1.3, L_AUDITORIUM);
-        self.plant(25.8, -83.8, 1.0, L_AUDITORIUM);
-        self.plant(10.0, -84.0, 1.0, L_AUDITORIUM)
+        self.plant(25.8, -83.8, 1.0, L_AUDITORIUM)
     }
 
     /// The glass rooms: a table in each one with chairs around, and a screen on the wall between two.
@@ -415,7 +418,7 @@ impl Plan {
             let west = a.x < -5.0;
             let (x, z) = (a.x + 4.5, a.z + 4.5);
             let kind = if i % 3 == 0 { Bulk::Table } else { Bulk::DarkTable };
-            self.bulk(v3(2.4, 0.76, 4.4), v3(x, 0.0, z), kind, L_OPEN);
+            self.bulk(v3(2.0, 0.76, 4.4), v3(x, 0.0, z), kind, L_OPEN);
             for (k, along) in [-1.4_f32, 0.0, 1.4].into_iter().enumerate() {
                 let turn = ((i + k) % 3) as f32 * 14.0 - 14.0;
                 self.chair(v3(x - 1.65, 0.0, z + along), -90.0 + turn, L_OPEN);
@@ -430,7 +433,10 @@ impl Plan {
         for i in 0..3 {
             let a = ZONES[Z_HALL_1 + i].area;
             let (x, z) = (a.x + 7.5, a.z + 7.5);
-            self.bulk(v3(4.4, 0.76, 5.6), v3(x, 0.0, z), Bulk::DarkTable, L_OPEN);
+            // Two long tables and the aisle between them: nothing left in the middle is out of an arm's reach.
+            for side in [-1.0_f32, 1.0] {
+                self.bulk(v3(1.6, 0.76, 5.6), v3(x + side * 1.4, 0.0, z), Bulk::DarkTable, L_OPEN);
+            }
             for (k, along) in [-2.1_f32, -0.7, 0.7, 2.1].into_iter().enumerate() {
                 let turn = ((i + k) % 3) as f32 * 12.0 - 12.0;
                 self.chair(v3(x - 2.65, 0.0, z + along), -90.0 + turn, L_OPEN);
@@ -448,7 +454,7 @@ impl Plan {
     /// Three parts, each with its own light and colour: games and sofas to the west, the counters in the
     /// middle and the tables to the east. Planters as dividers hide whoever crouches.
     pub(super) fn canteen_props(&mut self) {
-        for (x, z, long) in [(-51.0_f32, -141.0, 16.0_f32), (-30.0, -145.0, 16.0)] {
+        for (x, z, long) in [(-51.0_f32, -141.5, 15.0_f32), (-30.0, -145.0, 16.0)] {
             self.thing("divisória", (long * 10.0) as u64, placed_yaw(v3(x, 0.0, z), 90.0), L_OPEN, Mesh::planter_wall);
             self.solid(v3(x, 0.7, z), v3(0.34, 1.4, long))
         }
@@ -467,7 +473,7 @@ impl Plan {
         }
         self.light(v3(-61.0, 2.6, -143.0), v3(1.0, 0.55, 0.25), 1.3, 9.0, L_OPEN);
         // The counters.
-        for (size, at) in [(v3(15.6, 0.96, 0.9), v3(-42.9, 0.0, -139.5)), (v3(12.2, 0.96, 0.8), v3(-44.7, 0.0, -133.55))] {
+        for (size, at) in [(v3(15.6, 0.96, 0.9), v3(-42.9, 0.0, -139.5)), (v3(12.9, 0.96, 0.8), v3(-45.05, 0.0, -133.55))] {
             self.bulk(size, at, Bulk::Counter, L_OPEN)
         }
         self.bulk(v3(3.4, 0.96, 0.8), v3(-36.75, 0.0, -134.0), Bulk::Counter, L_OPEN);
@@ -524,6 +530,8 @@ impl Plan {
         for z in [-137.6_f32, -136.8] {
             self.thing("micro-ondas", 0, placed_yaw(v3(8.6, 0.96, z), -90.0), L_OPEN, Mesh::microwave)
         }
+        // Over the counter of the sink, against the east wall.
+        self.thing("armário de parede", 0, placed_yaw(v3(8.95, 1.65, -138.25), -90.0), L_OPEN, Mesh::cupboards);
         self.thing("sanduicheira", 0, placed_yaw(v3(8.55, 0.96, -140.0), -90.0), L_OPEN, Mesh::sandwich_maker);
         self.shelf(v3(8.7, 0.0, -147.6), 90.0, 3.0, 90, L_OPEN);
         self.bulk(v3(1.0, 2.0, 0.76), v3(8.5, 0.0, -145.4), Bulk::Vending, L_OPEN);
@@ -540,7 +548,7 @@ impl Plan {
         for (i, x) in [-47.5_f32, -42.5, -37.5].into_iter().enumerate() {
             self.shelf(v3(x, 0.0, -128.25), 90.0, 5.4, 110 + i as u64, L_STORAGE)
         }
-        for (x, z, tall) in [(-31.0_f32, -124.6, 0.9), (-31.0, -126.0, 0.6), (-50.5, -131.8, 1.0)] {
+        for (x, z, tall) in [(-31.0_f32, -124.6, 0.9), (-50.5, -131.8, 1.0)] {
             let size = v3(0.8, tall, 0.8);
             self.bulk(size, v3(x, 0.0, z), Bulk::Carton, L_STORAGE)
         }
@@ -562,7 +570,7 @@ impl Plan {
             (5.1, -108.0, -90.0),
             (-28.5, -134.0, 180.0),
             (-70.9, -134.5, 90.0),
-            (-32.0, -152.4, 0.0),
+            (-32.0, -152.0, 0.0),
             (-50.5, -126.0, 90.0),
         ] {
             let layers = Plan::zone_layers(v3(x, 0.0, z));
@@ -579,7 +587,7 @@ impl Plan {
             (-24.4, 1.29, -0.5),
             (-44.0, 0.97, -139.5),
             (-7.5, 0.77, -88.0),
-            (-22.0, 0.77, -96.5),
+            (-23.9, 0.77, -96.5),
             (14.0, 0.77, -75.6),
             (16.2, 0.87, -86.0),
             (-7.5, 0.77, -127.0),

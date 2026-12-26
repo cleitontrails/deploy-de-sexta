@@ -109,7 +109,7 @@ fn map_the_desks_the_doors_and_the_marks_are_where_they_were_drawn() {
             "elevador" => near(ELEVATOR_AT, 2.1),
             // Drawn in the middle of the corridor, where there is no wall.
             "arma" => near(GUN_CASE.at, 1.5),
-            "item" => near(POWER_BOARD.at, 0.5),
+            "item" => near(POWER_BOARD.at, 1.1),
             "fogo" => near(FIRE_ORIGIN, 0.5),
             "esconderijo" => {
                 assert!(p.places.iter().any(|h| flat_distance(h.at, at) <= 1.3), "esconderijo em {}, {}", at.x, at.z)

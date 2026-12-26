@@ -150,7 +150,8 @@ impl Office {
         if let Some(i) = self.player.spot {
             return self.hideouts[i].place.view;
         }
-        self.player.at.add(v3(0.0, self.player.height - self.player.tuning.eye_offset, 0.0))
+        let height = step_at(self.player.at) + self.player.height - self.player.tuning.eye_offset;
+        self.player.at.add(v3(0.0, height, 0.0))
     }
 
     /// How far Daniel would see the player from right now, in metres.

@@ -21,7 +21,6 @@ const DOOR_HALF: f32 = 0.75;
 /// Quanto a lente fica longe das paredes da sala.
 const WALL_GAP: f32 = 0.3;
 
-
 /// A sala fechada em que o ponto está.
 pub fn room_of(at: jogo::Vec3) -> Option<usize> {
     jogo::zone_of(at).filter(|zone| jogo::ZONES[*zone].is_room)

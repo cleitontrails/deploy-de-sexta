@@ -324,7 +324,7 @@ impl Plan {
             (Thing::Extinguisher, 15.3, 0.0, -1.4),
             (Thing::Fuse, 9.4, 0.87, -9.0),
             (Thing::Fuse, -7.5, 0.77, -101.5),
-            (Thing::Fuse, -22.5, 0.77, -98.0),
+            (Thing::Fuse, -20.9, 0.77, -98.0),
             (Thing::Coffee, -20.0, 0.77, -139.5),
             (Thing::Coffee, -0.4, 0.97, -81.1),
             (Thing::Coffee, -7.5, 0.77, -119.0),
