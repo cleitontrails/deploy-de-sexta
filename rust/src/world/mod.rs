@@ -78,6 +78,7 @@ mod showdown;
 mod showdown_tests;
 mod sounds;
 mod speech;
+mod voices;
 #[cfg(test)]
 mod speech_tests;
 mod tricks;
@@ -116,6 +117,7 @@ pub use script::*;
 pub use showdown::*;
 pub use sounds::*;
 pub use speech::*;
+pub use voices::*;
 pub use tricks::*;
 pub use walls::*;
 

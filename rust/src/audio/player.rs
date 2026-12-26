@@ -69,7 +69,7 @@ impl SoundSpec {
 
 /// His steps and his lines are the only ones that walls muffle, as in the Godot version.
 fn is_daniels(id: usize) -> bool {
-    (S_STEP_MANAGER..S_STEP_MANAGER + 3).contains(&id) || (S_VOICE..S_VOICE + MURMURS).contains(&id)
+    (S_STEP_MANAGER..S_STEP_MANAGER + 3).contains(&id) || (S_VOICE..S_VOICE + MURMURS).contains(&id) || id == S_SAID
 }
 
 /// The voices of all the sounds of the game. The recordings are part of the program, so a missing
@@ -133,17 +133,27 @@ impl Audio {
                 }
                 self.start(voice, Source { gain: gain_of(db), from }, pitch, o, ear);
             }
-            Cue::Line { who, seconds, subtitle, .. } => {
-                let id = murmur_of(who, seconds);
+            Cue::Line { who, ref text, seconds, subtitle } => {
+                let murmur = murmur_of(who, seconds);
+                let voice = (murmur - S_VOICE) / MURMURS;
+                let recorded = if subtitle { recording_of(who, text) } else { None };
+                let id = if recorded.is_some() { S_SAID + voice } else { murmur };
                 // One mouth each, and whoever has the subtitle silences the others.
-                let own = id - (id - S_VOICE) % MURMURS;
-                let silenced = if subtitle { S_VOICE..S_VOICE + 2 * MURMURS } else { own..own + MURMURS };
                 if let Some(mut mixer) = self.mixer() {
-                    silenced.for_each(|id| mixer.stop(id));
+                    for other in 0..2 {
+                        if subtitle || other == voice {
+                            let first = S_VOICE + other * MURMURS;
+                            (first..first + MURMURS).chain([S_SAID + other]).for_each(|id| mixer.stop(id));
+                        }
+                    }
+                    if let Some(clip) = recorded {
+                        mixer.load(id, clip);
+                    }
                 }
                 let (gain, from) = match who {
                     Speaker::Daniel => (1.0, Origin::Daniel),
-                    Speaker::Leo => (gain_of(-9.0), Origin::Head),
+                    // The recordings already come quiet or loud, from a whisper to a shout.
+                    Speaker::Leo => (gain_of(if recorded.is_some() { -4.0 } else { -9.0 }), Origin::Head),
                 };
                 self.start(id, Source { gain, from }, 1.0, o, ear);
             }

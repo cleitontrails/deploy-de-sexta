@@ -191,3 +191,20 @@ fn daniel_asks_for_his_agent_only_once() {
     let said = subtitles(&o);
     assert!((4..=5).all(|i| said.matches(line_of(HE_ROAMS, i)).count() == 1), "{said}");
 }
+
+#[test]
+fn voices_every_line_of_both_is_recorded_and_the_subtitle_outlasts_it() {
+    let both = [LEO_START, LEO_EXPLORES, LEO_IN_THE_DARK, LEO_AFRAID, LEO_HIDDEN, LEO_ESCAPED, LEO_FIGHT];
+    let his = every_pool().into_iter().filter(|pool| pool.0 == HE_ARRIVES.0);
+    for pool in both.into_iter().chain([Pool(0, "Itens")]).chain(his) {
+        let (who, other) = [(Speaker::Leo, Speaker::Daniel), (Speaker::Daniel, Speaker::Leo)][pool.0];
+        for line in lines_of(pool) {
+            let clip = recording_of(who, line).unwrap_or_else(|| panic!("{line}"));
+            let heard = clip.len() as f32 / SAMPLE_RATE as f32;
+            assert!(heard > 1.0 && line_seconds(who, line) > heard, "{line}: {heard}");
+            assert!(recording_of(other, line).is_none());
+        }
+    }
+    // Every file has a line of the script.
+    assert!(TAKES.iter().all(|(pool, takes)| takes.len() == lines_of(*pool).len()));
+}
