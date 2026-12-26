@@ -41,6 +41,8 @@ pub enum Cue {
     Notice(String),
     Vibrate,
     Caught(Reason),
+    /// The printer of a safe room was used.
+    Save,
     /// He grabbed and the player got loose, with less life.
     Grabbed,
     /// Out of the building, with Daniel on the floor.
@@ -133,12 +135,22 @@ pub enum Target {
     Gun,
     /// Daniel's, with the badge in the pocket.
     Body,
+    /// The printer of a safe room.
+    SaveSpot(usize),
+    Chest(usize),
 }
 
 pub struct Office {
     pub tuning: SliceTuning,
+    /// What this night was drawn from: it goes in the saved game.
+    pub seed: usize,
     pub solids: Vec<Solid>,
     pub grid: NavGrid,
+    /// `grid` with the safe rooms closed.
+    pub his_grid: NavGrid,
+    /// The safe room the player was in at the last step.
+    pub haven: Option<usize>,
+    pub chest: Chest,
     pub doors: Vec<Door>,
     pub lamps: Vec<Lamp>,
     pub fixed_lights: Vec<Light>,
@@ -286,7 +298,11 @@ impl Office {
             brewers: Brewers::default(),
             crouch_toggle: false,
             working: None,
+            his_grid: his_navigation(&grid),
             grid,
+            seed,
+            haven: None,
+            chest: Chest::default(),
             loose: plan.loose.clone(),
             pack: Pack::default(),
             flight: None,
@@ -357,6 +373,7 @@ impl Office {
         if let Some(zone) = zone_of(self.player.at) {
             self.visited[zone] = true;
         }
+        self.tick_haven();
         self.tick_messages();
         self.tick_arrival();
         self.tick_later();
@@ -562,7 +579,7 @@ impl Office {
 
     /// Daniel needs no key.
     pub fn open_by_itself(&mut self, i: usize) {
-        if self.doors[i].is_held() {
+        if self.doors[i].is_held() || HAVEN_DOORS.contains(&i) {
             return;
         }
         self.doors[i].close_left = 3.0;
@@ -720,6 +737,9 @@ impl Office {
             }
             if self.is_in_server_room() {
                 nearness *= self.tuning.server_tension_factor;
+            }
+            if self.is_safe() {
+                nearness = 0.0;
             }
             self.consult_director(delta, nearness)
         }

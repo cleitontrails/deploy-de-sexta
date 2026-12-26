@@ -1,0 +1,286 @@
+//! Saving and loading gives back the same night. `fingerprint` takes every part of it apart without
+//! `..`: a new field of the state does not compile here until somebody says whether it is saved; and one
+//! said to be saved has to be changed by `busy_night` and come back from the file.
+
+use crate::prelude::*;
+
+macro_rules! saved {
+    ($all:ident, $($value:expr),* $(,)?) => {
+        $($all.push((stringify!($value), format!("{:?}", $value)));)*
+    };
+}
+
+fn carried(slots: &[Option<Carried>]) -> Vec<Option<(Thing, f32)>> {
+    slots.iter().map(|s| s.map(|c| (c.thing, c.charge))).collect()
+}
+
+fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
+    let mut all = Vec::new();
+    let Office {
+        seed,
+        elapsed,
+        doors,
+        life,
+        brewers,
+        pickups,
+        loose,
+        pack,
+        chest,
+        breakers,
+        player,
+        daniel,
+        mission,
+        visited,
+        sabotage,
+        arrival_time,
+        announced,
+        arrived,
+        intro_sent,
+        pending_noise,
+        // Never saved: built from the plan, the same every time.
+        tuning: _,
+        grid: _,
+        his_grid: _,
+        closed_hideouts: _,
+        // Never saved: follows what is saved.
+        solids: _,
+        lamps: _,
+        hideouts: _,
+        haven: _,
+        tension: _,
+        // Never saved: the file is only written with the fight and the fire still to come.
+        showdown: _,
+        fire: _,
+        fire_plan: _,
+        exit: _,
+        elevator: _,
+        // Never saved: lasts a few seconds.
+        grace: _,
+        grabbed_left: _,
+        stagger_left: _,
+        grip: _,
+        breath_left: _,
+        working: _,
+        flight: _,
+        speech: _,
+        balloons: _,
+        later: _,
+        cues: _,
+        heartbeat_left: _,
+        lamp_clock: _,
+        running: _,
+        breaths: _,
+        // Never saved: options of who plays, and dice.
+        assisted: _,
+        crouch_toggle: _,
+        with_daniel: _,
+        rng: _,
+        grips: _,
+        // Never saved: its patience starts again, resting.
+        director: _,
+        #[cfg(test)]
+        sees_in_the_dark: _,
+        #[cfg(test)]
+        fixed_lights: _,
+        #[cfg(not(test))]
+        fixed_lights: _,
+    } = o;
+    saved!(all, seed, elapsed, arrival_time, announced, arrived, intro_sent, visited);
+    saved!(all, pending_noise.map(|p| [p.x, p.y, p.z]));
+    let doors: Vec<(bool, bool)> = doors
+        .iter()
+        .map(|door| {
+            let Door {
+                is_open,
+                needs_key,
+                spot: _,
+                solid: _,
+                inside: _,
+                angle: _,
+                close_left: _,
+                held_left: _,
+                is_slammed: _,
+                latch_left: _,
+                speed: _,
+            } = door;
+            (*is_open, *needs_key)
+        })
+        .collect();
+    saved!(all, doors);
+    let Life { quarters, tuning: _ } = life;
+    saved!(all, quarters);
+    let Brewers { progress, rest_left, .. } = brewers;
+    saved!(all, progress, rest_left);
+    let taken: Vec<bool> = pickups.iter().map(|Pickup { taken, spot: _ }| *taken).collect();
+    saved!(all, taken);
+    let loose: Vec<_> = loose
+        .iter()
+        .map(|LooseSpot { thing, at, yaw, thrown, charge }| (*thing, [at.x, at.y, at.z], *yaw, *thrown, *charge))
+        .collect();
+    saved!(all, loose);
+    let Pack {
+        slots,
+        hand,
+        is_open: _,
+        cursor: _,
+        shown: _,
+        raise: _,
+        drinking: _,
+        is_spraying: _,
+        spray_clock: _,
+        foam: _,
+    } = pack;
+    saved!(all, carried(slots), hand);
+    let Chest { slots, is_open: _, on_chest: _, cursor: _, held_ahead: _ } = chest;
+    saved!(all, carried(slots));
+    let breakers: Vec<_> = breakers
+        .iter()
+        .map(|Breaker { dark_left, rest_left, is_powered }| (*dark_left, *rest_left, *is_powered))
+        .collect();
+    saved!(all, breakers);
+    let Player {
+        at,
+        yaw,
+        pitch,
+        crouching,
+        crouch_latched,
+        coffee_left,
+        battery,
+        tuning: _,
+        velocity: _,
+        height: _,
+        aiming: _,
+        running: _,
+        lit: _,
+        dark: _,
+        spot: _,
+        passage: _,
+        came_yaw: _,
+        handset: _,
+        interference: _,
+        flicker: _,
+        flicker_left: _,
+        step_left: _,
+        bob: _,
+    } = player;
+    let Battery { charge, is_on, tuning: _ } = battery;
+    saved!(all, [at.x, at.z], yaw, pitch, crouching, crouch_latched, coffee_left, charge, is_on);
+    let Daniel { active, .. } = daniel;
+    saved!(all, active);
+    let Mission { case_open, daniel_fell: _, has_badge: _, won: _ } = mission;
+    saved!(all, case_open);
+    let done: Vec<bool> = JOBS.iter().map(|job| sabotage.is_done(*job)).collect();
+    let progress: Vec<f32> = JOBS.iter().map(|job| sabotage.progress(*job)).collect();
+    saved!(all, done, progress, sabotage.switches.off);
+    all
+}
+
+/// Everything that is saved, away from how a night begins.
+fn busy_night() -> Office {
+    let mut o = new_office(31);
+    o.elapsed = 400.0;
+    o.intro_sent = 2;
+    o.announced = true;
+    o.arrived = true;
+    o.arrival_time = 77.0;
+    o.pending_noise = Some(v3(1.0, 0.0, -2.0));
+    o.visited[3] = true;
+    o.summon(v3(7.5, 0.0, -90.0), 0.0);
+    o.pending_noise = Some(v3(1.0, 0.0, -2.0));
+    o.set_door(1, true);
+    o.doors[KEY_DOORS[0].0].needs_key = false;
+    o.life.hurt(2);
+    o.brewers.progress = [0.5, 0.25];
+    o.brewers.rest_left = [0.0, 90.0];
+    o.pickups[0].taken = true;
+    o.loose.remove(0);
+    o.loose.push(LooseSpot { thing: Thing::Stapler, at: v3(2.0, 0.0, -30.0), yaw: 12.0, thrown: true, charge: 1.0 });
+    o.pack.slots = [None, Some(Carried { thing: Thing::Extinguisher, charge: 0.5 }), None, None];
+    o.pack.hand = Some(1);
+    o.chest.slots[5] = Some(Carried { thing: Thing::Key, charge: 1.0 });
+    o.breakers[2] = Breaker { dark_left: 4.0, rest_left: 30.0, is_powered: true };
+    o.player.at = v3(11.5, 0.0, -28.3);
+    (o.player.yaw, o.player.pitch) = (1.25, -0.2);
+    (o.player.crouching, o.player.crouch_latched, o.player.coffee_left) = (true, true, 6.0);
+    (o.player.battery.charge, o.player.battery.is_on) = (33.0, true);
+    o.sabotage.switches.off = [true, false, false];
+    o.hold_job(Job::Network, 2.0);
+    for job in [Job::Power, Job::Mail, Job::Screen] {
+        o.finish_job(job);
+    }
+    o.sabotage.switches.off = [true; 3];
+    o
+}
+
+fn through_the_file(o: &Office) -> Office {
+    let text = o.snapshot().format();
+    Office::restore(empty_plan(), &Snapshot::parse(&text).expect("a saved game"), true)
+}
+
+#[test]
+fn snapshot_loading_gives_back_the_same_night() {
+    let busy = busy_night();
+    let (before, after) = (fingerprint(&busy), fingerprint(&through_the_file(&busy)));
+    for ((name, saved), (_, loaded)) in before.iter().zip(&after) {
+        // What he was going to hear is heard when he comes, and he is already here.
+        if *name != "pending_noise.map(|p| [p.x, p.y, p.z])" {
+            assert_eq!(saved, loaded, "{name}");
+        }
+    }
+}
+
+#[test]
+fn snapshot_every_saved_field_is_changed_by_the_busy_night() {
+    let mut fresh = new_office(30);
+    fresh.without_daniel();
+    for ((name, new), (_, busy)) in fingerprint(&fresh).iter().zip(&fingerprint(&busy_night())) {
+        assert_ne!(new, busy, "{name} is saved but no test changes it");
+    }
+}
+
+#[test]
+fn snapshot_a_noise_waits_for_whoever_has_not_arrived() {
+    let mut o = new_office(2);
+    o.pending_noise = Some(v3(1.0, 0.0, -2.0));
+    let loaded = through_the_file(&o);
+    assert!(!loaded.arrived && loaded.pending_noise.is_some_and(|p| p.z == -2.0) && !loaded.daniel.active);
+}
+
+#[test]
+fn snapshot_daniel_comes_back_patrolling_far_and_unable_to_grab_at_once() {
+    let mut o = new_office(6);
+    o.player.at = v3(11.5, 0.0, -28.3);
+    o.summon(door_front(0), 0.0);
+    let loaded = through_the_file(&o);
+    assert!(loaded.daniel.active && loaded.daniel.brain.mood == Mood::Patrol);
+    assert!(flat_distance(loaded.daniel.at, loaded.player.at) >= 15.0 && !is_off_limits(loaded.daniel.at));
+    assert!(loaded.director.phase == Phase::Relief && loaded.grace >= 5.0 && loaded.running);
+    // Far enough, he stays where he was.
+    o.summon(v3(7.5, 0.0, -117.0), 0.0);
+    assert!(through_the_file(&o).daniel.at.distance(v3(7.5, 0.0, -117.0)) < 0.01);
+}
+
+#[test]
+fn snapshot_a_stapler_in_the_air_is_not_lost() {
+    let mut o = new_office(2);
+    o.without_daniel();
+    o.flight = Some(Flight { thing: Thing::Stapler, at: v3(1.0, 1.4, -20.0), velocity: Vec3::X, from: START_AT, has_landed: false });
+    let count = o.loose.len();
+    let loaded = through_the_file(&o);
+    assert!(loaded.loose.len() == count + 1 && loaded.loose.iter().any(|l| l.thing == Thing::Stapler && l.at.x == 1.0));
+}
+
+#[test]
+fn snapshot_after_the_gun_there_is_no_saving() {
+    let mut o = new_office(2);
+    o.player.at = v3(11.5, 0.0, -28.3);
+    o.use_save_spot();
+    assert!(o.cues.iter().any(|cue| matches!(cue, Cue::Save)));
+    o.cues.clear();
+    for job in JOBS {
+        o.finish_job(job);
+    }
+    o.take_gun();
+    o.use_save_spot();
+    assert!(!o.cues.iter().any(|cue| matches!(cue, Cue::Save)));
+}

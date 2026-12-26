@@ -196,6 +196,12 @@ impl Office {
         self.keep_checkpoint()
     }
 
+    /// O que um salvamento guarda delas, de volta, sem os efeitos de terem acabado de acontecer.
+    pub fn restore_jobs(&mut self, done: [bool; 4], progress: [f32; 4], off: [bool; 3]) {
+        self.sabotage = Sabotage { done, progress, switches: Switches { off }, checkpoint: None };
+        self.apply_sabotage()
+    }
+
     /// Os números dele, pelo que já foi feito.
     fn apply_sabotage(&mut self) {
         let level = self.sabotage.count();
@@ -225,13 +231,17 @@ impl Office {
 
     /// O que o diretor pede da ronda. Sem a rede ele não sabe para onde chamar, mas o descanso continua.
     pub fn his_pull(&self) -> Pull {
+        // Whoever is in a safe room is not waited for at the door.
+        if self.is_safe() {
+            return Pull::Away;
+        }
         let pull = self.director.pull();
         if self.sabotage.is_done(Job::Network) && pull == Pull::Closer { Pull::Free } else { pull }
     }
 
     /// A região do andar de que a ronda se aproxima, ou se afasta no descanso.
     pub fn his_region(&self) -> Vec3 {
-        if self.sabotage.is_done(Job::Network) && self.director.pull() != Pull::Away {
+        if self.sabotage.is_done(Job::Network) && self.director.pull() != Pull::Away && !self.is_safe() {
             MIDDLE
         } else {
             self.director.region_of(self.player.at)

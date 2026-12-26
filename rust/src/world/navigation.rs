@@ -11,6 +11,7 @@ pub const CELL: f32 = 0.2;
 pub const CLEARANCE: f32 = 0.34;
 pub const DIAGONAL: f32 = std::f32::consts::SQRT_2;
 
+#[derive(Clone)]
 pub struct NavGrid {
     pub west: f32,
     pub north: f32,

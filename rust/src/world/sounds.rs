@@ -68,7 +68,10 @@ pub const S_GULP: usize = 54;
 pub const S_KEY: usize = 55;
 
 /// One mouth for the recorded lines of each voice, Daniel and the player: the recording changes with the line.
-pub const S_SAID: usize = 60;
+pub const S_SAID: usize = 61;
+
+/// The music of the safe rooms.
+pub const S_SAFE: usize = 60;
 
 /// At the instant the player is hurt.
 pub const S_HURT_GASP: usize = 56;
@@ -97,7 +100,7 @@ pub fn murmur_of(who: Speaker, seconds: f32) -> usize {
 }
 
 /// Without a reach, it plays inside the player's head.
-pub const SOUNDS: [SoundSpec; 62] = [
+pub const SOUNDS: [SoundSpec; 63] = [
     spec("step_player_1", 10.0, 60.0),
     spec("step_player_2", 10.0, 60.0),
     spec("step_player_3", 10.0, 60.0),
@@ -158,6 +161,7 @@ pub const SOUNDS: [SoundSpec; 62] = [
     spec("hurt_breath_2", 0.0, 0.0),
     spec("hurt_breath_3", 0.0, 0.0),
     spec("fire_gasp", 0.0, 0.0),
+    spec("save_room", 0.0, 0.0),
     // Until a line is said, the files of the murmurs hold their places.
     spec("murmur_0a", 6.0, 30.0),
     spec("murmur_1a", 0.0, 0.0),
@@ -193,6 +197,7 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
     sounds! {
         "../../../assets/sounds_novos/": [
             "ambient",
+            "save_room",
             "chase_loop",
             "door_close",
             "door_held",

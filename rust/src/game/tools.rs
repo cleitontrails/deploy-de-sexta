@@ -572,6 +572,44 @@ impl Shots<'_> {
         self.session().take_cues();
     }
 
+    /// The printer and the chest of each safe room, the screen of the chest and the title with "Continuar".
+    fn havens(&mut self) {
+        let shots = [
+            ("95-salvar-deposito", v3(11.0, 0.0, -28.2), SAVE_SPOTS[0]),
+            ("95-salvar-despensa", v3(-32.2, 0.0, -128.3), SAVE_SPOTS[1]),
+            ("96-bau-deposito", v3(13.6, 0.0, -29.1), CHESTS[0]),
+            ("96-bau-despensa", v3(-33.0, 0.0, -126.0), CHESTS[1]),
+        ];
+        for (name, from, stand) in shots {
+            for (suffix, torch) in [("", true), ("-sem-lanterna", false)] {
+                self.pose(from, stand.point(v3(0.0, 0.7, 0.3)), torch);
+                self.office().without_daniel();
+                self.session().hud = Hud::default();
+                self.save(&format!("{name}{suffix}"));
+            }
+        }
+        self.pose(SAVE_SPOTS[1].point(v3(0.9, 0.0, 1.3)), SAVE_SPOTS[1].point(v3(0.0, 0.8, 0.3)), false);
+        self.office().without_daniel();
+        self.session().hud = Hud::default();
+        self.save("95-salvar-perto");
+        self.pose(v3(13.7, 0.0, -28.0), CHESTS[0].point(v3(0.0, 0.5, 0.3)), true);
+        self.session().hud = Hud::default();
+        let o = self.office();
+        o.without_daniel();
+        o.open_chest();
+        for (slot, thing) in [(0, Thing::Extinguisher), (1, Thing::Coffee)] {
+            o.pack.slots[slot] = Some(Carried { thing, charge: 1.0 });
+        }
+        for (slot, thing) in [(0, Thing::Fuse), (1, Thing::Key), (2, Thing::Stapler)] {
+            o.chest.slots[slot] = Some(Carried { thing, charge: 1.0 });
+        }
+        self.save("97-bau-aberto");
+        self.session().saved = Some(Snapshot::default());
+        self.session().show_title();
+        self.save("98-titulo-continuar");
+        self.session().saved = None;
+    }
+
     /// Daniel down the corridor, far enough to test that he still reads. Last, so that no other number moves.
     fn far_away(&mut self) {
         for (name, torch) in [("90-daniel-15m", true), ("90-daniel-15m-sem-lanterna", false)] {
@@ -709,6 +747,7 @@ impl Game {
         shots.movements();
         shots.menus();
         shots.far_away();
+        shots.havens();
         shots.all_saved
     }
 

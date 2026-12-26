@@ -1,0 +1,131 @@
+//! From the night to the saved game and back. What is left out, and why, is listed by the test that
+//! takes `Office` apart, in `snapshot_tests.rs`.
+
+use crate::prelude::*;
+
+fn flags(into: &mut [bool], from: &[bool]) {
+    for (into, from) in into.iter_mut().zip(from) {
+        *into = *from
+    }
+}
+
+impl Office {
+    pub fn snapshot(&self) -> Snapshot {
+        let p = &self.player;
+        let mut loose: Vec<SavedLoose> = self
+            .loose
+            .iter()
+            .map(|l| SavedLoose { thing: l.thing, at: [l.at.x, l.at.y, l.at.z], yaw: l.yaw, thrown: l.thrown, charge: l.charge })
+            .collect();
+        // A stapler in the air is on the floor when the game comes back; a mug breaks either way.
+        if let Some(flight) = self.flight
+            && flight.thing == Thing::Stapler
+        {
+            let at = [flight.at.x, 0.0, flight.at.z];
+            loose.push(SavedLoose { thing: flight.thing, at, yaw: 0.0, thrown: true, charge: 1.0 })
+        }
+        Snapshot {
+            seed: self.seed as u64,
+            // Who counts it is the session.
+            play_time: 0.0,
+            elapsed: self.elapsed,
+            player: [p.at.x, p.at.z, p.yaw, p.pitch],
+            crouching: p.crouching,
+            crouch_latched: p.crouch_latched,
+            coffee_left: p.coffee_left,
+            battery_charge: p.battery.charge,
+            battery_on: p.battery.is_on,
+            life: self.life.quarters,
+            case_open: self.mission.case_open,
+            jobs_done: JOBS.map(|job| self.sabotage.is_done(job)),
+            jobs_progress: JOBS.map(|job| self.sabotage.progress(job)),
+            switches_off: self.sabotage.switches.off,
+            doors_open: self.doors.iter().map(|d| d.is_open).collect(),
+            doors_locked: self.doors.iter().map(|d| d.needs_key).collect(),
+            pickups_taken: self.pickups.iter().map(|p| p.taken).collect(),
+            loose,
+            pack: self.pack.slots,
+            hand: self.pack.hand,
+            chest: self.chest.slots,
+            breakers: self
+                .breakers
+                .iter()
+                .map(|b| SavedBreaker { dark_left: b.dark_left, rest_left: b.rest_left, is_powered: b.is_powered })
+                .collect(),
+            brewer_progress: self.brewers.progress,
+            brewer_rest: self.brewers.rest_left,
+            visited: self.visited.to_vec(),
+            intro_sent: self.intro_sent,
+            announced: self.announced,
+            arrived: self.arrived,
+            arrival_time: self.arrival_time,
+            pending_noise: self.pending_noise.map(|at| [at.x, at.y, at.z]),
+            daniel_active: self.daniel.active,
+            daniel: [self.daniel.at.x, self.daniel.at.z, self.daniel.yaw],
+        }
+    }
+
+    /// The same night, as it was saved. Daniel comes back patrolling, resting and not too near.
+    pub fn restore(plan: &Plan, s: &Snapshot, with_daniel: bool) -> Office {
+        let mut o = Office::new(plan, s.seed as usize);
+        o.with_daniel = with_daniel;
+        o.restore_jobs(s.jobs_done, s.jobs_progress, s.switches_off);
+        o.mission.case_open = s.case_open;
+        o.elapsed = s.elapsed;
+        let p = &mut o.player;
+        (p.at, p.yaw, p.pitch) = (v3(s.player[0], 0.0, s.player[1]), s.player[2], s.player[3]);
+        (p.crouching, p.crouch_latched, p.coffee_left) = (s.crouching, s.crouch_latched, s.coffee_left);
+        if p.crouching {
+            p.height = p.tuning.crouch_height
+        }
+        (p.battery.charge, p.battery.is_on) = (s.battery_charge.clamp(0.0, p.tuning.battery_seconds), s.battery_on);
+        o.life.quarters = s.life.clamp(1, o.life.tuning.full);
+        for (i, door) in o.doors.iter_mut().enumerate() {
+            door.needs_key = s.doors_locked.get(i).copied().unwrap_or(door.needs_key);
+            door.is_open = s.doors_open.get(i).copied().unwrap_or(door.is_open);
+            door.angle = if door.is_open { door.spot.open_degrees } else { 0.0 };
+            o.solids[door.solid].layer = if door.is_open { 0 } else { door.spot.shut_layer() };
+        }
+        for (pickup, taken) in o.pickups.iter_mut().zip(&s.pickups_taken) {
+            pickup.taken = *taken
+        }
+        o.loose = s
+            .loose
+            .iter()
+            .map(|l| LooseSpot { thing: l.thing, at: v3(l.at[0], l.at[1], l.at[2]), yaw: l.yaw, thrown: l.thrown, charge: l.charge })
+            .collect();
+        o.pack.slots = s.pack;
+        o.pack.hand = s.hand.filter(|slot| s.pack.get(*slot).is_some_and(Option::is_some));
+        o.chest.slots = s.chest;
+        for (breaker, saved) in o.breakers.iter_mut().zip(&s.breakers) {
+            (breaker.dark_left, breaker.rest_left, breaker.is_powered) = (saved.dark_left, saved.rest_left, saved.is_powered)
+        }
+        (o.brewers.progress, o.brewers.rest_left) = (s.brewer_progress, s.brewer_rest);
+        flags(&mut o.visited, &s.visited);
+        (o.intro_sent, o.announced, o.arrived, o.arrival_time) = (s.intro_sent, s.announced, s.arrived, s.arrival_time);
+        o.pending_noise = s.pending_noise.map(|at| v3(at[0], at[1], at[2]));
+        // What has happened is not told again.
+        o.skip_news();
+        o.haven = haven_at(o.player.at);
+        o.begin();
+        if with_daniel && s.arrived && s.daniel_active {
+            o.bring_him_back(v3(s.daniel[0], 0.0, s.daniel[1]), s.daniel[2])
+        }
+        o
+    }
+
+    /// Where he was, or across the floor when that was too near.
+    fn bring_him_back(&mut self, was: Vec3, yaw: f32) {
+        let from = self.player.at;
+        let gap = |p: &Vec3| flat_distance(*p, from);
+        let at = if gap(&was) >= HAVEN.load_distance && !is_off_limits(was) {
+            was
+        } else {
+            let allowed = patrol_points().into_iter().filter(|p| !is_off_limits(*p));
+            allowed.max_by(|a, b| gap(a).total_cmp(&gap(b))).unwrap_or(MANAGER_ENTRY)
+        };
+        self.director.begin_relief();
+        self.summon(at, yaw);
+        self.grace = HAVEN.load_grace;
+    }
+}
