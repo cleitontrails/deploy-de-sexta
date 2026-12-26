@@ -286,8 +286,6 @@ impl Session {
         if self.screen == Screen::Playing {
             if input.escape && self.office.pack.is_open {
                 self.office.pack.is_open = false
-            } else if input.escape && self.office.login.is_open {
-                self.office.close_login()
             } else if input.escape || !input.focused {
                 self.go(Screen::Paused)
             } else {
@@ -433,7 +431,6 @@ impl Session {
             pack_pressed: controls.pack_pressed || self.pending.pack_pressed,
             slot_pressed: controls.slot_pressed.or(self.pending.slot_pressed),
             step: controls.step + self.pending.step,
-            typed: self.pending.typed.and(controls.typed),
             enter_pressed: controls.enter_pressed || self.pending.enter_pressed,
             turn: controls.turn * self.settings.mouse_sensitivity + self.pending.turn,
             tilt: controls.tilt * self.settings.mouse_sensitivity + self.pending.tilt,
@@ -456,7 +453,6 @@ impl Session {
                 pack_pressed: false,
                 slot_pressed: None,
                 step: 0,
-                typed: Typed::default(),
                 enter_pressed: false,
                 turn: 0.0,
                 tilt: 0.0,
@@ -480,7 +476,7 @@ impl Session {
                     }
                     self.reason = *reason;
                     let t = &self.office.tuning;
-                    self.locked_left = if self.office.login.is_open { t.typing_look_seconds } else { t.capture_look_seconds };
+                    self.locked_left = t.capture_look_seconds;
                     self.go(Screen::Caught)
                 }
                 Cue::Won if self.screen == Screen::Playing => {

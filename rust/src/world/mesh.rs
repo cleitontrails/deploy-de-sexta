@@ -188,3 +188,15 @@ impl Mesh {
         }
     }
 }
+
+pub const HERE: Transform = Transform::IDENTITY;
+pub const NO_TURN: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 0.0 };
+
+impl Mesh {}
+
+/// A mesh of the catalogue, where it is and how much it glows.
+#[derive(Clone, Copy)]
+pub struct Prop {
+    pub mesh: usize,
+    pub at: Transform,
+}

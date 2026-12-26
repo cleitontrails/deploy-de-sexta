@@ -17,8 +17,6 @@ pub enum Cue {
         seconds: f32,
         subtitle: bool,
     },
-    /// Michel, on the loudspeaker.
-    Shout(Vec3),
     /// Goes on while it is asked for at every step.
     Keep {
         id: usize,
@@ -46,13 +44,11 @@ pub struct Door {
     pub is_open: bool,
     pub angle: f32,
     pub close_left: f32,
-    /// By Ben Hur's contract, from outside only.
-    pub locked: bool,
     /// From outside it takes the key in the hand, until it is used.
     pub needs_key: bool,
     /// The side of the locked room.
     pub inside: f32,
-    /// While Ben Hur holds it shut.
+    /// While it is held shut.
     pub held_left: f32,
     /// Shut in his face by the player, who can still open it.
     pub is_slammed: bool,
@@ -60,21 +56,10 @@ pub struct Door {
     pub latch_left: f32,
     /// Degrees per second of the leaf.
     pub speed: f32,
-    /// The side by which the player entered the doorway.
-    pub entered: Option<f32>,
-}
-
-/// Somebody still at a desk, or standing in a trance.
-#[derive(Clone, Copy)]
-pub struct Coworker {
-    pub who: Who,
-    pub solid: usize,
-    pub is_here: bool,
 }
 
 /// What is left for later.
 pub enum Later {
-    Send(Mail),
     /// Only if nobody else is speaking by then.
     Say(Speaker, Pool, usize),
     Vent,
@@ -112,10 +97,6 @@ pub struct Exit {
     pub solid: usize,
     pub unlock_left: f32,
     pub angle: f32,
-    /// Somebody who was saved is going through, with a badge of their own.
-    pub lets_out: bool,
-    /// Already told that it lets nobody else through.
-    pub told: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -135,7 +116,6 @@ pub enum Target {
     /// A sabotage that is done with the key.
     Task(Job),
     Switch(usize),
-    Coworker(Who),
     Loose(usize),
     Breaker(usize),
     Gun,
@@ -164,7 +144,6 @@ pub struct Office {
     /// What can be thrown, what is in the hand and what is in the air.
     pub loose: Vec<LooseSpot>,
     pub pack: Pack,
-    pub login: Login,
     pub flight: Option<Flight>,
     /// One for each of the `SECTORS`.
     pub breakers: [Breaker; SECTORS.len()],
@@ -181,13 +160,9 @@ pub struct Office {
     pub mission: Mission,
     /// The zones the player has been in, for the map.
     pub visited: [bool; ZONES.len()],
-    pub colleagues: Colleagues,
     pub sabotage: Sabotage,
-    pub evacuees: Vec<Evacuee>,
     pub speech: Speech,
-    pub encounters: Encounters,
     pub balloons: Vec<Balloons>,
-    pub coworkers: Vec<Coworker>,
     pub later: Vec<(f32, Later)>,
     pub with_daniel: bool,
     /// A sabotage, heard by Daniel as soon as he arrives.
@@ -229,18 +204,16 @@ impl Office {
                 is_open: spot.starts_open,
                 angle: if spot.starts_open { spot.open_degrees } else { 0.0 },
                 close_left: 0.0,
-                locked: false,
                 needs_key: false,
                 inside: 0.0,
                 held_left: 0.0,
                 is_slammed: false,
                 latch_left: 0.0,
                 speed: 213.0,
-                entered: None,
             });
             solids.push(leaf)
         }
-        let exit = Exit { solid: solids.len(), lock: Lock::Locked, unlock_left: 0.0, angle: 0.0, lets_out: false, told: false };
+        let exit = Exit { solid: solids.len(), lock: Lock::Locked, unlock_left: 0.0, angle: 0.0 };
         solids.push(Solid {
             layer: ON_DOORS,
             ..EXIT.case(v3(DOOR_WIDTH - 0.02, DOOR_HEIGHT - 0.02, 0.07), v3(0.0, DOOR_HEIGHT * 0.5, 0.0))
@@ -248,12 +221,6 @@ impl Office {
         let elevator = Elevator { solid: solids.len(), hold_left: 0.0, ratio: 0.0 };
         for _ in 0..2 {
             solids.push(Solid::centered(ELEVATOR_AT, v3(0.7, DOOR_HEIGHT, 0.05), ON_DOORS))
-        }
-        let mut coworkers: Vec<Coworker> = Vec::new();
-        for who in EVERYBODY {
-            // Só o Leo e o gerente estão no prédio.
-            coworkers.push(Coworker { who, solid: solids.len(), is_here: false });
-            solids.push(who.body_box(0.5, 0.44, 0))
         }
         let tuning = SliceTuning::default();
         let grid = plan.navigation();
@@ -282,7 +249,6 @@ impl Office {
             grid,
             loose: plan.loose.clone(),
             pack: Pack::default(),
-            login: Login::default(),
             flight: None,
             breakers: Default::default(),
             showdown: Showdown::default(),
@@ -293,10 +259,7 @@ impl Office {
             elevator,
             player: Player::new(START_AT),
             daniel: Daniel::new(seed, plan.places.iter().map(|place| place.entrance).collect::<Vec<_>>()),
-            evacuees: EVERYBODY.map(Evacuee::new).into(),
             speech: Speech::new(seed),
-            encounters: Encounters::new(seed),
-            coworkers,
             balloons: plan.balloons.clone(),
             rng: Rng::seeded((seed + 17).try_into().unwrap()),
             arrival_time: tuning.arrival_delay,
@@ -305,7 +268,6 @@ impl Office {
             director: TensionDirector::default(),
             mission: Mission::default(),
             visited: [false; ZONES.len()],
-            colleagues: Colleagues::default(),
             sabotage: Sabotage::default(),
             later: Vec::new(),
             with_daniel: true,
@@ -322,15 +284,6 @@ impl Office {
         o.place_elevator();
         o.lock_rooms(seed);
         o
-    }
-}
-
-impl Who {
-    /// The solid part of somebody in a trance, or the larger box to look at them.
-    pub fn body_box(&self, width: f32, depth: f32, layer: u32) -> Solid {
-        let stand = coworker_stand(*self);
-        let tall: f32 = if self.is_seated() { 1.49 } else { 1.83 };
-        Solid::turned(stand.at, radians(stand.yaw), v3(0.0, tall * 0.5, 0.0), v3(width, tall, depth), layer)
     }
 }
 
@@ -362,8 +315,6 @@ impl Office {
         self.tick_breakers(delta);
         self.tick_hideouts(delta);
         self.tick_elevator(delta);
-        self.tick_colleagues(delta);
-        self.tick_evacuees(delta);
         self.tick_exit(delta);
         if self.running {
             self.tick_fire(delta)
@@ -373,7 +324,6 @@ impl Office {
             self.tick_showdown(delta)
         }
         if self.running {
-            self.tick_encounters(delta);
             self.tick_daniel(delta)
         }
         self.tick_tension(delta);
@@ -473,7 +423,6 @@ impl Office {
                 continue;
             }
             match entry.1 {
-                Later::Send(mail) => self.post(mail),
                 Later::Say(who, pool, i) if self.speech.is_quiet() => self.chat(who, pool, i),
                 Later::Say(..) => {}
                 Later::Vent => self.vent(),
@@ -530,7 +479,7 @@ impl Office {
         self.solids[self.doors[i].solid].layer = if open { 0 } else { self.doors[i].spot.shut_layer() };
     }
 
-    /// Neither Daniel nor the colleagues need a key.
+    /// Daniel needs no key.
     pub fn open_by_itself(&mut self, i: usize) {
         if self.doors[i].is_held() {
             return;
@@ -563,7 +512,6 @@ impl Office {
             self.doors[i].angle = move_toward(self.doors[i].angle, wanted, delta * self.doors[i].speed);
             self.doors[i].held_left = (self.doors[i].held_left - delta).max(0.0);
             self.doors[i].latch_left = (self.doors[i].latch_left - delta).max(0.0);
-            self.watch_doorway(i);
             // Only the closed leaf collides, so that nobody gets stuck on a moving one.
             let solid = self.doors[i].solid;
             let shut = !self.doors[i].is_open && self.doors[i].angle == 0.0;
@@ -587,44 +535,12 @@ impl Office {
         }
     }
 
-    /// Notices when the player goes through.
-    pub fn watch_doorway(&mut self, i: usize) {
-        let side = self.doors[i].side_of(self.player.at);
-        let within = self.player.spot.is_none() && self.doors[i].has_in_doorway(self.player.at);
-        match self.doors[i].entered {
-            None => {
-                if within {
-                    self.doors[i].entered = Some(side);
-                }
-            }
-            Some(first) => {
-                if within {
-                    return;
-                }
-                self.doors[i].entered = None;
-                if side != first {
-                    self.on_door_crossed(i)
-                }
-            }
-        }
-    }
-
     pub fn refuse_door(&mut self, i: usize) {
         self.sound(S_DOOR_LOCKED, self.doors[i].spot.at.add(v3(0.0, 1.1, 0.0)), 0.0)
     }
 
     pub fn use_door(&mut self, i: usize) {
-        let side = self.doors[i].side_of(self.player.at);
         let is_open = self.doors[i].is_open;
-        if self.doors[i].is_held() && !self.doors[i].is_slammed {
-            self.refuse_door(i);
-            return;
-        }
-        if self.doors[i].locked && !is_open && side != self.doors[i].inside {
-            self.refuse_door(i);
-            self.notice("Trancada: contrato vencido.");
-            return;
-        }
         if self.is_key_needed(i) {
             if self.held() != Some(Thing::Key) {
                 self.refuse_door(i);
@@ -633,8 +549,7 @@ impl Office {
             self.doors[i].needs_key = false;
             self.sound(S_KEY, self.doors[i].spot.at, 2.0)
         }
-        // Leaving the locked room, it closes behind whoever left.
-        self.doors[i].close_left = if self.doors[i].locked && !is_open { 3.0 } else { 0.0 };
+        self.doors[i].close_left = 0.0;
         if is_open && !self.is_doorway_clear(i) {
             return;
         }
@@ -687,16 +602,9 @@ impl Office {
         self.sound(S_SWITCH, at, 0.0)
     }
 
-    /// The badge opens it for good. Whoever was saved goes through it before, one at a time.
+    /// The badge opens it for good.
     pub fn tick_exit(&mut self, delta: f32) {
-        let lets_out = self.evacuees.iter().any(Evacuee::is_at_exit);
-        if lets_out != self.exit.lets_out {
-            self.exit.lets_out = lets_out;
-            if self.exit.lock != Lock::Open {
-                self.sound(if lets_out { S_DOOR_OPEN } else { S_DOOR_CLOSE }, EXIT_AT.add(v3(0.0, 1.1, 0.0)), 0.0)
-            }
-        }
-        let wanted = if lets_out || self.exit.lock == Lock::Open { 100.0 } else { 0.0 };
+        let wanted = if self.exit.lock == Lock::Open { 100.0 } else { 0.0 };
         self.exit.angle = move_toward(self.exit.angle, wanted, delta * 166.0);
         if self.exit.lock == Lock::Open {
             let out = (self.player.at.z - EXIT_AT.z).abs() < 0.9 && self.player.at.x < EXIT_AT.x - 0.4;
@@ -705,10 +613,6 @@ impl Office {
                 self.cues.push(Cue::Won)
             }
             return;
-        }
-        if lets_out && !self.exit.told && flat_distance(self.player.at, EXIT_AT) < 1.2 {
-            self.exit.told = true;
-            self.notice("Um crachá por pessoa.")
         }
         if self.exit.lock == Lock::Locked {
             return;

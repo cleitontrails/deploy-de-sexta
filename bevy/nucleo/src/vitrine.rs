@@ -171,12 +171,6 @@ impl Shape {
         Some(m)
     }
 
-    /// Um pedaço do corpo de um colega, e de quem ele é.
-    pub fn body_of(self) -> Option<Who> {
-        let Shape::Prop(i) = self else { return None };
-        EVERYBODY.into_iter().find(|who| who.index() == i / BODY_PIECES)
-    }
-
     pub fn is_flame(self) -> bool {
         matches!(self, Shape::Prop(i) if (P_FLAMES..P_BALLOONS).contains(&i))
     }
@@ -243,33 +237,6 @@ pub fn foes(o: &Office) -> Vec<Foe> {
     o.arrived.then_some(daniel).into_iter().collect()
 }
 
-/// Um colega como se vê: preso no lugar dele ou de pé, andando.
-#[derive(Clone, Copy)]
-pub struct Friend {
-    pub who: Who,
-    /// `None` enquanto está preso.
-    pub pose: Option<BodyPose>,
-    pub root: Transform,
-    /// O que ele mostra sobre o Daniel.
-    pub manner: Manner,
-}
-
-pub fn friends(o: &Office) -> Vec<Friend> {
-    let stuck = o.coworkers.iter().filter(|c| c.is_here);
-    let stuck = stuck.map(|c| {
-        let stand = coworker_stand(c.who);
-        Friend { who: c.who, pose: None, root: stand.place(), manner: o.manner(c.who, radians(stand.yaw)) }
-    });
-    let up = o.evacuees.iter().filter(|e| !matches!(e.state, Leaving::Stuck | Leaving::Gone));
-    let up = up.map(|e| Friend {
-        who: e.who,
-        pose: Some(e.pose),
-        root: placed_yaw(e.pose.at, e.pose.yaw * 180.0 / PI),
-        manner: o.manner(e.who, e.pose.yaw),
-    });
-    stuck.chain(up).collect()
-}
-
 /// O que se mexe ou muda no andar, onde quer que esteja: quem desenha descarta o que não se vê.
 pub fn shown(o: &Office, scene: &mut Scene, papers: &[Paper]) -> Vec<Shown> {
     let mut all = Vec::with_capacity(512);
@@ -312,7 +279,6 @@ fn openings(o: &Office, all: &mut Vec<Shown>) {
 fn loose_things(o: &Office, all: &mut Vec<Shown>) {
     for p in o.pickups.iter().filter(|p| !p.taken) {
         let shape = match p.spot.item {
-            Item::Receipt => Shape::Prop(P_RECEIPT),
             Item::Batteries => Shape::Batteries,
         };
         all.push(one(shape, placed_yaw(p.spot.at, p.spot.yaw)))
@@ -422,16 +388,6 @@ mod tests {
                 assert!(far.is_finite() && far < 200.0, "{one:?}")
             }
         }
-    }
-
-    #[test]
-    fn nobody_but_leo_and_him_is_in_the_building() {
-        let (_, mut s) = session();
-        s.start_attempt();
-        let mut scene = Scene::default();
-        let all = shown(&s.office, &mut scene, &[]);
-        assert!(friends(&s.office).is_empty());
-        assert!(EVERYBODY.iter().all(|who| all.iter().all(|one| one.shape.body_of() != Some(*who))))
     }
 
     #[test]

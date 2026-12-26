@@ -1,9 +1,9 @@
-//! O Daniel e os colegas.
+//! O Daniel e o Leo.
 //!
 //! Cada um pode ter um arquivo `modelos/<nome>.glb` ao lado do programa, com esqueleto e animações, em metros,
 //! com os pés na origem e olhando para -Z. Quem não
 //! tem aparece feito por código, como no jogo da raylib. Os nomes estão em `FILES`; as animações, em
-//! `clip_of` e `friend_clip`.
+//! `clip_of`.
 
 use crate::andar::{Floor, Piece, part_of};
 use crate::estoque::Body;
@@ -21,25 +21,15 @@ use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy::world_serialization::{WorldAssetRoot, WorldInstanceReady};
 use nucleo::prelude as jogo;
-use nucleo::prelude::{Foe, Stance, Who};
+use nucleo::prelude::{Foe, Stance};
 use std::path::Path;
 use std::time::Duration;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Role {
     Manager,
-    Friend(Who2),
     /// Quem joga, que só aparece na terceira pessoa.
     Player,
-}
-
-/// `Who` sem depender de o jogo saber se comparar em um mapa.
-type Who2 = usize;
-
-impl Role {
-    fn of(who: Who) -> Role {
-        Role::Friend(who.index())
-    }
 }
 
 /// O arquivo de cada um. Os nomes que aparecem no jogo mudam com o `nomes.cfg`; estes não.
@@ -47,10 +37,6 @@ pub fn file_of(role: Role) -> &'static str {
     match role {
         Role::Manager => "monstro.glb",
         Role::Player => "leo.glb",
-        Role::Friend(i) if i == Who::Expenses.index() => "gabriel.glb",
-        Role::Friend(i) if i == Who::Meeting.index() => "michel.glb",
-        Role::Friend(i) if i == Who::Contract.index() => "benhur.glb",
-        Role::Friend(_) => "brian.glb",
     }
 }
 
@@ -62,7 +48,6 @@ pub fn clip_of(stance: Stance, moving: bool) -> &'static str {
         Stance::Chase => "correndo",
         Stance::Reach => "agarrando",
         Stance::Stoop => "abaixando",
-        Stance::Talk => "conversando",
         Stance::Hurt => "ferido",
         Stance::Kneel => "ajoelhando",
         Stance::Fallen => FALL,
@@ -71,22 +56,6 @@ pub fn clip_of(stance: Stance, moving: bool) -> &'static str {
 
 const IDLE: &str = "parado";
 const FALL: &str = "caindo";
-/// Sem ela, um colega preso usa `parado`.
-const STUCK: &str = "preso";
-
-fn friend_clip(friend: &jogo::Friend) -> &'static str {
-    let m = friend.manner;
-    let strongest = [(m.hush, "encolhido"), (m.fright, "assustado"), (m.tell, "apontando")];
-    let (much, shown) = strongest.into_iter().max_by(|a, b| a.0.total_cmp(&b.0)).unwrap_or((0.0, IDLE));
-    if much > 0.5 {
-        return shown;
-    }
-    match friend.pose {
-        None => STUCK,
-        Some(pose) if pose.moving => "andando",
-        Some(_) => IDLE,
-    }
-}
 
 /// Em que ponto da animação ele está, de 0 a 1. `None` deixa ela correr sozinha. Os passos seguem o chão, e
 /// não o relógio: assim o pé não escorrega.
@@ -113,10 +82,6 @@ pub struct Cast {
 }
 
 impl Cast {
-    pub fn has(&self, who: Who) -> bool {
-        self.ready.contains_key(&Role::of(who))
-    }
-
     pub fn is_waiting(&self) -> bool {
         !self.waiting.is_empty()
     }
@@ -124,8 +89,7 @@ impl Cast {
 
 /// Pede só os arquivos que existem: os outros são o caso comum, e não um erro.
 pub fn ask_for_files(folder: &Path, server: &AssetServer) -> Cast {
-    let friends = jogo::EVERYBODY.into_iter().map(Role::of);
-    let all = [Role::Manager, Role::Player].into_iter().chain(friends);
+    let all = [Role::Manager, Role::Player].into_iter();
     let waiting = all.filter(|role| folder.join(file_of(*role)).is_file()).map(|role| (role, server.load(file_of(role))));
     Cast { waiting: waiting.collect(), ready: HashMap::default() }
 }
@@ -196,14 +160,7 @@ fn cues(o: &jogo::Office) -> Vec<Cue> {
         let root = placed(jogo::placed_yaw(foe.pose.at, foe.pose.yaw.to_degrees()));
         Cue { role: Role::Manager, id: foe.id, root, clip, stride: foe.pose.stride }
     });
-    let friends = jogo::friends(o).into_iter().map(|friend| Cue {
-        role: Role::of(friend.who),
-        id: 0,
-        root: placed(friend.root),
-        clip: friend_clip(&friend),
-        stride: friend.pose.map_or(0.0, |pose| pose.stride),
-    });
-    foes.chain(friends).collect()
+    foes.collect()
 }
 
 fn player_cue(o: &jogo::Office) -> Cue {
@@ -295,7 +252,8 @@ pub fn direct(
     }
     for cue in cues {
         let rig = &cast.ready[&cue.role];
-        let actor = Actor { role: cue.role, id: cue.id, player: None, playing: String::new(), stride: cue.stride, gait: default() };
+        let actor =
+            Actor { role: cue.role, id: cue.id, player: None, playing: String::new(), stride: cue.stride, gait: default() };
         let actor = commands.spawn((actor, cue.root, Visibility::default(), ChildOf(*floor))).id();
         // Os arquivos olham para -Z, como tudo no jogo.
         commands.spawn((WorldAssetRoot(rig.scene.clone()), ChildOf(actor))).observe(find_player);
@@ -479,24 +437,6 @@ pub fn stains(him: &Sculpted, cast: &Cast, o: &jogo::Office) -> Vec<jogo::Shown>
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn everybody_has_a_file_of_their_own() {
-        let roles = std::iter::once(Role::Manager).chain(jogo::EVERYBODY.into_iter().map(Role::of));
-        let mut files: Vec<&str> = roles.map(file_of).collect();
-        files.sort_unstable();
-        files.dedup();
-        assert_eq!(files.len(), 5)
-    }
-
-    #[test]
-    fn what_a_friend_shows_about_him_comes_before_what_they_were_doing() {
-        let friend = |manner| jogo::Friend { who: Who::Meeting, pose: None, root: jogo::Transform::IDENTITY, manner };
-        assert_eq!(friend_clip(&friend(jogo::Manner::default())), STUCK);
-        assert_eq!(friend_clip(&friend(jogo::Manner { hush: 0.9, tell: 0.2, ..default() })), "encolhido");
-        assert_eq!(friend_clip(&friend(jogo::Manner { hush: 0.3, ..default() })), STUCK);
-        assert_eq!(friend_clip(&friend(jogo::Manner { fright: 1.0, ..default() })), "assustado")
-    }
 
     #[test]
     fn a_step_goes_around_and_a_fall_only_goes_down() {

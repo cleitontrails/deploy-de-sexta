@@ -253,24 +253,6 @@ fn end_tells_who_left_how_long_it_took_and_goes_back_to_the_title() {
 }
 
 #[test]
-fn hud_the_colleagues_lines_say_who_speaks() {
-    let mut h = Hud::default();
-    let line = |subtitle| Cue::Line { who: Speaker::Crew(Who::Deploy), text: "Oi".to_string(), seconds: 2.0, subtitle };
-    h.take(&line(false), 3.0);
-    assert!(h.subtitle.is_empty());
-    h.take(&line(true), 3.0);
-    assert!(h.subtitle == format!("{}: Oi", names().coworkers[3]) && h.subtitle_left == 2.0);
-    // The call waits for the end of what is being read.
-    h.take(&Cue::Shout(Vec3::ZERO), 3.0);
-    assert!(h.subtitle.ends_with(": Oi"));
-    h.update(1.9);
-    assert!(h.subtitle.ends_with(": Oi"));
-    h.update(0.2);
-    assert!(h.subtitle_left == SHOUT_SECONDS);
-    assert!(h.subtitle == format!("{}: {}, tem um minutinho?", names().coworkers[1], names().manager));
-}
-
-#[test]
 fn sounds_the_pause_holds_them_and_another_attempt_starts_without_those_of_the_last_one() {
     let mut s = fresh_session();
     s.with_daniel = false;
@@ -511,27 +493,6 @@ fn map_tells_where_the_fire_closes_the_way_even_if_never_visited() {
     assert!(known_zones(&o) == [zone] && closed_piece(&o).unwrap().zone == zone && named_zones(&o)[0] == zone);
     o.visited[0] = true;
     assert!(known_zones(&o).len() == 2);
-}
-
-/// E is a letter of the password and also tries again.
-#[test]
-fn capture_while_typing_the_key_of_a_letter_does_not_begin_another_attempt() {
-    let key = Input { use_key: true, confirm: true, ..Default::default() };
-    for (types, seconds) in [(true, 2.4), (false, 0.8)] {
-        let mut s = playing_session();
-        if types {
-            s.office.open_login()
-        }
-        s.office.cues.push(Cue::Caught(Reason::Sight));
-        s.advance(TICK, Input::default());
-        for _ in 0..(seconds / TICK) as usize {
-            s.advance(TICK, key)
-        }
-        assert!(s.screen == Screen::Caught && s.attempts == 1 && s.rows().is_empty());
-        run_for(&mut s, 0.2);
-        s.advance(TICK, key);
-        assert!(s.screen == Screen::Playing && s.attempts == 2);
-    }
 }
 
 #[test]

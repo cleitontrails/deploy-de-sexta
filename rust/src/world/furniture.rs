@@ -98,6 +98,7 @@ impl Plan {
             (8.5, 0.96, -103.4),
             (-30.3, 0.77, -91.6),
             (-9.6, 0.77, -80.2),
+            (0.4, 0.77, -71.0),
         ] {
             self.items.push(ItemSpot { item: Item::Batteries, at: v3(x, y, z), yaw: x * 40.0 })
         }
@@ -148,16 +149,11 @@ impl Plan {
         if slot == OWN_SLOT {
             return;
         }
-        let mut turn = rng.range_f32(-0.5, 0.5) * 180.0 / PI;
-        let mut back = rng.range_f32(0.6, 0.76);
-        if let Some(seated) = seat_turn(slot) {
-            turn = seated;
-            back = 0.72;
-        } else {
-            // Lying along it, hips against the drawers.
-            self.covers
-                .push(Stand { at: place.transform_point3(v3(0.16, 0.0, -0.05)), yaw: if slot.side > 0 { 90.0 } else { 270.0 } })
-        }
+        let turn = rng.range_f32(-0.5, 0.5) * 180.0 / PI;
+        let back = rng.range_f32(0.6, 0.76);
+        // Lying along it, hips against the drawers.
+        self.covers
+            .push(Stand { at: place.transform_point3(v3(0.16, 0.0, -0.05)), yaw: if slot.side > 0 { 90.0 } else { 270.0 } });
         let pushed = place.mul(placed_yaw(v3(-0.06, 0.0, back), turn));
         let variant = (turn.abs() * 7.0) as u64 % 5;
         self.thing("cadeira", variant.saturating_sub(2), pushed, layers, Mesh::chair);

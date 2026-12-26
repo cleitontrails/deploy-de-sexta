@@ -176,7 +176,7 @@ pub struct Renderer {
     written: Vec<Written>,
     /// Where each board is and which of the above it shows, until the texts change.
     boards: Vec<(Vec3, Option<usize>)>,
-    board_state: Option<[usize; 7]>,
+    board_state: Option<[usize; 4]>,
     /// The lists of each picture, used again in the next.
     lights: Vec<Light>,
     scenery: Scene,
@@ -797,7 +797,6 @@ impl Renderer {
                 continue;
             }
             let mesh = match p.spot.item {
-                Item::Receipt => self.catalogue[0][P_RECEIPT],
                 Item::Batteries => m.batteries,
             };
             self.mover(mesh, placed_yaw(p.spot.at, p.spot.yaw), 1.0);

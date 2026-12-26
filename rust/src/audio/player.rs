@@ -12,7 +12,6 @@ enum Origin {
     Head,
     Point(Vec3),
     Daniel,
-    Crew(Who),
 }
 
 /// What a sound is doing: its own volume and where it comes from.
@@ -138,20 +137,15 @@ impl Audio {
                 let id = murmur_of(who, seconds);
                 // One mouth each, and whoever has the subtitle silences the others.
                 let own = id - (id - S_VOICE) % MURMURS;
-                let silenced = if subtitle { S_VOICE..S_HOLD } else { own..own + MURMURS };
+                let silenced = if subtitle { S_VOICE..S_VOICE + 2 * MURMURS } else { own..own + MURMURS };
                 if let Some(mut mixer) = self.mixer() {
                     silenced.for_each(|id| mixer.stop(id));
                 }
                 let (gain, from) = match who {
                     Speaker::Daniel => (1.0, Origin::Daniel),
                     Speaker::Leo => (gain_of(-9.0), Origin::Head),
-                    // Out of the building already, the voice comes from the phone.
-                    Speaker::Crew(who) => (gain_of(-5.0), o.place_of(who).map_or(Origin::Head, |_| Origin::Crew(who))),
                 };
                 self.start(id, Source { gain, from }, 1.0, o, ear);
-            }
-            Cue::Shout(at) => {
-                self.start(S_SHOUT, Source { gain: gain_of(6.0), from: Origin::Point(at) }, 1.0, o, ear);
             }
             Cue::Keep { id, at, db } => {
                 if !self.is_playing(id) {
@@ -216,7 +210,6 @@ impl Audio {
             }
             Origin::Point(at) => at,
             Origin::Daniel => o.daniel.at.add(v3(0.0, 1.8, 0.0)),
-            Origin::Crew(who) => o.place_of(who).unwrap_or(ear.at).add(v3(0.0, 1.4, 0.0)),
         };
         let to = place.sub(ear.at);
         let loudness = SOUNDS[id].loudness(to.length());

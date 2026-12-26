@@ -37,9 +37,6 @@ impl Screens {
             if o.player.handset.is_in_hand() {
                 ui.paint_phone(self.phone, &s.hud, o)
             }
-            if o.login.is_open && s.screen == Screen::Playing {
-                ui.in_middle(|| ui.draw_login(o))
-            }
             if o.pack.is_open && s.screen == Screen::Playing {
                 ui.draw_pack(o, &s.hud, &self.things)
             }
@@ -111,10 +108,7 @@ impl Screens {
                 title(heading, 16.0, gold);
                 line(rest, 40.0, 0.0, gold);
                 line(&victory_summary(), 56.0, 304.0, pale);
-                let mut y = 76.0;
-                for who in EVERYBODY {
-                    y += line(&ending_line(who), y, 304.0, pale)
-                }
+                let y: f32 = 76.0;
                 let score = format!("Tempo: {}   Tiros: {}", clock_text(s.play_time), s.office.showdown.shots);
                 line(&score, y.max(138.0) + 6.0, 0.0, green);
             }

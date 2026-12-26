@@ -95,11 +95,6 @@ impl Shots<'_> {
         // The sign from the side, where the letters used to sink into the wall.
         self.pose(v3(-14.2, 0.0, -53.0), v3(-9.6, 1.6, -58.3), false);
         self.save("13-letreiro");
-        self.pose(v3(-3.6, 0.0, -18.8), v3(2.6, 1.0, -21.6), true);
-        self.office().player.spare_light = 60.0;
-        self.office().player.battery.toggle();
-        self.office().tick(TICK, Controls { light_pressed: true, ..Controls::default() });
-        self.save("14-luz-forte");
         self.glass_doors()
     }
 
@@ -177,120 +172,6 @@ impl Shots<'_> {
                 o.daniel.pose = Pose { at, yaw: radians(yaw), stance, stride, moving: stance != Stance::Reach };
                 self.game.renderer.settle(&mut self.game.session.office);
                 self.save(&format!("12-{name}-{side}"));
-            }
-        }
-    }
-
-    /// The four of them stuck, then free, and what the rescue changes on the floor.
-    fn colleagues(&mut self) {
-        for who in EVERYBODY {
-            let stand = coworker_stand(who);
-            let aside = if who == Who::Deploy { -1.0 } else { 0.9 };
-            let (before, height) = if who.is_seated() { (1.2, 1.0) } else { (-1.7, 1.3) };
-            let from = self.office().grid.nearest_point(stand.point(v3(aside, 0.0, before)));
-            self.pose(from, stand.at.add(v3(0.0, height, 0.0)), true);
-            self.save(["20-despesa", "20-reuniao", "20-contrato", "20-deploy"][who.index()]);
-        }
-        for (job, name) in [(Job::Network, "21-rede"), (Job::Power, "22-quadro"), (Job::Mail, "22-ponto")] {
-            let at = Errand::Task(job).stand(self.office());
-            let aim = Errand::Task(job).aim(self.office());
-            self.pose(at, aim, true);
-            self.save(name);
-        }
-        self.pose(PANEL.point(v3(0.1, 0.0, 1.5)), PANEL.point(v3(0.0, 1.4, 0.0)), true);
-        self.save("23-painel");
-        // Everybody free, on the way out.
-        self.pose(v3(-8.6, 0.0, -53.8), v3(-14.6, 1.2, -53.5), true);
-        let o = self.office();
-        o.without_daniel();
-        for job in JOBS {
-            o.finish_job(job);
-        }
-        for (i, who) in EVERYBODY.into_iter().enumerate() {
-            let e = &mut o.evacuees[who.index()];
-            e.body.at = v3(-10.6 - 0.9 * i as f32, 0.0, -53.9 + 0.5 * (i % 2) as f32);
-            e.body.head_out(&o.grid);
-        }
-        self.wait(30);
-        self.look(v3(-14.6, 1.0, -53.5));
-        let objective = self.office().objective();
-        let hud = &mut self.session().hud;
-        hud.show_objective(&objective);
-        let text = line_of(PARTNER_LEAVES, 0).to_string();
-        hud.take(&Cue::Line { who: Speaker::Crew(Who::Deploy), text, seconds: 3.0, subtitle: true }, 3.0);
-        self.save("24-saida-com-todos");
-    }
-
-    /// The first meeting, the partner behind the player and the phone that waits for them.
-    fn talks(&mut self) {
-        for (who, name) in [(Who::Deploy, "25-conversa-brian"), (Who::Contract, "25-conversa-pelo-vidro")] {
-            let stand = coworker_stand(who);
-            let from = self.office().grid.nearest_point(stand.point(v3(0.7, 0.0, if who.is_seated() { 1.5 } else { -2.2 })));
-            self.pose(from, stand.at.add(v3(0.0, 1.2, 0.0)), true);
-            self.session().hud = Hud::default();
-            self.wait(40);
-            for _ in 0..if who == Who::Deploy { 3 } else { 1 } {
-                self.office().skip_line();
-                self.wait(2);
-            }
-            self.pass_cues();
-            self.save(name);
-        }
-        self.pose(v3(7.4, 0.0, -30.0), v3(7.4, 1.0, -33.0), true);
-        self.session().hud = Hud::default();
-        let o = self.office();
-        o.speech.met[3] = true;
-        o.partner_gets_up();
-        o.evacuees[3].body.at = v3(7.2, 0.0, -33.4);
-        self.wait(40);
-        self.office().chat(Speaker::Crew(Who::Deploy), PARTNER_FOLLOWS, 3);
-        self.wait(2);
-        let at = self.office().evacuees[3].body.at;
-        self.look(at.add(v3(0.0, 1.3, 0.0)));
-        self.pass_cues();
-        self.save("26-brian-segue");
-        self.session().hud = Hud::default();
-        self.session().hud.sender = name_of(FROM_THE_TEAM).to_string();
-        self.session().hud.message = line_of(FROM_THE_TEAM, 1).to_string();
-        self.session().hud.message_left = 5.0;
-        self.session().hud.phone = 1.0;
-        self.save("27-grupo-do-time");
-        self.receive(&names().meetings, &format!("{} convocou você. Agora.", names().manager));
-        let text = line_of(LEO_START, 3).to_string();
-        self.session().hud.take(&Cue::Line { who: Speaker::Leo, text, seconds: 4.0, subtitle: true }, 5.0);
-        self.save("27-convocacao-durante-a-fala");
-    }
-
-    /// Each colleague hiding from him, in a meeting and telling where he went.
-    fn encounters(&mut self) {
-        for who in EVERYBODY {
-            let stand = coworker_stand(who);
-            let name = ["despesa", "reuniao", "contrato", "deploy"][who.index()];
-            for (moment, part) in [("se-cala", 0), ("na-reuniao", 1), ("aponta", 2)] {
-                let front = match who {
-                    Who::Expenses => v3(2.4, 0.0, 1.4),
-                    Who::Deploy => v3(-1.4, 0.0, 1.6),
-                    _ => v3(-1.2, 0.0, -2.0),
-                };
-                let from = self.office().grid.nearest_point(stand.point(front));
-                self.pose(from, stand.at.add(v3(0.0, 1.0, 0.0)), true);
-                let o = self.office();
-                o.speech.met = [true; 4];
-                o.speech.told = [true; 4];
-                o.speech.meeting = None;
-                let at = o.meeting_place(stand.at, 99.0).unwrap_or(stand.at);
-                if part == 1 {
-                    o.summon(at, yaw_of(stand.at.sub(at)));
-                    o.daniel.pose.stance = Stance::Talk;
-                }
-                let e = &mut o.encounters;
-                e.toward[who.index()] = if part == 1 { at.sub(stand.at) } else { v3(4.0, 0.0, 1.0) };
-                let n = &mut e.nerves[who.index()];
-                *[&mut n.hush, &mut n.fright, &mut n.tell][part] = 1.0;
-                n.state = [Nerve::Hushed, Nerve::Cornered, Nerve::Telling][part];
-                self.session().hud = Hud::default();
-                self.game.renderer.settle(&mut self.game.session.office);
-                self.save(&format!("28-{name}-{moment}"));
             }
         }
     }
@@ -376,32 +257,8 @@ impl Shots<'_> {
         self.save("53-mesa-embaixo");
     }
 
-    /// What the key does to a colleague with the door to slam under them, and a locker he saw the player get into.
+    /// A locker he saw the player get into.
     fn warnings(&mut self) {
-        let who = coworker_stand(Who::Contract).at;
-        for k in 0..48 {
-            let gap = 0.8 + 0.4 * (k / 16) as f32;
-            let near = self.office().grid.nearest_point(who.add(turn_y(v3(0.0, 0.0, gap), k as f32 * TAU / 16.0)));
-            self.pose(near, who.add(v3(0.0, 1.3, 0.0)), true);
-            let o = self.office();
-            for i in 0..o.doors.len() {
-                if flat_distance(o.doors[i].spot.at, near) < o.tuning.slam_reach {
-                    o.doors[i].locked = false;
-                    o.swing_door(i, true);
-                }
-            }
-            for _ in 0..40 {
-                o.tick_doors(TICK);
-            }
-            if let Some(i) = o.door_to_slam() {
-                o.summon(o.doors[i].spot.at.scale(2.0).sub(near), 0.0);
-            }
-            if o.can_slam_now() && !o.prompt().is_empty() {
-                break;
-            }
-        }
-        self.session().hud = Hud::default();
-        self.save("54-colega-e-porta");
         let entrance = self.office().hideouts[0].place.entrance;
         self.pose(entrance, entrance, false);
         let o = self.office();
@@ -423,7 +280,6 @@ impl Shots<'_> {
         for job in JOBS {
             o.finish_job(job);
         }
-        o.evacuees = EVERYBODY.map(|who| Evacuee { state: Leaving::Gone, ..Evacuee::new(who) }).into();
         o.player.at = front;
         self.wait(50);
         self.look(GUN_CASE.point(v3(0.5, 1.4, 0.0)));
@@ -518,9 +374,8 @@ impl Shots<'_> {
             let o = s.office();
             o.without_daniel();
             for job in JOBS {
-            o.finish_job(job);
-        }
-            o.evacuees = EVERYBODY.map(|who| Evacuee { state: Leaving::Gone, ..Evacuee::new(who) }).into();
+                o.finish_job(job);
+            }
             o.mission.fell_daniel();
             o.later.clear();
             o.cues.clear();
@@ -606,24 +461,13 @@ impl Shots<'_> {
             self.office().player.handset = Handset::held(raise);
             self.save(&format!("82-celular-{i}"));
         }
-        let at = self.office().grid.nearest_point(TERMINAL.point(v3(0.0, 0.0, 0.85)));
-        self.pose(at, TERMINAL.point(v3(0.0, 1.05, 0.0)), false);
-        self.office().open_login();
-        self.wait(40);
-        self.session().hud = Hud::default();
-        self.office().speech.told = [true, false, true, true];
-        self.office().login.typed = "A7K".to_string();
-        self.save("89-senha");
+        self.pose(v3(-4.0, 0.0, -53.5), v3(-14.0, 1.5, -53.5), true);
         self.office().player.handset = Handset { page: PhonePage::Notes, ..Handset::held(1.0) };
-        self.save("89-senha-e-notas");
-        self.office().speech.told = [true; 4];
-        self.receive(&names().meetings, &format!("{} convocou você. Agora.", names().manager));
-        self.save("89-senha-notas-e-mensagem-curta");
+        self.save("89-notas");
         self.receive("Diretoria", line_of(FROM_THE_BOARD, 0));
-        self.save("89-senha-notas-e-mensagem-longa");
+        self.save("89-notas-e-mensagem");
         self.session().hud = Hud::default();
         self.office().player.handset = Handset::default();
-        self.office().speech.told = [true; 4];
         self.office().tick(TICK, Controls { enter_pressed: true, ..Controls::default() });
         self.wait(6);
         self.save("89-senha-errada");
@@ -825,9 +669,6 @@ impl Game {
         shots.cameras();
         shots.daniel();
         shots.poses();
-        shots.colleagues();
-        shots.talks();
-        shots.encounters();
         shots.lights();
         shots.tricks();
         shots.warnings();

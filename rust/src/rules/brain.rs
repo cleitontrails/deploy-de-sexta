@@ -4,7 +4,7 @@
 //! Patrol / Investigate / Search -> Chase (sure of having seen the player)
 //! Chase -> Search (lost the player) -> Patrol (gave up)
 //! Search -> Inspect (warns, walks to a hiding place, looks inside) -> Search
-//! Patrol / Investigate -> Meet (walks to a colleague and does not let them go) -> Patrol
+//! Patrol / Investigate
 
 use crate::prelude::*;
 
@@ -15,7 +15,6 @@ pub enum Mood {
     Chase,
     Search,
     Inspect,
-    Meet,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -123,8 +122,6 @@ pub struct ManagerBrain {
     pub inspect_time: f32,
     /// What he is investigating. Unknown when he was called away: then only what he senses counts.
     pub lead: Reason,
-    /// In the meeting, and not on the way to it.
-    pub is_seated: bool,
 }
 
 impl ManagerBrain {
@@ -150,7 +147,6 @@ impl ManagerBrain {
             spot_to_inspect: None,
             inspect_time: 0.0,
             lead: Reason::Noise,
-            is_seated: false,
         }
     }
 
@@ -167,42 +163,6 @@ impl ManagerBrain {
             Mood::Chase => self.tick_chase(delta, senses),
             Mood::Search => self.tick_search(delta, senses),
             Mood::Inspect => self.tick_inspect(delta, senses),
-            Mood::Meet => self.tick_meet(delta, senses),
-        }
-    }
-
-    /// Somebody he wants to talk to calls him from a point. Only a chase matters more.
-    pub fn distract(&mut self, point: Vec3, seconds: f32) -> bool {
-        if self.mood == Mood::Chase {
-            return false;
-        }
-        self.lead = Reason::Unknown;
-        self.target = point;
-        if self.mood != Mood::Investigate {
-            self.enter(Mood::Investigate)
-        }
-        self.wait = seconds;
-        true
-    }
-
-    /// Holds a meeting with somebody, standing at `point`. Only when there is nothing better to do: neither
-    /// a hunt nor the least doubt of having seen the player.
-    pub fn meet(&mut self, point: Vec3, seconds: f32) -> bool {
-        if !matches!(self.mood, Mood::Patrol | Mood::Investigate) || self.awareness > 0.0 {
-            return false;
-        }
-        self.target = point;
-        self.enter(Mood::Meet);
-        self.wait = seconds;
-        true
-    }
-
-    /// The meeting is over. What he had half seen is not.
-    pub fn adjourn(&mut self) {
-        if self.mood == Mood::Meet {
-            let doubt = self.awareness;
-            self.enter(Mood::Patrol);
-            self.awareness = doubt
         }
     }
 
@@ -225,7 +185,6 @@ impl ManagerBrain {
         self.is_suspicious()
             || (self.mood == Mood::Chase && self.state_time < self.tuning.chase_warning)
             || (self.mood == Mood::Inspect && self.inspect_step != InspectStep::Walk)
-            || (self.mood == Mood::Meet && self.is_seated)
     }
 
     /// He glimpsed something: stands still and stares until he is sure or lets it go.
@@ -318,23 +277,6 @@ impl ManagerBrain {
             if self.wait <= 0.0 {
                 self.enter(Mood::Patrol)
             }
-        }
-    }
-
-    /// Seeing the player ends it, as in any other mood, and so does a noise.
-    pub fn tick_meet(&mut self, delta: f32, senses: Senses) {
-        if self.try_investigate(senses) {
-            return;
-        }
-        if self.is_seated {
-            self.wait -= delta;
-            if self.wait <= 0.0 {
-                self.adjourn()
-            }
-        } else if senses.arrived {
-            self.is_seated = true
-        } else if senses.blocked || self.state_time >= self.tuning.meet_timeout {
-            self.adjourn()
         }
     }
 
@@ -490,9 +432,6 @@ impl ManagerBrain {
             Mood::Inspect => {
                 self.inspect_step = InspectStep::Warn;
                 self.inspect_time = 0.0;
-            }
-            Mood::Meet => {
-                self.is_seated = false;
             }
         }
         self.events.push(BrainEvent::Mood { from: previous, to: next })

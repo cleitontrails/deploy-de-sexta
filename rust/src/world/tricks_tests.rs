@@ -392,11 +392,11 @@ fn thrown_the_stapler_always_ends_where_somebody_can_get_it() {
     }
 }
 
-/// Against the front of a closed desk and on top of the totem, E was always for them.
+/// Against the front of a closed desk and on top of the panel, E was always for them.
 #[test]
 fn thrown_the_stapler_does_not_stay_where_something_else_takes_the_key() {
     let mut o = quiet_office(3);
-    for at in [v3(3.0, 0.02, -32.1), TOTEM.at.add(v3(0.0, 1.5, 0.0))] {
+    for at in [v3(3.0, 0.02, -32.1), PANEL.at.add(v3(0.2, 1.5, 0.0))] {
         o.loose.clear();
         o.flight = Some(Flight { thing: Thing::Stapler, at, velocity: v3(0.0, -0.5, 0.0), from: at, has_landed: true });
         assert!(wait_for(&mut o, 6.0, |x| x.flight.is_none()));

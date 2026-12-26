@@ -599,7 +599,12 @@ impl Mesh {
     }
 
     pub fn glass_door_pane(&mut self, at: Transform) {
-        self.box_of(at, v3(DOOR_WIDTH - 0.15, DOOR_HEIGHT - 0.25, 0.012), v3(DOOR_WIDTH * 0.5, DOOR_HEIGHT * 0.5 + 0.035, 0.0), GLASS)
+        self.box_of(
+            at,
+            v3(DOOR_WIDTH - 0.15, DOOR_HEIGHT - 0.25, 0.012),
+            v3(DOOR_WIDTH * 0.5, DOOR_HEIGHT * 0.5 + 0.035, 0.0),
+            GLASS,
+        )
     }
 
     /// Around the hole, on both sides of the wall. Origin in the middle of the doorway. 1 is of metal, for

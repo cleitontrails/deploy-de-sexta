@@ -27,8 +27,6 @@ pub struct Controls {
     pub slot_pressed: Option<usize>,
     /// To the slot on the left or on the right, with the backpack open.
     pub step: i32,
-    /// Only while the password is typed, with what was erased.
-    pub typed: Typed,
     pub enter_pressed: bool,
     pub turn: f32,
     pub tilt: f32,
@@ -52,7 +50,6 @@ impl Default for Controls {
             pack_pressed: false,
             slot_pressed: None,
             step: 0,
-            typed: Typed::default(),
             enter_pressed: false,
             turn: 0.0,
             tilt: 0.0,
@@ -71,11 +68,6 @@ pub struct Player {
     pub running: bool,
     pub stamina: Stamina,
     pub battery: Battery,
-    /// Seconds left of Gabriel's strong light, whether it is the one lit, and whether it has
-    /// already been lit once.
-    pub spare_light: f32,
-    pub spare_on: bool,
-    pub spare_announced: bool,
     /// Standing in the one bright room.
     pub lit: bool,
     /// Where a breaker put the lights out.
@@ -109,9 +101,6 @@ impl Player {
             height: 1.7,
             crouching: false,
             running: false,
-            spare_light: 0.0,
-            spare_on: false,
-            spare_announced: false,
             lit: false,
             dark: false,
             spot: None,
@@ -132,16 +121,9 @@ impl Player {
         v3(flat.x, self.pitch.sin(), flat.z)
     }
 
-    /// Flicker included: 1 with a healthy battery, more with Gabriel's light, which never fails.
+    /// Flicker included: 1 with a healthy battery.
     pub fn light_level(&self) -> f32 {
-        if self.is_spare_light_on() {
-            return ColleagueTuning::default().spare_light_energy;
-        }
         self.battery.brightness() * self.flicker
-    }
-
-    pub fn is_spare_light_on(&self) -> bool {
-        self.spare_on && self.battery.is_on
     }
 }
 
@@ -184,12 +166,7 @@ impl Office {
     }
 
     pub fn tick_player(&mut self, delta: f32, c: Controls) {
-        if self.player.is_spare_light_on() {
-            self.tick_spare_light(delta)
-        } else {
-            self.player.battery.tick(delta);
-        }
-        let c = self.tick_login(delta, c);
+        self.player.battery.tick(delta);
         let c = self.tick_pack(delta, c);
         let c = self.tick_handset(delta, c);
         let c = self.tick_work(delta, c);
@@ -237,32 +214,9 @@ impl Office {
         }
     }
 
-    /// Gabriel's light comes on even with the player's own already lit or out of battery.
     pub fn press_flashlight(&mut self) {
-        let has_spare = self.player.spare_light > 0.0;
-        if !self.player.battery.is_on || self.player.spare_on || !has_spare {
-            self.player.battery.toggle()
-        }
-        self.choose_light();
+        self.player.battery.toggle();
         self.sting(S_FLASHLIGHT, 0.0);
-    }
-
-    pub fn choose_light(&mut self) {
-        self.player.spare_on = self.player.battery.is_on && self.player.spare_light > 0.0;
-        if self.player.spare_on && !self.player.spare_announced {
-            self.player.spare_announced = true;
-            self.on_spare_light_started()
-        }
-    }
-
-    pub fn tick_spare_light(&mut self, delta: f32) {
-        self.player.spare_light = (self.player.spare_light - delta).max(0.0);
-        if self.player.spare_light > 0.0 {
-            return;
-        }
-        self.choose_light();
-        self.sting(S_FLASHLIGHT, 0.0);
-        self.on_spare_light_ended()
     }
 
     /// While hidden, the view only turns within the limits of the hiding place.
@@ -337,28 +291,10 @@ impl Office {
 pub fn item_name(item: Item) -> String {
     match item {
         Item::Batteries => "Pegar pilhas".to_string(),
-        Item::Receipt => "Pegar nota fiscal".to_string(),
     }
 }
 
-impl Office {
-    /// What the key does to somebody.
-    pub fn coworker_line(&self, who: Who) -> String {
-        let name = who.name();
-        // With Daniel around there is no answer.
-        if self.encounters.is_silent(who) && self.speech.met[who.index()] {
-            return String::new();
-        }
-        if self.speech.meeting.is_some_and(|(with, _)| with == who) {
-            return "[E] Próxima fala".to_string();
-        }
-        match self.evacuees[who.index()].state {
-            Leaving::Following => format!("[E] {name}: esperar aqui"),
-            Leaving::Waiting => format!("[E] {name}: vir junto"),
-            _ => format!("[E] Falar com {name}"),
-        }
-    }
-}
+impl Office {}
 
 pub fn hold_prompt(what: &str, progress: f32) -> String {
     if progress <= 0.0 { format!("[E] Segure: {what}") } else { format!("[E] Segure: {what} {}%", ((progress * 100.0) as usize)) }
@@ -370,7 +306,7 @@ impl Office {
         if let Some(work) = self.work_prompt() {
             return work;
         }
-        if self.player.passage.is_some() || self.pack.is_open || self.login.is_open {
+        if self.player.passage.is_some() || self.pack.is_open {
             return String::new();
         }
         if self.player.spot.is_some() {
@@ -383,8 +319,6 @@ impl Office {
             Target::Door(i) => {
                 if self.is_key_needed(i) {
                     if self.held() == Some(Thing::Key) { "[E] Destrancar porta" } else { "Porta trancada à chave" }.to_string()
-                } else if self.doors[i].is_held() && !self.doors[i].is_slammed {
-                    "[E] Porta segura".to_string()
                 } else if self.doors[i].is_open {
                     "[E] Fechar porta".to_string()
                 } else {
@@ -411,7 +345,6 @@ impl Office {
                 1 => "[E] Desligar projetor 2".to_string(),
                 _ => "[E] Desligar telão".to_string(),
             },
-            Target::Coworker(who) => self.coworker_line(who),
             Target::Gun => format!("[E] Pegar a arma e enfrentar {}", names().manager),
             Target::Body => "[E] Pegar o crachá no bolso dele".to_string(),
             Target::Loose(i) if self.pack.count() == PACK_SLOTS => format!("Mochila cheia: {}", self.loose[i].thing.name()),
@@ -540,15 +473,6 @@ impl Office {
                 }
             }
         }
-        // Whoever walks along is never in front of anything.
-        if best.is_none() && self.is_partner_along() {
-            let at = self.evacuees[Who::Deploy.index()].body.at;
-            if let Some(t) = Solid::centered(at.add(v3(0.0, 0.9, 0.0)), v3(0.7, 1.8, 0.7), 0).hit(from, to)
-                && t < nearest
-            {
-                return Some((Target::Coworker(Who::Deploy), from.lerp(to, t)));
-            }
-        }
         best.map(|target| (target, from.lerp(to, nearest)))
     }
 
@@ -580,8 +504,6 @@ impl Office {
         boxes
     }
 }
-
-
 
 impl Office {
     /// With the key kept down.
@@ -618,7 +540,6 @@ impl Office {
             Target::Gun => self.take_gun(),
             Target::Body => self.take_badge(),
             Target::Switch(i) => self.use_switch(i),
-            Target::Coworker(who) => self.examine(who),
             // The work itself is in `hold_target`.
             Target::Task(_) => {}
         }
@@ -629,9 +550,6 @@ impl Office {
         self.sting(S_PICKUP, 0.0);
         match self.pickups[i].spot.item {
             Item::Batteries => self.player.battery.recharge(self.player.tuning.battery_pickup_ratio),
-            Item::Receipt => {
-                self.colleagues.report.take_receipt();
-            }
         }
     }
 }

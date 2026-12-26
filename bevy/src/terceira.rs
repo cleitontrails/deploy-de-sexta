@@ -83,7 +83,7 @@ pub fn follow(mut chase: ResMut<Chase>, mut now: ResMut<Match>, keys: Option<Res
         chase.cut.rest();
         return;
     }
-    let recentre = !o.login.is_open && keys.is_some_and(|keys| keys.just_pressed(KeyCode::KeyX));
+    let recentre = keys.is_some_and(|keys| keys.just_pressed(KeyCode::KeyX));
     let delta = time.delta_secs();
     let yaw = now.camera.yaw;
     if !was {
@@ -168,7 +168,7 @@ pub fn steer(
     mut held: Local<Option<(Vec2, f32)>>,
 ) {
     let o = now.office();
-    if !chase.active || o.login.is_open {
+    if !chase.active {
         *held = None;
         return;
     }

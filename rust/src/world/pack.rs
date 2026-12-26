@@ -17,7 +17,7 @@ const SPRAY_REACH: f32 = 4.5;
 /// How many small clouds there may be in the air.
 const PUFFS: usize = 28;
 
-/// The rooms that ask for the key: the ladies' room and room 1. No colleague and nothing of the mission
+/// The rooms that ask for the key: the ladies' room and room 1. Nothing of the mission
 /// is in them. By their places in `DOORS` and in `ZONES`.
 pub const KEY_DOORS: [(usize, usize); 2] = [(8, 11), (15, 19)];
 
@@ -153,7 +153,6 @@ impl Office {
         let is_free = self.player.spot.is_none()
             && self.player.passage.is_none()
             && !self.player.handset.is_in_hand()
-            && !self.login.is_open
             && !self.showdown.holds_gun();
         if is_free && c.fire_pressed {
             self.use_held()

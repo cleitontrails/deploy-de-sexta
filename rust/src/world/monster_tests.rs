@@ -1,7 +1,6 @@
 use crate::prelude::*;
 
-const ALL: [Stance; 8] =
-    [Stance::Walk, Stance::Chase, Stance::Reach, Stance::Stoop, Stance::Talk, Stance::Hurt, Stance::Kneel, Stance::Fallen];
+const ALL: [Stance; 7] = [Stance::Walk, Stance::Chase, Stance::Reach, Stance::Stoop, Stance::Hurt, Stance::Kneel, Stance::Fallen];
 
 #[test]
 fn daniel_every_pose_is_sound_stands_on_the_floor_and_fits_under_the_ceiling() {

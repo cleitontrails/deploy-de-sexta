@@ -51,17 +51,3 @@ fn window_r_throws_a_click_fires_and_q_slams() {
     assert!(with(0, true).fire_pressed && !with(0, true).throw_pressed);
     assert!(!with(b'R', false).fire_pressed && !with(b'E', false).throw_pressed);
 }
-
-#[test]
-fn window_what_is_typed_and_erased_in_one_frame_keeps_the_order_of_the_keys() {
-    const ERASES: i32 = 259;
-    let typed = |keys: &[i32], letters| {
-        let c = read_controls((0.0, 0.0), Presses::typing(keys, letters), |_| false);
-        c.typed.keys().map(|key| key.unwrap_or('<')).collect::<String>()
-    };
-    assert_eq!(typed(&[65, ERASES, 66], "ab"), "A<B");
-    assert_eq!(typed(&[65, 66, ERASES], "ab"), "AB<");
-    assert_eq!(typed(&[340, 65, ERASES, 321], "A1"), "A<1");
-    // A letter that repeats has no key of its own.
-    assert_eq!(typed(&[], "a"), "A");
-}

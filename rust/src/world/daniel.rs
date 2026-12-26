@@ -8,8 +8,6 @@ pub enum Stance {
     Chase,
     Reach,
     Stoop,
-    /// Over whoever is in a meeting with him.
-    Talk,
     /// Hit by a bullet.
     Hurt,
     Kneel,
@@ -59,7 +57,7 @@ pub struct Daniel {
     pub noise: Option<Vec3>,
     pub sight: Sight,
     pub sees_player: bool,
-    /// How many colleagues he has already lost after the first one.
+    /// Quantas sabotagens depois da primeira.
     pub anger: usize,
     pub arrived: bool,
     /// The next corner is the last one.
@@ -324,8 +322,6 @@ impl Office {
             Mood::Chase => (HE_CHASES, spoken(HE_CHASES)),
             Mood::Patrol => (HE_ROAMS, &[1, 3]),
             Mood::Investigate | Mood::Search | Mood::Inspect => (HE_SEARCHES, spoken(HE_SEARCHES)),
-            Mood::Meet if begins => (HE_MEETS, &[0]),
-            Mood::Meet => (HE_MEETS, &[1, 2]),
         };
         // Far away, just after another line or with nothing new to say there is only the voice.
         if !(near && self.speech.may_have_words() && self.chat_one_of(who, pool, lines)) {
@@ -336,19 +332,13 @@ impl Office {
 
     /// His voice from where he is, without words.
     fn murmur(&mut self) {
-        // In a meeting he goes on and on: that is how one hears that he is busy.
-        let seconds = if self.daniel.brain.mood == Mood::Meet { 3.6 } else { 2.0 };
+        let seconds = 2.0;
         self.cues.push(Cue::Line { who: Speaker::Daniel, seconds, text: String::new(), subtitle: false })
     }
 
     fn has_spoken(&mut self) {
         let t = self.daniel.tuning;
-        let (least, most) = if self.daniel.brain.mood == Mood::Meet {
-            (t.meet_voice_min, t.meet_voice_max)
-        } else {
-            (t.voice_interval_min, t.voice_interval_max)
-        };
-        self.daniel.voice_left = self.rng.range_f32(least, most);
+        self.daniel.voice_left = self.rng.range_f32(t.voice_interval_min, t.voice_interval_max);
         self.give_sign(self.director.tuning.voice_sign_distance)
     }
 
@@ -357,7 +347,7 @@ impl Office {
         if !self.daniel.active || self.daniel.anger == 0 || self.daniel.brain.mood == Mood::Chase {
             return;
         }
-        // Who let them go, and then where the agent is.
+        // Quem fez isso, e depois onde está o agente.
         if !self.chat_one_of(Speaker::Daniel, HE_ROAMS, &[4]) && !self.chat_one_of(Speaker::Daniel, HE_ROAMS, &[5]) {
             self.murmur()
         }
@@ -373,9 +363,6 @@ impl Office {
             && let Some(i) = self.daniel.brain.inspected_spot
         {
             return if self.hideouts[i].place.low { Stance::Stoop } else { Stance::Reach };
-        }
-        if self.leans_over() {
-            return Stance::Talk;
         }
         Stance::Walk
     }
@@ -419,7 +406,6 @@ pub fn speed_for(tuning: ManagerTuning, mood: Mood) -> f32 {
         Mood::Chase => tuning.chase_speed,
         Mood::Search => tuning.search_speed,
         Mood::Inspect => tuning.inspect_speed,
-        Mood::Meet => tuning.patrol_speed,
     }
 }
 
@@ -529,9 +515,6 @@ impl Office {
             && let Some(spot_at) = self.is_beside_inspected()
         {
             wanted = yaw_of(spot_at.sub(self.daniel.at));
-            self.daniel.look_yaw = wanted;
-        } else if let Some(at) = self.is_meeting_with() {
-            wanted = yaw_of(at.sub(self.daniel.at));
             self.daniel.look_yaw = wanted;
         } else if direction != Vec3::ZERO {
             wanted = yaw_of(direction);

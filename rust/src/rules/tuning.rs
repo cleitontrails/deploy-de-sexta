@@ -53,11 +53,6 @@ pub struct ManagerTuning {
     pub inspect_open_time: f32,
     pub inspect_look_time: f32,
     pub inspect_timeout: f32,
-    /// To get to the colleague he wants to talk to.
-    pub meet_timeout: f32,
-    /// Between his murmurs in a meeting, which hardly stop.
-    pub meet_voice_min: f32,
-    pub meet_voice_max: f32,
     /// Chance of preferring the point nearer the region the player is in.
     pub player_bias: f32,
     /// How many recent points are not repeated.
@@ -124,9 +119,6 @@ impl Default for ManagerTuning {
             inspect_open_time: 1.2,
             inspect_look_time: 1.0,
             inspect_timeout: 14.0,
-            meet_timeout: 16.0,
-            meet_voice_min: 3.0,
-            meet_voice_max: 4.2,
             player_bias: 0.45,
             patrol_memory: 2,
             catch_distance: 1.0,
@@ -223,18 +215,12 @@ impl Default for PlayerTuning {
 pub struct SliceTuning {
     /// Seconds without the Manager at the start of each match.
     pub arrival_delay: f32,
-    /// With the first colleague found he can arrive this early.
-    pub arrival_after_finding: f32,
     /// From the phone message until he steps out.
     pub elevator_lead: f32,
     pub intro_message_delay: f32,
     pub message_seconds: f32,
     pub exit_unlock_seconds: f32,
-    /// Holding the key, with the back to the door.
-    pub rollback_seconds: f32,
     pub rollback_noise_radius: f32,
-    /// How far a wrong password is heard.
-    pub wrong_password_noise: f32,
     /// How much the racks drown his steps and voice.
     pub server_mask_db: f32,
     pub server_tension_factor: f32,
@@ -252,8 +238,6 @@ pub struct SliceTuning {
     pub heartbeat_slow: f32,
     pub heartbeat_fast: f32,
     pub capture_look_seconds: f32,
-    /// The same for whoever was typing the password: E is one of its letters, and also tries again.
-    pub typing_look_seconds: f32,
     /// The end shows up with the keys of the game still down: its menu waits this long.
     pub end_look_seconds: f32,
     pub throw_speed: f32,
@@ -279,14 +263,11 @@ impl Default for SliceTuning {
     fn default() -> SliceTuning {
         SliceTuning {
             arrival_delay: 75.0,
-            arrival_after_finding: 60.0,
             elevator_lead: 4.0,
             intro_message_delay: 2.0,
             message_seconds: 7.0,
             exit_unlock_seconds: 0.8,
-            rollback_seconds: 14.0,
             rollback_noise_radius: 60.0,
-            wrong_password_noise: 16.0,
             server_mask_db: -14.0,
             server_tension_factor: 0.45,
             balloon_distance: 6.5,
@@ -301,7 +282,6 @@ impl Default for SliceTuning {
             heartbeat_slow: 1.25,
             heartbeat_fast: 0.42,
             capture_look_seconds: 0.9,
-            typing_look_seconds: 2.5,
             end_look_seconds: 1.0,
             throw_speed: 9.0,
             mug_noise: 15.0,
@@ -360,136 +340,16 @@ impl Default for DirectorTuning {
     }
 }
 
-/// The three other colleagues: missions, helps, the way out and the last stretch.
-#[derive(Clone, Copy)]
-pub struct ColleagueTuning {
-    pub attach_seconds: f32,
-    /// Of its lamp once the systems are back: no longer failing.
-    pub pantry_energy: f32,
-    pub switch_noise: f32,
-    /// The last switch: most of the floor hears it.
-    pub meeting_end_noise: f32,
-    pub renewal_seconds: f32,
-    /// A step left halfway is lost this many times faster.
-    pub renewal_expiry: f32,
-    /// The totem reads each signed step aloud.
-    pub renewal_step_noise: f32,
-    pub spare_light_seconds: f32,
-    /// Times the player's own flashlight.
-    pub spare_light_energy: f32,
-    pub spare_light_range: f32,
-    pub spare_light_angle: f32,
-    /// The Manager looks for who called him.
-    pub distraction_seconds: f32,
-    pub door_hold_seconds: f32,
-    /// After crossing it, how long it still tries to close.
-    pub door_hold_window: f32,
-    pub walk_speed: f32,
-    pub acceleration: f32,
-    pub turn_speed: f32,
-    pub step_distance: f32,
-    pub stuck_seconds: f32,
-    pub stuck_distance: f32,
-    pub door_reach: f32,
-    pub pose_fps: f32,
-    /// Of the message with the help, after getting up.
-    pub message_delay: f32,
-    /// Around the exit: the patrol points he keeps to.
-    pub guard_radius: f32,
-    /// A noise farther than this from the exit pulls him away.
-    pub lure_distance: f32,
-    /// And he takes this long to come back to it.
-    pub opening_seconds: f32,
-    /// With the last one saved, he checks the door first.
-    pub exit_check_seconds: f32,
-}
-
-impl Default for ColleagueTuning {
-    fn default() -> ColleagueTuning {
-        ColleagueTuning {
-            attach_seconds: 3.0,
-            pantry_energy: 1.15,
-            switch_noise: 9.0,
-            meeting_end_noise: 45.0,
-            renewal_seconds: 18.0,
-            renewal_expiry: 1.5,
-            renewal_step_noise: 16.0,
-            spare_light_seconds: 60.0,
-            spare_light_energy: 1.7,
-            spare_light_range: 20.0,
-            spare_light_angle: 34.0,
-            distraction_seconds: 9.0,
-            door_hold_seconds: 8.0,
-            door_hold_window: 0.5,
-            walk_speed: 2.6,
-            acceleration: 14.0,
-            turn_speed: 9.0,
-            step_distance: 1.25,
-            stuck_seconds: 0.7,
-            stuck_distance: 0.12,
-            door_reach: 1.1,
-            pose_fps: 11.0,
-            message_delay: 2.5,
-            guard_radius: 14.5,
-            lure_distance: 12.0,
-            opening_seconds: 22.0,
-            exit_check_seconds: 3.0,
-        }
-    }
-}
-
-/// How much worse the Manager gets for each colleague saved after the first one.
-#[derive(Clone, Copy)]
+/// What the sabotages change of the Manager.
 pub struct EscalationTuning {
-    /// Shorter rests.
-    pub relief_seconds: f32,
-    /// Drawn closer sooner.
-    pub quiet_seconds: f32,
-    /// Looks into hiding places more often.
-    pub inspect_chance: f32,
-    pub inspect_radius: f32,
-    pub patrol_speed: f32,
-    pub min_relief_seconds: f32,
-    pub min_quiet_seconds: f32,
     pub max_inspect_chance: f32,
-    /// From the rescue until he complains about it.
+    /// From a sabotage until he complains about it.
     pub vent_delay: f32,
 }
 
 impl Default for EscalationTuning {
     fn default() -> EscalationTuning {
-        EscalationTuning {
-            relief_seconds: -3.0,
-            quiet_seconds: -1.0,
-            inspect_chance: 0.1,
-            inspect_radius: 1.0,
-            patrol_speed: 0.1,
-            min_relief_seconds: 10.0,
-            min_quiet_seconds: 5.0,
-            max_inspect_chance: 0.95,
-            vent_delay: 4.0,
-        }
-    }
-}
-
-impl EscalationTuning {
-    pub fn director(&self, base: DirectorTuning, level: usize) -> DirectorTuning {
-        let times = level as f32;
-        DirectorTuning {
-            relief_seconds: (base.relief_seconds + self.relief_seconds * times).max(self.min_relief_seconds),
-            quiet_seconds: (base.quiet_seconds + self.quiet_seconds * times).max(self.min_quiet_seconds),
-            ..base
-        }
-    }
-
-    pub fn manager(&self, base: ManagerTuning, level: usize) -> ManagerTuning {
-        let times = level as f32;
-        ManagerTuning {
-            inspect_chance: (base.inspect_chance + self.inspect_chance * times).min(self.max_inspect_chance),
-            inspect_radius: base.inspect_radius + self.inspect_radius * times,
-            patrol_speed: base.patrol_speed + self.patrol_speed * times,
-            ..base
-        }
+        EscalationTuning { max_inspect_chance: 0.95, vent_delay: 4.0 }
     }
 }
 

@@ -132,7 +132,7 @@ fn the_floor_every_patrol_point_and_every_hiding_place_can_be_reached_from_the_e
         assert!(is_reached(place.entrance), "esconderijo em {}, {}", place.at.x, place.at.z);
     }
     assert!(is_reached(START_AT) && is_reached(STAIRS_AT));
-    assert!(p.places.len() == 30 && p.doors.len() == 18 && p.items.len() == 6);
+    assert!(p.places.len() == 30 && p.doors.len() == 18 && p.items.len() == 7);
 }
 
 /// With the doors of the approved plan and the gaps between open areas.
@@ -160,7 +160,6 @@ fn the_floor_every_zone_has_something_to_use() {
     spots.extend(p.loose.iter().map(|x| x.at));
     spots.extend(SECTORS.iter().map(|x| x.breaker.at));
     spots.extend(PHONES.iter().map(|x| x.point(v3(0.0, 0.0, 0.5))));
-    spots.extend(EVERYBODY.map(|who| coworker_stand(who).at));
     for (i, z) in ZONES.iter().enumerate() {
         assert!(spots.iter().any(|at| zone_of(*at) == Some(i)), "{} em {}, {}", z.name, z.area.x, z.area.z);
     }
@@ -179,7 +178,7 @@ fn the_floor_outside_of_the_plan_only_the_stairs_and_the_elevator_are_open_to_hi
 #[test]
 fn the_floor_whoever_stands_on_a_patrol_point_touches_nothing() {
     let p = empty_plan();
-    for point in patrol_points().into_iter().chain(SPEAKERS) {
+    for point in patrol_points() {
         let pushed = flat_distance(slide(&p.solids, point, Vec3::ZERO, 0.28, 1.8, BLOCKS_WALKER), point);
         assert!(pushed < 0.001, "{}, {}", point.x, point.z);
     }

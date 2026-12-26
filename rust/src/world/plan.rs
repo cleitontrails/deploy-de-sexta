@@ -102,7 +102,6 @@ pub struct HidingPlace {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Item {
     Batteries,
-    Receipt,
 }
 
 #[derive(Clone, Copy)]
@@ -614,9 +613,7 @@ impl Mesh {
 }
 
 /// The desks where the computer is still on, in the order of their texts.
-pub const LIT_SLOTS: [Slot; 14] = [
-    EXPENSE_SLOT,
-    LOOP_SLOT,
+pub const LIT_SLOTS: [Slot; 12] = [
     slot(6, 3, 1),
     slot(11, 1, -1),
     slot(12, 1, 1),
@@ -658,7 +655,7 @@ impl Plan {
         // Posters.
         for (text, x, z, layers) in [
             (format!("{}:\ntudo no prazo", n.projects), 8.86, -31.2, L_OPEN),
-            (format!("{}:\nvocê já lançou?", n.expenses), 8.86, -7.6, L_OPEN),
+            (format!("{}:\nstatus?", n.projects), 8.86, -7.6, L_OPEN),
             (format!("{}:\ndizer não é opção", n.meetings), 8.86, -75.0, L_OPEN),
             ("Férias:\nsó em sexta\nsem deploy".to_string(), 15.86, -26.6, L_HR),
             ("Leia antes\nde assinar".to_string(), -15.14, -1.8, L_LEGAL),
@@ -688,15 +685,15 @@ impl Plan {
         );
         // Lit monitors; an empty text is a screen of code, and only some give light.
         let monitors: [(String, bool); 14] = [
-            (format!("{}\nREJEITADO\nsem nota", n.expenses), true),
+            (format!("{}\nATRASADO\nsem dono", n.projects), true),
             ("rolling".to_string(), true),
             (format!("{}\nERRO 500", n.deploy_system), true),
-            (format!("{}\n1 pendência", n.expenses), false),
+            (format!("{}\n1 pendência", n.projects), false),
             ("".to_string(), true),
             (format!("{}\natrasado", n.projects), false),
             ("".to_string(), true),
             (format!("{}\n9 não lidas", n.meetings), true),
-            (format!("{}\nvencido", n.expenses), false),
+            (format!("{}\nvencido", n.projects), false),
             ("".to_string(), true),
             ("Atendimento\n212 na fila".to_string(), true),
             ("".to_string(), true),
@@ -717,10 +714,6 @@ impl Plan {
             );
             if gives_light {
                 self.light(place.transform_point3(v3(0.0, 1.1, 0.3)), v3(0.45, 0.8, 0.75), 0.9, 2.8, layers)
-            }
-            // The one of the endless invitations rolls: see `Office.boards`.
-            if slot == LOOP_SLOT {
-                continue;
             }
             self.write(
                 &text,
@@ -770,3 +763,9 @@ impl Plan {
 
 /// The screen of a glass room where the systems complain, by its face.
 pub const ROOM_TV: Stand = Stand { at: Vec3 { x: -3.86, y: 0.0, z: -90.5 }, yaw: 90.0 };
+
+impl Area {
+    pub fn holds(&self, p: Vec3) -> bool {
+        p.x >= self.x && p.x <= self.x + self.width && p.z >= self.z && p.z <= self.z + self.depth
+    }
+}
