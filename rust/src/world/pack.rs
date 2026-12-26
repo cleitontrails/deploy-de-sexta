@@ -202,7 +202,8 @@ impl Office {
         if let Some(Some(held)) = self.pack.hand.map(|slot| &mut self.pack.slots[slot]) {
             held.thing = Thing::Mug
         }
-        self.player.coffee_left = self.player.tuning.coffee_seconds
+        self.player.coffee_left = self.player.tuning.coffee_seconds;
+        self.life.heal(self.life.tuning.coffee_heal)
     }
 
     fn tick_spray(&mut self, delta: f32, sprays: bool) {
@@ -326,6 +327,7 @@ impl Plan {
             (Thing::Coffee, -20.0, 0.77, -139.5),
             (Thing::Coffee, -0.4, 0.97, -81.1),
             (Thing::Coffee, -7.5, 0.77, -119.0),
+            (Thing::Coffee, -9.25, 0.77, -43.75),
             (Thing::Key, 12.4, 0.77, -18.3),
             (Thing::Key, 2.0, 1.15, -75.5),
             (Thing::Key, -26.0, 0.77, -143.0),

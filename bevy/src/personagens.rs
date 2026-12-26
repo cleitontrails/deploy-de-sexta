@@ -186,6 +186,8 @@ fn player_cue(o: &jogo::Office) -> Cue {
     let speed = figure.speed;
     let crouching = figure.crouched || p.crouching && p.passage.is_none() && p.spot.is_none();
     let clip = match () {
+        // Agarrado, ele se encolhe: ainda não há animação própria da luta.
+        () if o.grabbed_left > 0.0 => "agachado",
         () if crouching && speed < 0.15 => "agachado",
         () if crouching => "agachado_andando",
         () if speed < 0.15 => IDLE,

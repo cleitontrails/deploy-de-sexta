@@ -41,6 +41,10 @@ impl Screens {
                 ui.draw_pack(o, &s.hud, &self.things)
             }
             ui.draw_hud(&s.hud, o, s.screen == Screen::Paused);
+            // Agarrado, a imagem fica vermelha e volta ao normal enquanto ele se solta.
+            if s.screen == Screen::Playing && o.grabbed_left > 0.0 {
+                ui.cover(ink(0.5, 0.0, 0.0, 0.34 * o.grabbed_left / o.life.tuning.grab_seconds))
+            }
             if s.screen == Screen::Playing && s.hud.fade > 0.0 {
                 ui.cover(ink(0.0, 0.0, 0.0, s.hud.fade))
             }

@@ -10,6 +10,9 @@ mod director;
 mod director_tests;
 mod endings;
 mod jobs;
+mod life;
+#[cfg(test)]
+mod life_tests;
 mod mission;
 mod pace;
 #[cfg(test)]
@@ -30,6 +33,7 @@ pub use detection::*;
 pub use director::*;
 pub use endings::*;
 pub use jobs::*;
+pub use life::*;
 pub use mission::*;
 pub use pace::*;
 pub use patrol::*;

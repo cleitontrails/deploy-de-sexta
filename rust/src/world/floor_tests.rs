@@ -229,6 +229,8 @@ fn inspection_hidden_far_from_where_he_lost_the_player_or_unseen_one_is_safe() {
 #[test]
 fn rhythm_a_minute_alone_the_announcement_and_daniel_by_a_minute_and_a_half() {
     let mut o = new_office(6);
+    // They are read with the phone in the hand.
+    o.take_phone_out();
     stay(&mut o, 60.0);
     // The messages that explain the night, and nothing from him.
     let first = messages(&o);

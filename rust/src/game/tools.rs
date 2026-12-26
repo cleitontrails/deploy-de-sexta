@@ -147,7 +147,20 @@ impl Shots<'_> {
         self.pose(v3(7.5, 0.0, -20.0), v3(7.5, 1.6, -14.0), true);
         self.office().take_phone_out();
         self.office().summon(v3(7.5, 0.0, -14.0), 0.0);
+        // The first grab: the struggle, the push and what the picture looks like afterwards.
         for _ in 0..900 {
+            if self.office().grabbed_left > 0.0 {
+                break;
+            }
+            self.session().play(TICK, Controls::default());
+        }
+        for (name, steps) in [("11-agarrao-0", 12), ("11-agarrao-1", 50), ("11-agarrao-2", 40), ("11-ferido", 90)] {
+            for _ in 0..steps {
+                self.session().play(TICK, Controls::default());
+            }
+            self.save(name);
+        }
+        for _ in 0..1500 {
             if self.session().screen == Screen::Playing {
                 self.session().play(TICK, Controls::default());
             }

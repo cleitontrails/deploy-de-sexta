@@ -39,8 +39,9 @@ Dentro de `rust/`:
 ```sh
 . ./env.sh
 cargo run --release   # joga
-./test.sh             # todos os testes e o clippy; sai com 0 se passarem
-cargo test --locked escape_ -- --nocapture   # mede quantas fugas dão certo, antes e depois do novo equilíbrio
+./test.sh             # testes rápidos e o clippy; sai com 0 se passarem
+./test.sh --tudo      # também os lentos (partidas simuladas); rode antes de commitar
+cargo test --locked escape_ -- --include-ignored --nocapture   # mede quantas fugas dão certo, antes e depois do novo equilíbrio
 ```
 
 As opções ficam em `~/.config/deploy-de-sexta-rust/settings.cfg` (ou em `$XDG_CONFIG_HOME`, se for um caminho completo).
@@ -168,7 +169,21 @@ A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte par
 3. Pegar o crachá no bolso dele. O escritório começa a pegar fogo.
 4. Correr até a escada, ao lado da Recepção, e usar o crachá. É o único final.
 
-O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que dá tempo de percorrer. A tela conta os segundos até ele chegar à saída. Ficar nele por 1,5 s é o fim, e a partida recomeça do zero. No trecho que fecha o caminho, passar de 1,2 m para dentro mata em 0,25 s: não dá para atravessar correndo. O elevador não funciona. Os números ficam em `FireTuning` (`src/rules/tuning.rs`), e `cargo test --locked fire_ -- --nocapture` mostra quanto tempo sobra.
+O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que dá tempo de percorrer. A tela conta os segundos até ele chegar à saída. Ficar nele por 1,5 s é o fim, e a partida recomeça do zero. No trecho que fecha o caminho, passar de 1,2 m para dentro mata em 0,25 s: não dá para atravessar correndo. O elevador não funciona. Os números ficam em `FireTuning` (`src/rules/tuning.rs`), e `cargo test --locked fire_ -- --include-ignored --nocapture` mostra quanto tempo sobra.
+
+## A vida
+
+O Leo tem vida, em quatro quartos, e nada na tela a conta: ferido, ele respira pesado e, no Bevy, a imagem perde parte da cor. Ela não volta sozinha.
+
+| O quê | Como é |
+| --- | --- |
+| Agarrão | o Daniel agarra, o Leo o empurra e se solta em 1,5 s, com metade da vida a menos. O Daniel fica parado por mais 2,5 s e só pode agarrar de novo 5 s depois do agarrão. Sem vida, é a captura de sempre |
+| No esconderijo | ser arrancado de lá conta como agarrão, e o Leo fica do lado de fora |
+| Café | cada um devolve metade da vida |
+| Máquinas de café | uma no balcão da recepção e uma na cozinha: segurar `E` por 8 s deixa um café no balcão. O Daniel ouve a 15 m, e a máquina só volta a funcionar depois de 4 minutos |
+| Fogo | mata como antes, sem passar pela vida |
+
+Os números ficam em `LifeTuning` (`src/rules/tuning.rs`). As medições de antes e de depois estão em [`artifacts/vida/relatorio.md`](../artifacts/vida/relatorio.md).
 
 ## A mochila
 
@@ -178,7 +193,7 @@ São quatro espaços. Lanterna, celular e o que é da missão ficam nos bolsos. 
 | --- | --- | --- |
 | Extintor | apaga um trecho do fogo, até o que fecha o caminho | 6 s de carga; 1,4 s por trecho, que volta a queimar depois de 12 s |
 | Fusível | no disjuntor, religa as luzes do setor: você enxerga sem lanterna, e o Daniel enxerga você melhor | uma vez |
-| Café | 18% mais rápido por 10 s, e vira caneca, que se arremessa | 1,4 s para beber |
+| Café | devolve metade da vida, deixa 18% mais rápido por 10 s e vira caneca, que se arremessa | 1,4 s para beber; são quatro no andar |
 | Chave | abre o banheiro feminino e a sala 1 | não se gasta |
 | Caneca e grampeador | arremessar | ver abaixo |
 
@@ -208,9 +223,9 @@ Sem a lanterna só aparecem telas, placas, o celular e poucas lâmpadas. Portas,
 | Tiro | 4 tiros por carga, um a cada 0,7 s; paredes, vidros e portas param a bala. Não há mira na tela: em terceira pessoa o tiro vai no alvo travado ou, sem mirar, perdoa 12 graus |
 | Vida dele | nada na tela mostra. Vê-se nele: sangra, fala, corre mais e, a certa altura, cai de joelhos por 3 s, a hora de recarregar |
 | Recarga | 7 caixas de munição pelo andar, que não brilham: a tela diz a distância da mais próxima quando a arma está vazia. Basta passar por cima. Voltam depois de 15 s |
-| Ser pego | recomeça do zero, como sempre |
+| Ser pego | vale a vida, como no resto da noite: o primeiro agarrão tira metade |
 
-O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTuning` (`src/rules/tuning.rs`). `cargo test --locked showdown_ -- --nocapture` mostra quantas lutas os robôs vencem.
+O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTuning` (`src/rules/tuning.rs`). `cargo test --locked showdown_ -- --include-ignored --nocapture` mostra quantas lutas os robôs vencem.
 
 ## Onde está cada coisa
 

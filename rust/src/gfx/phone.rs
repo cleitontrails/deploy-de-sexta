@@ -123,8 +123,15 @@ pub fn message_under_notes(font: &Font, h: &Hud, o: &Office) -> (f32, String) {
     (top(&text), text)
 }
 
+/// How many read messages the notes show.
+const KEPT_MESSAGES: usize = 3;
+
 /// What the player wrote down: the heading and the text of each note.
 pub fn notes(o: &Office) -> Vec<(String, String)> {
-    let all = vec![("Agora".to_string(), o.objective())];
+    let mut all = vec![("Agora".to_string(), o.objective())];
+    // The last messages read, the newest first: as many as fit under the objective.
+    for (sender, text) in o.speech.read.iter().rev().take(KEPT_MESSAGES) {
+        all.push((sender.clone(), text.clone()))
+    }
     all
 }

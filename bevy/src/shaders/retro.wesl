@@ -5,6 +5,7 @@ import bevy_sprite_render::mesh2d::vertex_output::VertexOutput;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> tint: vec4<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var small: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var<uniform> hurt: vec4<f32>;
 
 /// Tons por canal, menos um: 5 bits.
 const STEPS: f32 = 31.0;
@@ -38,6 +39,11 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let light = dot(color, vec3(0.299, 0.587, 0.114));
     color *= mix(vec3(1.0), tint.rgb, tint.a);
     color += tint.rgb * 0.035 * (1.0 - light);
+    // Ferido, a imagem perde parte da cor.
+    color = mix(color, vec3(dot(color, vec3(0.299, 0.587, 0.114))), hurt.x);
+    // E as bordas escurecem em vermelho.
+    let edge = smoothstep(0.3, 0.72, distance(in.uv, vec2(0.5)));
+    color = mix(color, color * vec3(0.9, 0.12, 0.1) + vec3(0.16, 0.0, 0.0), edge * hurt.x);
     let threshold = (bayer(at) + 0.5) / 16.0;
     color = floor(clamp(color, vec3(0.0), vec3(1.0)) * STEPS + threshold) / STEPS;
     // A parte de baixo de cada linha, um pouco mais escura.
