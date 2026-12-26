@@ -1,7 +1,8 @@
 import bpy,sys,math,mathutils
 V=mathutils.Vector; Q=mathutils.Quaternion; M=mathutils.Matrix
-# blender -b --factory-startup -P mixamo.py -- entrada.glb saida.glb pasta_dos_fbx
-old,out,S_=sys.argv[sys.argv.index('--')+1:]
+# blender -b --factory-startup -P mixamo.py -- entrada.glb saida.glb pasta_dos_fbx [clips]
+# Com os nomes de clips, só eles são trocados; o Daniel: parado andando correndo.
+old,out,S_,*only=sys.argv[sys.argv.index('--')+1:]
 bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; S.render.fps=30
 bpy.ops.import_scene.gltf(filepath=old)
 arm=next(o for o in bpy.data.objects if o.type=='ARMATURE'); ad=arm.animation_data
@@ -105,6 +106,7 @@ def convert(name,fbx):
     ad.action=None; t=ad.nla_tracks.new(); t.name=name; t.strips.new(name,1,act); t.mute=True
     print('CLIP',name,'metros',round(metres,2),'frames',n+1,'shift',shift)
 CLIPS={'parado':'Breathing Idle.fbx','andando':'walking.fbx','correndo':'running.fbx','agachado':'idle (4).fbx','agachado_andando':'Sneak Walk.fbx'}
+CLIPS={k:v for k,v in CLIPS.items() if not only or k in only}
 for t in list(ad.nla_tracks):
     if t.name in CLIPS: ad.nla_tracks.remove(t)
 for k,v in CLIPS.items(): convert(k,v)

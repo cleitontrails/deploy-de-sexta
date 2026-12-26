@@ -21,7 +21,8 @@ WHO = {
         trunk={'pelvis': .985, 'neck_01': 1.550, 'head': 1.650},
         vao=[(.70, .285), (.95, .255), (1.18, .225), (1.33, .195)]),
     'daniel': dict(
-        height=2.10, target='../monstro.glb', abre=7,
+        height=2.10, target='../monstro.glb', abre=9, pesado={'andando': 4, 'correndo': 3, 'parado': 2},
+        passada={'correndo': .83},
         joints={'upperarm': (.250, 1.610), 'lowerarm': (.355, 1.340), 'hand': (.455, 1.050),
                 'thigh': (.110, 1.000), 'calf': (.130, .540), 'foot': (.155, .120)},
         trunk={'pelvis': 1.030, 'neck_01': 1.735, 'head': 1.820},
@@ -370,6 +371,41 @@ for name in ('andando', 'correndo'):
             pb.keyframe_insert('rotation_quaternion', frame=f)
 
 
+# Um homem pesado joga o tronco um pouco para a frente.
+for name, degrees in who.get('pesado', {}).items():
+    use(bpy.data.actions[name])
+    first, last = (int(round(f)) for f in bpy.data.actions[name].frame_range)
+    pb = arm.pose.bones['spine_01']
+    rest = arm.data.bones[pb.name].matrix_local.to_quaternion()
+    # Ele olha para +Y: inclinar para a frente é girar em torno de X no sentido negativo.
+    off = rest.inverted() @ Quaternion((1, 0, 0), math.radians(-degrees)) @ rest
+    turns = []
+    for f in range(first, last + 1):
+        scene.frame_set(f)
+        turns.append(off @ pb.rotation_quaternion)
+    for f, q in zip(range(first, last + 1), turns):
+        pb.rotation_quaternion = q
+        pb.keyframe_insert('rotation_quaternion', frame=f)
+
+
+# Passada mais curta: a volta da corrida do Mixamo cobre 3,5 m e a do jogo, 2,9. Sem isto o pé escorregaria.
+for name, amount in who.get('passada', {}).items():
+    use(bpy.data.actions[name])
+    first, last = (int(round(f)) for f in bpy.data.actions[name].frame_range)
+    for bone in (f'{n}_{s}' for n in ('thigh', 'calf') for s in SIDES):
+        pb, turns = arm.pose.bones[bone], []
+        for f in range(first, last + 1):
+            scene.frame_set(f)
+            turns.append(pb.rotation_quaternion.copy())
+        for q in turns:
+            if q.dot(turns[0]) < 0:
+                q.negate()
+        mean = Quaternion([sum(q[i] for q in turns) / len(turns) for i in range(4)]).normalized()
+        for f, q in zip(range(first, last + 1), turns):
+            pb.rotation_quaternion = mean.slerp(q, amount)
+            pb.keyframe_insert('rotation_quaternion', frame=f)
+
+
 # Os braços um pouco mais abertos, para não entrarem na barriga.
 if who['abre']:
     for action in list(bpy.data.actions):
@@ -624,7 +660,8 @@ def crouching_clips():
 
     def aiming_torso(pelvis, lean):
         """Os dois braços à frente, com as mãos juntas na arma, e o tronco inclinado."""
-        arms = {'r': ((.16, .86, -.42), (-.22, 1, .10)), 'l': ((.04, .80, -.50), (-.46, .90, .12))}
+        # As mãos ficam um pouco para a direita: vistas de trás, por cima do ombro, o tronco não tapa a arma.
+        arms = {'r': ((.24, .86, -.40), (-.16, 1, .12)), 'l': ((-.36, .80, -.46), (-.78, .66, .14))}
         return body_pose(pelvis, lean, 0, 0, 0, arms)
 
 
@@ -650,10 +687,38 @@ def crouching_clips():
         return pelvis, turns
 
 
+    # Passo para o lado, mirando: a planta recua para o lado contrário a velocidade constante. Os pés não se
+    # cruzam, e a volta começa no mesmo pé que a de `andando`, para as diagonais misturarem as duas.
+    SIDE_METRES, SIDE_STANCE = 1.10, .50
+
+
+    def strafing(phase, way):
+        """`way` é 1 para a direita dele e -1 para a esquerda."""
+        travel = SIDE_METRES * SIDE_STANCE
+        feet = {}
+        for s, sign, offset in (('l', -1, 0), ('r', 1, .5)):
+            p = (phase - LEAD + offset) % 1
+            lift = 0.0
+            if p < SIDE_STANCE:
+                along = travel * (.5 - p / SIDE_STANCE)
+            else:
+                t = (p - SIDE_STANCE) / (1 - SIDE_STANCE)
+                v = -SIDE_METRES * (1 - SIDE_STANCE)
+                along = ((2 * t ** 3 - 3 * t ** 2 + 1) * -travel / 2 + (t ** 3 - 2 * t ** 2 + t) * v
+                         + (-2 * t ** 3 + 3 * t ** 2) * travel / 2 + (t ** 3 - t ** 2) * v)
+                lift = .09 * math.sin(math.pi * t) ** 2
+            feet[s] = planted(sign * .27 + way * along, -sign * .09, 0, s, lift=lift)
+        bob = .018 * math.cos(2 * math.tau * (phase - LEAD - SIDE_STANCE / 2))
+        pelvis = V((0, -.03, standing_at['pelvis'].z - .10 + bob))
+        return with_legs(aiming_torso(pelvis, 14), feet, .1)
+
+
     raised = aiming()
     walking = [aiming_walk(i, FRAMES) for i in range(FRAMES + 1)]
     make('mirando', [raised, raised])
     make('mirando_andando', walking, 1.79)
+    for name, way in (('mirando_direita', 1), ('mirando_esquerda', -1)):
+        make(name, [strafing(i / FRAMES, way) for i in range(FRAMES + 1)], SIDE_METRES)
     make('agachar', [lowering(i / 20) for i in range(21)])
     make('agachado', [crouched(i / 90) for i in range(91)])
     make('agachado_andando', [sneaking(i / FRAMES) for i in range(FRAMES + 1)], METRES)
@@ -673,6 +738,21 @@ def crouching_clips():
             worst = max(worst, max(h[axis] for h in held) - min(h[axis] for h in held))
     print('PE_DESLIZA_MM', round(worst * 1000, 2))
     assert worst < .005
+    for name, way in (('mirando_direita', 1), ('mirando_esquerda', -1)):
+        use(bpy.data.actions[name])
+        worst = 0.0
+        for s, offset in (('l', 0), ('r', .5)):
+            held = []
+            for i in range(FRAMES):
+                scene.frame_set(i + 1)
+                p = (i / FRAMES - LEAD + offset) % 1
+                if p < SIDE_STANCE:
+                    ball = arm.pose.bones[f'ball_{s}'].head
+                    held.append((ball.x + way * SIDE_METRES * p, ball.y, ball.z))
+            for axis in range(3):
+                worst = max(worst, max(h[axis] for h in held) - min(h[axis] for h in held))
+        print('PE_DESLIZA_MM', name, round(worst * 1000, 2))
+        assert worst < .005
 
 
 

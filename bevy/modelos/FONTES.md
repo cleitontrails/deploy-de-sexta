@@ -73,3 +73,10 @@ gerador/construir.sh   # grava daniel.glb, monstro.glb e michel.glb aqui
   `monstro.glb`, o arquivo do gerente no jogo). Conferir:
   `blender -b --factory-startup -P gerador/renders.py -- pasta [leo|monstro]`.
 - O `construir.sh` não monta o leo nem o monstro, para não sobrescrever estes.
+
+## Animações novas (valem estas sobre o parágrafo acima)
+
+- `parado`, `andando` e `correndo` do Daniel vêm do Mixamo (Adobe), os mesmos três do Leo (`Breathing Idle`, `walking`
+  e `running`), passados por `gerador/mixamo.py -- entrada.glb origem/daniel-movimentos.glb pasta parado andando correndo`.
+  `leo.py` inclina o tronco, encurta a passada da corrida e abre os braços 9°. `agarrando` é o de antes.
+- `mirando_direita` e `mirando_esquerda` do Leo são feitos por cinemática inversa em `leo.py`.
