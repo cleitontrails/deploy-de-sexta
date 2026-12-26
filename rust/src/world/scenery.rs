@@ -1,23 +1,18 @@
-//! What changes on the floor without walking: the colleagues, the screens and their texts, the small
+//! What changes on the floor without walking: the screens and their texts, the small
 //! lamps, the Christmas lights and the balloons. The renderer only draws the lists made here.
 
 use crate::prelude::*;
 
-// After the pieces of the four colleagues.
-pub const P_BIG_SCREEN: usize = 36;
-pub const P_LENS: usize = 37;
-pub const P_SWITCH_LAMP: usize = 38;
-pub const P_PHONE_LAMP: usize = 39;
-pub const P_DOOR_MARK: usize = 40;
-pub const P_RECEIPT: usize = 41;
-pub const P_TREE_STRINGS: usize = 42;
-pub const P_RACK_STRINGS: usize = 44;
-pub const P_FLAMES: usize = 46;
-pub const P_BALLOONS: usize = 49;
+pub const P_BIG_SCREEN: usize = 0;
+pub const P_LENS: usize = 1;
+pub const P_SWITCH_LAMP: usize = 2;
+pub const P_TREE_STRINGS: usize = 3;
+pub const P_RACK_STRINGS: usize = 5;
+pub const P_FLAMES: usize = 7;
+pub const P_BALLOONS: usize = 10;
 pub const TREE_AT: Vec3 = Vec3 { x: 3.9, y: 0.0, z: -50.6 };
 pub const TREE_SWAP: f32 = 0.9;
 pub const RACK_SWAP: f32 = 0.37;
-pub const PHONE_BLINK: f32 = 0.6;
 
 /// What the camera takes in.
 #[derive(Clone, Copy)]
@@ -108,27 +103,15 @@ pub struct Board {
 
 /// Every mesh of the clusters, in the order of the constants above.
 pub fn build_catalogue(p: &Plan, detail: u8) -> Vec<Mesh> {
-    let mut all = build_people(detail);
+    let mut all: Vec<Mesh> = Vec::new();
     let mut add = |build: &dyn Fn(&mut Mesh)| {
         let mut m = Mesh { detail, ..Mesh::default() };
         build(&mut m);
         all.push(m)
     };
-    let green = v3(0.35, 1.0, 0.45);
     add(&|m| m.panel(HERE, 5.6, 2.0, BIG_SCREEN));
     add(&|m| m.ball(HERE, v3(0.05, 0.045, 0.02), 9, Look { tint: v3(0.7, 0.98, 1.35), ..TUBE }));
     add(&|m| m.ball(HERE, v3(0.045, 0.026, 0.018), 8, Look { tint: v3(1.0, 0.25, 0.15), ..BULB }));
-    add(&|m| m.ball(HERE, v3(0.045, 0.03, 0.028), 8, Look { tint: green, ..BULB }));
-    add(&|m| m.rounded(HERE, v3(0.34, 0.16, 0.075), 0.02, Look { tint: v3(0.3, 1.0, 0.45), ..BULB }));
-    add(&|m| {
-        // Curled at the ends.
-        for i in 0..4 {
-            let z = -0.15 + 0.1 * i as f32;
-            let lift = [0.045, 0.014, 0.014, 0.05][i];
-            let lean = [22.0, 0.0, 0.0, -24.0][i];
-            m.block(HERE, v3(0.2, 0.006, 0.108), v3(0.0, lift, z), WHITE, RECEIPT_PAPER, v3(lean, 0.0, 0.0))
-        }
-    });
     for which in 0..2 {
         add(&|m| m.tree_string(which))
     }
@@ -161,18 +144,8 @@ impl Office {
     pub fn set_scene(&self, all: &mut Scene) {
         all.clusters.clear();
         all.props.clear();
-        for c in self.coworkers.iter().filter(|c| c.is_here) {
-            if all.open(coworker_stand(c.who).at.add(v3(0.0, 0.8, 0.0)), 1.1, 21.0) {
-                let manner = self.manner(c.who, radians(coworker_stand(c.who).yaw));
-                stuck_body(c.who, self.elapsed, manner, &mut all.props);
-            }
-        }
-        for e in self.evacuees.iter().filter(|e| !matches!(e.state, Leaving::Stuck | Leaving::Gone)) {
-            all.body(e.who, e.pose, self.manner(e.who, e.pose.yaw), self.elapsed);
-        }
         self.set_screens(all);
         self.set_flames(all);
-        self.set_lamps(all);
         if all.open(TREE_AT.add(v3(0.0, 1.1, 0.0)), 1.5, 21.0) {
             let string = usize::from(!is_first_string(self.elapsed, TREE_SWAP));
             all.put(P_TREE_STRINGS + string, placed_yaw(TREE_AT, 0.0));
@@ -208,35 +181,6 @@ impl Office {
             for i in (0..3).filter(|i| !off[*i]) {
                 all.put(P_SWITCH_LAMP, PANEL.place().mul(placed_yaw(v3(-0.27 + 0.27 * i as f32, 1.62, 0.085), 0.0)));
             }
-        }
-    }
-
-    /// The lamps of the phones, and the green mark on the doors somebody would hold.
-    fn set_lamps(&self, all: &mut Scene) {
-        let blinking = self.elapsed.rem_euclid(PHONE_BLINK * 2.0) < PHONE_BLINK;
-        if self.colleagues.roster.help(Who::Meeting) == Help::Ready && blinking {
-            for phone in PHONES {
-                let at = phone.place().mul(placed_yaw(v3(0.05, 1.52, 0.085), 0.0));
-                if all.open(at.translation, 0.2, 25.0) {
-                    all.put(P_PHONE_LAMP, at);
-                }
-            }
-        }
-        if self.colleagues.roster.help(Who::Contract) == Help::Ready {
-            for d in &self.doors[..HOLDABLE_DOORS] {
-                let at = d.leaf().mul(placed_yaw(v3(DOOR_WIDTH * 0.5, DOOR_HEIGHT * 0.5 + 0.62, 0.0), 0.0));
-                if all.open(at.translation, 0.3, 21.0) {
-                    all.put(P_DOOR_MARK, at);
-                }
-            }
-        }
-    }
-}
-
-impl Scene {
-    fn body(&mut self, who: Who, pose: BodyPose, manner: Manner, elapsed: f32) {
-        if self.open(pose.at.add(v3(0.0, 0.8, 0.0)), 1.1, 30.0) {
-            standing_body(who, pose, manner, elapsed, &mut self.props);
         }
     }
 }
@@ -276,8 +220,6 @@ impl Office {
                 L_SERVERS,
             ))
         }
-        let totem = if self.colleagues.renewal.is_done() { v3(0.5, 1.0, 0.6) } else { v3(1.0, 0.72, 0.4) };
-        all.push(glow_at(TOTEM.point(v3(0.0, 1.4, 0.5)), totem, 0.9, 2.6, L_OPEN));
     }
 }
 
@@ -289,7 +231,6 @@ pub fn glow_at(at: Vec3, color: Vec3, energy: f32, reach: f32, layers: u32) -> L
 /// Between two lines of each log.
 const LOG_SECONDS: f32 = 1.7;
 const TV_SECONDS: f32 = 1.4;
-const INVITE_SECONDS: f32 = 0.45;
 
 /// So many lines of a log that rolls without end.
 pub fn rolling(lines: &[&str], count: usize, seconds: f32, elapsed: f32) -> String {
@@ -303,16 +244,13 @@ pub fn rolling(lines: &[&str], count: usize, seconds: f32, elapsed: f32) -> Stri
 
 impl Office {
     /// Changes only when some text of the boards does.
-    pub fn board_state(&self) -> [usize; 7] {
+    pub fn board_state(&self) -> [usize; 4] {
         let round = |seconds: f32| (self.elapsed / seconds) as usize;
         [
             round(LOG_SECONDS),
             round(TV_SECONDS),
-            round(INVITE_SECONDS),
             usize::from(self.sabotage.switches.off[2]),
             (self.sabotage.progress(Job::Network) * 100.0) as usize + usize::from(self.sabotage.is_done(Job::Network)),
-            self.colleagues.renewal.signed_steps() + usize::from(self.colleagues.renewal.progress > 0.0),
-            usize::from(self.colleagues.roster.is_online()),
         ]
     }
 
@@ -331,14 +269,7 @@ impl Office {
             LOG_SECONDS,
             t,
         );
-        let tv = rolling(
-            &[&n.access, "  sem rede", &n.expenses, "  212 na fila", &n.projects, "  0%", &n.meetings, "  47 novas"],
-            4,
-            TV_SECONDS,
-            t,
-        );
-        let invites = rolling(&[&n.meetings, " aceitar?", " > SIM", " conflito", " remarcando", ""], 3, INVITE_SECONDS, t);
-        let desk = slot_place(LOOP_SLOT);
+        let tv = rolling(&[&n.access, "  sem rede", &n.projects, "  0%", &n.meetings, "  47 novas"], 4, TV_SECONDS, t);
         vec![
             Board {
                 how: Lettering {
@@ -378,18 +309,6 @@ impl Office {
             },
             Board {
                 how: Lettering {
-                    at: desk.transform_point3(v3(0.0, 1.07, -0.105)),
-                    yaw: if LOOP_SLOT.side > 0 { 0.0 } else { 180.0 },
-                    pixel: 0.0066,
-                    color: pale,
-                    centered: true,
-                    limit: 0.0,
-                    layers: 2,
-                },
-                text: invites,
-            },
-            Board {
-                how: Lettering {
                     at: TERMINAL.point(v3(-0.25, 1.21, -0.105)),
                     yaw: TERMINAL.yaw,
                     pixel: 0.0068,
@@ -400,18 +319,6 @@ impl Office {
                 },
                 text: format!("{}\nROLLBACK\n{}", names().deploy_system, self.rollback_status()),
             },
-            Board {
-                how: Lettering {
-                    at: TOTEM.point(v3(-0.26, 1.49, 0.012)),
-                    yaw: TOTEM.yaw,
-                    pixel: 0.0085,
-                    color: v3(1.0, 0.85, 0.6),
-                    centered: false,
-                    limit: 0.0,
-                    layers: 2,
-                },
-                text: format!("{}\n{}\n{}", names().access, names().coworkers[2], self.renewal_status()),
-            },
         ]
     }
 
@@ -421,20 +328,5 @@ impl Office {
         }
         let percent = (self.sabotage.progress(Job::Network) * 100.0) as usize;
         if percent == 0 { "pronto".to_string() } else { format!("{percent}%") }
-    }
-
-    pub fn renewal_status(&self) -> String {
-        let r = self.colleagues.renewal;
-        if r.is_done() {
-            return "renovado".to_string();
-        }
-        if r.progress <= 0.0 {
-            return "VENCIDO".to_string();
-        }
-        match r.signed_steps() {
-            0 => "1/3 cadastro".to_string(),
-            1 => "2/3 termo".to_string(),
-            _ => "3/3 assinatura".to_string(),
-        }
     }
 }

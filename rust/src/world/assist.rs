@@ -116,8 +116,7 @@ impl Office {
         }
         let chest = self.daniel.at.add(v3(0.0, 1.15, 0.0));
         let to = v3(chest.x - self.player.at.x, 0.0, chest.z - self.player.at.z);
-        (to.length() < self.showdown.tuning.range && line_clear(&self.solids, self.eye(), chest, BLOCKS_BODY))
-            .then_some(chest)
+        (to.length() < self.showdown.tuning.range && line_clear(&self.solids, self.eye(), chest, BLOCKS_BODY)).then_some(chest)
     }
 }
 

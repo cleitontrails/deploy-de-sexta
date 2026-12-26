@@ -1,13 +1,11 @@
 //! Teclado, mouse e janela, do Bevy para o jogo.
 
 use crate::partida::Match;
-use bevy::input::ButtonState;
-use bevy::input::keyboard::KeyboardInput;
 use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, MonitorSelection, PrimaryWindow, WindowMode};
 use nucleo::prelude as jogo;
-use nucleo::prelude::{Controls, Input, PlayerTuning, Screen, Typed};
+use nucleo::prelude::{Controls, Input, PlayerTuning, Screen};
 
 #[derive(Resource, Default)]
 pub struct Entered(pub Input);
@@ -15,7 +13,7 @@ pub struct Entered(pub Input);
 const SLOTS: [KeyCode; jogo::PACK_SLOTS] = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4];
 
 /// O mesmo que `read_controls` em `rust/src/game/window.rs`, com as teclas do Bevy.
-pub fn controls(keys: &ButtonInput<KeyCode>, mouse: &ButtonInput<MouseButton>, moved: Vec2, typed: Typed) -> Controls {
+pub fn controls(keys: &ButtonInput<KeyCode>, mouse: &ButtonInput<MouseButton>, moved: Vec2) -> Controls {
     use KeyCode::*;
     let slope = PlayerTuning::default().radians_per_pixel;
     let axis = |more, less| f32::from(keys.pressed(more)) - f32::from(keys.pressed(less));
@@ -33,26 +31,11 @@ pub fn controls(keys: &ButtonInput<KeyCode>, mouse: &ButtonInput<MouseButton>, m
         slam_pressed: keys.just_pressed(KeyQ),
         phone_pressed: keys.just_pressed(Tab),
         pack_pressed: keys.just_pressed(KeyB),
-        typed,
-        enter_pressed: keys.any_just_pressed([Enter, NumpadEnter]),
         slot_pressed: SLOTS.iter().position(|key| keys.just_pressed(*key)),
         step: i32::from(keys.any_just_pressed([KeyD, ArrowRight])) - i32::from(keys.any_just_pressed([KeyA, ArrowLeft])),
         turn: -moved.x * slope,
         tilt: -moved.y * slope,
     }
-}
-
-/// O que se escreveu e o que se apagou, na ordem.
-pub fn typed<'a>(events: impl Iterator<Item = &'a KeyboardInput>) -> Typed {
-    let mut all = Typed::default();
-    for event in events.filter(|event| event.state == ButtonState::Pressed) {
-        if event.key_code == KeyCode::Backspace {
-            all.erase()
-        } else if let Some(text) = &event.text {
-            text.chars().for_each(|letter| all.push(letter))
-        }
-    }
-    all
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -61,7 +44,6 @@ pub fn read(
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
     moved: Res<AccumulatedMouseMotion>,
-    mut events: MessageReader<KeyboardInput>,
     window: Single<(&Window, &CursorOptions), With<PrimaryWindow>>,
     mut last: Local<Option<Vec2>>,
 ) {
@@ -79,7 +61,7 @@ pub fn read(
     // Com o cursor solto, o movimento é dele, e não de quem olha.
     let turned = if captured { moved.delta } else { Vec2::ZERO };
     entered.0 = Input {
-        controls: controls(&keys, &mouse, turned, typed(events.read())),
+        controls: controls(&keys, &mouse, turned),
         up: keys.any_just_pressed([ArrowUp, KeyW]),
         down: keys.any_just_pressed([ArrowDown, KeyS]),
         left: keys.any_just_pressed([ArrowLeft, KeyA]),
@@ -117,13 +99,12 @@ pub fn window_mode(fullscreen: bool) -> WindowMode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bevy::input::keyboard::Key;
 
     fn with(keys: &[KeyCode], buttons: &[MouseButton]) -> Controls {
         let (mut down, mut mouse) = (ButtonInput::default(), ButtonInput::default());
         keys.iter().for_each(|key| down.press(*key));
         buttons.iter().for_each(|button| mouse.press(*button));
-        controls(&down, &mouse, Vec2::ZERO, Typed::default())
+        controls(&down, &mouse, Vec2::ZERO)
     }
 
     #[test]
@@ -155,20 +136,5 @@ mod tests {
     fn walking_both_ways_at_once_goes_nowhere() {
         let c = with(&[KeyCode::KeyW, KeyCode::KeyS, KeyCode::KeyD], &[]);
         assert!(c.ahead == 0.0 && c.right == 1.0)
-    }
-
-    #[test]
-    fn what_is_typed_and_erased_in_one_frame_keeps_the_order() {
-        let press = |key_code, text: Option<&str>| KeyboardInput {
-            key_code,
-            logical_key: Key::Dead(None),
-            state: ButtonState::Pressed,
-            text: text.map(Into::into),
-            repeat: false,
-            window: Entity::PLACEHOLDER,
-        };
-        let keys = [press(KeyCode::KeyA, Some("a")), press(KeyCode::Backspace, Some("\u{8}")), press(KeyCode::Digit1, Some("1"))];
-        let written: String = typed(keys.iter()).keys().map(|key| key.unwrap_or('<')).collect();
-        assert_eq!(written, "A<1")
     }
 }

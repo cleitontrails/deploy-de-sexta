@@ -35,9 +35,6 @@ pub fn use_of(thing: Thing) -> &'static str {
 /// What does not take a slot.
 pub fn pockets(o: &Office) -> String {
     let mut all = vec!["lanterna", "celular"];
-    if o.colleagues.report.has_receipt && !o.colleagues.report.attached {
-        all.push("nota fiscal")
-    }
     if o.showdown.stage != Stage::Peace {
         all.push("pistola")
     }

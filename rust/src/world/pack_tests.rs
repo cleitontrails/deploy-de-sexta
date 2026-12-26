@@ -17,8 +17,6 @@ const NOTHING: Controls = Controls {
     pack_pressed: false,
     slot_pressed: None,
     step: 0,
-    typed: Typed::NONE,
-    enter_pressed: false,
     turn: 0.0,
     tilt: 0.0,
 };
@@ -171,9 +169,8 @@ fn pack_nothing_essential_is_behind_the_key() {
         .collect();
     assert!(places.len() >= 3, "the key is always in the same place");
     let o = quiet_office(1);
-    let stands = [TERMINAL, TOTEM, PANEL, GUN_CASE, EXIT, ELEVATOR].map(|s| s.at).into_iter();
-    let people = EVERYBODY.map(|who| coworker_stand(who).at).into_iter();
-    let all = stands.chain(people).chain(PHONES.map(|s| s.at)).chain(AMMO_BOXES).chain([RECEIPT_AT, START_AT, MANAGER_ENTRY]);
+    let stands = [TERMINAL, PANEL, GUN_CASE, EXIT, ELEVATOR].map(|s| s.at).into_iter();
+    let all = stands.chain(PHONES.map(|s| s.at)).chain(AMMO_BOXES).chain([START_AT, MANAGER_ENTRY]);
     for at in all {
         assert!(!locked(at), "{at:?}");
     }

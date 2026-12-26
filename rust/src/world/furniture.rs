@@ -98,6 +98,7 @@ impl Plan {
             (8.5, 0.96, -103.4),
             (-30.3, 0.77, -91.6),
             (-9.6, 0.77, -80.2),
+            (0.4, 0.77, -71.0),
         ] {
             self.items.push(ItemSpot { item: Item::Batteries, at: v3(x, y, z), yaw: x * 40.0 })
         }
@@ -148,16 +149,11 @@ impl Plan {
         if slot == OWN_SLOT {
             return;
         }
-        let mut turn = rng.range_f32(-0.5, 0.5) * 180.0 / PI;
-        let mut back = rng.range_f32(0.6, 0.76);
-        if let Some(seated) = seat_turn(slot) {
-            turn = seated;
-            back = 0.72;
-        } else {
-            // Lying along it, hips against the drawers.
-            self.covers
-                .push(Stand { at: place.transform_point3(v3(0.16, 0.0, -0.05)), yaw: if slot.side > 0 { 90.0 } else { 270.0 } })
-        }
+        let turn = rng.range_f32(-0.5, 0.5) * 180.0 / PI;
+        let back = rng.range_f32(0.6, 0.76);
+        // Lying along it, hips against the drawers.
+        self.covers
+            .push(Stand { at: place.transform_point3(v3(0.16, 0.0, -0.05)), yaw: if slot.side > 0 { 90.0 } else { 270.0 } });
         let pushed = place.mul(placed_yaw(v3(-0.06, 0.0, back), turn));
         let variant = (turn.abs() * 7.0) as u64 % 5;
         self.thing("cadeira", variant.saturating_sub(2), pushed, layers, Mesh::chair);
@@ -228,10 +224,10 @@ impl Plan {
         }
         // The way out, hanging over the corridors: across Z, then across X.
         for (x, z) in [(7.5, -8.0), (7.5, -28.0), (7.5, -46.0), (7.5, -69.5), (7.5, -93.0), (-13.5, -24.0), (-13.5, -46.6)] {
-            self.exit_sign(v3(x, 2.28, z), 0.0)
+            self.exit_sign(v3(x, HEIGHT - 0.4, z), 0.0)
         }
         for (x, z) in [(4.4, -66.5), (-17.6, -66.5), (4.6, -52.0)] {
-            self.exit_sign(v3(x, 2.28, z), 90.0)
+            self.exit_sign(v3(x, HEIGHT - 0.4, z), 90.0)
         }
     }
 
@@ -308,7 +304,7 @@ impl Plan {
         }
         self.thing("caixa da arma", 0, GUN_CASE.place(), L_OPEN, Mesh::gun_case);
         // Around the exit: the sign, the reader and their lights.
-        self.panel(1.16, 0.46, EXIT.point(v3(0.0, 2.45, 0.115)), EXIT_SIGN, EXIT.yaw, L_OPEN);
+        self.panel(1.16, 0.46, EXIT.point(v3(0.0, DOOR_HEIGHT + 0.27, 0.115)), EXIT_SIGN, EXIT.yaw, L_OPEN);
         self.light(EXIT.point(v3(0.0, 2.2, 0.6)), v3(1.0, 0.2, 0.14), 0.9, 4.5, L_OPEN);
         self.thing("leitor", 0, EXIT.place(), L_OPEN, Mesh::badge_reader);
         self.light(EXIT.point(v3(0.0, 2.2, -1.7)), v3(0.6, 1.0, 0.75), 1.4, 5.0, L_STAIRS)
@@ -346,7 +342,7 @@ impl Plan {
             self.solid(at.add(v3(0.0, 1.0, 0.0)), v3(0.75, 2.0, 0.7))
         }
         for z in [-64.0_f32, -61.4] {
-            self.case(v3(9.6, 0.06, 0.3), v3(-9.4, 2.45, z), METAL, L_SERVERS)
+            self.case(v3(9.6, 0.06, 0.3), v3(-9.4, HEIGHT - 0.3, z), METAL, L_SERVERS)
         }
         self.bulk(v3(0.8, 1.2, 0.8), v3(-4.0, 0.0, -64.3), Bulk::Crate, L_SERVERS)
     }
@@ -1092,7 +1088,7 @@ impl Mesh {
         self.border(face, (0.13, 0.21), 0.005, IRON);
         self.border(at_point(face, 0.0, -0.03, 0.0), (0.11, 0.024), 0.004, METAL);
         self.corner_screws(face, (0.16, 0.24), 0.012, 0.005);
-        self.wire(HERE, &[(0.9, 1.32, 0.11), (0.9, 1.9, 0.11), (0.9, 2.7, 0.11)], 0.013, 4, IRON)
+        self.wire(HERE, &[(0.9, 1.32, 0.11), (0.9, 1.9, 0.11), (0.9, HEIGHT, 0.11)], 0.013, 4, IRON)
     }
 
     pub fn lone_screen(&mut self, _: u64) {

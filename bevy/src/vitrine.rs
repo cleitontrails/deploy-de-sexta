@@ -150,10 +150,8 @@ pub fn show(
     let showcase = &mut *showcase;
     let o = now.office();
     let mut all = jogo::shown(o, &mut showcase.scene, &papers.all);
-    // Quem tem um modelo com esqueleto não aparece também feito por código.
     // A espuma do extintor é desenhada com a fumaça.
     all.retain(|one| one.shape != Shape::Puff);
-    all.retain(|one| one.shape.body_of().is_none_or(|who| !cast.has(who)));
     all.extend(stains(&him, &cast, o));
     let mut dresser =
         Dresser { shaded: false, commands: &mut commands, models: &models, paint: &mut paint, materials: &mut materials };
@@ -172,7 +170,7 @@ pub fn show(
 /// Os textos dos quadros, monitores e telas.
 #[derive(Resource, Default)]
 pub struct Boards {
-    state: Option<[usize; 7]>,
+    state: Option<[usize; 4]>,
     /// O texto de cada quadro e a entidade que o mostra.
     shown: Vec<(String, Option<Entity>)>,
 }

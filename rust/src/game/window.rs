@@ -21,13 +21,10 @@ const KEY_W: i32 = 87;
 const KEY_ESCAPE: i32 = 256;
 const KEY_ENTER: i32 = 257;
 const KEY_TAB: i32 = 258;
-const KEY_BACKSPACE: i32 = 259;
 const KEY_RIGHT: i32 = 262;
 const KEY_LEFT: i32 = 263;
 const KEY_DOWN: i32 = 264;
 const KEY_UP: i32 = 265;
-const KEY_KEYPAD_0: i32 = 320;
-const KEY_KEYPAD_ENTER: i32 = 335;
 const KEY_LEFT_SHIFT: i32 = 340;
 const KEY_LEFT_CONTROL: i32 = 341;
 const KEY_RIGHT_SHIFT: i32 = 344;
@@ -344,9 +341,7 @@ impl Game {
         let o = &self.session.office;
         let p = &o.player;
         let bob = if p.spot.is_none() { p.bob.sin().abs() * p.tuning.head_bob } else { 0.0 };
-        let strong = ColleagueTuning::default();
         let (torch_reach, torch_angle) = match () {
-            () if p.is_spare_light_on() => (strong.spare_light_range, strong.spare_light_angle),
             () if p.battery.is_empty() => (6.0, 36.0),
             () => (13.0, 27.0),
         };
@@ -358,7 +353,7 @@ impl Game {
             torch: p.light_level() * p.tuning.flashlight_energy,
             torch_reach,
             torch_angle,
-            lit: if p.is_spare_light_on() || p.battery.is_empty() || !p.battery.is_on { 0.0 } else { p.flicker.clamp(0.0, 1.0) },
+            lit: if p.battery.is_empty() || !p.battery.is_on { 0.0 } else { p.flicker.clamp(0.0, 1.0) },
         }
     }
 
@@ -397,9 +392,6 @@ impl Game {
         let ui = &self.ui;
         if matches!(s.screen, Screen::Playing | Screen::Paused) {
             ui.lay_phone_screen(self.renderer.phone, &s.office.player);
-            if s.office.login.is_open && s.screen == Screen::Playing {
-                ui.in_middle(|| ui.draw_login(&s.office))
-            }
             if s.office.pack.is_open && s.screen == Screen::Playing {
                 ui.draw_pack(&s.office, &s.hud, &self.renderer.things)
             }
@@ -459,10 +451,7 @@ impl Game {
                 title(heading, 16.0, ink(1.0, 0.82, 0.3, 1.0));
                 line(rest, 40.0, 0.0, ink(1.0, 0.82, 0.3, 1.0));
                 line(&victory_summary(), 56.0, 304.0, pale);
-                let mut y = 76.0;
-                for who in EVERYBODY {
-                    y += line(&ending_line(who), y, 304.0, pale);
-                }
+                let y: f32 = 76.0;
                 let score = format!("Tempo: {}   Tiros: {}", clock_text(s.play_time), s.office.showdown.shots);
                 line(&score, y.max(138.0) + 6.0, 0.0, green);
             }
@@ -521,35 +510,11 @@ pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i
         slam_pressed: presses.has(&[KEY_Q]),
         phone_pressed: presses.has(&[KEY_TAB]),
         pack_pressed: presses.has(&[KEY_B]),
-        typed: typed_in(presses),
-        enter_pressed: presses.has(&[KEY_ENTER, KEY_KEYPAD_ENTER]),
         slot_pressed: (0..PACK_SLOTS).find(|slot| presses.has(&[KEY_1 + *slot as i32])),
         step: i32::from(presses.has(&[KEY_D, KEY_RIGHT])) - i32::from(presses.has(&[KEY_A, KEY_LEFT])),
         turn: -moved.0 * slope,
         tilt: -moved.1 * slope,
     }
-}
-
-/// The letters come apart from the keys: the order of the keys tells where among them something was erased.
-fn typed_in(presses: rl::Presses) -> Typed {
-    let mut typed = Typed::default();
-    let mut letters = presses.letters();
-    for key in presses.keys() {
-        if key == KEY_BACKSPACE {
-            typed.erase()
-        } else if is_written(key)
-            && let Some(letter) = letters.next()
-        {
-            typed.push(letter)
-        }
-    }
-    letters.for_each(|letter| typed.push(letter));
-    typed
-}
-
-/// Whether a key gives a letter: the ones of the keyboard itself, and the numbers beside it.
-fn is_written(key: i32) -> bool {
-    (KEY_SPACE..KEY_ESCAPE).contains(&key) || (KEY_KEYPAD_0..KEY_KEYPAD_ENTER).contains(&key)
 }
 
 /// The renderer that the settings ask for, and the floor without its meshes. What the video card refuses

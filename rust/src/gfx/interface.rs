@@ -101,13 +101,7 @@ impl Interface {
         Some(Interface {
             font,
             letters: texture!("fonts/deploy_pixel"),
-            icons: [
-                texture!("textures/badge"),
-                texture!("textures/icon_receipt"),
-                texture!("textures/icon_light"),
-                texture!("textures/icon_phone"),
-                texture!("textures/icon_door"),
-            ],
+            icons: [texture!("textures/badge")],
             fine: None,
             layout: RefCell::default(),
             frame: Frame::default(),
@@ -136,7 +130,7 @@ impl Interface {
         };
         let letters = [sheet(scale)?, sheet(scale * 2)?];
         let side = 16 * scale as usize;
-        Some(Fine { scale, letters, icons: std::array::from_fn(|i| smooth(&mut fine_icon(i, side), side)) })
+        Some(Fine { scale, letters, icons: std::array::from_fn(|_| smooth(&mut fine_icon(side), side)) })
     }
 
     /// Draws a block straight on the window, in the place where the menus go.
@@ -248,7 +242,7 @@ impl Interface {
         let in_hand = (hand > 0.0).then(|| phone_corner(frame).0 - 2.0);
         let with_message = in_hand.or((h.phone > 0.0).then(|| phone_panel(frame, h.phone).x));
         let column = |wide: f32| text_column(frame, in_hand, wide);
-        if o.player.spot.is_none() && !o.login.is_open && o.player.passage.is_none() {
+        if o.player.spot.is_none() && o.player.passage.is_none() {
             self.in_middle(|| {
                 if o.showdown.is_on() && hand <= 0.0 {
                     self.draw_sights(o, sway)
@@ -269,7 +263,7 @@ impl Interface {
                 self.fill(130.0 + sway, 230.0, 60.0 * s.ratio(), 2.0, color)
             })
         }
-        if hand <= 0.0 && !o.login.is_open {
+        if hand <= 0.0 {
             self.moved(frame.corner(), || self.draw_hand(o, sway))
         }
         if o.showdown.is_on() {
@@ -291,8 +285,7 @@ impl Interface {
             let (middle, limit) = text_column(frame, if h.is_urgent { with_message } else { in_hand }, SUBTITLE_WIDTH);
             self.text_above(&h.subtitle, middle + sway, bottom, limit, ink(0.95, 0.72, 0.6, 1.0));
         }
-        // The login would be under it.
-        if h.objective_left > 0.0 && !paused && !o.login.is_open {
+        if h.objective_left > 0.0 && !paused {
             self.line(&h.objective, middle + sway, 46.0, limit, ink(0.55, 0.7, 0.58, 0.85 * h.objective_left.min(0.5) * 2.0));
         }
         self.draw_notice(h, (middle, limit), sway);
@@ -372,24 +365,8 @@ impl Interface {
     }
 
     fn draw_belongings(&self, o: &Office, sway: f32) {
-        let c = &o.colleagues;
         if o.mission.has_badge {
             self.icon(0, 40.0 + sway, 1.0);
-        }
-        if c.report.has_receipt && !c.report.attached {
-            self.icon(1, 60.0 + sway, 1.0);
-        }
-        if o.player.spare_light > 0.0 {
-            let strength = if o.player.is_spare_light_on() { 1.0 } else { 0.6 };
-            let left = (16.0 * o.player.spare_light / c.tuning.spare_light_seconds).ceil();
-            self.icon(2, 79.0 + sway, strength);
-            self.fill(79.0 + sway, 235.0, left, 2.0, ink(1.0, 0.88, 0.5, strength));
-        }
-        if c.roster.help(Who::Meeting) == Help::Ready {
-            self.icon(3, 98.0 + sway, 1.0);
-        }
-        if c.roster.help(Who::Contract) == Help::Ready {
-            self.icon(4, 117.0 + sway, 1.0);
         }
     }
 }

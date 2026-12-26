@@ -36,47 +36,35 @@ pub const S_PHONE: usize = 23;
 pub const S_VIBRATE: usize = 24;
 pub const S_SPOTTED: usize = 25;
 pub const S_CAUGHT: usize = 26;
-pub const S_STEP_CREW: usize = 27;
-pub const S_HELD: usize = 30;
-pub const S_TYPING: usize = 31;
-pub const S_ROLLBACK_DONE: usize = 32;
-pub const S_TOTEM_BUSY: usize = 33;
-pub const S_TOTEM_STEP: usize = 34;
-pub const S_SWITCH: usize = 35;
-pub const S_MEETING_OFF: usize = 36;
-pub const S_PHONE_CALL: usize = 37;
-/// Three murmurs for each voice, from the shortest to the longest: Daniel, the player and the colleagues.
-pub const S_VOICE: usize = 38;
+pub const S_HELD: usize = 27;
+pub const S_TYPING: usize = 28;
+pub const S_ROLLBACK_DONE: usize = 29;
+pub const S_SWITCH: usize = 30;
+pub const S_MEETING_OFF: usize = 31;
+/// Three murmurs for each voice, from the shortest to the longest: Daniel and the player.
+pub const S_VOICE: usize = 33;
 pub const MURMURS: usize = 3;
 
-/// Of whoever helped, recorded before the others: they are in the same place in `helps`.
-pub const S_HOLD: usize = 56;
-pub const S_SHOUT: usize = 57;
-
 // After the voices, second players of the same files, each with its own place.
-pub const S_SERVER_EAST: usize = 58;
-pub const S_VENDING: usize = 59;
-pub const S_DENIED_NEAR: usize = 60;
-pub const S_LAMP_HUM_2: usize = 61;
-pub const S_LAMP_HUM_3: usize = 62;
-pub const S_CRACKLE_2: usize = 63;
-pub const S_CRACKLE_3: usize = 64;
+pub const S_SERVER_EAST: usize = 39;
+pub const S_VENDING: usize = 40;
+pub const S_DENIED_NEAR: usize = 41;
+pub const S_LAMP_HUM_2: usize = 42;
+pub const S_LAMP_HUM_3: usize = 43;
+pub const S_CRACKLE_2: usize = 44;
+pub const S_CRACKLE_3: usize = 45;
 
 // Only in the Rust version: `rust/sounds`.
-pub const S_MUG: usize = 65;
-pub const S_STAPLER: usize = 66;
-pub const S_SHOT: usize = 67;
-pub const S_SHOT_HIT: usize = 68;
-pub const S_BODY_FALL: usize = 69;
-pub const S_VICTORY: usize = 70;
-pub const S_FIRE: usize = 71;
-pub const S_SPRAY: usize = 72;
-pub const S_GULP: usize = 73;
-pub const S_KEY: usize = 74;
-/// A colleague who asks for silence: he is coming.
-pub const S_PSST: usize = 75;
-/// Another player of the typing, for whoever pretends to work.
-pub const S_TYPING_CREW: usize = 76;
+pub const S_MUG: usize = 46;
+pub const S_STAPLER: usize = 47;
+pub const S_SHOT: usize = 48;
+pub const S_SHOT_HIT: usize = 49;
+pub const S_BODY_FALL: usize = 50;
+pub const S_VICTORY: usize = 51;
+pub const S_FIRE: usize = 52;
+pub const S_SPRAY: usize = 53;
+pub const S_GULP: usize = 54;
+pub const S_KEY: usize = 55;
 
 /// The players of the crackle, shared by all the lamps.
 pub const CRACKLES: [usize; 3] = [S_CRACKLE, S_CRACKLE_2, S_CRACKLE_3];
@@ -86,7 +74,6 @@ pub fn murmur_of(who: Speaker, seconds: f32) -> usize {
     let voice = match who {
         Speaker::Daniel => 0,
         Speaker::Leo => 1,
-        Speaker::Crew(who) => 2 + who.index(),
     };
     let long = if seconds < 2.3 {
         0
@@ -99,7 +86,7 @@ pub fn murmur_of(who: Speaker, seconds: f32) -> usize {
 }
 
 /// Without a reach, it plays inside the player's head.
-pub const SOUNDS: [SoundSpec; 77] = [
+pub const SOUNDS: [SoundSpec; 56] = [
     spec("step_player_1", 10.0, 60.0),
     spec("step_player_2", 10.0, 60.0),
     spec("step_player_3", 10.0, 60.0),
@@ -127,14 +114,9 @@ pub const SOUNDS: [SoundSpec; 77] = [
     spec("phone_vibrate", 0.0, 0.0),
     spec("sting_spotted", 0.0, 0.0),
     spec("sting_caught", 0.0, 0.0),
-    spec("step_player_1", 4.0, 18.0),
-    spec("step_player_2", 4.0, 18.0),
-    spec("step_player_3", 4.0, 18.0),
     spec("door_held", 7.0, 32.0),
     spec("typing", 3.0, 9.0),
     spec("rollback_done", 12.0, 50.0),
-    spec("totem_busy", 3.0, 12.0),
-    spec("totem_step", 6.0, 28.0),
     spec("switch_off", 5.0, 24.0),
     spec("meeting_off", 12.0, 55.0),
     spec("phone_call", 3.0, 12.0),
@@ -144,20 +126,6 @@ pub const SOUNDS: [SoundSpec; 77] = [
     spec("murmur_1a", 0.0, 0.0),
     spec("murmur_1b", 0.0, 0.0),
     spec("murmur_1c", 0.0, 0.0),
-    spec("murmur_2a", 4.0, 20.0),
-    spec("murmur_2b", 4.0, 20.0),
-    spec("murmur_2c", 4.0, 20.0),
-    spec("murmur_3a", 4.0, 20.0),
-    spec("murmur_3b", 4.0, 20.0),
-    spec("murmur_3c", 4.0, 20.0),
-    spec("murmur_4a", 4.0, 20.0),
-    spec("murmur_4b", 4.0, 20.0),
-    spec("murmur_4c", 4.0, 20.0),
-    spec("murmur_5a", 4.0, 20.0),
-    spec("murmur_5b", 4.0, 20.0),
-    spec("murmur_5c", 4.0, 20.0),
-    spec("voice_h_porta", 0.0, 0.0),
-    spec("voice_m_grito", 14.0, 70.0),
     spec("server_hum", 4.0, 10.0),
     spec("lamp_hum", 2.5, 11.0),
     spec("reader_denied", 4.0, 14.0),
@@ -175,8 +143,6 @@ pub const SOUNDS: [SoundSpec; 77] = [
     spec("spray", 4.0, 16.0),
     spec("gulp", 0.0, 0.0),
     spec("key", 3.0, 9.0),
-    spec("psst", 3.5, 14.0),
-    spec("typing", 3.0, 12.0),
 ];
 
 /// Which of the `CRACKLES` plays for the lamp at `at`, given the lamps that they still play for.
@@ -212,23 +178,10 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
                 "murmur_1a" => Some(include_bytes!("../../sounds/murmur_1a.wav")),
                 "murmur_1b" => Some(include_bytes!("../../sounds/murmur_1b.wav")),
                 "murmur_1c" => Some(include_bytes!("../../sounds/murmur_1c.wav")),
-                "murmur_2a" => Some(include_bytes!("../../sounds/murmur_2a.wav")),
-                "murmur_2b" => Some(include_bytes!("../../sounds/murmur_2b.wav")),
-                "murmur_2c" => Some(include_bytes!("../../sounds/murmur_2c.wav")),
-                "murmur_3a" => Some(include_bytes!("../../sounds/murmur_3a.wav")),
-                "murmur_3b" => Some(include_bytes!("../../sounds/murmur_3b.wav")),
-                "murmur_3c" => Some(include_bytes!("../../sounds/murmur_3c.wav")),
-                "murmur_4a" => Some(include_bytes!("../../sounds/murmur_4a.wav")),
-                "murmur_4b" => Some(include_bytes!("../../sounds/murmur_4b.wav")),
-                "murmur_4c" => Some(include_bytes!("../../sounds/murmur_4c.wav")),
-                "murmur_5a" => Some(include_bytes!("../../sounds/murmur_5a.wav")),
-                "murmur_5b" => Some(include_bytes!("../../sounds/murmur_5b.wav")),
-                "murmur_5c" => Some(include_bytes!("../../sounds/murmur_5c.wav")),
                 "fire" => Some(include_bytes!("../../sounds/fire.wav")),
                 "spray" => Some(include_bytes!("../../sounds/spray.wav")),
                 "gulp" => Some(include_bytes!("../../sounds/gulp.wav")),
                 "key" => Some(include_bytes!("../../sounds/key.wav")),
-                "psst" => Some(include_bytes!("../../sounds/psst.wav")),
                 _ => None,
             }
         };
@@ -266,10 +219,6 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
         "sting_caught",
         "sting_spotted",
         "switch_off",
-        "totem_busy",
-        "totem_step",
         "typing",
-        "voice_h_porta",
-        "voice_m_grito",
     ]
 }

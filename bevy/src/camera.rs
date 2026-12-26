@@ -26,6 +26,10 @@ use bevy::render::view::{ColorGrading, ColorGradingGlobal};
 use bevy::shader::ShaderRef;
 use nucleo::prelude::{Frame, Quality};
 
+/// A névoa fecha tudo entre estas distâncias, contadas de quem joga, e não da lente.
+const CLEAR: f32 = 1.5;
+const BLIND: f32 = 9.0;
+
 /// Com esta exposição, uma vela vale um na conta da cor: as forças das luzes são as do jogo, convertidas.
 pub const PLAIN_EXPOSURE: f32 = -0.263_034_4;
 /// Tamanho da caixa de poeira em volta de quem olha.
@@ -242,15 +246,18 @@ pub fn look(
         taa.reset = true
     }
     *at = Transform::from_translation(eye).looking_to(ahead, Vec3::Y);
-    // No retrô, menos escuridão: a névoa é mais rala e tem a cor do cômodo.
-    let (cold, thick) = if retro.0 {
-        let [r, g, b] = (mood.0 * 0.014).to_array();
-        (LinearRgba::rgb(r, g, b), 0.048)
+    // No retrô, a névoa puxa um pouco para a cor do cômodo.
+    let cold = if retro.0 {
+        let [r, g, b] = (mood.0 * 0.0016).to_array();
+        LinearRgba::rgb(r, g, b)
     } else {
-        (COLD, 0.105)
+        COLD
     };
     fog.color = cold.mix(&SMOKY, smoke).into();
-    fog.falloff = FogFalloff::ExponentialSquared { density: thick + 0.08 * smoke };
+    // A lente fica atrás: o que ela anda até quem joga não conta.
+    let behind = eye.distance(vec(now.camera.eye));
+    let end = behind + BLIND * (1.0 - 0.35 * smoke);
+    fog.falloff = FogFalloff::Linear { start: behind + CLEAR, end };
     if let Some(mut film) = film {
         *film = Film {
             danger: now.danger,

@@ -20,8 +20,6 @@ mod interface;
 mod letters;
 #[path = "../../../../rust/src/gfx/loading.rs"]
 mod loading;
-#[path = "../../../../rust/src/gfx/login_screen.rs"]
-mod login_screen;
 #[path = "../../../../rust/src/gfx/map.rs"]
 mod map;
 #[path = "../../../../rust/src/gfx/pack_screen.rs"]

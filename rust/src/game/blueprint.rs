@@ -74,15 +74,11 @@ pub fn save_blueprint(plan: &Plan, path: &Path) -> bool {
     for p in PHONES {
         sheet.mark(p.at, 0.2, [220, 40, 40])
     }
-    for who in EVERYBODY {
-        sheet.mark(coworker_stand(who).at, 0.35, [20, 90, 230])
-    }
     for (at, color) in [
         (START_AT, [30, 150, 80]),
         (EXIT_AT, [210, 40, 30]),
         (ELEVATOR_AT, [10, 10, 10]),
         (TERMINAL.at, [0, 230, 120]),
-        (TOTEM.at, [250, 140, 20]),
         (GUN_CASE.at, [255, 90, 0]),
     ] {
         sheet.mark(at, 0.5, color)

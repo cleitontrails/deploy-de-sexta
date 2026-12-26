@@ -19,6 +19,8 @@ pub enum Job {
 pub const JOBS: [Job; 4] = [Job::Power, Job::Network, Job::Mail, Job::Screen];
 /// Quantas destravam o estojo.
 pub const JOBS_TO_ARM: usize = 3;
+/// Até onde se ouve o telão apagando.
+const SWITCH_NOISE: f32 = 9.0;
 
 pub const POWER_BOARD: Stand = Stand { at: Vec3 { x: 8.89, y: 0.0, z: -102.0 }, yaw: -90.0 };
 pub const NETWORK_RACK: Stand = Stand { at: Vec3 { x: -14.89, y: 0.0, z: -61.5 }, yaw: 90.0 };
@@ -102,7 +104,7 @@ impl Job {
 pub struct Checkpoint {
     done: [bool; 4],
     progress: [f32; 4],
-    switches: EndlessMeeting,
+    switches: Switches,
     at: Vec3,
     yaw: f32,
     elapsed: f32,
@@ -114,7 +116,7 @@ pub struct Sabotage {
     done: [bool; 4],
     progress: [f32; 4],
     /// Os botões do painel do telão.
-    pub switches: EndlessMeeting,
+    pub switches: Switches,
     pub checkpoint: Option<Checkpoint>,
 }
 
@@ -157,7 +159,7 @@ impl Office {
             self.finish_job(Job::Screen)
         } else {
             self.sound(S_SWITCH, at, 0.0);
-            self.make_noise(PANEL.at, self.colleagues.tuning.switch_noise)
+            self.make_noise(PANEL.at, SWITCH_NOISE)
         }
     }
 
@@ -241,12 +243,7 @@ impl Office {
     pub fn resume(plan: &Plan, seed: usize, point: Checkpoint, with_daniel: bool) -> Office {
         let mut o = Office::new(plan, seed);
         o.with_daniel = with_daniel;
-        o.sabotage = Sabotage {
-            done: point.done,
-            progress: point.progress,
-            switches: point.switches,
-            checkpoint: Some(point),
-        };
+        o.sabotage = Sabotage { done: point.done, progress: point.progress, switches: point.switches, checkpoint: Some(point) };
         o.apply_sabotage();
         if o.sabotage.count() >= JOBS_TO_ARM {
             o.mission.open_case();
@@ -271,14 +268,13 @@ impl Office {
         let line = |i| line_of(OBJECTIVES, i).to_string();
         match self.mission.step() {
             Goal::Sabotage => {
-                let left: Vec<&str> =
-                    JOBS.into_iter().filter(|job| !self.sabotage.is_done(*job)).map(Job::place).collect();
+                let left: Vec<&str> = JOBS.into_iter().filter(|job| !self.sabotage.is_done(*job)).map(Job::place).collect();
                 format!("Sabote o {} (faltam {}): {}.", names().manager, JOBS_TO_ARM - self.sabotage.count(), left.join(", "))
             }
             Goal::Fight if self.showdown.is_on() => format!("Derrube {}. Há munição pelo chão.", names().manager),
-            Goal::Fight => line(4),
-            Goal::Badge => line(5),
-            Goal::Exit | Goal::Done => line(6),
+            Goal::Fight => line(0),
+            Goal::Badge => line(1),
+            Goal::Exit | Goal::Done => line(2),
         }
     }
 

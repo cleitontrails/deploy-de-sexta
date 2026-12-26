@@ -18,7 +18,7 @@ const SAME_AT: f32 = 1.7;
 /// O mesmo para as luzes pequenas, como as das telas, que só alcançam o que está perto.
 const SAME_AT_SMALL: f32 = 0.7;
 const SMALL: f32 = 4.0;
-const LAMP_GAIN: f32 = 0.86;
+const LAMP_GAIN: f32 = 0.42;
 const SHAFT_GAIN: f32 = 1.3;
 const SHAFT_UP: f32 = 0.4;
 const TORCH_COLOR: Color = Color::linear_rgb(1.0, 0.76, 0.44);
@@ -34,7 +34,10 @@ const BEAM_BACK: f32 = 0.6;
 const FAR: f32 = 24.0;
 /// No retrô em terceira pessoa, a luz sai à frente do corpo e mais fraca: de trás, as costas estouram em branco.
 const CHASE_BACK: f32 = -0.3;
-const CHASE_GAIN: f32 = 0.4;
+const CHASE_GAIN: f32 = 0.7;
+/// O pouco que se vê de um esconderijo, sem lanterna.
+const HIDDEN_GLOW: f32 = 1.2;
+const BODY_GLOW: f32 = 0.45;
 
 #[derive(Component)]
 pub struct Torch;
@@ -149,7 +152,16 @@ pub fn point_torch(
         beam.1.translation = eye - ahead * CHASE_BACK
     }
     bounce.0.intensity = camera.torch * if third { BOUNCE_GAIN * 0.8 } else { BOUNCE_GAIN };
-    bounce.1.translation = eye - ahead * if third { CHASE_BACK } else { 0.8 }
+    bounce.1.translation = eye - ahead * if third { CHASE_BACK } else { 0.8 };
+    // Sem um pouco de luz por cima, o corpo some no escuro e não se sabe onde se está.
+    if third {
+        bounce.0.intensity += BODY_GLOW;
+        bounce.1.translation = eye - ahead * 0.5 + Vec3::Y * 0.8
+    }
+    if chase.active && chase.hiding {
+        bounce.0.intensity = HIDDEN_GLOW;
+        bounce.1.translation = chase.eye + chase.ahead * 1.4
+    }
 }
 
 fn point_light(light: &jogo::Light, casts: bool, is_soft: bool) -> PointLight {

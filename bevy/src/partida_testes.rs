@@ -96,13 +96,6 @@ impl Desk {
         if c.light_pressed {
             self.tap(KeyCode::KeyF, None)
         }
-        if c.enter_pressed {
-            self.tap(KeyCode::Enter, None)
-        }
-        for letter in c.typed.keys().flatten() {
-            self.tap(KeyCode::Digit0, Some(letter));
-            self.keep(KeyCode::Digit0, false)
-        }
         let window = self.window;
         if self.clicking != c.fire_pressed {
             self.clicking = c.fire_pressed;

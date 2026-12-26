@@ -62,7 +62,7 @@ O Alto mostra uma barra enquanto se prepara. Numa RX 6700 XT, a qualidade média
 
 O jogo abre na tela inteira e a imagem a preenche em qualquer proporção (4:3, 16:10, 16:9, 21:9), sem faixas e sem esticar: quanto mais larga a tela, mais se vê dos lados. O que se vê de cima a baixo é o mesmo em todas. Em **Opções**, "Tela" troca entre cheia e janela, e a janela pode ter o tamanho que você quiser.
 
-Menus, mochila e tela da senha ficam no meio; bateria, itens e munição, no canto de baixo à esquerda; o que está na mão e as mensagens, no de baixo à direita; avisos e objetivo, em cima. A conta toda está em `src/gfx/frame.rs`. Só há faixas em janelas mais largas que 4:1 ou mais altas que 1:2.
+Menus e mochila ficam no meio; bateria, itens e munição, no canto de baixo à esquerda; o que está na mão e as mensagens, no de baixo à direita; avisos e objetivo, em cima. A conta toda está em `src/gfx/frame.rs`. Só há faixas em janelas mais largas que 4:1 ou mais altas que 1:2.
 
 Quem já jogava volta a abrir na tela inteira uma vez, mesmo com uma opção antiga gravada: as versões anteriores gravavam "janela" também para quem nunca escolheu.
 
@@ -144,7 +144,6 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | Tab | tirar o celular do bolso e guardar; com ele na mão, o clique troca entre mapa e notas. O jogo continua: anda-se devagar, sem correr e sem lanterna |
 | B | abrir e fechar a mochila; o jogo continua |
 | 1 a 4 | pôr na mão o que está naquele espaço, ou guardar |
-| Letras, Backspace e Enter | digitar a senha no computador; Esc sai |
 | Esc | pausa; fecha as opções |
 | Setas, WASD ou mouse | escolher nos menus e mover as barras das opções |
 
@@ -156,9 +155,6 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | Bater a porta | Segura o Daniel por 3 s, se ele estiver do outro lado | a mesma porta só segura de novo depois de 30 s; quando ela abre, ele procura você como se tivesse acabado de perdê-lo de vista; faz barulho a 8 m |
 | Disjuntor | São 8, um por setor. Apaga as luzes por 25 s, e ele enxerga metade da distância | não vale com a lanterna acesa; descansa 45 s, ou 20 s se o setor tiver fusível; faz barulho a 6 m |
 | Embaixo das mesas | Qualquer mesa serve, agachado | a frente é aberta: a até 2,6 m, de frente e olhando para lá, ele vê você e vai tirá-lo dali |
-| "Tem um minutinho?" | Um barulho a até 6 m de um colega preso leva o Daniel até ele, e começa uma reunião de 7 a 10 s | 80 s para o mesmo colega e 25 s entre duas reuniões; ele ainda vê quem passa na frente e ouve barulho |
-
-O Daniel também para sozinho com os colegas, de vez em quando. Quando ele chega perto, eles se calam e se abaixam, ou fingem trabalhar; é um aviso para você. Depois que ele sai, apontam para onde ele foi. As regras estão em `src/rules/minute.rs`.
 
 ## O andar
 
@@ -166,18 +162,12 @@ A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte par
 
 ## A missão
 
-1. Achar o Brian na mesa dele.
-2. Soltar os outros três, em qualquer ordem. Quem é solto sai do prédio sozinho. Cada um dos quatro conta um pedaço da senha.
-3. Digitar a senha no seu computador, na sala da TI, e segurar E por 14 s para fazer o rollback do SGL. O Brian vai embora quando o sistema volta.
-4. Com os quatro fora, a caixa vermelha do corredor principal abre: pegar a pistola e derrubar o Daniel.
-5. Pegar o crachá no bolso dele. O escritório começa a pegar fogo.
-6. Correr até a escada, ao lado da Recepção, e usar o crachá. É o único final.
+1. Sabotar o que o Daniel usa: desligar o quadro geral (cozinha), derrubar a rede (servidores) e apagar ponto e e-mail (RH). Desligar o telão da reunião grande é opcional.
+2. A caixa vermelha do corredor principal abre: pegar a pistola e derrubar o Daniel.
+3. Pegar o crachá no bolso dele. O escritório começa a pegar fogo.
+4. Correr até a escada, ao lado da Recepção, e usar o crachá. É o único final.
 
 O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que dá tempo de percorrer. A tela conta os segundos até ele chegar à saída. Ficar nele por 1,5 s é o fim, e a partida recomeça do zero. No trecho que fecha o caminho, passar de 1,2 m para dentro mata em 0,25 s: não dá para atravessar correndo. O elevador não funciona. Os números ficam em `FireTuning` (`src/rules/tuning.rs`), e `cargo test --locked fire_ -- --nocapture` mostra quanto tempo sobra.
-
-## A senha
-
-São oito caracteres, sorteados a cada partida, dois com cada colega. Se a conversa for interrompida, o pedaço chega por mensagem; ninguém sai sem contar. As notas do celular guardam de quem é cada um, na ordem de digitar, e o celular pode ficar na mão ao lado da tela do computador. Uma mensagem que chegue nessa hora fica embaixo das notas, sem cobri-las. Quem abre a tela agachado continua agachado, mesmo soltando o Ctrl, e Ctrl também agacha com ela aberta. Errar faz barulho a 16 m.
 
 ## A mochila
 
@@ -195,7 +185,7 @@ O que é largado fica no chão, ao alcance, e o Daniel não recolhe. Atrás das 
 
 ## As falas
 
-As falas vêm de `docs/roteiro.json`, por personagem e momento. Cada colega tem uma conversa no primeiro encontro e poucas falas soltas; as mensagens chegam no celular. Nem tudo o que está no arquivo é dito: `MEETINGS` e `SPOKEN` (`src/world/script.rs`) escolhem as falas do jogo, e cada uma sai no máximo uma vez por partida. Quando as do Daniel acabam, fica só a voz dele, sem legenda, que ainda diz de onde ele vem. As da Portaria e as convocações aparecem na hora, mesmo com alguém falando; as outras esperam, e somem se o assunto já passou. Nada entra entre uma pergunta e a resposta, e a despedida espera a conversa acabar. As legendas trazem o nome de quem fala. As vozes são murmúrios gerados.
+As falas vêm de `docs/roteiro.json`, por personagem e momento. As mensagens chegam no celular. Nem tudo o que está no arquivo é dito: `SPOKEN` (`src/world/script.rs`) escolhem as falas do jogo, e cada uma sai no máximo uma vez por partida. Quando as do Daniel acabam, fica só a voz dele, sem legenda, que ainda diz de onde ele vem. As da Portaria e as convocações aparecem na hora, mesmo com alguém falando; as outras esperam, e somem se o assunto já passou. As legendas trazem o nome de quem fala. As vozes são murmúrios gerados.
 
 ## Portas de vidro
 
@@ -226,7 +216,7 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 | Pasta | Conteúdo |
 | --- | --- |
 | `src/rules/` | regras puras: sentidos, fôlego, bateria, patrulha, diretor de tensão, missões e a cabeça do Daniel |
-| `src/world/` | o andar, os móveis e os personagens gerados por código, a sombra calculada ao abrir, colisão, navegação, jogador, Daniel, colegas, robôs que jogam e a simulação sem janela |
+| `src/world/` | o andar, os móveis e os personagens gerados por código, a sombra calculada ao abrir, colisão, navegação, jogador, Daniel, robôs que jogam e a simulação sem janela |
 | `src/audio/` | leitura das gravações e o misturador: eco, distância, paredes e lados |
 | `src/gfx/` | ligação com a raylib, shaders, texturas pintadas por código, renderizador, fonte e interface |
 | `src/high/` | os gráficos do Alto: qualidades, shaders, texturas, corpos e detalhes dos móveis |
@@ -244,11 +234,11 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 
 ## Diferenças em relação ao Godot
 
-- **Captura:** não há ponto de controle. Ser pego recomeça a partida do zero: missão, itens, colegas, portas, ajudas e o tempo da tela final.
-- **Missão e final:** o rollback não pede crachá, os colegas soltos saem sozinhos e só se sai depois de derrubar o Daniel e fugir do incêndio. No Godot há um final para cada número de salvos.
+- **Captura:** não há ponto de controle. Ser pego recomeça a partida do zero: missão, itens, portas, ajudas e o tempo da tela final.
+- **Missão e final:** só se sai depois de derrubar o Daniel e fugir do incêndio.
 - **Fuga:** quem é visto, reage e corre consegue escapar na maioria das vezes. Na perseguição, o Daniel para 0,7 s antes de correr, corre a 3,2 m/s (eram 3,7), enxerga até 10 m (eram 15; a lanterna acesa e os lugares claros ainda aumentam isso) e desiste 3 s depois de perder você de vista (eram 7). O jogador corre a 4,6 m/s por 8 s (eram 4,5 e 4,5) e recupera o fôlego mais rápido. O barulho mostra a ele para onde ir, mas não prolonga a perseguição. Entrar num esconderijo 0,2 s depois de sumir da vista dele já basta, e a chance de ele revistar um caiu de 65% para 40%. Ficar parado ou andar em linha reta continua dando captura.
 - **Andar:** é outro, feito a partir de uma planta aprovada, com 25 áreas em cerca de 110 m por 48 m.
-- **Celular, mochila, senha e conversas:** só existem aqui.
+- **Celular e mochila:** só existem aqui.
 - **Despistar:** arremesso, porta batida, disjuntores e qualquer mesa como esconderijo só existem aqui.
 - **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,5 m em vez de 7,5; a tela não diz a distância. A bateria dura 300 s (eram 170).
 - **Som:** a caneca, o grampeador e os sons do confronto e do fogo são gerados por `sounds/generate.py`. Zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.

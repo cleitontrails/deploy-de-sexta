@@ -109,9 +109,7 @@ pub const HOLE: Look = stuff(T_VOID, WHITE, 1.0);
 pub const CERAMIC: Look = stuff(T_PLAIN, v3(0.92, 0.92, 0.84), 1.2);
 pub const WATER: Look = stuff(T_PLASTIC, v3(0.6, 0.85, 0.95), 1.2);
 pub const SKIN: Look = stuff(T_SKIN, WHITE, 2.2);
-pub const PLAID: Look = stuff(T_PLAID, WHITE, 2.2);
 
-pub const RECEIPT_PAPER: Look = Look { glow: Vec3 { x: 1.0, y: 0.98, z: 0.88 }, energy: 0.4, ..SHEET };
 pub const TUBE: Look = shining(stuff(T_PLASTIC, v3(1.4, 1.5, 1.35), 1.0), 2.2);
 pub const BATTERY: Look = Look { tint: Vec3 { x: 0.9, y: 0.6, z: 0.12 }, glow: WHITE, energy: 0.35, ..PAINT };
 pub const WARM_BULB: Look = Look { glow: Vec3 { x: 1.0, y: 0.75, z: 0.4 }, energy: 1.6, ..PAINT };

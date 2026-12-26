@@ -169,7 +169,6 @@ pub fn joined_office(seed: usize, with_daniel: bool) -> Office {
 pub fn subtitles(o: &Office) -> String {
     let said = o.cues.iter().filter_map(|cue| match cue {
         Cue::Line { who, text, subtitle: true, .. } => Some(format!("{}: {text}|", who.name())),
-        Cue::Shout(_) => Some("tem um minutinho?|".to_string()),
         _ => None,
     });
     said.collect()

@@ -375,28 +375,3 @@ fn inspection_noise_sight_and_an_unreachable_place_interrupt_it() {
     advance(&mut b, t.inspect_warning + t.inspect_timeout + 0.1, beside(false, false));
     assert!(b.mood != Mood::Inspect);
 }
-
-#[test]
-fn distraction_he_goes_to_look_stays_there_and_blames_no_noise() {
-    let mut b = new_brain();
-    let at = v3(5.0, 0.0, 5.0);
-    assert!(b.distract(at, 9.0) && b.mood == Mood::Investigate && b.target == at);
-    let mut stayed: f32 = 0.0;
-    while b.mood == Mood::Investigate && stayed < 30.0 {
-        b.tick(STEP, Senses { arrived: true, player_distance: 60.0, ..Default::default() });
-        stayed += STEP;
-    }
-    assert!((stayed - 9.0).abs() < 0.2);
-    b.start_chase(Reason::Sight);
-    assert!(!b.distract(at, 9.0) && b.mood == Mood::Chase);
-    for close in [false, true] {
-        let mut caught = new_brain();
-        let _ = caught.distract(at, 9.0);
-        advance(
-            &mut caught,
-            1.0,
-            Senses { can_see_player: true, too_close: close, player_distance: 1.0, sight_range: 10.0, ..Default::default() },
-        );
-        assert!(caught.reason == (if close { Reason::Proximity } else { Reason::Sight }));
-    }
-}

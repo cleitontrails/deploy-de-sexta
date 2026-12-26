@@ -92,7 +92,7 @@ impl Living {
         let breath = (elapsed * if pose.stance == Stance::Chase { 6.5 } else { 2.1 }).sin() * 0.5 + 0.5;
         // The head hangs and wanders; now and then, a jerk.
         let jerk = (1.0 - ((elapsed * 0.37).fract() * 9.0)).max(0.0) * (elapsed * 71.0).sin();
-        let has_neck = matches!(pose.stance, Stance::Walk | Stance::Chase | Stance::Reach | Stance::Talk | Stance::Hurt);
+        let has_neck = matches!(pose.stance, Stance::Walk | Stance::Chase | Stance::Reach | Stance::Hurt);
         let turn = placed(
             NO_TURN,
             v3(

@@ -74,14 +74,6 @@ impl Errand {
 impl Bot {
     /// The controls that get it done: goes there, looks and uses, or keeps the key down.
     pub fn run_errand(&mut self, o: &Office, e: Errand, run: bool, delta: f32) -> Controls {
-        if o.login.is_open {
-            self.press_left -= delta;
-            if self.press_left > 0.0 {
-                return Controls::default();
-            }
-            self.press_left = 0.2;
-            return o.next_key();
-        }
         let goal = e.stand(o);
         // Once there, a small push does not count.
         let near = flat_distance(o.player.at, goal) < (if self.working { 0.6 } else { 0.25 });

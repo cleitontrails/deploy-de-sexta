@@ -3,7 +3,7 @@
 
 use crate::prelude::*;
 
-pub const HEIGHT: f32 = 2.7;
+pub const HEIGHT: f32 = 4.2;
 pub const WALL: f32 = 0.1;
 /// The middle of the main corridor.
 pub const CHUNK: f32 = 8.0;
@@ -102,7 +102,6 @@ pub struct HidingPlace {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Item {
     Batteries,
-    Receipt,
 }
 
 #[derive(Clone, Copy)]
@@ -491,8 +490,8 @@ impl Plan {
                 }
                 let start = hole.middle - hole.width * 0.5;
                 let end = hole.middle + hole.width * 0.5;
-                self.wall(WallRun { vertical, line, from: cursor, to: start, bottom: 0.0, top: 2.7 }, wall, layers);
-                self.wall(WallRun { vertical, line, from: start, to: end, bottom: DOOR_HEIGHT, top: 2.7 }, wall, layers);
+                self.wall(WallRun { vertical, line, from: cursor, to: start, bottom: 0.0, top: HEIGHT }, wall, layers);
+                self.wall(WallRun { vertical, line, from: start, to: end, bottom: DOOR_HEIGHT, top: HEIGHT }, wall, layers);
                 // The sill covers the thickness of both half walls.
                 let sill = if vertical {
                     Area { x: line - 0.13, z: start, width: 0.26, depth: hole.width }
@@ -502,7 +501,7 @@ impl Plan {
                 self.slab(sill, 0.004, WOOD_DARK, layers | L_OPEN, false);
                 cursor = end;
             }
-            self.wall(WallRun { vertical, line, from: cursor, to, bottom: 0.0, top: 2.7 }, wall, layers)
+            self.wall(WallRun { vertical, line, from: cursor, to, bottom: 0.0, top: HEIGHT }, wall, layers)
         }
     }
 
@@ -614,9 +613,7 @@ impl Mesh {
 }
 
 /// The desks where the computer is still on, in the order of their texts.
-pub const LIT_SLOTS: [Slot; 14] = [
-    EXPENSE_SLOT,
-    LOOP_SLOT,
+pub const LIT_SLOTS: [Slot; 12] = [
     slot(6, 3, 1),
     slot(11, 1, -1),
     slot(12, 1, 1),
@@ -658,20 +655,20 @@ impl Plan {
         // Posters.
         for (text, x, z, layers) in [
             (format!("{}:\ntudo no prazo", n.projects), 8.86, -31.2, L_OPEN),
-            (format!("{}:\nvocê já lançou?", n.expenses), 8.86, -7.6, L_OPEN),
+            (format!("{}:\nstatus?", n.projects), 8.86, -7.6, L_OPEN),
             (format!("{}:\ndizer não é opção", n.meetings), 8.86, -75.0, L_OPEN),
             ("Férias:\nsó em sexta\nsem deploy".to_string(), 15.86, -26.6, L_HR),
             ("Leia antes\nde assinar".to_string(), -15.14, -1.8, L_LEGAL),
         ] {
-            self.write(&text, Lettering { at: v3(x, 1.28, z), yaw: -90.0, layers, ..plain })
+            self.write(&text, Lettering { at: v3(x, 1.5, z), yaw: -90.0, pixel: 0.016, layers, ..plain })
         }
         self.signs();
         self.write(
             "EM CASO DE\nREUNIÃO",
             Lettering {
-                at: GUN_CASE.point(v3(0.0, 1.84, 0.04)),
+                at: GUN_CASE.point(v3(0.0, 2.05, 0.04)),
                 yaw: GUN_CASE.yaw,
-                pixel: 0.01,
+                pixel: 0.022,
                 color: v3(0.95, 0.35, 0.3),
                 ..plain
             },
@@ -681,22 +678,25 @@ impl Plan {
             &format!("{}:\n0 dias sem deploy\nna sexta", n.deploy_system),
             Lettering { at: v3(0.6, 1.5, -0.02), yaw: 180.0, pixel: 0.03, color: v3(0.55, 0.3, 0.26), ..plain },
         );
-        self.write("MERCADINHO", Lettering { at: v3(-9.0, 2.45, -95.1), yaw: 180.0, pixel: 0.03, color: pale, ..plain });
+        self.write(
+            "MERCADINHO",
+            Lettering { at: v3(-9.0, DOOR_HEIGHT + 0.5, -95.1), yaw: 180.0, pixel: 0.03, color: pale, ..plain },
+        );
         self.write(
             "Pague aqui\nR$ 7,00",
             Lettering { at: MARKET_TOTEM.add(v3(0.0, 1.36, -0.012)), yaw: 180.0, color: v3(0.6, 1.0, 0.8), ..plain },
         );
         // Lit monitors; an empty text is a screen of code, and only some give light.
         let monitors: [(String, bool); 14] = [
-            (format!("{}\nREJEITADO\nsem nota", n.expenses), true),
+            (format!("{}\nATRASADO\nsem dono", n.projects), true),
             ("rolling".to_string(), true),
             (format!("{}\nERRO 500", n.deploy_system), true),
-            (format!("{}\n1 pendência", n.expenses), false),
+            (format!("{}\n1 pendência", n.projects), false),
             ("".to_string(), true),
             (format!("{}\natrasado", n.projects), false),
             ("".to_string(), true),
             (format!("{}\n9 não lidas", n.meetings), true),
-            (format!("{}\nvencido", n.expenses), false),
+            (format!("{}\nvencido", n.projects), false),
             ("".to_string(), true),
             ("Atendimento\n212 na fila".to_string(), true),
             ("".to_string(), true),
@@ -717,10 +717,6 @@ impl Plan {
             );
             if gives_light {
                 self.light(place.transform_point3(v3(0.0, 1.1, 0.3)), v3(0.45, 0.8, 0.75), 0.9, 2.8, layers)
-            }
-            // The one of the endless invitations rolls: see `Office.boards`.
-            if slot == LOOP_SLOT {
-                continue;
             }
             self.write(
                 &text,
@@ -762,7 +758,15 @@ impl Plan {
         for (text, x, z, yaw, layers) in signs {
             self.write(
                 text,
-                Lettering { at: v3(x, 2.46, z), yaw, pixel: 0.02, color: v3(0.5, 0.62, 0.8), centered: true, limit: 0.0, layers },
+                Lettering {
+                    at: v3(x, HEIGHT - 0.45, z),
+                    yaw,
+                    pixel: 0.02,
+                    color: v3(0.5, 0.62, 0.8),
+                    centered: true,
+                    limit: 0.0,
+                    layers,
+                },
             )
         }
     }
@@ -770,3 +774,9 @@ impl Plan {
 
 /// The screen of a glass room where the systems complain, by its face.
 pub const ROOM_TV: Stand = Stand { at: Vec3 { x: -3.86, y: 0.0, z: -90.5 }, yaw: 90.0 };
+
+impl Area {
+    pub fn holds(&self, p: Vec3) -> bool {
+        p.x >= self.x && p.x <= self.x + self.width && p.z >= self.z && p.z <= self.z + self.depth
+    }
+}

@@ -4,7 +4,7 @@
 use crate::prelude::*;
 
 pub const DOOR_WIDTH: f32 = 1.2;
-pub const DOOR_HEIGHT: f32 = 2.2;
+pub const DOOR_HEIGHT: f32 = 2.6;
 pub const DESK_WIDTH: f32 = 1.4;
 pub const DESK_DEPTH: f32 = 0.75;
 pub const DESK_HEIGHT: f32 = 0.76;
@@ -430,7 +430,7 @@ impl Mesh {
             self.border(at_point(HERE, x, 1.42, 0.085), (0.105, 0.155), 0.006, METAL)
         }
         self.corner_screws(at_point(HERE, 0.0, 1.45, 0.07), (0.86, 0.5), 0.03, 0.01);
-        self.wire(HERE, &[(0.3, 1.7, 0.04), (0.32, 2.2, 0.04), (0.32, 2.7, 0.04)], 0.018, 5, IRON)
+        self.wire(HERE, &[(0.3, 1.7, 0.04), (0.32, 2.2, 0.04), (0.32, HEIGHT, 0.04)], 0.018, 5, IRON)
     }
 
     /// Red wall phone, without its lamp.
@@ -494,7 +494,7 @@ impl Mesh {
                 self.turned(at_point(HERE, x, 1.745, 0.035), &[(r + 0.008, 0.0), (r + 0.008, 0.03), (r, 0.036)], 8, METAL);
                 self.box_of(HERE, v3(r * 2.0 + 0.04, 0.018, 0.012), v3(x, 2.25, 0.05), METAL)
             }
-            self.wire(HERE, &[(x, 1.72, 0.035), (x, 2.2, 0.035), (x, 2.7, 0.035)], r, 5, IRON)
+            self.wire(HERE, &[(x, 1.72, 0.035), (x, 2.2, 0.035), (x, HEIGHT, 0.035)], r, 5, IRON)
         }
     }
 
@@ -599,7 +599,12 @@ impl Mesh {
     }
 
     pub fn glass_door_pane(&mut self, at: Transform) {
-        self.box_of(at, v3(DOOR_WIDTH - 0.15, DOOR_HEIGHT - 0.25, 0.012), v3(DOOR_WIDTH * 0.5, DOOR_HEIGHT * 0.5 + 0.035, 0.0), GLASS)
+        self.box_of(
+            at,
+            v3(DOOR_WIDTH - 0.15, DOOR_HEIGHT - 0.25, 0.012),
+            v3(DOOR_WIDTH * 0.5, DOOR_HEIGHT * 0.5 + 0.035, 0.0),
+            GLASS,
+        )
     }
 
     /// Around the hole, on both sides of the wall. Origin in the middle of the doorway. 1 is of metal, for

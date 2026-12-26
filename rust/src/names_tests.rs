@@ -5,11 +5,10 @@ use std::path::Path;
 
 #[test]
 fn names_the_file_overrides_only_what_it_has() {
-    let n = Names::parse("# comentário\ngerente = Fulano\nempresa=\nlixo\ndesconhecida=1\n colega_deploy=Beltrano = 2\n");
+    let n = Names::parse("# comentário\ngerente = Fulano\nempresa=\nlixo\ndesconhecida=1\n sistema_deploy=Beltrano = 2\n");
     let normal = Names::parse("");
-    assert!(n.manager == "Fulano" && n.coworkers[3] == "Beltrano = 2");
-    assert!(n == Names { manager: n.manager.clone(), coworkers: n.coworkers.clone(), ..normal.clone() });
-    assert!(n.coworkers[..3] == normal.coworkers[..3]);
+    assert!(n.manager == "Fulano" && n.deploy_system == "Beltrano = 2");
+    assert!(n == Names { manager: n.manager.clone(), deploy_system: n.deploy_system.clone(), ..normal.clone() });
 }
 
 #[test]
@@ -27,11 +26,11 @@ fn names_the_file_may_come_from_any_editor() {
 #[test]
 fn names_none_is_missing_from_the_file_of_the_program() {
     let n = Names::parse("");
-    let all = [&n.company, &n.company_long, &n.manager, &n.deploy_system, &n.expenses, &n.projects, &n.meetings, &n.access];
-    assert!(all.into_iter().chain(&n.coworkers).all(|name| !name.is_empty()));
+    let all = [&n.company, &n.company_long, &n.manager, &n.deploy_system, &n.projects, &n.meetings, &n.access];
+    assert!(all.into_iter().all(|name| !name.is_empty()));
 }
 
-/// Every text the game may show, after playing with everybody saved.
+/// Every text the game may show, after playing every sabotage.
 fn all_texts() -> String {
     let mut o = joined_office(3, false);
     let mut all = format!("{}|{}|{}", board_texts(&o), subtitles(&o), o.objective());
@@ -40,10 +39,7 @@ fn all_texts() -> String {
         o.finish_job(job);
         all += &format!("|{}|{}", o.job_status(job), board_texts(&o));
     }
-    for who in EVERYBODY {
-        all += &format!("|{}", ending_line(who));
-    }
-    all += &format!("|{}|{}|{}", o.objective(), ending_line(Who::Deploy), victory_summary());
+    all += &format!("|{}|{}", o.objective(), victory_summary());
     for pool in every_pool() {
         all += &format!("|{}|{}", name_of(pool), lines_of(pool).join("|"));
     }
@@ -60,7 +56,7 @@ fn all_texts() -> String {
 fn names_changing_them_changes_every_text() {
     const CHANGED: &str = "DEPLOY_TEST_NAMES";
     let normal = Names::parse("");
-    let people = normal.coworkers.iter().chain([&normal.manager]);
+    let people = [&normal.manager];
     if std::env::var_os(CHANGED).is_none() {
         let text = all_texts();
         for name in people {
@@ -73,7 +69,7 @@ fn names_changing_them_changes_every_text() {
         assert!(run.status.success() && said.contains("1 passed"), "{said}");
         return;
     }
-    let keys = ["gerente", "colega_despesa", "colega_reuniao", "colega_contrato", "colega_deploy"];
+    let keys = ["gerente"];
     use_names(&keys.map(|key| format!("{key}=X{key}")).join("\n"));
     let text = all_texts();
     for name in people {
@@ -88,7 +84,7 @@ fn names_changing_them_changes_every_text() {
 #[test]
 fn names_nothing_else_spells_them_out() {
     let normal = Names::parse("");
-    let names: Vec<&String> = normal.coworkers.iter().chain([&normal.manager, &normal.company, &normal.deploy_system]).collect();
+    let names: Vec<&String> = vec![&normal.manager, &normal.company, &normal.deploy_system];
     let mut count = 0;
     let mut folders = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
     while let Some(folder) = folders.pop() {

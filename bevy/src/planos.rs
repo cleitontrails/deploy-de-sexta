@@ -19,15 +19,15 @@ const fn shot(name: &'static str, (x, z, width, depth): (f32, f32, f32, f32), ey
     Shot { name, area: jogo::Area { x, z, width, depth }, eye: jogo::Vec3 { x: eye.0, y: eye.1, z: eye.2 } }
 }
 
-/// A tabela: área (canto, largura e fundo, como em `ZONES`) e câmera (x, altura, z). O teto está a 2,7.
+/// A tabela: área (canto, largura e fundo, como em `ZONES`) e câmera (x, altura, z). O teto está a 4,2.
 pub const SHOTS: [Shot; 6] = [
-    shot("entrada", (-15.0, -58.5, 21.0, 10.5), (-4.0, 2.55, -49.0)),
+    shot("entrada", (-15.0, -58.5, 21.0, 10.5), (-4.0, 3.4, -49.0)),
     // Só um trecho dele: inteiro, são 95 m, e a névoa fecha antes dos 15.
-    shot("corredor principal", (6.0, -24.0, 3.0, 12.0), (8.3, 2.55, -10.6)),
-    shot("sala de vidro", (-4.0, -77.0, 10.0, 9.0), (-3.5, 2.5, -68.5)),
-    shot("sala de reunião", (-32.0, -81.5, 15.0, 13.5), (-21.5, 2.55, -68.6)),
-    shot("banheiro feminino", (9.0, -16.0, 7.0, 8.0), (15.5, 2.5, -8.5)),
-    shot("banheiro masculino", (9.0, -8.0, 7.0, 8.0), (15.5, 2.5, -0.5)),
+    shot("corredor principal", (6.0, -24.0, 3.0, 12.0), (8.3, 3.4, -10.6)),
+    shot("sala de vidro", (-4.0, -77.0, 10.0, 9.0), (-3.5, 3.4, -68.5)),
+    shot("sala de reunião", (-32.0, -81.5, 15.0, 13.5), (-21.5, 3.4, -68.6)),
+    shot("banheiro feminino", (9.0, -16.0, 7.0, 8.0), (15.5, 3.4, -8.5)),
+    shot("banheiro masculino", (9.0, -8.0, 7.0, 8.0), (15.5, 3.4, -0.5)),
 ];
 
 /// O que a câmera encenada não atravessa: o que tapa a vista e também o vidro.

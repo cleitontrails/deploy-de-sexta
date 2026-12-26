@@ -140,7 +140,7 @@ fn turn(
     if changed {
         retro.0 = wanted;
         if let Some(mut grading) = grading {
-            grading.global.exposure = if wanted { 1.55 } else { 1.0 };
+            grading.global.exposure = if wanted { 1.2 } else { 1.0 };
         }
         if let Some(mut vignette) = vignette {
             vignette.intensity = if wanted { 0.3 } else { 0.55 };
@@ -205,15 +205,16 @@ fn paint(
         *ambient = crate::camera::ambient();
         return;
     }
-    let wanted = tint_of(jogo::zone_of(now.office().player.at));
+    // Só um pouco da cor do cômodo: forte, ela clareia e achata o escuro.
+    let wanted = Vec3::splat(0.75).lerp(tint_of(jogo::zone_of(now.office().player.at)), 0.4);
     // Nas fotos, a cor entra de uma vez.
     let step = if still.is_some_and(|chase| chase.instant) { 1.0 } else { 1.0 - (-BLEND * time.delta_secs()).exp() };
     mood.0 = mood.0.lerp(wanted, step);
     let [r, g, b] = mood.0.to_array();
-    *ambient = GlobalAmbientLight { color: Color::linear_rgb(r, g, b), brightness: 0.42, ..default() };
+    *ambient = GlobalAmbientLight { color: Color::linear_rgb(r, g, b), brightness: 0.07, ..default() };
     for quad in &quads {
         if let Some(mut enlarge) = materials.get_mut(&quad.0) {
-            enlarge.tint = mood.0.extend(0.45)
+            enlarge.tint = mood.0.extend(0.12)
         }
     }
 }
