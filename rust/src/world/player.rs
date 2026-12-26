@@ -192,6 +192,7 @@ impl Office {
         let c = self.tick_login(delta, c);
         let c = self.tick_pack(delta, c);
         let c = self.tick_handset(delta, c);
+        let c = self.tick_work(delta, c);
         if self.player.passage.is_none_or(|way| !way.is_entering) {
             self.turn_player(c.turn, c.tilt)
         }
@@ -366,6 +367,9 @@ pub fn hold_prompt(what: &str, progress: f32) -> String {
 impl Office {
     /// What E does right now, or nothing.
     pub fn prompt(&self) -> String {
+        if let Some(work) = self.work_prompt() {
+            return work;
+        }
         if self.player.passage.is_some() || self.pack.is_open || self.login.is_open {
             return String::new();
         }
@@ -634,6 +638,9 @@ impl Office {
             }
             return;
         };
+        if self.start_work(target) {
+            return;
+        }
         match target {
             Target::Door(i) => self.use_door(i),
             Target::Place(i) => self.start_hiding(i),

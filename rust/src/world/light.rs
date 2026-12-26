@@ -142,12 +142,15 @@ impl Office {
 
     /// What E does something to: within reach, in front of everything else and lit.
     pub fn target(&self) -> Option<Target> {
+        if self.assisted {
+            return self.near_target();
+        }
         let (target, at) = self.aimed_at()?;
         self.is_seen(target, at).then_some(target)
     }
 
     /// There is something there, but only a hand would find it.
     pub fn is_groping(&self) -> bool {
-        self.aimed_at().is_some_and(|(target, at)| !self.is_seen(target, at))
+        !self.assisted && self.aimed_at().is_some_and(|(target, at)| !self.is_seen(target, at))
     }
 }

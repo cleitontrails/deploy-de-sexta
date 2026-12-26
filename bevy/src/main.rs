@@ -24,10 +24,12 @@ mod interface;
 mod luzes;
 mod materiais;
 mod partida;
+mod passos;
 #[cfg(test)]
 mod partida_testes;
 mod personagens;
 mod som;
+mod terceira;
 mod vitrine;
 
 use bevy::app::AppExit;
@@ -144,6 +146,7 @@ fn in_window(plan: Plan, session: Session, present_mode: PresentMode, with_sound
         .init_resource::<entrada::Entered>()
         .insert_non_send(som::Sound::new(with_sound))
         .add_systems(Update, (entrada::read.in_set(Turn::Read), partida::play.in_set(Turn::Play)))
+        .add_systems(Update, terceira::steer.after(Turn::Read).before(Turn::Play))
         .add_systems(Update, entrada::set_window.after(Turn::Play))
         .add_systems(Last, (partida::save_on_exit, partida::pace).chain());
     app
@@ -231,13 +234,14 @@ fn build(plan: Plan, session: Session, window: Option<Window>) -> App {
     if std::env::var_os("DEPLOY_CONTA").is_some() {
         app.add_plugins(bevy::render::diagnostic::RenderDiagnosticsPlugin);
     }
+    app.init_resource::<terceira::Chase>();
     app.configure_sets(Update, (Turn::Read, Turn::Play, Turn::Show).chain())
         .add_systems(Startup, (luzes::raise, interface::raise, spawn_floor).after(camera::raise))
         .add_systems(PreUpdate, (receive_stock, personagens::receive_files))
         .add_systems(
             Update,
             (
-                (camera::regrade, camera::look, luzes::point_torch, luzes::light_up, ar::blow),
+                (camera::regrade, (terceira::follow, camera::look).chain(), luzes::point_torch, luzes::light_up, ar::blow),
                 (
                     vitrine::blow_papers,
                     vitrine::show,

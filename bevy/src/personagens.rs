@@ -29,6 +29,8 @@ use std::time::Duration;
 pub enum Role {
     Manager,
     Friend(Who2),
+    /// Quem joga, que só aparece na terceira pessoa.
+    Player,
 }
 
 /// `Who` sem depender de o jogo saber se comparar em um mapa.
@@ -44,6 +46,7 @@ impl Role {
 pub fn file_of(role: Role) -> &'static str {
     match role {
         Role::Manager => "monstro.glb",
+        Role::Player => "leo.glb",
         Role::Friend(i) if i == Who::Expenses.index() => "gabriel.glb",
         Role::Friend(i) if i == Who::Meeting.index() => "michel.glb",
         Role::Friend(i) if i == Who::Contract.index() => "benhur.glb",
@@ -89,7 +92,7 @@ fn friend_clip(friend: &jogo::Friend) -> &'static str {
 /// não o relógio: assim o pé não escorrega.
 fn phase_of(clip: &str, stride: f32) -> Option<f32> {
     match clip {
-        "andando" | "correndo" => Some((stride * 0.5).rem_euclid(1.0)),
+        "andando" | "correndo" | "agachado_andando" => Some((stride * 0.5).rem_euclid(1.0)),
         FALL => Some(stride.clamp(0.0, 0.999)),
         _ => None,
     }
@@ -122,7 +125,7 @@ impl Cast {
 /// Pede só os arquivos que existem: os outros são o caso comum, e não um erro.
 pub fn ask_for_files(folder: &Path, server: &AssetServer) -> Cast {
     let friends = jogo::EVERYBODY.into_iter().map(Role::of);
-    let all = std::iter::once(Role::Manager).chain(friends);
+    let all = [Role::Manager, Role::Player].into_iter().chain(friends);
     let waiting = all.filter(|role| folder.join(file_of(*role)).is_file()).map(|role| (role, server.load(file_of(role))));
     Cast { waiting: waiting.collect(), ready: HashMap::default() }
 }
@@ -172,6 +175,7 @@ pub struct Actor {
     player: Option<Entity>,
     playing: String,
     stride: f32,
+    gait: crate::passos::Gait,
 }
 
 /// O que um corpo com esqueleto tem de fazer agora.
@@ -202,16 +206,37 @@ fn cues(o: &jogo::Office) -> Vec<Cue> {
     foes.chain(friends).collect()
 }
 
+fn player_cue(o: &jogo::Office) -> Cue {
+    let p = &o.player;
+    let speed = jogo::v3(p.velocity.x, 0.0, p.velocity.z).length();
+    let clip = match () {
+        () if p.crouching && speed < 0.15 => "agachado",
+        () if p.crouching => "agachado_andando",
+        () if speed < 0.15 => IDLE,
+        () if p.running => "correndo",
+        () => "andando",
+    };
+    let at = Vec3::new(p.at.x, p.at.y, p.at.z);
+    // O jogo olha para -Z com o giro zero, e os arquivos também.
+    let ahead = jogo::forward_of(p.yaw);
+    let root = Transform::from_translation(at).looking_to(Vec3::new(ahead.x, 0.0, ahead.z), Vec3::Y);
+    Cue { role: Role::Player, id: 0, root, clip, stride: 0.0 }
+}
+
 pub fn direct(
     mut commands: Commands,
     now: Res<Match>,
     cast: Res<Cast>,
+    chase: Res<crate::terceira::Chase>,
     time: Res<Time<Real>>,
     floor: Single<Entity, With<Floor>>,
     mut actors: Query<(Entity, &mut Actor, &mut Transform)>,
     mut players: Query<(&mut AnimationPlayer, &mut AnimationTransitions)>,
 ) {
     let mut cues = cues(now.office());
+    if chase.active {
+        cues.push(player_cue(now.office()));
+    }
     cues.retain(|cue| cast.ready.contains_key(&cue.role));
     for (entity, mut actor, mut at) in &mut actors {
         let Some(i) = cues.iter().position(|cue| cue.role == actor.role && cue.id == actor.id) else {
@@ -220,6 +245,7 @@ pub fn direct(
         };
         let cue = cues.swap_remove(i);
         let rig = &cast.ready[&cue.role];
+        let walked = at.translation.distance(cue.root.translation);
         *at = cue.root;
         if cue.clip == FALL && !rig.clips.contains_key(FALL) {
             // Sem a animação, cai de costas como uma tábua.
@@ -227,8 +253,30 @@ pub fn direct(
         }
         // O jogo muda o passo poucas vezes por segundo; aqui ele desliza.
         let gap = cue.stride - actor.stride;
-        actor.stride += if gap.abs() > 2.0 { gap } else { gap * (1.0 - (-time.delta_secs() * 16.0).exp()) };
+        if actor.role != Role::Player {
+            actor.stride += if gap.abs() > 2.0 { gap } else { gap * (1.0 - (-time.delta_secs() * 16.0).exp()) };
+        }
         let Some((mut player, mut transitions)) = actor.player.and_then(|p| players.get_mut(p).ok()) else { continue };
+        if actor.role == Role::Player {
+            // Com a câmera encostada numa parede, o corpo taparia a tela inteira.
+            let close = chase.eye.distance(crate::materiais::vec(now.camera.eye)) < 0.9;
+            commands.entity(entity).insert(if close { Visibility::Hidden } else { Visibility::Inherited });
+            let p = &now.office().player;
+            let speed = jogo::v3(p.velocity.x, 0.0, p.velocity.z).length();
+            let mix = crate::passos::wanted(speed, p.tuning.walk_speed, p.tuning.run_speed, p.crouching);
+            let mut gait = actor.gait;
+            gait.step(mix, walked, time.delta_secs());
+            actor.gait = gait;
+            for (i, name) in crate::passos::CLIPS.into_iter().enumerate() {
+                let Some((node, seconds)) = rig.clips.get(name).copied() else { continue };
+                let animation = player.play(node);
+                animation.set_repeat(RepeatAnimation::Forever).set_weight(gait.weights[i]);
+                if crate::passos::Gait::is_step(i) {
+                    animation.pause().seek_to(gait.phase * seconds);
+                }
+            }
+            continue;
+        }
         let (name, clip) = match rig.clips.get(cue.clip) {
             Some(clip) => (cue.clip, clip),
             None => match rig.clips.get(IDLE) {
@@ -247,7 +295,7 @@ pub fn direct(
     }
     for cue in cues {
         let rig = &cast.ready[&cue.role];
-        let actor = Actor { role: cue.role, id: cue.id, player: None, playing: String::new(), stride: cue.stride };
+        let actor = Actor { role: cue.role, id: cue.id, player: None, playing: String::new(), stride: cue.stride, gait: default() };
         let actor = commands.spawn((actor, cue.root, Visibility::default(), ChildOf(*floor))).id();
         // Os arquivos olham para -Z, como tudo no jogo.
         commands.spawn((WorldAssetRoot(rig.scene.clone()), ChildOf(actor))).observe(find_player);
@@ -271,6 +319,15 @@ fn find_player(
         let Ok(material) = dressed.get(part) else { continue };
         // A caixa da malha é a da pose de repouso: um braço esticado sairia dela.
         commands.entity(part).insert(NoFrustumCulling);
+        // A lanterna sai da cabeça de quem joga: o próprio corpo taparia o facho.
+        let is_player = parents
+            .get(ready.entity)
+            .ok()
+            .and_then(|parent| actors.get(parent.parent()).ok())
+            .is_some_and(|actor| actor.role == Role::Player);
+        if is_player {
+            commands.entity(part).insert(NotShadowCaster);
+        }
         let Some(material) = materials.get(&material.0) else { continue };
         // As pontas dos fios são finas demais para a sombra.
         if matches!(material.alpha_mode, AlphaMode::Blend) {

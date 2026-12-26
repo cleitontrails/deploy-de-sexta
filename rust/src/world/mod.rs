@@ -1,5 +1,6 @@
 //! The floor: its geometry, who walks on it and what happens there. Nothing here draws or plays.
 
+mod assist;
 mod bake;
 mod balloons;
 mod bot;

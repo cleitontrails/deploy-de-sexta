@@ -211,6 +211,7 @@ pub fn look(
         With<Eyes>,
     >,
     air: Single<(&mut Transform, &mut FogVolume), Without<Eyes>>,
+    chase: Res<crate::terceira::Chase>,
 ) {
     let (mut at, mut fog, film, taa, camera, mut projection) = eyes.into_inner();
     if let Some(size) = camera.physical_target_size().filter(|size| size.min_element() > 0) {
@@ -222,7 +223,10 @@ pub fn look(
             lens.fov = fov
         }
     }
-    let (eye, ahead, smoke) = (vec(now.camera.eye), vec(now.camera.ahead()), now.smoke());
+    let (mut eye, mut ahead, smoke) = (vec(now.camera.eye), vec(now.camera.ahead()), now.smoke());
+    if chase.active {
+        (eye, ahead) = (chase.eye, chase.ahead)
+    }
     // Depois de um corte, o quadro anterior não diz nada sobre este.
     if at.translation.distance(eye) > 1.0
         && let Some(mut taa) = taa

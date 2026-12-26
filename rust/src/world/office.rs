@@ -160,6 +160,9 @@ pub struct Office {
     pub hideouts: Vec<Hideout>,
     /// How many of them are lockers or closed desks: the ones he looks into.
     pub closed_hideouts: usize,
+    /// Terceira pessoa: veja `assist.rs`.
+    pub assisted: bool,
+    pub working: Option<Target>,
     pub pickups: Vec<Pickup>,
     /// What can be thrown, what is in the hand and what is in the air.
     pub loose: Vec<LooseSpot>,
@@ -279,6 +282,8 @@ impl Office {
             sees_in_the_dark: false,
             hideouts: places.map(|place| Hideout { place: *place, front: 0.0, open_left: 0.0 }).collect::<Vec<_>>(),
             closed_hideouts: plan.places.len(),
+            assisted: false,
+            working: None,
             grid,
             loose: plan.loose.clone(),
             pack: Pack::default(),

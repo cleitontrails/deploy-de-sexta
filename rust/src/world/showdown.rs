@@ -238,7 +238,9 @@ impl Office {
     /// Where a shot fired now would end, and whether it would be in him.
     pub fn aim(&self) -> (Vec3, bool) {
         let from = self.eye();
-        let to = from.add(self.player.gaze().scale(self.showdown.tuning.range));
+        // Travada, a mira segue ele; o que houver no meio ainda barra o tiro.
+        let way = self.locked_aim().map_or(self.player.gaze(), |chest| chest.sub(from).normalize_or_zero());
+        let to = from.add(way.scale(self.showdown.tuning.range));
         let mut nearest: f32 = 1.0;
         for s in &self.solids {
             if s.layer & BLOCKS_BODY != 0
@@ -273,6 +275,7 @@ impl Office {
         self.showdown.cooldown = self.showdown.tuning.shot_interval;
         let pitch = self.rng.range_f32(0.95, 1.06);
         self.cues.push(Cue::Sound { id: S_SHOT, at: None, db: -2.0, pitch });
+        self.face_the_locked();
         let (end, is_hit) = self.aim();
         if is_hit {
             self.hit_daniel(end)

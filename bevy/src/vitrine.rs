@@ -133,6 +133,7 @@ pub fn blow_papers(now: Res<Match>, mut papers: ResMut<Papers>) {
 
 #[allow(clippy::too_many_arguments)]
 pub fn show(
+    chase: Res<crate::terceira::Chase>,
     mut commands: Commands,
     now: Res<Match>,
     papers: Res<Papers>,
@@ -164,6 +165,7 @@ pub fn show(
         .as_ref()
         .is_some_and(|fire| fire.nearest_flames(o.player.at).is_some_and(|at| jogo::flat_distance(at, o.player.at) < 3.5));
     dresser.shaded = now.camera.torch > 0.15 || near_fire;
+    let held = if chase.active { Vec::new() } else { held };
     dresser.show(&mut showcase.held, *eyes, &held, true)
 }
 
