@@ -651,7 +651,7 @@ impl Plan {
         // Big, with a light of its own to be read through the fog.
         self.write(
             &n.company_long,
-            Lettering { at: LOGO.point(v3(0.0, 1.55, 0.0)), yaw: LOGO.yaw, pixel: 0.075, color: pale, ..plain },
+            Lettering { at: LOGO.point(v3(0.0, 1.55, 0.0)), yaw: LOGO.yaw, pixel: 0.11, color: pale, ..plain },
         );
         self.light(LOGO.point(v3(0.0, 2.9, 1.4)), v3(0.55, 0.7, 1.0), 1.0, 5.5, L_OPEN);
         self.write(

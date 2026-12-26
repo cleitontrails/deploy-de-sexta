@@ -93,7 +93,7 @@ impl Shots<'_> {
         self.pose(v3(-12.0, 0.0, -137.0), v3(-22.0, 1.0, -146.0), false);
         self.save("08-copa");
         // The sign from the side, where the letters used to sink into the wall.
-        self.pose(v3(8.8, 0.0, -73.0), v3(6.1, 1.6, -77.5), false);
+        self.pose(v3(8.8, 0.0, -71.0), v3(6.1, 2.1, -77.0), false);
         self.session().hud = Hud::default();
         self.save("13-letreiro");
         for (name, stand) in [("14-quadro", POWER_BOARD), ("14-rede", NETWORK_RACK), ("14-ponto", MAIL_DESK)] {
