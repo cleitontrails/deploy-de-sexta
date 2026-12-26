@@ -3,11 +3,21 @@
 //! A conta corre a cada quadro, mas o corpo só recebe o resultado `POSES` vezes por segundo, como no PS1.
 
 /// Na ordem dos pesos. `agachar` é o caminho de pé até agachado: não toca sozinha, fica no ponto pedido.
-pub const CLIPS: [&str; 8] =
-    ["parado", "andando", "correndo", "agachado", "agachado_andando", "agachar", "mirando", "mirando_andando"];
+pub const CLIPS: [&str; 10] = [
+    "parado",
+    "andando",
+    "correndo",
+    "agachado",
+    "agachado_andando",
+    "agachar",
+    "mirando",
+    "mirando_andando",
+    "mirando_direita",
+    "mirando_esquerda",
+];
 pub const LOWERING: usize = 5;
 /// Quantos metros cada volta cobre (`extras.metros` do `leo.glb`); zero para as que não andam.
-const METRES: [f32; 8] = [0.0, 1.79, 3.23, 0.0, 1.30, 0.0, 0.0, 1.79];
+const METRES: [f32; 10] = [0.0, 1.79, 3.23, 0.0, 1.30, 0.0, 0.0, 1.79, 1.10, 1.10];
 /// Quantas poses por segundo, sem meio-termo entre elas. Vale para quem joga e para o gerente.
 pub const POSES: f32 = 12.0;
 /// Abaixo desta velocidade, em m/s, o corpo mistura o passo com o parado.
@@ -21,7 +31,7 @@ const EDGE: f32 = 0.12;
 
 #[derive(Default, Clone, Copy)]
 pub struct Gait {
-    pub weights: [f32; 8],
+    pub weights: [f32; 10],
     /// De 0 a 1, em que ponto da volta.
     pub phase: f32,
     /// De 0, de pé, a 1, agachado: o ponto de `agachar`.
@@ -41,12 +51,22 @@ pub struct Wanted {
     crouch: bool,
     /// De arma erguida: seco, sem mistura com o resto.
     pub aim: bool,
+    /// Mirando, para onde se anda em relação ao corpo, em qualquer escala: para a frente e para a direita.
+    pub toward: (f32, f32),
 }
 
 pub fn wanted(speed: f32, walk: f32, run: f32, crouch: bool) -> Wanted {
     let moving = (speed / FULL_STEP).clamp(0.0, 1.0);
     let running = ((speed - walk) / (run - walk).max(0.1)).clamp(0.0, 1.0);
-    Wanted { moving, running, crouch, aim: false }
+    Wanted { moving, running, crouch, aim: false, toward: (1.0, 0.0) }
+}
+
+impl Wanted {
+    /// Mirando e de costas, a volta corre ao contrário.
+    pub fn backwards(&self) -> bool {
+        let (ahead, right) = self.toward;
+        self.aim && ahead < -0.25 * ahead.hypot(right)
+    }
 }
 
 impl Gait {
@@ -67,10 +87,14 @@ impl Gait {
         let ends = still * (1.0 - between);
         let (up, down) = if k < 0.5 { (ends, 0.0) } else { (0.0, ends) };
         let standing = m * (1.0 - low);
-        self.weights = [up, standing * (1.0 - r), standing * r, down, m * low, still * between, 0.0, 0.0];
+        self.weights = [up, standing * (1.0 - r), standing * r, down, m * low, still * between, 0.0, 0.0, 0.0, 0.0];
         if wanted.aim {
-            self.weights = [0.0; 8];
-            (self.weights[6], self.weights[7]) = (still, m);
+            self.weights = [0.0; 10];
+            let (ahead, right) = wanted.toward;
+            let side = right.abs() / (ahead.abs() + right.abs()).max(0.001);
+            // Com a volta ao contrário, o passo para um lado é o clipe do outro.
+            let clip = if (right > 0.0) != wanted.backwards() { 8 } else { 9 };
+            (self.weights[6], self.weights[7], self.weights[clip]) = (still, m * (1.0 - side), m * side);
         }
 
         let steps: f32 = (0..CLIPS.len()).filter(|i| Self::is_step(*i)).map(|i| self.weights[i]).sum();
@@ -132,6 +156,22 @@ mod tests {
         gait.step(wanted(2.3, 2.3, 3.8, false), 0.179, 1.0 / 60.0); // um décimo da volta
         let lead = gait.held_phase(2.148) - gait.phase; // 2,148 m/s: 0,179 m em 1/12 s
         assert!((lead - 0.05).abs() < 0.001, "{lead}")
+    }
+
+    #[test]
+    fn aiming_the_legs_follow_the_direction() {
+        let mixed = |ahead, right| {
+            let mut gait = Gait::default();
+            let mut mix = wanted(2.3, 2.3, 4.6, false);
+            (mix.aim, mix.toward) = (true, (ahead, right));
+            gait.step(mix, 0.1, 1.0 / 60.0);
+            gait.weights
+        };
+        assert!(mixed(2.0, 0.0)[7] > 0.99 && mixed(-2.0, 0.0)[7] > 0.99);
+        assert!(mixed(0.0, 2.0)[8] > 0.99 && mixed(0.0, -2.0)[9] > 0.99);
+        // De costas e para a direita: a volta corre ao contrário, com o clipe da esquerda.
+        let back_right = mixed(-1.0, 1.0);
+        assert!((back_right[7] - 0.5).abs() < 0.01 && (back_right[9] - 0.5).abs() < 0.01, "{back_right:?}")
     }
 
     #[test]
