@@ -118,9 +118,10 @@ fn phone_waits_for_whoever_is_speaking_and_goes_down_when_somebody_starts() {
 #[test]
 fn subtitles_stay_clear_of_the_prompt_and_of_the_corner() {
     let font = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
-    let two = font.layout("A\nA", 0.0, false).height;
     let one = font.layout("A", 0.0, false).height;
-    assert!(subtitle_bottom(false) - two >= slam_hint_top(&font, "A", 280.0) + one);
+    // The prompt is at the bottom, under the subtitles and over the battery and what is carried.
+    let top = prompt_top(&font, "A", 280.0);
+    assert!(top + one <= PROMPT_BOTTOM && top >= 190.0 && prompt_top(&font, "", 280.0) == PROMPT_BOTTOM);
     assert!(subtitle_bottom(false) <= 195.0 && subtitle_bottom(true) <= AMMO_TOP);
 }
 
