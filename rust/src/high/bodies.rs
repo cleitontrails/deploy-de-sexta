@@ -502,15 +502,21 @@ impl Mesh {
         self.blockers.push(Blocker::Ball { at: v3(0.0, 0.15, 0.0), radius: 0.08 })
     }
 
-    /// A hand half closed, with its joints, nails and the ball of the thumb.
     /// An arm with a shoulder over it, instead of a flat end.
     pub fn rich_arm(&mut self, arm: &[(f32, f32, f32, f32, f32)], look: Look) {
         let (_, y, _, w, d) = arm[0];
-        let dome = [(0.034, 0.12), (0.031, 0.45), (0.02, 0.8)].map(|(up, part)| (0.0, y + up, 0.0, w * part, d * part));
-        let whole: Vec<_> = dome.into_iter().chain(arm.iter().copied()).collect();
+        let dome = [(0.026, 0.12), (0.023, 0.45), (0.014, 0.76)].map(|(up, part)| (0.0, y + up, 0.0, w * part, d * part));
+        // Narrower at the top, or it would look like a pad over the shirt.
+        let thin = [0.86, 0.87, 0.97];
+        let arm = arm.iter().enumerate().map(|(i, (x, y, z, w, d))| {
+            let part = thin.get(i).copied().unwrap_or(1.0);
+            (*x, *y, *z, w * part, d * part)
+        });
+        let whole: Vec<_> = dome.into_iter().chain(arm).collect();
         self.tube(&whole, 9, look)
     }
 
+    /// A hand half closed, with its joints, nails and the ball of the thumb.
     pub fn rich_fist(&mut self, wrist: Vec3, way: Vec3, across: Vec3) {
         let palm = way.cross(across).normalize_or_zero();
         let at = |along: f32, out: f32, off: f32| wrist.add(way.scale(along)).add(palm.scale(out)).add(across.scale(off));

@@ -86,6 +86,7 @@ pub fn play(
     mut robot: Option<NonSendMut<Robot>>,
     mut sound: NonSendMut<Sound>,
     mut exit: MessageWriter<AppExit>,
+    mut watched: Local<jogo::Pace>,
 ) {
     // Antes de tudo estar pronto não há o que jogar.
     if making.is_some() {
@@ -120,6 +121,10 @@ pub fn play(
     if before == Screen::Playing && s.screen == Screen::Won {
         sound.audio.sting(jogo::S_VICTORY, -3.0)
     }
+    // O primeiro quadro depois de um menu demorou tanto quanto ele.
+    if before == Screen::Playing && s.screen == Screen::Playing && robot.is_none() {
+        watch_pace(s, &mut watched, delta)
+    }
     sound.set_volume(s.settings.volume);
     if s.must_save {
         s.must_save = false;
@@ -134,6 +139,18 @@ pub fn play(
     now.look();
     if let Some(robot) = &mut robot {
         robot.pilot().note(time.delta())
+    }
+}
+
+/// A escolha automática desiste do que esta máquina não acompanha: o mesmo de `rust/src/game/window.rs`.
+fn watch_pace(s: &mut Session, watched: &mut jogo::Pace, delta: f32) {
+    let Some(speed) = watched.note(delta, s.settings.frame_limit) else { return };
+    if s.has_card && s.settings.lighten(speed) {
+        let now = s.settings.look(true).map_or("Leve".to_string(), |quality| format!("qualidade {}", quality.name()));
+        s.must_save = true;
+        s.hud.notice = format!("Gráficos: {now}. Muda em Opções.");
+        s.hud.notice_left = 5.0;
+        *watched = jogo::Pace::default()
     }
 }
 

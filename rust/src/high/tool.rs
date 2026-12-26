@@ -1,10 +1,9 @@
-//! The same places with each look: pictures to compare, and what each one costs.
+//! The same places in each graphics: pictures to compare, and what each one costs.
 
 use crate::gfx::rl::{self, Image};
 use crate::prelude::*;
 use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
 use std::time::Instant;
 
 /// Pictures of the size of the window, so that each one shows as it is played.
@@ -34,7 +33,7 @@ impl Game {
         let number = |i: usize, other: f32| rest.get(i).and_then(|n| n.parse().ok()).unwrap_or(other);
         match what {
             "fotos" => self.sample_pictures(Path::new(rest.first().map_or(".", String::as_str))),
-            "video" => self.sample_video(Path::new(rest.first().map_or("amostra.mp4", String::as_str))),
+            "video" => self.sample_video(Path::new(rest.first().map_or("amostra.rgba", String::as_str))),
             "abrir" => {
                 eprintln!(
                     "abriu em {:.2} s; {:.0} MB depois de abrir, {:.0} MB no pico",
@@ -42,6 +41,20 @@ impl Game {
                     status("VmRSS:"),
                     status("VmHWM:")
                 );
+                true
+            }
+            "trocar" => {
+                // Whether what one leaves behind grows.
+                for i in 0..number(0, 3.0) as u32 * 2 {
+                    self.session.settings.graphics = if i % 2 == 0 { Graphics::High } else { Graphics::Light };
+                    let clock = Instant::now();
+                    if !self.change_look() {
+                        return false;
+                    }
+                    self.draw();
+                    let name = if i % 2 == 0 { "Alto" } else { "Leve" };
+                    eprintln!("{name}: {:.2} s, {:.0} MB", clock.elapsed().as_secs_f64(), status("VmRSS:"))
+                }
                 true
             }
             "medir" => {
@@ -56,15 +69,74 @@ impl Game {
                 );
                 done
             }
+            "paredes" => self.check_hidden(rest.first().map(Path::new)),
             "andar" => {
                 self.bench();
                 true
             }
             other => {
-                eprintln!("deploy: amostra <atual|a|b|c> <fotos|video|medir|andar|abrir>, e não \"{other}\"");
+                eprintln!("deploy: amostra <fotos|video|medir|andar|abrir|trocar|paredes>, e não \"{other}\"");
                 false
             }
         }
+    }
+
+    /// Looks around from many places of the floor, in the shape of the window, and compares each picture with the
+    /// one where nothing was left out for being beside the picture or behind a wall.
+    /// The pairs that differ go to the folder, if there is one.
+    fn check_hidden(&mut self, folder: Option<&Path>) -> bool {
+        let frame = Frame::of_window();
+        self.renderer.fit(frame);
+        self.session.start_attempt();
+        self.session.office.player.battery.toggle();
+        self.session.office.player.flicker = 1.0;
+        let (mut worst, mut pictures, mut few, mut all) = (0, 0, 0, 0);
+        for (i, zone) in ZONES.iter().enumerate() {
+            let a = zone.area;
+            for (across, down) in [(0.5, 0.5), (0.12, 0.15), (0.88, 0.85)] {
+                let middle = v3(a.x + a.width * across, 0.0, a.z + a.depth * down);
+                let at = self.session.office.grid.nearest_point(middle);
+                self.session.office.player.at = at;
+                // Half of the doors open, for what shows through them.
+                for (k, door) in self.session.office.doors.iter_mut().enumerate() {
+                    door.angle = if (k + i) % 2 == 0 { 95.0 } else { 0.0 }
+                }
+                for turn in 0..8 {
+                    self.session.office.player.yaw = (turn as f32 + across) * TAU / 8.0;
+                    let camera = self.camera();
+                    let [usual, whole] = [false, true].map(|draws_all| {
+                        self.renderer.draws_all = draws_all;
+                        self.renderer.draw(&self.session.office, camera, 0.0);
+                        (Image::from_render(self.renderer.screen), self.renderer.drawn)
+                    });
+                    let (Some(one), Some(other)) = (usual.0, whole.0) else { return false };
+                    let is_other = |(a, b): &(&[u8; 4], &[u8; 4])| (0..3).any(|c| a[c].abs_diff(b[c]) > 24);
+                    let wrong = one.pixels().iter().zip(other.pixels()).filter(is_other).count();
+                    if wrong > 0 {
+                        eprintln!("{}, olhando para {turn}: {wrong} pixels diferentes", place_name(i));
+                        for (image, name) in [(&one, "com"), (&other, "sem")] {
+                            if let Some(folder) = folder {
+                                image.save(&folder.join(format!("{wrong:06}-{i}-{across}-{turn}-{name}.png")));
+                            }
+                        }
+                    }
+                    worst = worst.max(wrong);
+                    pictures += 1;
+                    few += usual.1;
+                    all += whole.1
+                }
+            }
+        }
+        self.renderer.draws_all = false;
+        eprintln!(
+            "{pictures} imagens de {}x{}: na pior, {worst} pixels mudam sem o descarte; {} malhas por imagem, e {} sem ele",
+            frame.width,
+            frame.height,
+            few / pictures,
+            all / pictures
+        );
+        // Between two corners that went to whole pixels, a crack may show what is behind.
+        worst * 2000 <= (frame.width * frame.height) as usize
     }
 
     /// A fresh attempt with the player somewhere, looking at a point, and nothing written over the picture.
@@ -135,20 +207,16 @@ impl Game {
     }
 
     /// Twelve seconds that are the same in all the looks: Daniel comes along the corridor, the player goes
-    /// through the desks, and everything burns. `ffmpeg` writes them.
+    /// through the desks, and everything burns. Goes to the file as it is, 30 pictures of RGBA for each second:
+    /// `ffmpeg` can read it. Calling it from here would ask for functions that older systems do not have.
     fn sample_video(&mut self, path: &Path) -> bool {
-        let size = format!("{}x{}", WINDOW.0, WINDOW.1);
-        let input = ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &size, "-r", "30", "-i", "-"];
-        let output = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
-        let writer = Command::new("ffmpeg").args(input).args(output).arg(path).stdin(Stdio::piped()).spawn();
-        let Ok(mut writer) = writer else {
-            eprintln!("deploy: o vídeo precisa do ffmpeg");
+        let Ok(mut film) = std::fs::File::create(path) else {
+            eprintln!("deploy: não consegui gravar {}", path.display());
             return false;
         };
-        let Some(mut film) = writer.stdin.take() else { return false };
         let mut is_whole = true;
         let mut take =
-            |game: &mut Game| is_whole &= game.sample_window().is_some_and(|i| film.write_all(i.pixels().as_flattened()).is_ok());
+            |game: &mut Game| is_whole &= game.sample_window().is_some_and(|i| film.write_all(i.as_flattened()).is_ok());
 
         // Daniel comes, runs, and arrives.
         let eye = v3(7.4, 0.0, -31.0);
@@ -198,8 +266,7 @@ impl Game {
             self.sample_tick(FIRE_FROM.add(v3(0.5 * t, 0.0, -0.9 * t)), FIRE_TO.add(v3(1.2 * t, 0.0, 0.0)));
             take(self)
         }
-        drop(film);
-        is_whole && writer.wait().is_ok_and(|end| end.success())
+        is_whole
     }
 
     /// One thirtieth of a second with the player at a place, looking at another.
@@ -233,27 +300,21 @@ impl Game {
 
     /// The window as it would be, from the finished picture.
     fn sample_save(&mut self, path: &Path) -> bool {
-        let saved = self.sample_window().is_some_and(|image| image.save(path));
+        let saved = self.sample_window().is_some_and(|mut pixels| rl::save_pixels(&mut pixels, WINDOW.0 as usize, path));
         eprintln!("{}: {} malhas, salvo = {saved}", path.display(), self.renderer.drawn);
         saved
     }
 
-    fn sample_window(&mut self) -> Option<Image> {
-        // Only the room: what is written over it is the same in all the looks.
+    /// The picture of the window, whatever the graphics: the small one enlarged pixel by pixel.
+    fn sample_window(&mut self) -> Option<Vec<[u8; 4]>> {
+        // Only the room: what is written over it is the same in all the graphics.
         let camera = self.camera();
+        self.renderer.fit(Frame::of(WINDOW.0 as f32, WINDOW.1 as f32));
         self.renderer.draw(&self.session.office, camera, 0.0);
-        let window = *self.sampled.get_or_insert_with(|| rl::render_texture(WINDOW.0, WINDOW.1));
-        let t = self.renderer.screen.texture;
-        rl::begin_texture(window);
-        rl::disable_blend();
-        // A picture inside another is upside down, and so is what is read of it: it comes out right.
-        let whole = rl::Rect { x: 0.0, y: 0.0, width: t.width as f32, height: -t.height as f32 };
-        let place = rl::Rect { x: 0.0, y: 0.0, width: WINDOW.0 as f32, height: WINDOW.1 as f32 };
-        super::gl::filter(t.id, t.width != VIEW_WIDTH);
-        rl::draw_texture(t, whole, place, ink(1.0, 1.0, 1.0, 1.0));
-        rl::flush();
-        rl::enable_blend();
-        rl::end_texture();
-        Image::from_render(window)
+        let image = Image::from_render(self.renderer.screen)?;
+        let (from, line) = (image.pixels(), image.width());
+        let (wide, tall) = (WINDOW.0 as usize, WINDOW.1 as usize);
+        let each = wide / line;
+        Some((0..wide * tall).map(|i| from[i / wide / each * line + i % wide / each]).collect())
     }
 }

@@ -28,24 +28,32 @@ O que fazer:
 2. solte os outros três: quem é solto sai sozinho. Cada um dos quatro conta um pedaço da senha;
 3. digite a senha no seu computador, na sala da TI, e segure E para o rollback do SGL. Errar faz barulho.
    Quem abre a tela agachado continua agachado;
-4. com os quatro fora, pegue a pistola de grampos na caixa vermelha do corredor principal e derrube o Daniel;
+4. com os quatro fora, pegue a pistola na caixa vermelha do corredor principal e derrube o Daniel;
 5. pegue o crachá no bolso dele: o escritório começa a pegar fogo;
 6. corra até a escada, ao lado da Recepção. O fogo fecha um caminho, que não dá para
    atravessar: dê a volta. A tela conta o tempo.
 Ser pego ou queimar recomeça tudo do zero.
 
-A arma: o botão esquerdo do mouse atira. São 4 grampos por vez e 6 acertos para derrubar o Daniel;
-passe por cima de uma caixa amarela para recarregar. Tem sangue.
+A arma: o botão esquerdo do mouse atira. São 4 tiros por carga; passe por cima
+de uma caixa de munição para recarregar. Nada mostra quanto o Daniel ainda aguenta: repare nele. Tem sangue.
 
 Sem a lanterna quase tudo é preto, e no escuro as portas e os itens não respondem; armários e mesas, só
 bem de perto. O Daniel vê você de
-mais longe com ela acesa; a distância aparece em cima da bateria. Sem pilha, sobra a luz do celular.
+mais longe com ela acesa, e também através das paredes e portas de vidro. Sem pilha, sobra a luz do celular.
 
 Para despistar o Daniel:
 - com uma caneca ou um grampeador na mão, R ou o botão esquerdo do mouse arremessa;
 - Q bate a porta aberta ao seu lado e segura o Daniel por 3 segundos;
 - E num disjuntor apaga as luzes do setor por 25 segundos; depois ele descansa 45, ou 20 com fusível;
 - agachado, E entra embaixo de qualquer mesa.
+
+Gráficos: em Opções há "automático", "Alto" e "Leve", e a troca vale na hora. O automático usa o Alto quando
+há placa de vídeo e baixa a qualidade sozinho se o jogo engasgar. Se o Alto ficar pesado, ponha a
+"Qualidade do Alto" em baixa ou escolha o Leve. O Alto leva alguns segundos para abrir, com uma barra. Se
+algo der errado na tela, abra pelo terminal com: ./deploy-de-sexta --graficos leve
+
+O jogo abre na tela inteira e a preenche em qualquer proporção. Em Opções, "Tela" troca para janela, que pode ter
+qualquer tamanho.
 
 O jogo mostra 30 quadros por segundo; nas opções dá para escolher 60. As opções ficam em
 ~/.config/deploy-de-sexta-rust/settings.cfg.

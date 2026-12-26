@@ -1,5 +1,5 @@
-//! Who speaks and when: one line at a time, never the same one twice in a row, and the first meeting with
-//! each colleague. The phone waits for whoever is speaking, except for what cannot wait.
+//! Who speaks and when: one line at a time, each one once in a match, and the first meeting with each
+//! colleague. The phone waits for whoever is speaking, except for what cannot wait.
 
 use crate::prelude::*;
 use std::collections::VecDeque;
@@ -11,8 +11,9 @@ const STALE: f32 = 7.0;
 /// From how near a colleague starts talking, and how far one can go without ending it.
 const MEETING_REACH: f32 = 4.5;
 const MEETING_LEASH: f32 = 9.0;
-/// A line comes back sooner than this only when there is no other.
-const RESTED: f32 = 60.0;
+/// Between two of Daniel's lines with words, and between two of the partner's.
+const HIS_REST: f32 = 35.0;
+const PARTNER_REST: f32 = 150.0;
 
 struct Waiting {
     who: Speaker,
@@ -34,8 +35,6 @@ pub enum About {
     MeetingRoom,
     /// What a colleague left for the player.
     Help(Who),
-    /// Daniel beside the exit.
-    Exit,
 }
 
 pub struct Mail {
@@ -56,22 +55,14 @@ impl Mail {
     }
 }
 
-/// The lines of a moment that were already used.
-struct Bag {
-    pool: Pool,
-    used: Vec<usize>,
-    /// When each one was last said; the latest at the end.
-    said: Vec<(usize, f32)>,
-}
-
 pub struct Speech {
     /// Apart from the simulation: what is said changes nothing in it.
     rng: Rng,
     /// Of the line being read, with the pause after it.
     pub busy: f32,
-    clock: f32,
     waiting: VecDeque<Waiting>,
-    bags: Vec<Bag>,
+    /// The lines of this match, which do not come back.
+    said: Vec<(Pool, usize)>,
     /// With whom, and the next turn.
     pub meeting: Option<(Who, usize)>,
     /// By `Who::index`: who has already told their story, and whose piece of the password is known.
@@ -85,48 +76,23 @@ pub struct Speech {
     /// Until the phone is free for the next one.
     message_left: f32,
     /// Until each kind of loose line can come again.
-    rests: [f32; 7],
-    /// What is said only once.
-    once: u32,
+    rests: [f32; 3],
+    /// The group already told not to go into the meeting room.
+    warned: bool,
     sent: usize,
     hidden_for: f32,
-    dark_for: f32,
     was_chased: bool,
     /// He gave up the chase, and nothing was said about it yet.
     escaped: bool,
 }
 
 // Of `Speech::rests`.
-const IDLE: usize = 0;
-const AFRAID: usize = 1;
-const HIDDEN: usize = 2;
-const PARTNER: usize = 3;
-const PARTNER_ALARM: usize = 4;
-const COLLEAGUE: usize = 5;
-/// Between two looks at how dark it is.
-const DARKNESS: usize = 6;
-
-// Of `Speech::once`.
-const AT_THE_PC: u32 = 1;
-const LOW: u32 = 1 << 1;
-const EMPTY: u32 = 1 << 2;
-const COFFEE: u32 = 1 << 3;
-const GLASS: u32 = 1 << 4;
-const NEAR_STAIRS: u32 = 1 << 5;
-const DARK: u32 = 1 << 6;
-const NEAR_MEETING: u32 = 1 << 7;
-const TOLD_TO_PRESS: u32 = 1 << 8;
+const HIS: usize = 0;
+const PARTNER: usize = 1;
+const PARTNER_ALARM: usize = 2;
 
 /// What the phone gets along the night: when, from whom and which line.
-const NEWS: [(f32, Pool, usize); 7] = [
-    (24.0, FROM_THE_TEAM, 1),
-    (48.0, FROM_THE_TEAM, 0),
-    (110.0, FROM_THE_BOARD, 0),
-    (165.0, FROM_THE_SYSTEM, 1),
-    (230.0, FROM_THE_BOARD, 1),
-    (300.0, FROM_THE_TEAM, 2),
-    (390.0, FROM_THE_BOARD, 2),
-];
+const NEWS: [(f32, Pool, usize); 3] = [(24.0, FROM_THE_TEAM, 1), (110.0, FROM_THE_BOARD, 0), (300.0, FROM_THE_TEAM, 2)];
 
 impl Speech {
     pub fn new(seed: usize) -> Speech {
@@ -135,9 +101,8 @@ impl Speech {
         Speech {
             rng,
             busy: 0.0,
-            clock: 0.0,
             waiting: VecDeque::new(),
-            bags: Vec::new(),
+            said: Vec::new(),
             meeting: None,
             met: [false; 4],
             told: [false; 4],
@@ -145,11 +110,10 @@ impl Speech {
             inbox: VecDeque::new(),
             reading: None,
             message_left: 0.0,
-            rests: [16.0, 0.0, 0.0, 30.0, 0.0, 12.0, 0.0],
-            once: 0,
+            rests: [0.0, 60.0, 0.0],
+            warned: false,
             sent: 0,
             hidden_for: 0.0,
-            dark_for: 0.0,
             was_chased: false,
             escaped: false,
         }
@@ -160,49 +124,34 @@ impl Speech {
         self.busy <= 0.0 && self.waiting.is_empty() && self.meeting.is_none()
     }
 
-    /// One of the lines `from` allows: every one of them before any comes back, never the last one again,
-    /// and the ones said long ago first.
+    /// One of the lines `from` allows that nobody said yet.
     pub fn pick(&mut self, pool: Pool, from: &[usize]) -> Option<usize> {
-        let k = self.bag(pool);
-        let bag = &mut self.bags[k];
-        let mut left: Vec<usize> = from.iter().copied().filter(|i| !bag.used.contains(i)).collect();
-        if left.is_empty() {
-            bag.used.retain(|i| !from.contains(i));
-            left = from.iter().copied().filter(|i| bag.said.last().is_none_or(|(last, _)| last != i)).collect();
-        }
-        if left.is_empty() {
+        let fresh: Vec<usize> = from.iter().copied().filter(|i| !self.said.contains(&(pool, *i))).collect();
+        if fresh.is_empty() {
             return None;
         }
-        let order = |i: usize| bag.said.iter().position(|(said, _)| *said == i);
-        let clock = self.clock;
-        let is_rested = |i: &usize| order(*i).is_none_or(|k| clock - bag.said[k].1 >= RESTED);
-        let rested: Vec<usize> = left.iter().copied().filter(is_rested).collect();
-        let i =
-            if rested.is_empty() { left.into_iter().min_by_key(|i| order(*i))? } else { rested[self.rng.below(rested.len())] };
+        let i = fresh[self.rng.below(fresh.len())];
         self.note(pool, i);
         Some(i)
     }
 
-    fn bag(&mut self, pool: Pool) -> usize {
-        if let Some(k) = self.bags.iter().position(|b| b.pool == pool) {
-            return k;
-        }
-        self.bags.push(Bag { pool, used: Vec::new(), said: Vec::new() });
-        self.bags.len() - 1
-    }
-
     fn note(&mut self, pool: Pool, i: usize) {
-        let k = self.bag(pool);
-        self.bags[k].used.push(i);
-        self.bags[k].said.retain(|(said, _)| *said != i);
-        self.bags[k].said.push((i, self.clock))
+        debug_assert!(spoken(pool).contains(&i), "{pool:?} {i} was cut");
+        self.said.push((pool, i))
     }
 
-    /// Those of the lines that nobody said for so long.
-    pub fn rested(&self, pool: Pool, from: &[usize], seconds: f32) -> Vec<usize> {
-        let said = self.bags.iter().find(|b| b.pool == pool).map_or(&[][..], |b| &b.said);
-        let is_recent = |i: usize| said.iter().any(|(k, when)| *k == i && self.clock - when < seconds);
-        from.iter().copied().filter(|i| !is_recent(*i)).collect()
+    /// Whether it is time for more of Daniel's words, and not only for his voice.
+    pub fn may_have_words(&mut self) -> bool {
+        self.may_say(HIS, HIS_REST)
+    }
+
+    /// True when the rest of that kind of line is over, which begins again.
+    fn may_say(&mut self, what: usize, rest: f32) -> bool {
+        let may = self.rests[what] <= 0.0;
+        if may {
+            self.rests[what] = rest;
+        }
+        may
     }
 
     /// The last line that was put to wait does it for as long as it takes.
@@ -227,34 +176,26 @@ impl Speech {
         let his = self.waiting.iter().position(|w| w.who == Speaker::Daniel)?;
         if self.may_break_in() { self.waiting.remove(his) } else { None }
     }
-
-    /// True only the first time.
-    fn first(&mut self, what: u32) -> bool {
-        let is_new = self.once & what == 0;
-        self.once |= what;
-        is_new
-    }
 }
 
 impl Office {
     // --- Saying
-    /// As soon as whoever is speaking ends.
+    /// As soon as whoever is speaking ends; nothing if it was already said.
     pub fn chat(&mut self, who: Speaker, pool: Pool, i: usize) {
-        self.speech.note(pool, i);
-        let text = with_pieces(line_of(pool, i), &self.speech.password);
-        self.speech.waiting.push_back(Waiting { who, text, since: self.elapsed, keeps: false })
+        self.chat_one_of(who, pool, &[i]);
     }
 
     /// Any line of the moment.
     pub fn chat_any(&mut self, who: Speaker, pool: Pool) {
-        let all: Vec<usize> = (0..lines_of(pool).len()).collect();
-        self.chat_one_of(who, pool, &all)
+        self.chat_one_of(who, pool, spoken(pool));
     }
 
-    pub fn chat_one_of(&mut self, who: Speaker, pool: Pool, from: &[usize]) {
-        if let Some(i) = self.speech.pick(pool, from) {
-            self.chat(who, pool, i)
-        }
+    /// Whether there was still one to say.
+    pub fn chat_one_of(&mut self, who: Speaker, pool: Pool, from: &[usize]) -> bool {
+        let Some(i) = self.speech.pick(pool, from) else { return false };
+        let text = with_pieces(line_of(pool, i), &self.speech.password);
+        self.speech.waiting.push_back(Waiting { who, text, since: self.elapsed, keeps: false });
+        true
     }
 
     /// Cuts whoever is speaking, and whoever was about to.
@@ -373,7 +314,6 @@ impl Office {
 
     // --- Every step
     pub fn tick_speech(&mut self, delta: f32) {
-        self.speech.clock += delta;
         self.speech.busy = (self.speech.busy - delta).max(0.0);
         for rest in &mut self.speech.rests {
             *rest = (*rest - delta).max(0.0)
@@ -396,7 +336,6 @@ impl Office {
             About::Outage => self.mission.rolled_back,
             About::MeetingRoom => self.colleagues.roster.is_saved(Who::Meeting),
             About::Help(who) => self.colleagues.roster.help(who) == Help::Used,
-            About::Exit => self.showdown.has_fallen(),
         }
     }
 
@@ -406,8 +345,7 @@ impl Office {
             && self.elapsed >= *when
         {
             self.speech.sent += 1;
-            let about = if *pool == FROM_THE_SYSTEM { About::Outage } else { About::News };
-            self.post(Mail::new(name_of(*pool), line_of(*pool, *i), about))
+            self.post(Mail::new(name_of(*pool), line_of(*pool, *i), About::News))
         }
         let mut inbox = std::mem::take(&mut self.speech.inbox);
         inbox.retain(|mail| !self.is_over(mail.about));
@@ -452,36 +390,14 @@ impl Office {
     }
 
     // --- Loose lines
-    /// True when the rest of that kind of line is over, which begins again.
-    fn may_say(&mut self, what: usize, rest: f32) -> bool {
-        let may = self.speech.rests[what] <= 0.0;
-        if may {
-            self.speech.rests[what] = rest;
-        }
-        may
-    }
-
     fn tick_remarks(&mut self, delta: f32) {
         self.speech.hidden_for = if self.player.spot.is_some() { self.speech.hidden_for + delta } else { 0.0 };
-        if self.speech.once & DARK == 0 && self.may_say(DARKNESS, 1.0) {
-            let is_dark = !self.player.battery.is_on && self.player.spot.is_none() && self.light_at(self.eye()) < 0.02;
-            self.speech.dark_for = if is_dark { self.speech.dark_for + 1.0 } else { 0.0 };
-        }
         self.remark_on_daniel();
-        if !self.speech.is_quiet() {
-            return;
+        if self.speech.is_quiet() {
+            self.remark_on_the_place()
         }
-        self.remark_on_what_was_taken();
-        if !self.speech.is_quiet() {
-            return;
-        }
-        self.remark_on_the_place();
-        if !self.speech.is_quiet() || self.showdown.stage != Stage::Peace {
-            return;
-        }
-        self.remark_with_colleagues();
-        if self.speech.is_quiet() && self.speech.message_left <= 0.0 && self.speech.inbox.is_empty() && self.tension < 0.15 {
-            self.remark_on_nothing()
+        if self.speech.is_quiet() && self.showdown.stage == Stage::Peace {
+            self.remark_of_partner()
         }
     }
 
@@ -497,35 +413,32 @@ impl Office {
         if !self.speech.is_quiet() {
             return;
         }
+        let leo = Speaker::Leo;
         let gap = self.daniel.at.distance(self.player.at);
         if chased {
-            if self.may_say(AFRAID, 24.0) {
-                self.chat_one_of(Speaker::Leo, LEO_AFRAID, &[2, 3, 4])
-            }
+            self.chat(leo, LEO_AFRAID, 2);
             return;
         }
         if self.speech.hidden_for > 1.5 && gap < 12.0 {
-            if self.may_say(HIDDEN, 40.0) {
-                self.chat_any(Speaker::Leo, LEO_HIDDEN)
-            }
+            self.chat_any(leo, LEO_HIDDEN);
             return;
         }
         let calm = self.daniel.brain.mood == Mood::Patrol;
         if calm && std::mem::take(&mut self.speech.escaped) {
-            self.chat_any(Speaker::Leo, LEO_ESCAPED);
+            self.chat_any(leo, LEO_ESCAPED);
             return;
         }
         let to = self.daniel.eye().sub(self.eye());
         let in_view = gap < 10.0 && !self.daniel.is_occluded && self.player.gaze().dot(to.normalize_or_zero()) > 0.6;
-        if in_view && self.player.spot.is_none() && self.may_say(AFRAID, 45.0) {
-            self.chat_one_of(Speaker::Leo, LEO_AFRAID, &[0, 1])
+        if in_view && self.player.spot.is_none() {
+            self.chat(leo, LEO_AFRAID, 0)
         }
     }
 
     fn remark_on_the_place(&mut self) {
         let leo = Speaker::Leo;
         if self.fire.is_some() {
-            if flat_distance(self.player.at, EXIT_AT) < 7.0 && self.speech.first(NEAR_STAIRS) {
+            if flat_distance(self.player.at, EXIT_AT) < 7.0 {
                 self.chat(leo, LEO_FIGHT, 5)
             }
             return;
@@ -533,73 +446,38 @@ impl Office {
         if self.showdown.stage != Stage::Peace {
             return;
         }
-        if !self.mission.rolled_back && flat_distance(self.player.at, TERMINAL.at) < 2.6 && self.speech.first(AT_THE_PC) {
-            self.chat(leo, LEO_AT_THE_PC, 0);
-            return;
-        }
         let b = self.player.battery;
-        if b.is_on && b.is_empty() && self.speech.first(EMPTY) {
+        if b.is_on && b.is_empty() {
             self.chat(leo, LEO_IN_THE_DARK, 2)
-        } else if b.is_low() && !b.is_empty() && self.speech.first(LOW) {
+        } else if b.is_low() && !b.is_empty() {
             self.chat(leo, LEO_IN_THE_DARK, 1)
-        } else if self.speech.dark_for > 5.0 && self.speech.first(DARK) {
-            self.chat(leo, LEO_IN_THE_DARK, 0)
         }
         match zone_of(self.player.at) {
-            Some(15 | 16) if self.speech.first(COFFEE) => self.chat(leo, LEO_EXPLORES, 1),
-            Some(zone) if zone >= SMALL_ROOMS && self.speech.first(GLASS) => self.chat(leo, LEO_EXPLORES, 3),
+            Some(15 | 16) => self.chat(leo, LEO_EXPLORES, 1),
+            Some(zone) if zone >= SMALL_ROOMS => self.chat(leo, LEO_EXPLORES, 3),
             _ => {}
         }
-        if flat_distance(self.player.at, coworker_stand(Who::Meeting).at) < 18.0
+        if !self.speech.warned
+            && flat_distance(self.player.at, coworker_stand(Who::Meeting).at) < 18.0
             && !self.colleagues.roster.is_saved(Who::Meeting)
-            && self.speech.first(NEAR_MEETING)
         {
+            self.speech.warned = true;
             self.post(Mail::new(name_of(FROM_THE_TEAM), line_of(FROM_THE_TEAM, 3), About::MeetingRoom))
         }
     }
 
-    fn remark_with_colleagues(&mut self) {
-        if self.is_partner_along() && is_near(self, Who::Deploy, 9.0) {
-            let gap = self.daniel.at.distance(self.player.at);
-            if self.daniel.active && !self.daniel.is_occluded && gap < 9.0 {
-                if self.may_say(PARTNER_ALARM, 45.0) {
-                    let which: &[usize] = if self.daniel.brain.is_hunting() { &[0, 1] } else { &[2] };
-                    self.chat_one_of(Speaker::Crew(Who::Deploy), PARTNER_DANGER, which)
-                }
-                return;
-            }
-            if self.evacuees[Who::Deploy.index()].state == Leaving::Following && self.may_say(PARTNER, 48.0) {
-                self.speech.rests[IDLE] = self.speech.rests[IDLE].max(18.0);
-                self.chat_any(Speaker::Crew(Who::Deploy), PARTNER_FOLLOWS)
-            }
+    fn remark_of_partner(&mut self) {
+        if !self.is_partner_along() || !is_near(self, Who::Deploy, 9.0) {
             return;
         }
-        for who in OTHERS {
-            let waits = self.speech.met[who.index()] && !self.colleagues.roster.is_saved(who);
-            if waits && self.sees_colleague(who, 6.0) && self.may_say(COLLEAGUE, 22.0) {
-                self.chat_any(Speaker::Crew(who), who.pool(STUCK));
-                return;
+        let partner = Speaker::Crew(Who::Deploy);
+        let gap = self.daniel.at.distance(self.player.at);
+        if self.daniel.active && !self.daniel.is_occluded && gap < 9.0 {
+            if self.daniel.brain.is_hunting() && self.speech.may_say(PARTNER_ALARM, 45.0) {
+                self.chat_any(partner, PARTNER_DANGER)
             }
-        }
-    }
-
-    /// Alone and with nothing going on.
-    fn remark_on_nothing(&mut self) {
-        if self.player.spot.is_some() || self.speech.busy > 0.0 || !self.may_say(IDLE, 42.0) {
-            return;
-        }
-        let begins = self.elapsed < 90.0 && !self.mission.found;
-        if begins {
-            self.chat_one_of(Speaker::Leo, LEO_START, &[1, 2])
-        } else {
-            self.chat_one_of(Speaker::Leo, LEO_EXPLORES, &[0, 2, 4])
-        }
-    }
-
-    /// Told once: the key on the partner.
-    pub fn tell_about_partner(&mut self) {
-        if self.speech.first(TOLD_TO_PRESS) {
-            self.notice(&format!("{} segue você. [E] nele: esperar ou seguir.", Who::Deploy.name()))
+        } else if self.evacuees[Who::Deploy.index()].state == Leaving::Following && self.speech.may_say(PARTNER, PARTNER_REST) {
+            self.chat_any(partner, PARTNER_FOLLOWS)
         }
     }
 }

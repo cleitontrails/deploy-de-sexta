@@ -4,4 +4,4 @@ version = 4
 
 [[package]]
 name = "deploy-de-sexta"
-version = "0.4.1"
+version = "0.8.1"

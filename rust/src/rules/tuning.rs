@@ -384,8 +384,6 @@ pub struct ColleagueTuning {
     pub stuck_distance: f32,
     pub door_reach: f32,
     pub pose_fps: f32,
-    /// By the exit, whoever waits speaks once.
-    pub greet_distance: f32,
     /// Of the message with the help, after getting up.
     pub message_delay: f32,
     /// Around the exit: the patrol points he keeps to.
@@ -423,7 +421,6 @@ impl Default for ColleagueTuning {
             stuck_distance: 0.12,
             door_reach: 1.1,
             pose_fps: 11.0,
-            greet_distance: 4.0,
             message_delay: 2.5,
             guard_radius: 14.5,
             lure_distance: 12.0,
@@ -500,7 +497,7 @@ pub struct ShowdownTuning {
     /// He stands still after a hit, and is pushed back this far.
     pub stun_seconds: f32,
     pub knockback: f32,
-    /// Every so many hits he goes down on his knees for this long: the time to run for more staples.
+    /// Every so many hits he goes down on his knees for this long: the time to run for more ammunition.
     pub hits_to_kneel: usize,
     pub kneel_seconds: f32,
     /// Added to his speed by each hit.

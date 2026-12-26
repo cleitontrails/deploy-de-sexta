@@ -1,7 +1,7 @@
 //! Tudo o que se mexe, aparece ou some: a lista do núcleo, comparada com o que já está no mundo.
 
 use crate::andar::{Floor, Models, Piece, part_of};
-use crate::camera::Eyes;
+use crate::camera::{Eyes, View};
 use crate::materiais::{Paint, placed, vec};
 use crate::partida::Match;
 use crate::personagens::{Cast, Sculpted, stains};
@@ -139,6 +139,7 @@ pub fn show(
     models: Res<Models>,
     cast: Res<Cast>,
     him: Res<Sculpted>,
+    view: Res<View>,
     mut paint: ResMut<Paint>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut showcase: ResMut<Showcase>,
@@ -156,7 +157,7 @@ pub fn show(
     let mut dresser =
         Dresser { shaded: false, commands: &mut commands, models: &models, paint: &mut paint, materials: &mut materials };
     dresser.show(&mut showcase.placed, *floor, &all, false);
-    let held = if now.session.screen == jogo::Screen::Title { Vec::new() } else { jogo::held(o) };
+    let held = if now.session.screen == jogo::Screen::Title { Vec::new() } else { jogo::held(o, view.0) };
     // O fogo a um passo queima a imagem do mesmo jeito que a lanterna ao lado.
     let near_fire = o
         .fire

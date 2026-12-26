@@ -1,6 +1,7 @@
 //! The window around `Session`: keys, mouse, picture, sound and the file of preferences.
 
-use crate::gfx::rl;
+use crate::gfx::rl::{self, Owner};
+use crate::high::gl::has_card;
 use crate::prelude::*;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -54,10 +55,12 @@ struct Shown {
 pub struct Game {
     pub session: Session,
     pub renderer: Renderer,
-    /// Where the samples keep the picture of the window; not used in the game.
-    pub sampled: Option<rl::RenderTexture>,
     pub audio: Audio,
     ui: Interface,
+    /// What the renderer was made for: a quality of the high graphics, or None for the light ones.
+    look: Option<Quality>,
+    pace: Pace,
+    font: Font,
     /// Where the preferences are kept; None when there is no home folder.
     settings_path: Option<PathBuf>,
     volume_now: f32,
@@ -68,22 +71,31 @@ pub struct Game {
 }
 
 impl Game {
-    /// None when the video card refuses the shaders. Needs the window open.
-    pub fn new(seed: usize, settings: Settings, settings_path: Option<PathBuf>, style: Option<&'static Style>) -> Option<Game> {
+    /// None when the video card refuses even the light graphics. Needs the window open.
+    pub fn new(seed: usize, mut settings: Settings, settings_path: Option<PathBuf>) -> Option<Game> {
+        // Before anything shows, so that the bar already fills the screen.
+        if settings.fullscreen {
+            rl::toggle_borderless();
+            rl::poll_quietly()
+        }
         let font = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
-        let mut plan = Plan::build(font.clone());
-        let renderer = Renderer::new(&mut plan, style)?;
+        let has_card = has_card();
+        let mut ui = Interface::new(font.clone())?;
+        let (renderer, plan) = make_renderer(&mut ui, &font, &mut settings, has_card)?;
         let mut session = Session::new(&plan, seed);
         session.settings = settings;
+        session.has_card = has_card;
         let mut game = Game {
             session,
             renderer,
-            sampled: None,
+            look: settings.look(has_card),
+            pace: Pace::default(),
+            font,
             audio: Audio::new(),
-            ui: Interface::new(font)?,
+            ui,
             settings_path,
             volume_now: -1.0,
-            fullscreen_now: false,
+            fullscreen_now: settings.fullscreen,
             captured: false,
             shown: None,
             shown_at: Instant::now(),
@@ -98,6 +110,54 @@ impl Game {
         let camera = Camera { torch: 1.0, ..self.camera() };
         self.renderer.draw(&self.session.office, camera, 0.0);
         rl::finish();
+        self.pace = Pace::default()
+    }
+
+    /// Makes the graphics that the settings ask for, when they are others. False when not even the light
+    /// ones can be made.
+    pub fn change_look(&mut self) -> bool {
+        let wanted = self.session.settings.look(self.session.has_card);
+        if wanted == self.look {
+            return true;
+        }
+        let is_made = match wanted {
+            // Between two qualities of the same graphics only a few things change.
+            Some(quality) if self.look.is_some() => {
+                show_loading(&self.ui, &format!("Qualidade {}", quality.name()), 0.5);
+                self.renderer.change_quality(quality)
+            }
+            _ => false,
+        };
+        if !is_made {
+            rl::release(Owner::Look);
+            rl::release(Owner::Quality);
+            let Some((renderer, _)) = make_renderer(&mut self.ui, &self.font, &mut self.session.settings, self.session.has_card)
+            else {
+                return false;
+            };
+            self.renderer = renderer;
+            // The bodies of the other one were still here while this one was made.
+            rl::return_memory()
+        }
+        self.look = self.session.settings.look(self.session.has_card);
+        self.shown = None;
+        self.warm_up();
+        true
+    }
+
+    /// The automatic choice gives up what this machine does not keep up with.
+    fn watch_pace(&mut self, delta: f32) {
+        let settings = &mut self.session.settings;
+        let Some(speed) = self.pace.note(delta, settings.frame_limit) else { return };
+        if self.session.has_card && settings.lighten(speed) {
+            let now = match settings.look(true) {
+                Some(quality) => format!("qualidade {}", quality.name()),
+                None => "Leve".to_string(),
+            };
+            self.session.must_save = true;
+            self.session.hud.notice = format!("Gráficos: {now}. Muda em Opções.");
+            self.session.hud.notice_left = 5.0
+        }
     }
 
     /// Until the player leaves, or the pilot that plays in their place.
@@ -117,8 +177,21 @@ impl Game {
                 },
                 None => self.read_input(presses),
             };
+            let was_playing = self.session.screen == Screen::Playing;
             if !self.advance(delta, input) {
                 break;
+            }
+            // The first one after a menu took as long as the menu did.
+            if was_playing && self.session.screen == Screen::Playing && pilot.is_none() {
+                self.watch_pace(delta)
+            }
+            if self.look != self.session.settings.look(self.session.has_card) {
+                if !self.change_look() {
+                    eprintln!("deploy: a placa de vídeo recusou os gráficos");
+                    break;
+                }
+                before = Instant::now();
+                due = before
             }
             let wait = if self.session.screen == Screen::Playing {
                 self.draw();
@@ -219,7 +292,7 @@ impl Game {
         let pressed = |keys: &[i32]| presses.has(keys);
         let click = !self.captured && presses.click;
         let (at, moved) = rl::mouse();
-        let (left, top, scale) = window_frame();
+        let pointer = Frame::of_window().in_block(at);
         let use_key = pressed(&[KEY_E]);
         Input {
             controls: read_controls(moved, presses, rl::is_key_down),
@@ -230,8 +303,8 @@ impl Game {
             confirm: use_key || pressed(&[KEY_ENTER, KEY_SPACE]),
             use_key,
             escape: pressed(&[KEY_ESCAPE]),
-            pointer_x: (at.0 - left) / scale,
-            pointer_y: (at.1 - top) / scale,
+            pointer_x: pointer.0,
+            pointer_y: pointer.1,
             pointer_moved: !self.captured && moved != (0.0, 0.0),
             click,
             // A click that is already over still moves the bar it fell on.
@@ -291,6 +364,11 @@ impl Game {
 
     /// Draws the scene and the interface, without showing them yet.
     pub fn draw(&mut self) {
+        // As many pixels as the window shows, for the letters to be as sharp as it can.
+        let frame = Frame::of_window();
+        self.renderer.fit(frame);
+        self.ui.fit(self.renderer.scale);
+        self.ui.frame = frame;
         let danger = match self.session.screen {
             Screen::Playing | Screen::Paused => {
                 let o = &self.session.office;
@@ -310,11 +388,34 @@ impl Game {
         self.renderer.draw(&self.session.office, camera, danger);
         rl::begin_texture(self.renderer.screen);
         self.renderer.fit_interface();
-        self.draw_interface();
+        self.draw_over_room();
         rl::end_texture();
     }
 
-    fn draw_interface(&self) {
+    fn draw_over_room(&self) {
+        let s = &self.session;
+        let ui = &self.ui;
+        if matches!(s.screen, Screen::Playing | Screen::Paused) {
+            ui.lay_phone_screen(self.renderer.phone, &s.office.player);
+            if s.office.login.is_open && s.screen == Screen::Playing {
+                ui.in_middle(|| ui.draw_login(&s.office))
+            }
+            if s.office.pack.is_open && s.screen == Screen::Playing {
+                ui.draw_pack(&s.office, &s.hud, &self.renderer.things)
+            }
+            ui.draw_hud(&s.hud, &s.office, s.screen == Screen::Paused);
+        }
+        match s.screen {
+            Screen::Paused => ui.cover(ink(0.0, 0.0, 0.0, 0.72)),
+            // What is left of him stays in sight behind the text.
+            Screen::Won if !s.in_options => ui.cover(ink(0.05, 0.0, 0.0, 0.72)),
+            _ => {}
+        }
+        ui.in_middle(|| self.draw_menu())
+    }
+
+    /// In the block of 320 by 240, as the mouse counts.
+    fn draw_menu(&self) {
         let s = &self.session;
         let ui = &self.ui;
         let red = ink(0.86, 0.22, 0.17, 1.0);
@@ -323,19 +424,6 @@ impl Game {
         let green = ink(0.6, 0.85, 0.65, 1.0);
         let title = |text: &str, y, color| ui.text(text, 160.0, y, 0.0, Anchor::Middle, 2.0, color);
         let line = |text: &str, y, limit, color| ui.text(text, 160.0, y, limit, Anchor::Middle, 1.0, color);
-        if matches!(s.screen, Screen::Playing | Screen::Paused) {
-            ui.lay_phone_screen(self.renderer.phone, &s.office.player);
-            if s.office.login.is_open && s.screen == Screen::Playing {
-                ui.draw_login(&s.office)
-            }
-            if s.office.pack.is_open && s.screen == Screen::Playing {
-                ui.draw_pack(&s.office, &s.hud, &self.renderer.things)
-            }
-            ui.draw_hud(&s.hud, &s.office, s.screen == Screen::Paused);
-        }
-        if s.screen == Screen::Paused {
-            ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.0, 0.0, 0.0, 0.72));
-        }
         if s.in_options {
             title("OPÇÕES", 38.0, pale);
             self.draw_rows();
@@ -363,9 +451,7 @@ impl Game {
                     line(&s.hud.subtitle, 152.0, 300.0, ink(0.95, 0.72, 0.6, 1.0));
                 }
             }
-            // What is left of him stays in sight behind the text.
             Screen::Won => {
-                ui.fill(0.0, 0.0, 320.0, 240.0, ink(0.05, 0.0, 0.0, 0.72));
                 let (heading, rest) = victory_heading();
                 title(heading, 16.0, ink(1.0, 0.82, 0.3, 1.0));
                 line(rest, 40.0, 0.0, ink(1.0, 0.82, 0.3, 1.0));
@@ -374,8 +460,7 @@ impl Game {
                 for who in EVERYBODY {
                     y += line(&ending_line(who), y, 304.0, pale);
                 }
-                let fight = &s.office.showdown;
-                let score = format!("Tempo: {}   Grampos: {} de {} no alvo", clock_text(s.play_time), fight.hits, fight.shots);
+                let score = format!("Tempo: {}   Tiros: {}", clock_text(s.play_time), s.office.showdown.shots);
                 line(&score, y.max(138.0) + 6.0, 0.0, green);
             }
         }
@@ -402,15 +487,15 @@ impl Game {
         }
     }
 
-    /// Puts the finished picture in the window, in whole multiples of its pixels when they fit.
+    /// Puts the finished picture in the window, which it fills in whole multiples of its pixels.
     pub fn present(&mut self) {
-        let (left, top, scale) = window_frame();
+        let Frame { width, height, scale, left, top } = self.ui.frame;
         self.shown_at = Instant::now();
         rl::begin_drawing();
-        if left > 0.0 || top > 0.0 {
+        if self.ui.frame.has_bars() {
             rl::clear(ink(0.0, 0.0, 0.0, 1.0));
         }
-        self.renderer.put_in_window((left as i32, top as i32), (320.0 * scale) as i32, (240.0 * scale) as i32);
+        self.renderer.put_in_window((left as i32, top as i32), (width * scale).ceil() as i32, (height * scale).ceil() as i32);
         rl::show();
     }
 }
@@ -464,15 +549,28 @@ fn is_written(key: i32) -> bool {
     (KEY_SPACE..KEY_ESCAPE).contains(&key) || (KEY_KEYPAD_0..KEY_KEYPAD_ENTER).contains(&key)
 }
 
-fn window_frame() -> (f32, f32, f32) {
-    picture_frame(rl::screen_width() as f32, rl::screen_height() as f32)
-}
-
-/// Where the picture goes in a window of this size: left, top and size of each pixel.
-pub fn picture_frame(width: f32, height: f32) -> (f32, f32, f32) {
-    let mut scale = (width / 320.0).min(height / 240.0);
-    if scale >= 1.0 {
-        scale = scale.floor();
+/// The renderer that the settings ask for, and the floor without its meshes. What the video card refuses
+/// in the high graphics leaves the light ones, and the settings say so.
+fn make_renderer(ui: &mut Interface, font: &Font, settings: &mut Settings, has_card: bool) -> Option<(Renderer, Plan)> {
+    // The canvas of the renderer that is no more goes with it.
+    rl::release(Owner::Canvas);
+    let frame = Frame::of_window();
+    if let Some(quality) = settings.look(has_card) {
+        ui.fit((frame.scale as i32).clamp(2, 6));
+        let mut show = |part| show_loading(ui, "Preparando os gráficos", part);
+        show(0.0);
+        let mut plan = Plan::build(font.clone());
+        let made = Renderer::new(&mut plan, Some(quality), frame, &mut Loading::new(&mut show));
+        if let Some(renderer) = made {
+            return Some((renderer, plan));
+        }
+        eprintln!("deploy: a placa de vídeo recusou os gráficos no Alto; vai o Leve");
+        rl::release(Owner::Look);
+        rl::release(Owner::Quality);
+        rl::release(Owner::Canvas);
+        settings.graphics = Graphics::Light
     }
-    (((width - 320.0 * scale) * 0.5).floor(), ((height - 240.0 * scale) * 0.5).floor(), scale)
+    let mut plan = Plan::build(font.clone());
+    let renderer = Renderer::new(&mut plan, None, frame, &mut Loading::new(&mut |_| {}))?;
+    Some((renderer, plan))
 }

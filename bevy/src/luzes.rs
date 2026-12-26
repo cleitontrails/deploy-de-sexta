@@ -3,6 +3,7 @@
 //! O jogo diz quais luzes estão acesas; aqui elas ganham a queda com o quadrado da distância, que é a do
 //! Bevy, e se escolhe quem faz sombra. Só quem faz sombra respeita as paredes.
 
+use crate::camera::Grade;
 use crate::materiais::vec;
 use crate::partida::Match;
 use bevy::asset::RenderAssetUsages;
@@ -29,10 +30,6 @@ const BEAM_GAIN: f32 = 2.8;
 /// Ela sai um pouco de trás de quem segura, e só faz sombra do que está adiante.
 const TORCH_BACK: f32 = 0.9;
 const BEAM_BACK: f32 = 0.6;
-/// Quantas luzes, além da lanterna, fazem sombra ao mesmo tempo.
-const CASTERS: usize = 8;
-/// Quantas delas aparecem no ar como um facho.
-const SHAFTS: usize = 4;
 /// Uma luz sem sombra atravessa a parede: mais longe que isto, a névoa esconde o que ela mostraria.
 const FAR: f32 = 24.0;
 
@@ -143,7 +140,7 @@ pub fn point_torch(
     bounce.1.translation = eye - ahead * 0.8
 }
 
-fn point_light(light: &jogo::Light, casts: bool) -> PointLight {
+fn point_light(light: &jogo::Light, casts: bool, is_soft: bool) -> PointLight {
     let color = light.color;
     let strong = color.x.max(color.y).max(color.z);
     let same_at: f32 = if light.reach > SMALL { SAME_AT } else { SAME_AT_SMALL };
@@ -154,7 +151,7 @@ fn point_light(light: &jogo::Light, casts: bool) -> PointLight {
         radius: 0.05,
         shadow_maps_enabled: casts,
         contact_shadows_enabled: casts,
-        soft_shadows_enabled: casts,
+        soft_shadows_enabled: casts && is_soft,
         ..default()
     }
 }
@@ -165,7 +162,7 @@ fn is_lamp(light: &jogo::Light) -> bool {
     c.x.min(c.y).min(c.z) > c.x.max(c.y).max(c.z) * 0.3
 }
 
-fn hanging(light: &jogo::Light, point: &PointLight) -> (SpotLight, Transform) {
+fn hanging(light: &jogo::Light, point: &PointLight, is_soft: bool) -> (SpotLight, Transform) {
     let cone = SpotLight {
         color: point.color,
         intensity: point.intensity,
@@ -175,26 +172,27 @@ fn hanging(light: &jogo::Light, point: &PointLight) -> (SpotLight, Transform) {
         inner_angle: WIDE * 0.86,
         shadow_maps_enabled: true,
         contact_shadows_enabled: true,
-        soft_shadows_enabled: true,
+        soft_shadows_enabled: is_soft,
         ..default()
     };
     (cone, Transform::from_translation(vec(light.at)).looking_to(Vec3::NEG_Y, Vec3::Z))
 }
 
 /// As luzes deste momento, com as que fazem sombra primeiro.
-fn chosen(lights: &mut Vec<jogo::Light>, eye: Vec3, ahead: Vec3) -> usize {
+fn chosen(lights: &mut Vec<jogo::Light>, eye: Vec3, ahead: Vec3, casters: usize) -> usize {
     lights.retain(|l| l.color.x.max(l.color.y).max(l.color.z) > 0.0 && vec(l.at).distance(eye) < FAR + l.reach);
     let focus = eye + Vec3::new(ahead.x, 0.0, ahead.z).normalize_or_zero() * 2.2;
     let casts = |l: &jogo::Light| l.reach > SMALL && l.at.y > 1.0;
     // Uma lâmpada atrás de quem olha ainda ilumina o que está na frente, mas conta menos.
     let gap = |l: &jogo::Light| vec(l.at).distance(focus);
     lights.sort_by(|a, b| casts(b).cmp(&casts(a)).then(gap(a).total_cmp(&gap(b))));
-    lights.iter().take_while(|l| casts(l)).count().min(CASTERS)
+    lights.iter().take_while(|l| casts(l)).count().min(casters)
 }
 
 pub fn light_up(
     mut commands: Commands,
     now: Res<Match>,
+    grade: Res<Grade>,
     mut lamps: ResMut<Lamps>,
     mut points: Query<(&mut PointLight, &mut Transform, &mut Visibility), (Without<Bounce>, Without<SpotLight>)>,
     mut shafts: Query<(&mut SpotLight, &mut Transform, &mut Visibility), (Without<Torch>, Without<Beam>, With<VolumetricLight>)>,
@@ -206,15 +204,15 @@ pub fn light_up(
     let lamps = &mut *lamps;
     lamps.lights.clear();
     now.office().lights(&mut lamps.lights);
-    let casting = chosen(&mut lamps.lights, vec(now.camera.eye), vec(now.camera.ahead()));
+    let casting = chosen(&mut lamps.lights, vec(now.camera.eye), vec(now.camera.ahead()), grade.casters());
     let mut hung = 0;
     let mut round = 0;
     for (i, light) in lamps.lights.iter().enumerate() {
         let casts = i < casting;
         let is_hung = casts && light.at.y > HUNG;
-        let mut made = point_light(light, casts && !is_hung && round < ROUND);
+        let mut made = point_light(light, casts && !is_hung && round < ROUND, grade.is_soft());
         if is_hung {
-            let (cone, at) = hanging(light, &made);
+            let (cone, at) = hanging(light, &made, grade.is_soft());
             match lamps.ceiling.get(hung).map(|known| ceiling.get_mut(*known)) {
                 Some(Ok((mut spot, mut place, mut seen))) => {
                     *spot = cone;
@@ -253,10 +251,10 @@ pub fn light_up(
     // Na névoa, uma luz pontual vira uma bola branca no ar: o facho de cada lâmpada é outra luz, que sai do
     // vidro dela. Sem sombra, atravessaria as paredes.
     let shining: Vec<&jogo::Light> =
-        lamps.lights[..casting].iter().filter(|l| l.at.y > HUNG && is_lamp(l)).take(SHAFTS).collect();
-    for i in 0..SHAFTS {
+        lamps.lights[..casting].iter().filter(|l| l.at.y > HUNG && is_lamp(l)).take(grade.shafts()).collect();
+    for i in 0..grade.shafts().max(lamps.shafts.len()) {
         let shaft = shining.get(i).map(|light| {
-            let point = point_light(light, true);
+            let point = point_light(light, true, false);
             let shaft = SpotLight {
                 color: point.color,
                 intensity: point.intensity * SHAFT_GAIN,
@@ -297,14 +295,14 @@ mod tests {
         let mut all: Vec<jogo::Light> = (0..20).map(|i| light(i as f32, 2.4, 5.5, 1.0)).collect();
         all.push(light(0.1, 1.2, 1.6, 1.0));
         all.push(light(0.2, 2.4, 5.5, 0.0));
-        let casting = chosen(&mut all, Vec3::ZERO, Vec3::NEG_Z);
-        assert!(casting == CASTERS && all.len() == 21);
-        assert!(all[..casting].iter().all(|l| l.at.x < CASTERS as f32 && l.reach > SMALL))
+        let casting = chosen(&mut all, Vec3::ZERO, Vec3::NEG_Z, 8);
+        assert!(casting == 8 && all.len() == 21);
+        assert!(all[..casting].iter().all(|l| l.at.x < 8.0 && l.reach > SMALL))
     }
 
     #[test]
     fn a_lamp_is_as_strong_as_that_of_the_game_where_they_meet() {
-        let ours = point_light(&light(0.0, 2.4, 5.5, 0.6), true);
+        let ours = point_light(&light(0.0, 2.4, 5.5, 0.6), true, true);
         // Lúmens em volta de uma bola viram candelas; a do jogo cai com a distância à potência `decay`.
         let here = ours.intensity / (4.0 * PI) / SAME_AT.powi(2) / PI;
         assert!((here - 0.6 * LAMP_GAIN / SAME_AT).abs() < 0.01, "{here}")

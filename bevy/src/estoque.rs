@@ -4,11 +4,9 @@ use crate::materiais::{Cut, Look, Pictures, cut, pictures, placed};
 use bevy::prelude::*;
 use nucleo::prelude as jogo;
 use nucleo::prelude::Shape;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-
-const TEXTURE: usize = 512;
-const DIRT: f32 = 0.8;
 
 /// Um pedaço de chão, parede ou vidro.
 pub struct Chunk {
@@ -29,17 +27,20 @@ pub struct Stock {
 pub struct Body {
     pub living: jogo::Living,
     pub parts: Vec<Cut>,
-    /// Onde os grampos entram, em cada pose.
+    /// Onde os tiros entram, em cada pose.
     pub wounds: Vec<[jogo::Transform; 6]>,
 }
 
 impl Stock {
-    pub fn make(mut plan: jogo::Plan) -> Stock {
+    pub fn make(mut plan: jogo::Plan, done: &AtomicU32) -> Stock {
+        let mut show = |part: f32| done.store(part.to_bits(), Ordering::Relaxed);
         let sheet = std::thread::scope(|s| {
-            let sheet = s.spawn(|| jogo::Sheet::paint(TEXTURE, DIRT).expect("a fonte do jogo faz parte do programa"));
+            let sheet = s.spawn(move || {
+                jogo::Sheet::paint(&crate::interface::game_font(), &mut show).expect("a fonte do jogo faz parte do programa")
+            });
             let chunks = std::mem::take(&mut plan.chunks);
             let chunks = jogo::in_parallel(chunks.len(), |i| Chunk { reach: chunks[i].reach, parts: cut(&chunks[i].mesh) });
-            let furniture = jogo::in_parallel(plan.models.len(), |i| cut(&plan.models[i].mesh(jogo::FINE)));
+            let furniture = jogo::in_parallel(plan.models.len(), |i| cut(&plan.models[i].mesh(jogo::RICH)));
             let furniture = gathered(&furniture, &plan.pieces);
             let props = jogo::rich_catalogue(&plan);
             let fixed = Shape::fixed();
@@ -95,17 +96,27 @@ fn gathered(models: &[Vec<Cut>], pieces: &[jogo::Fixture]) -> Vec<Cut> {
 
 /// O estoque enquanto é feito.
 #[derive(Resource)]
-pub struct Making(Mutex<Option<JoinHandle<Stock>>>);
+pub struct Making {
+    work: Mutex<Option<JoinHandle<Stock>>>,
+    /// De 0 a 1, em bits.
+    done: Arc<AtomicU32>,
+}
 
 impl Making {
     pub fn start(plan: jogo::Plan) -> Making {
-        let work = std::thread::Builder::new().stack_size(16 << 20).spawn(move || Stock::make(plan));
-        Making(Mutex::new(Some(work.expect("o sistema deixa abrir outra linha de execução"))))
+        let done = Arc::new(AtomicU32::new(0));
+        let told = done.clone();
+        let work = std::thread::Builder::new().stack_size(16 << 20).spawn(move || Stock::make(plan, &told));
+        Making { work: Mutex::new(Some(work.expect("o sistema deixa abrir outra linha de execução"))), done }
+    }
+
+    pub fn part(&self) -> f32 {
+        f32::from_bits(self.done.load(Ordering::Relaxed))
     }
 
     /// `None` enquanto não acaba, e depois de já entregue.
     pub fn take(&self, wait: bool) -> Option<Stock> {
-        let mut held = self.0.lock().ok()?;
+        let mut held = self.work.lock().ok()?;
         held.take_if(|work| wait || work.is_finished())?.join().ok()
     }
 }

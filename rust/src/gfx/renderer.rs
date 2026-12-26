@@ -1,11 +1,9 @@
-//! Draws the floor and what moves on it into a 320x240 picture.
+//! Draws the floor and what moves on it into a picture with the shape of the window.
 
-use super::rl::{self, Color, GpuMesh, RenderTexture, Texture};
+use super::rl::{self, Color, GpuMesh, Owner, RenderTexture, Texture};
 use super::shaders::*;
 use crate::prelude::*;
 
-pub const VIEW_WIDTH: i32 = 320;
-pub const VIEW_HEIGHT: i32 = 240;
 /// A piece of the floor in video memory, with the box that holds it.
 struct GpuChunk {
     mesh: GpuMesh,
@@ -25,7 +23,12 @@ struct GpuPiece {
     layers: u32,
 }
 
-const DETAIL_REACH: [f32; 2] = [4.0, 8.5];
+/// From these distances on, each kind of furniture shows one level less of detail.
+const DETAIL_REACH: [f32; 3] = [0.0, 4.0, 8.5];
+/// The same in the high graphics, before the reach of the quality.
+const HIGH_REACH: [f32; 3] = [2.6, 5.5, 9.0];
+/// What the flashlight and the lamps need of a piece to cast its shadow.
+const CAST_DETAIL: usize = 2;
 
 /// Where each uniform of the surface program is.
 #[derive(Clone, Copy)]
@@ -44,6 +47,8 @@ pub struct Slots {
     smoke: i32,
     lit: i32,
     him: i32,
+    /// Only in the light graphics.
+    grid: i32,
 }
 
 /// The flashlight as a second camera, which only sees how far things are.
@@ -62,6 +67,8 @@ pub const SHADOW_SIZE: i32 = 384;
 #[derive(Clone, Copy)]
 struct Movers {
     door: GpuMesh,
+    glass_door: GpuMesh,
+    glass_pane: GpuMesh,
     exit: GpuMesh,
     elevator: GpuMesh,
     locker_front: GpuMesh,
@@ -73,10 +80,10 @@ struct Movers {
     gun: GpuMesh,
     phone_in_hand: GpuMesh,
     gun_shutter: GpuMesh,
-    staple_box: GpuMesh,
+    ammo_box: GpuMesh,
     blood_drop: GpuMesh,
     blood_pool: GpuMesh,
-    stuck_staple: GpuMesh,
+    bullet_hole: GpuMesh,
     breaker_on: GpuMesh,
     breaker_off: GpuMesh,
     batteries: GpuMesh,
@@ -97,25 +104,59 @@ struct Written {
     mesh: GpuMesh,
 }
 
+fn coarse_scene(frame: Frame) -> RenderTexture {
+    rl::owned_by(Owner::Canvas, || rl::render_texture(frame.width as i32, frame.height as i32))
+}
+
+/// How many pixels of the finished picture there are for each one of the frame.
+fn sharpness(is_high: bool, frame: Frame) -> i32 {
+    if is_high { (frame.scale as i32).clamp(2, 6) } else { 1 }
+}
+
+/// The finished picture, the screen of the phone and the things of the open backpack.
+fn canvas(frame: Frame, scale: i32) -> (RenderTexture, RenderTexture, [RenderTexture; PACK_SLOTS]) {
+    rl::owned_by(Owner::Canvas, || {
+        let sized = |width: i32, height: i32| {
+            let picture = rl::render_texture(width, height);
+            // In whole pixels where they can be, and never past the edges.
+            crate::high::gl::filter(picture.texture.id, scale > 1);
+            picture
+        };
+        // The things are drawn twice as large, for their edges to be smooth.
+        let side = THING_PIXELS * if scale > 1 { scale * 2 } else { 1 };
+        (
+            sized(frame.width as i32 * scale, frame.height as i32 * scale),
+            sized(PHONE_SCREEN.0 as i32 * scale, PHONE_SCREEN.1 as i32 * scale),
+            [(); PACK_SLOTS].map(|_| sized(side, side)),
+        )
+    })
+}
+
+/// What only the light graphics have: one sheet of textures, and a picture with a pixel for each one of the frame.
+#[derive(Clone, Copy)]
+struct Coarse {
+    atlas: Texture,
+    scene: RenderTexture,
+    post: u32,
+}
+
 pub struct Renderer {
     surface: u32,
-    post: u32,
-    danger: i32,
-    time: i32,
-    /// Of the full-screen pass.
-    post_lit: i32,
     slots: Slots,
-    atlas: Texture,
+    /// The textures and the last pass of the light graphics.
+    light: Option<Coarse>,
+    frame: Frame,
+    /// How many pixels of the finished picture there are for each one of the frame.
+    pub scale: i32,
     /// The finished picture, where the interface is also drawn.
     pub screen: RenderTexture,
-    scene: RenderTexture,
     /// What the phone in the hand shows.
     pub phone: RenderTexture,
     /// The things in the open backpack.
     pub things: [RenderTexture; PACK_SLOTS],
     chunks: Vec<GpuChunk>,
     /// Each kind of furniture, with less and less detail.
-    models: Vec<[GpuMesh; 3]>,
+    models: Vec<[GpuMesh; 4]>,
     pieces: Vec<GpuPiece>,
     bodies: Vec<GpuBody>,
     barriers: Vec<Barrier>,
@@ -143,11 +184,12 @@ pub struct Renderer {
     sent: Vec<usize>,
     /// The chunks of this picture, then its pieces, and how far each one is.
     visible: Vec<(f32, usize)>,
+    /// Draws also what is hidden or out of the picture, to check that nothing else is missing.
+    pub draws_all: bool,
     /// How many meshes the last picture took.
     pub drawn: usize,
-    /// From this near a piece shows all its detail, and from the next on only its shape.
-    detail_reach: [f32; 2],
-    /// One of the samples; None in the game.
+    detail_reach: [f32; 3],
+    /// The high graphics; None in the light ones.
     styled: Option<Box<Styled>>,
 }
 
@@ -181,42 +223,59 @@ fn stretched(at: Vec3, size: Vec3) -> Transform {
     Transform { x: Vec3::X.scale(size.x), y: Vec3::Y.scale(size.y), z: Vec3::Z.scale(size.z), translation: at }
 }
 
+/// A mesh ready to go to the video memory.
+struct Packed {
+    vertices: Vec<PackedVertex>,
+    indices: Vec<u16>,
+}
+
+impl Packed {
+    fn new(m: &Mesh) -> Packed {
+        Packed { vertices: m.vertices.iter().map(PackedVertex::new).collect(), indices: m.indices.clone() }
+    }
+
+    fn upload(&self) -> GpuMesh {
+        rl::upload(&self.vertices, &self.indices, &PackedVertex::PARTS)
+    }
+}
+
 fn upload(m: &Mesh) -> GpuMesh {
-    let packed: Vec<PackedVertex> = m.vertices.iter().map(PackedVertex::new).collect();
-    rl::upload(&packed, &m.indices, &PackedVertex::PARTS)
+    Packed::new(m).upload()
 }
 
 /// Builds a mesh and sends it to the video memory.
-fn made(build: impl FnOnce(&mut Mesh)) -> GpuMesh {
-    let mut m = Mesh::default();
+fn made(detail: u8, build: impl FnOnce(&mut Mesh)) -> GpuMesh {
+    let mut m = Mesh { detail, ..Mesh::default() };
     build(&mut m);
     m.bake_parts();
     upload(&m)
 }
 
-fn build_movers() -> Movers {
-    let origin = Transform::IDENTITY;
+fn build_movers(detail: u8) -> Movers {
+    let made = |build: &dyn Fn(&mut Mesh)| made(detail, build);
     Movers {
-        door: made(|m| m.door_leaf(origin)),
-        exit: made(|m| m.exit_leaf(origin)),
-        elevator: made(|m| m.elevator_leaf(origin)),
-        locker_front: made(|m| m.locker_front(origin)),
-        badge: made(|m| m.badge(origin)),
-        things: THINGS.map(|thing| made(|m| m.thing_of(thing))),
-        fist: made(Mesh::hand_that_holds),
-        puff: made(Mesh::puff),
-        gun: made(|m| m.staple_gun(origin)),
-        phone_in_hand: made(Mesh::phone_in_hand),
-        gun_shutter: made(|m| m.gun_shutter(origin)),
-        staple_box: made(|m| m.staple_box(origin)),
-        blood_drop: made(|m| m.blood_drop(origin)),
-        blood_pool: made(|m| m.blood_pool(origin)),
-        stuck_staple: made(|m| m.stuck_staple(origin)),
-        breaker_on: made(|m| m.pilot_light(origin, v3(0.35, 1.0, 0.45))),
-        breaker_off: made(|m| m.pilot_light(origin, v3(1.0, 0.25, 0.15))),
-        batteries: made(|m| m.batteries(origin)),
-        panel_tube: made(|m| m.lamp_tube(origin, false)),
-        strip_tube: made(|m| m.lamp_tube(origin, true)),
+        door: made(&|m| m.door_leaf(HERE)),
+        glass_door: made(&|m| m.glass_door_leaf(HERE)),
+        glass_pane: made(&|m| m.glass_door_pane(HERE)),
+        exit: made(&|m| m.exit_leaf(HERE)),
+        elevator: made(&|m| m.elevator_leaf(HERE)),
+        locker_front: made(&|m| m.locker_front(HERE)),
+        badge: made(&|m| m.badge(HERE)),
+        things: THINGS.map(|thing| made(&|m| m.thing_of(thing))),
+        fist: made(&Mesh::hand_that_holds),
+        puff: made(&Mesh::puff),
+        gun: made(&|m| m.pistol(HERE)),
+        phone_in_hand: made(&Mesh::phone_in_hand),
+        gun_shutter: made(&|m| m.gun_shutter(HERE)),
+        ammo_box: made(&|m| m.ammo_box(HERE)),
+        blood_drop: made(&|m| m.blood_drop(HERE)),
+        blood_pool: made(&|m| m.blood_pool(HERE)),
+        bullet_hole: made(&|m| m.bullet_hole(HERE)),
+        breaker_on: made(&|m| m.pilot_light(HERE, v3(0.35, 1.0, 0.45))),
+        breaker_off: made(&|m| m.pilot_light(HERE, v3(1.0, 0.25, 0.15))),
+        batteries: made(&|m| m.batteries(HERE)),
+        panel_tube: made(&|m| m.lamp_tube(HERE, false)),
+        strip_tube: made(&|m| m.lamp_tube(HERE, true)),
     }
 }
 
@@ -233,49 +292,109 @@ pub fn build_shadow(size: i32) -> Option<Shadow> {
     })
 }
 
+/// The program of the surfaces, with the places of its numbers.
+fn surface_program(style: Option<&Style>) -> Option<(u32, Slots)> {
+    let surface = match style {
+        Some(style) => style.surface()?,
+        None => rl::program(SURFACE_VERTEX, SURFACE_FRAGMENT)?,
+    };
+    let slot = |name| rl::uniform(surface, name);
+    let slots = Slots {
+        view: slot(c"u_view"),
+        model: slot(c"u_model"),
+        light_at: slot(c"u_light_at"),
+        light_color: slot(c"u_light_color"),
+        light_count: slot(c"u_light_count"),
+        eye: slot(c"u_eye"),
+        torch_at: slot(c"u_torch_at"),
+        torch_axis: slot(c"u_torch_axis"),
+        torch_shape: slot(c"u_torch_shape"),
+        shadow_view: slot(c"u_shadow_view"),
+        glow: slot(c"u_glow"),
+        smoke: slot(c"u_smoke"),
+        lit: slot(c"u_lit"),
+        him: slot(c"u_him"),
+        grid: slot(c"u_grid"),
+    };
+    rl::enable_program(surface);
+    rl::set_uniform_int(slot(c"u_shadow"), 1);
+    rl::disable_program();
+    Some((surface, slots))
+}
+
+/// Of the furniture in the high graphics, from near to far.
+const HIGH_LEVELS: [u8; 4] = [RICH, FINE, PLAIN, ROUGH];
+
 impl Renderer {
-    /// None when the video card refuses the shaders. Takes the meshes of the floor out of the plan:
-    /// from here on they are only in the video memory.
-    pub fn new(plan: &mut Plan, style: Option<&'static Style>) -> Option<Renderer> {
-        let atlas = if style.is_some() { rl::render_texture(1, 1).texture } else { paint_sheet()? };
-        let surface = match style {
-            Some(style) => style.surface()?,
-            None => rl::program(SURFACE_VERTEX, SURFACE_FRAGMENT)?,
+    /// None when the video card refuses the programs. Takes the meshes of the floor out of the plan:
+    /// from here on they are only in the video memory. `quality` is of the high graphics; None makes the
+    /// light ones.
+    pub fn new(plan: &mut Plan, quality: Option<Quality>, frame: Frame, loading: &mut Loading) -> Option<Renderer> {
+        rl::owned_by(Owner::Look, || Renderer::build(plan, quality, frame, loading))
+    }
+
+    fn build(plan: &mut Plan, quality: Option<Quality>, frame: Frame, loading: &mut Loading) -> Option<Renderer> {
+        let style = quality.map(Style::of);
+        let is_high = style.is_some();
+        // What the card may refuse comes first: nobody waits for a bar that ends in nothing.
+        let ((surface, slots), shadow) = rl::owned_by(Owner::Quality, || {
+            Some((surface_program(style)?, build_shadow(style.map_or(SHADOW_SIZE, |style| style.shadow))?))
+        })?;
+        let pictures = match style {
+            Some(style) => Some(rl::owned_by(Owner::Quality, || Pictures::new(style, surface, frame))?),
+            None => None,
         };
-        let post = rl::program(POST_VERTEX, POST_FRAGMENT)?;
-        let slot = |name| rl::uniform(surface, name);
-        let slots = Slots {
-            view: slot(c"u_view"),
-            model: slot(c"u_model"),
-            light_at: slot(c"u_light_at"),
-            light_color: slot(c"u_light_color"),
-            light_count: slot(c"u_light_count"),
-            eye: slot(c"u_eye"),
-            torch_at: slot(c"u_torch_at"),
-            torch_axis: slot(c"u_torch_axis"),
-            torch_shape: slot(c"u_torch_shape"),
-            shadow_view: slot(c"u_shadow_view"),
-            glow: slot(c"u_glow"),
-            smoke: slot(c"u_smoke"),
-            lit: slot(c"u_lit"),
-            him: slot(c"u_him"),
+        let light = match style {
+            Some(_) => None,
+            None => {
+                Some(Coarse { atlas: paint_sheet()?, scene: coarse_scene(frame), post: rl::program(POST_VERTEX, POST_FRAGMENT)? })
+            }
         };
-        rl::enable_program(surface);
-        rl::set_uniform_int(slot(c"u_shadow"), 1);
-        rl::disable_program();
-        let built = in_parallel(plan.models.len() * 3, |i| plan.models[i / 3].mesh((i % 3) as u8));
-        let pieces = std::mem::take(&mut plan.pieces).into_iter().map(|p| place_piece(p, &built[p.model * 3])).collect();
-        let models = built.chunks(3).map(|m| [upload(&m[0]), upload(&m[1]), upload(&m[2])]).collect();
-        drop(built);
-        let near = build_bodies(if style.is_some() { RICH } else { FINE });
+        let sheet = match style {
+            Some(_) => fine_sheet(&plan.font, loading, 0.46)?,
+            None => 0,
+        };
+        let levels: &[u8] = if is_high { &HIGH_LEVELS } else { &HIGH_LEVELS[1..] };
+        let count = plan.models.len() * levels.len();
+        let mut models: Vec<Vec<Option<GpuMesh>>> = vec![vec![None; levels.len()]; plan.models.len()];
+        let mut boxes = vec![(Vec3::ZERO, Vec3::ZERO); plan.models.len()];
+        let kinds = &plan.models;
+        // The one with most detail says how big it is.
+        loading.each(
+            0.18,
+            count,
+            |i| {
+                let mesh = kinds[i / levels.len()].mesh(levels[i % levels.len()]);
+                (mesh.lo, mesh.hi, Packed::new(&mesh))
+            },
+            |i, (lo, hi, mesh)| {
+                let (kind, level) = (i / levels.len(), i % levels.len());
+                models[kind][level] = Some(mesh.upload());
+                if level == 0 {
+                    boxes[kind] = (lo, hi)
+                }
+            },
+        );
+        let models = models
+            .into_iter()
+            .map(|m| {
+                let near = m.len() - 3;
+                Some([m[0]?, m[near]?, m[near + 1]?, m[near + 2]?])
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let pieces = std::mem::take(&mut plan.pieces).into_iter().map(|p| place_piece(p, boxes[p.model])).collect();
         let far = build_bodies(PLAIN);
-        let living = style.and_then(|_| Living::new(&near));
+        loading.step(0.02);
+        let near = build_bodies(if is_high { RICH } else { FINE });
+        loading.step(0.2);
+        let living = if is_high { Some(Living::new(&near)?) } else { None };
         let bodies = near
             .iter()
             .zip(&far)
-            .map(|(a, b)| GpuBody {
-                meshes: [upload(if style.is_some() { &b.mesh } else { &a.mesh }), upload(&b.mesh)],
-                wounds: a.wounds,
+            .map(|(a, b)| {
+                let far = upload(&b.mesh);
+                // Up close, the high graphics have a single body, which moves.
+                GpuBody { meshes: [if is_high { far } else { upload(&a.mesh) }, far], wounds: a.wounds }
             })
             .collect();
         drop((near, far));
@@ -283,38 +402,37 @@ impl Renderer {
             .iter()
             .map(|c| GpuChunk { mesh: upload(&c.mesh), lo: c.mesh.lo, hi: c.mesh.hi, layers: c.layers, reach: c.reach })
             .collect();
-        let styled = match style {
-            Some(style) => Some(Box::new(Styled::new(style, surface, living?)?)),
-            None => None,
+        loading.step(0.04);
+        let near = if is_high { rich_catalogue(plan) } else { build_catalogue(plan, FINE) };
+        loading.step(0.06);
+        let catalogue = [near, build_catalogue(plan, PLAIN)].map(|meshes| meshes.iter().map(upload).collect());
+        let movers = build_movers(if is_high { RICH } else { FINE });
+        loading.step(0.04);
+        let styled = match (style, pictures, living) {
+            (Some(style), Some(pictures), Some(living)) => Some(Box::new(Styled::new(style, sheet, pictures, living))),
+            _ => None,
         };
-        let catalogue = |detail| match style {
-            Some(_) if detail == FINE => rich_catalogue(plan),
-            _ => build_catalogue(plan, detail),
-        };
-        let catalogue = [FINE, PLAIN].map(|detail| catalogue(detail).iter().map(upload).collect());
-        let (width, height) = style.map_or((VIEW_WIDTH, VIEW_HEIGHT), |style| style.size);
         // All of that went to the video memory: gives back what it took to build.
         rl::return_memory();
+        let scale = sharpness(is_high, frame);
+        let (screen, phone, things) = canvas(frame, scale);
         Some(Renderer {
             surface,
-            post,
-            danger: rl::uniform(post, c"u_danger"),
-            time: rl::uniform(post, c"u_time"),
-            post_lit: rl::uniform(post, c"u_lit"),
             slots,
-            atlas,
-            scene: rl::render_texture(width, height),
-            screen: rl::render_texture(width, height),
-            things: [(); PACK_SLOTS].map(|_| rl::render_texture(THING_PIXELS, THING_PIXELS)),
-            phone: rl::render_texture(PHONE_SCREEN.0 as i32, PHONE_SCREEN.1 as i32),
+            light,
+            frame,
+            scale,
+            screen,
+            phone,
+            things,
             chunks,
             models,
             pieces,
             bodies,
             barriers: plan.barriers.clone(),
             shut: Vec::new(),
-            movers: build_movers(),
-            shadow: build_shadow(style.map_or(SHADOW_SIZE, |style| style.shadow))?,
+            movers,
+            shadow,
             casting: false,
             eye: Vec3::ZERO,
             catalogue,
@@ -326,10 +444,62 @@ impl Renderer {
             scenery: Scene::default(),
             sent: Vec::new(),
             visible: Vec::new(),
+            draws_all: false,
             drawn: 0,
-            detail_reach: DETAIL_REACH.map(|reach| reach * style.map_or(1.0, |style| style.reach)),
+            detail_reach: style.map_or(DETAIL_REACH, |style| HIGH_REACH.map(|reach| reach * style.reach)),
             styled,
         })
+    }
+
+    pub fn is_high(&self) -> bool {
+        self.styled.is_some()
+    }
+
+    /// Another quality of the high graphics, keeping the meshes and the textures. False when the video
+    /// card refuses it: then nothing can be drawn any more.
+    pub fn change_quality(&mut self, quality: Quality) -> bool {
+        let (style, frame) = (Style::of(quality), self.frame);
+        // The pictures of the room are as fine as the quality.
+        rl::release(Owner::Canvas);
+        (self.screen, self.phone, self.things) = canvas(frame, self.scale);
+        rl::release(Owner::Quality);
+        let made = rl::owned_by(Owner::Quality, || {
+            let (surface, slots) = surface_program(Some(style))?;
+            Some((surface, slots, build_shadow(style.shadow)?, Pictures::new(style, surface, frame)?))
+        });
+        let (Some((surface, slots, shadow, pictures)), Some(styled)) = (made, &mut self.styled) else { return false };
+        (self.surface, self.slots, self.shadow) = (surface, slots, shadow);
+        self.detail_reach = HIGH_REACH.map(|reach| reach * style.reach);
+        styled.change(style, pictures);
+        true
+    }
+
+    /// Makes the picture, and what is laid over it, in the shape of the window.
+    pub fn fit(&mut self, frame: Frame) {
+        let scale = sharpness(self.is_high(), frame);
+        let is_same = (self.scale, self.frame.width, self.frame.height) == (scale, frame.width, frame.height);
+        self.frame = frame;
+        if is_same {
+            return;
+        }
+        self.scale = scale;
+        rl::release(Owner::Canvas);
+        (self.screen, self.phone, self.things) = canvas(frame, scale);
+        if let Some(light) = &mut self.light {
+            light.scene = coarse_scene(frame)
+        }
+        if let Some(styled) = &mut self.styled {
+            styled.fit(frame)
+        }
+    }
+
+    /// The textures of the surfaces, in the first slot.
+    fn enable_sheet(&self) {
+        match (&self.styled, &self.light) {
+            (Some(styled), _) => styled.enable_sheet(),
+            (None, Some(light)) => rl::enable_texture(light.atlas.id),
+            _ => {}
+        }
     }
 
     /// Works out what the picture of this moment needs, before anything is drawn.
@@ -338,8 +508,13 @@ impl Renderer {
         let ahead = v3(flat.x * camera.pitch.cos(), camera.pitch.sin(), flat.z * camera.pitch.cos());
         let right = v3(-flat.z, 0.0, flat.x);
         let torch = camera.eye.add(right.scale(0.18)).sub(right.cross(ahead).scale(0.16));
-        let view = Mat4::perspective(radians(72.0), 4.0 / 3.0, 0.04, 60.0).mul(Mat4::look_to(camera.eye, ahead, Vec3::Y));
-        let from = View::of_player(camera.eye, ahead);
+        let tall = self.frame.lens().1.atan() * 2.0;
+        let view = Mat4::perspective(tall, self.frame.aspect(), 0.04, 60.0).mul(Mat4::look_to(camera.eye, ahead, Vec3::Y));
+        let mut from = View::of_player(camera.eye, ahead, self.frame);
+        if self.draws_all {
+            // Everything in front.
+            from.cone = (0.0, 0.0)
+        }
         self.eye = camera.eye;
         self.shut.clear();
         self.shut.extend(o.doors.iter().map(|d| d.angle.abs() < 0.5));
@@ -365,12 +540,14 @@ impl Renderer {
             let light = View::of_light(torch, ahead, camera.torch_reach, radians(camera.torch_angle));
             self.cast_shadow(o, &torch_view, light, self.shadow);
         }
-        rl::begin_texture(self.scene);
+        let Some(scene) = self.light.as_ref().map(|light| light.scene) else { return };
+        rl::begin_texture(scene);
         rl::clear(Color { r: 10, g: 13, b: 13, a: 255 });
         rl::flush();
         rl::enable_depth_test();
         rl::disable_blend();
         rl::enable_program(self.surface);
+        rl::set_uniform(self.slots.grid, &[[self.frame.width * 0.5, self.frame.height * 0.5]]);
         rl::set_uniform(self.slots.view, &view.0);
         rl::set_uniform(self.slots.smoke, &[[o.fire.as_ref().map_or(0.0, Fire::smoke)]]);
         rl::set_uniform(self.slots.lit, &[[camera.lit]]);
@@ -382,7 +559,7 @@ impl Renderer {
         rl::texture_slot(1);
         rl::enable_texture(self.shadow.depth);
         rl::texture_slot(0);
-        rl::enable_texture(self.atlas.id);
+        self.enable_sheet();
         self.sent = vec![usize::MAX];
         let him = o.daniel.pose;
         // On his back, the shadow is all under him.
@@ -398,6 +575,7 @@ impl Renderer {
         rl::enable_blend();
         rl::disable_depth_mask();
         self.draw_floor(from, true);
+        self.draw_panes(o, from);
         rl::enable_depth_mask();
         rl::disable_vertex_array();
         rl::disable_texture();
@@ -409,13 +587,14 @@ impl Renderer {
 
     /// The full-screen pass, from the scene to the screen.
     fn finish(&mut self, danger: f32, lit: f32, elapsed: f32) {
+        let Some(Coarse { scene, post, .. }) = self.light else { return };
         rl::begin_texture(self.screen);
         rl::disable_blend();
-        rl::enable_program(self.post);
-        rl::set_uniform(self.danger, &[[danger]]);
-        rl::set_uniform(self.post_lit, &[[lit]]);
-        rl::set_uniform(self.time, &[[(elapsed * 24.0).floor().rem_euclid(997.0)]]);
-        rl::enable_texture(self.scene.texture.id);
+        rl::enable_program(post);
+        rl::set_uniform(rl::uniform(post, c"u_danger"), &[[danger]]);
+        rl::set_uniform(rl::uniform(post, c"u_lit"), &[[lit]]);
+        rl::set_uniform(rl::uniform(post, c"u_time"), &[[(elapsed * 24.0).floor().rem_euclid(997.0)]]);
+        rl::enable_texture(scene.texture.id);
         rl::draw_triangle();
         rl::disable_texture();
         rl::disable_program();
@@ -561,7 +740,8 @@ impl Renderer {
             let p = &self.pieces[i - self.chunks.len()];
             let (lo, hi, at, layers) = (p.lo, p.hi, p.at, p.layers);
             let gap = if hi.sub(lo).length() > 4.0 { gap } else { eye.distance(p.middle) };
-            let detail = self.detail_reach.iter().filter(|reach| gap > **reach).count().max(usize::from(self.casting));
+            let detail =
+                self.detail_reach.iter().filter(|reach| gap > **reach).count().max(if self.casting { CAST_DETAIL } else { 0 });
             let mesh = self.models[p.model][detail];
             is_home = false;
             self.light_up(lo, hi, layers);
@@ -576,13 +756,22 @@ impl Renderer {
         self.submit(mesh);
     }
 
+    /// The panes of the doors, over everything that is behind them.
+    pub fn draw_panes(&mut self, o: &Office, from: View) {
+        for d in o.doors.iter().filter(|d| d.spot.is_glass) {
+            if self.reaches(from, d.spot.at.add(v3(0.0, 1.1, 0.0)), 1.8, 21.0) {
+                self.mover(self.movers.glass_pane, d.leaf(), 1.0)
+            }
+        }
+    }
+
     fn draw_movers(&mut self, o: &Office, from: View) {
         let m = self.movers;
         let middle = v3(0.0, 1.1, 0.0);
         self.draw_papers(from);
         for d in &o.doors {
             if self.reaches(from, d.spot.at.add(middle), 1.8, 21.0) {
-                self.mover(m.door, hinged(d.spot.at, d.spot.yaw, DOOR_WIDTH * -0.5, 0.0, d.angle), 1.0);
+                self.mover(if d.spot.is_glass { m.glass_door } else { m.door }, d.leaf(), 1.0);
             }
         }
         if self.reaches(from, EXIT_AT.add(middle), 1.8, 21.0) {
@@ -656,7 +845,7 @@ impl Renderer {
         }
     }
 
-    /// The gun in its box, the staples to get, and the blood.
+    /// The gun in its box, the ammunition to get, and the blood.
     fn draw_showdown(&mut self, o: &Office, from: View) {
         let m = self.movers;
         let case = GUN_CASE.place();
@@ -672,9 +861,9 @@ impl Renderer {
         {
             self.mover(m.badge, placed(at, v3(-12.0, 25.0, 6.0)), 3.0);
         }
-        for (i, at) in STAPLE_BOXES.into_iter().enumerate() {
+        for (i, at) in AMMO_BOXES.into_iter().enumerate() {
             if o.is_box_there(i) && self.reaches(from, at, 0.4, 21.0) {
-                self.mover(m.staple_box, placed_yaw(at, i as f32 * 35.0), 1.0);
+                self.mover(m.ammo_box, placed_yaw(at, i as f32 * 35.0), 1.0);
             }
         }
         // Too small for the flashlight to cast.
@@ -687,11 +876,11 @@ impl Renderer {
             }
             let on_floor = s.rests && s.at.y < 0.02;
             let size = match s.stuff {
-                Stuff::Staple => v3(s.size, s.size * 0.5, s.size),
+                Stuff::Hole => v3(s.size, s.size, s.size),
                 Stuff::Blood if on_floor => v3(s.size * 1.7, 0.01, s.size * 1.7),
                 Stuff::Blood => v3(s.size, s.size, s.size),
             };
-            let mesh = if s.stuff == Stuff::Blood { m.blood_drop } else { m.stuck_staple };
+            let mesh = if s.stuff == Stuff::Blood { m.blood_drop } else { m.bullet_hole };
             self.mover(mesh, stretched(s.at, size), 1.0);
         }
         if let Some((at, spread)) = o.blood_pool()
@@ -751,6 +940,7 @@ impl Renderer {
     pub fn paint_things(&mut self, o: &Office) {
         for (slot, carried) in o.pack.slots.iter().enumerate() {
             let Some(carried) = carried else { continue };
+            self.sent = vec![usize::MAX];
             let (middle, away) = match carried.thing {
                 Thing::Extinguisher => (0.25, 0.95),
                 Thing::Stapler => (0.04, 0.36),
@@ -767,6 +957,7 @@ impl Renderer {
             let ahead = v3(0.0, -0.38, -0.925).normalize_or_zero();
             let eye = v3(0.0, middle, 0.0).sub(ahead.scale(away));
             let view = Mat4::perspective(radians(38.0), 1.0, 0.03, 5.0).mul(Mat4::look_to(eye, ahead, Vec3::Y));
+            rl::set_uniform(self.slots.grid, &[[BLOCK.0 * 0.5, BLOCK.1 * 0.5]]);
             rl::set_uniform(self.slots.view, &view.0);
             rl::set_uniform(self.slots.smoke, &[[0.0]]);
             rl::set_uniform(self.slots.lit, &[[0.0]]);
@@ -775,19 +966,22 @@ impl Renderer {
             rl::set_uniform(self.slots.him, &[[0.0; 4]]);
             rl::set_uniform(self.slots.light_count, &[[2.0]]);
             rl::set_uniform(self.slots.light_at, &[[0.5, 0.9, 0.8, 4.0], [-0.8, 0.3, 0.4, 4.0]]);
-            rl::set_uniform(self.slots.light_color, &[[1.5, 1.4, 1.25, 1.0], [0.35, 0.45, 0.6, 1.0]]);
+            // Nothing after this one brings out the light of the high graphics.
+            let strong = if self.is_high() { 1.7 } else { 1.0 };
+            let colors = [[1.5, 1.4, 1.25, 1.0], [0.35, 0.45, 0.6, 1.0]];
+            rl::set_uniform(self.slots.light_color, &colors.map(|[r, g, b, decay]| [r * strong, g * strong, b * strong, decay]));
+            if let Some(styled) = &self.styled {
+                styled.stand_apart()
+            }
             rl::texture_slot(1);
             rl::enable_texture(self.shadow.depth);
             rl::texture_slot(0);
-            rl::enable_texture(self.atlas.id);
+            self.enable_sheet();
             // The key lies down: it is shown standing.
             let lean = if carried.thing == Thing::Key { 60.0 } else { 0.0 };
             let turn = placed_yaw(NO_TURN, o.elapsed * 50.0 + slot as f32 * 70.0).mul(placed(NO_TURN, v3(lean, 0.0, 0.0)));
             self.mover(self.movers.things[carried.thing as usize], turn, 1.0);
-            rl::disable_vertex_array();
-            rl::disable_texture();
-            rl::disable_program();
-            rl::disable_depth_test();
+            self.leave_surfaces();
             rl::enable_blend();
             rl::end_texture();
         }
@@ -800,7 +994,7 @@ impl Renderer {
             return;
         }
         let eyes = Transform { x: right, y: right.cross(ahead), z: ahead.scale(-1.0), translation: camera.eye };
-        let at = eyes.mul(phone_pose(hand.raise, phone_sway(&o.player)));
+        let at = eyes.mul(phone_pose(self.frame, hand.raise, phone_sway(&o.player)));
         let reach = v3(0.2, 0.2, 0.2);
         self.light_up(at.translation.sub(reach), at.translation.add(reach), L_MOVING);
         self.mover(self.movers.phone_in_hand, at, 1.0);
@@ -808,7 +1002,7 @@ impl Renderer {
 
     /// Whether one of the long walls hides the whole box.
     fn is_behind_wall(&self, eye: Vec3, lo: Vec3, hi: Vec3) -> bool {
-        self.barriers.iter().any(|b| b.hides(eye, lo, hi, |door| self.shut[door]))
+        !self.draws_all && self.barriers.iter().any(|b| b.hides(eye, lo, hi, |door| self.shut[door]))
     }
 
     /// Prepares the lights for an object, or tells that it does not show.
@@ -830,7 +1024,7 @@ impl Renderer {
         for (c, props) in scenery.clusters() {
             // How far it goes was already seen to.
             if self.reaches(from, c.center, c.radius, f32::MAX) {
-                let level = usize::from(self.casting || from.eye.distance(c.center) > self.detail_reach[0]);
+                let level = usize::from(self.casting || from.eye.distance(c.center) > self.detail_reach[1]);
                 for p in props {
                     // Flames give light: they cast no shadow.
                     if self.casting && (P_FLAMES..P_BALLOONS).contains(&p.mesh) {
@@ -857,7 +1051,7 @@ impl Renderer {
                 if b.text.is_empty() {
                     return None;
                 }
-                let mesh = made(|m| m.write(&self.font, &b.text, b.how));
+                let mesh = rl::owned_by(Owner::Look, || made(FINE, |m| m.write(&self.font, &b.text, b.how)));
                 self.written.push(Written { board, text: b.text, mesh });
                 Some(self.written.len() - 1)
             });
@@ -873,6 +1067,9 @@ impl Renderer {
                 && from.eye.distance(at) <= 21.0
                 && from.holds(at, 6.0)
             {
+                // In the light of its own place, and not of whatever was drawn before.
+                let around = v3(0.5, 0.5, 0.5);
+                self.light_up(at.sub(around), at.add(around), L_MOVING);
                 self.submit(self.written[text].mesh);
             }
         }
@@ -886,7 +1083,7 @@ impl Renderer {
             let fall = pose.stride * pose.stride;
             root = root.mul(placed(v3(0.0, FALLEN_LIFT * fall, 0.0), v3(88.0 * fall, 0.0, 0.0)));
         }
-        let is_far = self.casting || self.eye.distance(pose.at) > self.detail_reach[1];
+        let is_far = self.casting || self.eye.distance(pose.at) > self.detail_reach[2];
         let body = &self.bodies[body_of(pose)];
         let (mesh, stains) = (body.meshes[usize::from(is_far)], body.wounds);
         let mesh = self.living_mesh().unwrap_or(mesh);
@@ -897,7 +1094,7 @@ impl Renderer {
         // The shadow at his feet is not for himself.
         rl::set_uniform(self.slots.him, &[[0.0; 4]]);
         self.mover(mesh, root, 1.0);
-        // One stain on the shirt for each staple.
+        // One stain on the shirt for each bullet.
         for (at, size) in stains.into_iter().zip([0.1, 0.12, 0.09, 0.13, 0.1, 0.17]).take(wounds) {
             self.mover(self.movers.blood_drop, root.mul(at).mul(stretched(Vec3::ZERO, v3(size, size * 1.4, 0.03))), 1.0);
         }
@@ -905,17 +1102,17 @@ impl Renderer {
 }
 
 /// The box around a piece where it stands.
-fn place_piece(p: Fixture, mesh: &Mesh) -> GpuPiece {
+fn place_piece(p: Fixture, (lo, hi): (Vec3, Vec3)) -> GpuPiece {
     let mut b = Mesh::default();
     for i in 0..8 {
         let pick = |bit: usize, lo: f32, hi: f32| if i >> bit & 1 == 0 { lo } else { hi };
-        let corner = v3(pick(0, mesh.lo.x, mesh.hi.x), pick(1, mesh.lo.y, mesh.hi.y), pick(2, mesh.lo.z, mesh.hi.z));
+        let corner = v3(pick(0, lo.x, hi.x), pick(1, lo.y, hi.y), pick(2, lo.z, hi.z));
         b.put(p.at.transform_point3(corner), Vec3::Y, Vec2::new(0.0, 0.0), WHITE, PAINT)
     }
     GpuPiece { model: p.model, at: p.at, middle: b.lo.add(b.hi).scale(0.5), lo: b.lo, hi: b.hi, layers: p.layers }
 }
 
-// The samples draw with the same parts, and are inside this module to reach them.
-#[path = "../sample/render.rs"]
+// The high graphics draw with the same parts, and are inside this module to reach them.
+#[path = "../high/render.rs"]
 mod render;
 pub use render::*;

@@ -2,7 +2,7 @@
 //!
 //!   deploy-de-sexta-bevy                          joga
 //!   deploy-de-sexta-bevy janela <cena> <segundos> joga sozinho em uma janela e diz a velocidade
-//!   deploy-de-sexta-bevy fotos [pasta]            uma foto de cada situação, sem janela
+//!   deploy-de-sexta-bevy fotos [pasta] [nomes]    uma foto de cada situação, sem janela
 //!   deploy-de-sexta-bevy medir <cena> <segundos>  uma cena sem janela, na velocidade que der
 //!   deploy-de-sexta-bevy percurso                 uma volta pelo andar, passo a passo
 //!
@@ -59,7 +59,7 @@ fn main() -> ExitCode {
                 eprintln!("deploy: não consegui criar {}: {why}", folder.display());
                 return ExitCode::FAILURE;
             }
-            unseen(true, |game| game.shots(&folder))
+            unseen(true, |game| game.shots(&folder, args.get(2..).unwrap_or_default()))
         }
         "medir" => unseen(false, |game| game.measure(arg(1), 1000, arg(2).parse().unwrap_or(20.0))),
         "percurso" => unseen(false, |game| {
@@ -106,7 +106,7 @@ fn clock_seed() -> usize {
 fn play() -> ExitCode {
     let path = settings_path();
     let saved = path.as_deref().filter(|path| path.exists()).map(jogo::load_settings);
-    let settings = saved.unwrap_or_else(|| jogo::Settings { fullscreen: true, frame_limit: 60, ..jogo::Settings::default() });
+    let settings = saved.unwrap_or_else(|| jogo::Settings { frame_limit: 60, ..jogo::Settings::default() });
     let plan = Plan::build(interface::game_font());
     let mut session = Session::new(&plan, clock_seed());
     session.settings = settings;
@@ -222,7 +222,7 @@ fn build(plan: Plan, session: Session, window: Option<Window>) -> App {
         .add_systems(
             Update,
             (
-                (camera::look, luzes::point_torch, luzes::light_up, ar::blow),
+                (camera::regrade, camera::look, luzes::point_torch, luzes::light_up, ar::blow),
                 (
                     vitrine::blow_papers,
                     vitrine::show,

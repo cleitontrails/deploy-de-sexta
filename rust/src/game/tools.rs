@@ -9,11 +9,16 @@ use std::time::{Duration, Instant};
 struct Shots<'a> {
     game: &'a mut Game,
     folder: &'a Path,
+    /// Only the names with one of these in them; all of them when there are none.
+    wanted: &'a [String],
     all_saved: bool,
 }
 
 impl Shots<'_> {
     fn save(&mut self, name: &str) {
+        if !self.wanted.is_empty() && !self.wanted.iter().any(|part| name.contains(part.as_str())) {
+            return;
+        }
         self.game.draw();
         let path = self.folder.join(name).with_extension("png");
         let saved = Image::from_render(self.game.renderer.screen).is_some_and(|image| image.save(&path));
@@ -73,6 +78,33 @@ impl Shots<'_> {
         self.office().player.battery.toggle();
         self.office().tick(TICK, Controls { light_pressed: true, ..Controls::default() });
         self.save("14-luz-forte");
+        self.glass_doors()
+    }
+
+    /// Daniel behind a door of glass, shut and open, and a box of ammunition from close.
+    fn glass_doors(&mut self) {
+        self.session().start_attempt();
+        let i = self.office().doors.iter().position(|d| d.spot.is_glass).unwrap();
+        for (name, open) in [("15-porta-de-vidro", false), ("15-porta-de-vidro-aberta", true)] {
+            let spot = self.office().doors[i].spot;
+            let side = |x: f32, z: f32| placed_yaw(spot.at, spot.yaw).transform_point3(v3(x, 0.0, z));
+            self.pose(side(-0.5, 2.6), side(0.1, -2.0).add(v3(0.0, 1.2, 0.0)), true);
+            if self.office().doors[i].is_open != open {
+                self.office().use_door(i)
+            }
+            self.wait(40);
+            self.office().summon(side(0.1, -1.9), yaw_of(side(-0.5, 2.6).sub(side(0.1, -1.9))));
+            self.wait(4);
+            self.session().hud = Hud::default();
+            self.office().cues.clear();
+            self.save(name)
+        }
+        self.pose(AMMO_BOXES[0].add(v3(0.2, 0.0, 1.3)), AMMO_BOXES[0].add(v3(0.0, 0.1, 0.0)), true);
+        self.office().take_gun();
+        self.office().player.at = AMMO_BOXES[0].add(v3(0.2, 0.0, 1.3));
+        self.look(AMMO_BOXES[0].add(v3(0.0, 0.1, 0.0)));
+        self.session().hud = Hud::default();
+        self.save("16-caixa-de-municao")
     }
 
     fn daniel(&mut self) {
@@ -121,6 +153,7 @@ impl Shots<'_> {
                 let o = self.office();
                 o.arrived = true;
                 o.daniel.pose = Pose { at, yaw: radians(yaw), stance, stride, moving: stance != Stance::Reach };
+                self.game.renderer.settle(&mut self.game.session.office);
                 self.save(&format!("12-{name}-{side}"));
             }
         }
@@ -188,7 +221,7 @@ impl Shots<'_> {
         o.partner_gets_up();
         o.evacuees[3].body.at = v3(7.2, 0.0, -33.4);
         self.wait(40);
-        self.office().chat(Speaker::Crew(Who::Deploy), PARTNER_FOLLOWS, 0);
+        self.office().chat(Speaker::Crew(Who::Deploy), PARTNER_FOLLOWS, 3);
         self.wait(2);
         let at = self.office().evacuees[3].body.at;
         self.look(at.add(v3(0.0, 1.3, 0.0)));
@@ -352,7 +385,7 @@ impl Shots<'_> {
         self.pass_cues();
         self.save("61-confronto");
         for hit in 1..=6 {
-            self.office().showdown.staples = 4 - (hit - 1) % 4;
+            self.office().showdown.rounds = 4 - (hit - 1) % 4;
             self.office().showdown.stun_left = 9.0;
             let chest = self.office().daniel.at.add(v3(0.0, 1.25, 0.0));
             self.look(chest);
@@ -383,22 +416,22 @@ impl Shots<'_> {
         self.session().play_time = 611.0;
         self.session().locked_left = 0.0;
         self.save("66-vitoria");
-        // Out of staples, with a box in sight.
-        self.pose(v3(7.3, 0.0, -39.4), STAPLE_BOXES[0], true);
+        // Out of ammunition, with a box in sight.
+        self.pose(v3(7.3, 0.0, -39.4), AMMO_BOXES[0], true);
         self.office().take_gun();
         self.office().summon(v3(6.6, 0.0, -46.6), PI);
-        self.office().showdown.staples = 0;
+        self.office().showdown.rounds = 0;
         self.wait(10);
         self.session().hud = Hud::default();
-        self.save("64-sem-grampos");
-        // A message in the middle of the fight covers neither the staples nor the way to the box.
-        self.office().showdown.staples = 0;
+        self.save("64-sem-municao");
+        // A message in the middle of the fight covers neither the ammunition nor the way to the box.
+        self.office().showdown.rounds = 0;
         let hud = &mut self.session().hud;
         hud.sender = names().access.clone();
-        hud.message = "Saída: um crachá por pessoa. O seu está no bolso do gerente.".to_string();
+        hud.message = "Seu crachá não saiu do prédio. Hora extra não autorizada.".to_string();
         hud.message_left = 5.0;
         hud.phone = 1.0;
-        self.save("64-sem-grampos-celular");
+        self.save("64-sem-municao-celular");
         self.session().hud = Hud::default();
     }
 
@@ -552,7 +585,7 @@ impl Shots<'_> {
         self.save("87-mochila");
         let text = "Sem energia no andar: use a lanterna (F). Saída só com crachá. O seu está no bolso do";
         self.receive("Portaria", &format!("{text} {}.", names().manager));
-        self.session().hud.take(&Cue::Notice("Você está queimando! Saia daí!".to_string()), 5.0);
+        self.session().hud.take(&Cue::Notice("Saia do fogo!".to_string()), 5.0);
         self.save("87-mochila-com-mensagem");
         self.session().hud = Hud::default();
         self.office().pack = Pack { is_open: true, ..Pack::default() };
@@ -712,8 +745,8 @@ fn milliseconds(time: Duration) -> f64 {
 
 impl Game {
     /// False when one of them could not be saved.
-    pub fn shots(&mut self, folder: &Path) -> bool {
-        let mut shots = Shots { game: self, folder, all_saved: true };
+    pub fn shots(&mut self, folder: &Path, wanted: &[String]) -> bool {
+        let mut shots = Shots { game: self, folder, wanted, all_saved: true };
         shots.floor();
         shots.daniel();
         shots.poses();

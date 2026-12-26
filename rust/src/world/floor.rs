@@ -296,12 +296,14 @@ impl Plan {
         for (x, z, vertical, to, starts_open) in DOORS {
             let place = placed_yaw(v3(x, 0.0, z), if vertical { 90.0 } else { 0.0 });
             let layers = [0.6, -0.6].map(|off| zone_of(place.transform_point3(v3(0.0, 0.0, off))).map_or(L_OPEN, layers_of));
-            self.thing("batente", 0, place, layers[0] | layers[1], Mesh::door_frame);
+            let is_glass = self.glass_doors.contains(&self.doors.len());
+            self.thing("batente", u64::from(is_glass), place, layers[0] | layers[1], Mesh::door_frame);
             self.doors.push(DoorSpot {
                 at: v3(x, 0.0, z),
                 yaw: if vertical { 90.0 } else { 0.0 },
                 open_degrees: -96.0 * to,
                 starts_open,
+                is_glass,
             })
         }
     }
@@ -373,7 +375,8 @@ impl Plan {
         self.pierced(false, -23.55, -33.0, -14.95, &[], WALL_WHITE, L_OPEN);
         self.pierced(false, -23.45, -33.0, -14.95, &[], WALL_MEETING, L_IT);
         self.hide(false, -23.5, -33.0, -15.0, vec![]);
-        self.hide(false, -48.0, -33.0, -15.0, vec![]);
+        // In the middle of the wall: along its face, it would hide the wall itself from who is in the room.
+        self.hide(false, -48.05, -33.0, -15.0, vec![]);
         self.pierced(true, -14.95, -14.5, -9.5, &[IT_OPENING], WALL_WHITE, L_OPEN);
         self.pierced(true, -15.05, -14.5, -9.5, &[IT_OPENING], WALL_MEETING, L_IT);
         self.pierced(true, -14.95, -3.0, 0.0, &[], WALL_WHITE, L_OPEN);
@@ -383,6 +386,7 @@ impl Plan {
     fn glass_walls(&mut self) {
         let mut pane = |vertical, line, from, to, layers| {
             let gaps = doors_in(vertical, line, from, to);
+            self.glass_doors.extend(gaps.iter().filter_map(|gap| gap.door));
             self.pierced(vertical, line, from, to, &gaps, GLASS, layers)
         };
         // The three rows of small rooms.

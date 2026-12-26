@@ -30,6 +30,8 @@ impl Interface {
     /// Before anything else is drawn in the picture.
     pub fn paint_phone(&self, target: RenderTexture, h: &Hud, o: &Office) {
         rl::begin_texture(target);
+        let scale = target.texture.width as f32 / WIDTH;
+        rl::scale_drawing(scale, scale, 1.0);
         self.fill(0.0, 0.0, WIDTH, HEIGHT, ink(0.06, 0.08, 0.1, 1.0));
         let pale = ink(0.86, 0.86, 0.8, 1.0);
         let grey = ink(0.6, 0.66, 0.68, 1.0);
@@ -79,14 +81,17 @@ impl Interface {
         let sway = phone_sway(p);
         if raise >= 1.0 {
             // Pixel for pixel. What is painted in a texture is upside down.
-            let from = Rect { x: 0.0, y: 0.0, width: WIDTH, height: -HEIGHT };
-            let to = Rect { x: PHONE_CORNER.0 + sway.0, y: PHONE_CORNER.1 - sway.1, width: WIDTH, height: HEIGHT };
+            let whole = painted.texture;
+            let from = Rect { x: 0.0, y: 0.0, width: whole.width as f32, height: -whole.height as f32 };
+            let corner = phone_corner(self.frame);
+            let to = Rect { x: corner.0 + sway.0, y: corner.1 - sway.1, width: WIDTH, height: HEIGHT };
             rl::draw_texture(painted.texture, from, to, tint);
             return;
         }
-        let pose = phone_pose(raise, sway);
+        let pose = phone_pose(self.frame, raise, sway);
         let corner = |u: f32, v: f32| {
-            on_picture(pose.transform_point3(v3((u - 0.5) * WIDTH * PHONE_PIXEL, (0.5 - v) * HEIGHT * PHONE_PIXEL, 0.0)))
+            let at = v3((u - 0.5) * WIDTH * PHONE_PIXEL, (0.5 - v) * HEIGHT * PHONE_PIXEL, 0.0);
+            on_picture(self.frame, pose.transform_point3(at))
         };
         // In small pieces, because each one is flat to the video card.
         let (columns, rows) = (6, 10);

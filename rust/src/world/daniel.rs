@@ -8,15 +8,13 @@ pub enum Stance {
     Chase,
     Reach,
     Stoop,
-    /// Hit by a staple.
+    /// Hit by a bullet.
     Hurt,
     Kneel,
     /// On his back; `stride` goes from 0, standing, to 1.
     Fallen,
 }
 
-/// Until he says the same again on his rounds.
-const ROAMING_REST: f32 = 60.0;
 
 /// What is drawn: few poses per second, detached from the smooth body.
 #[derive(Clone, Copy)]
@@ -192,7 +190,7 @@ impl Office {
             self.daniel.active = false;
             self.running = false;
             self.face_each_other();
-            self.cut_in(Speaker::Daniel, HE_CATCHES, &[0, 1, 2]);
+            self.cut_in(Speaker::Daniel, HE_CATCHES, spoken(HE_CATCHES));
             self.cues.push(Cue::Caught(self.daniel.brain.reason))
         }
     }
@@ -310,7 +308,7 @@ impl Office {
     pub fn say(&mut self, mood: Mood, begins: bool) {
         let who = Speaker::Daniel;
         if mood == Mood::Chase && begins {
-            self.cut_in(who, HE_SPOTS, &[0, 1, 2]);
+            self.cut_in(who, HE_SPOTS, spoken(HE_SPOTS));
             self.has_spoken();
             return;
         }
@@ -319,30 +317,23 @@ impl Office {
             self.daniel.voice_left = 1.0;
             return;
         }
-        let back = self.mission.rolled_back;
         let (pool, lines): (Pool, &[usize]) = match mood {
-            // The lines of the fight have their moments, in `hit_daniel`.
-            Mood::Chase if self.showdown.is_on() => (HE_CHASES, &[0, 1]),
             // About the rollback only while there is one to stop.
-            Mood::Chase => (HE_CHASES, if back { &[0, 1] } else { &[0, 1, 2, 3] }),
-            Mood::Patrol => (HE_ROAMS, &[0, 1, 2, 3, 5]),
-            Mood::Investigate | Mood::Search | Mood::Inspect => (HE_SEARCHES, &[0, 1, 2]),
+            Mood::Chase if self.mission.rolled_back => (HE_CHASES, &[0, 1]),
+            Mood::Chase => (HE_CHASES, spoken(HE_CHASES)),
+            Mood::Patrol => (HE_ROAMS, &[1, 3]),
+            Mood::Investigate | Mood::Search | Mood::Inspect => (HE_SEARCHES, spoken(HE_SEARCHES)),
         };
-        // Better quiet than saying the same again.
-        let rest = match mood {
-            Mood::Chase if self.showdown.is_on() => 20.0,
-            Mood::Patrol => ROAMING_REST,
-            _ => 0.0,
-        };
-        let lines = &self.speech.rested(pool, lines, rest);
-        if near {
-            self.chat_one_of(who, pool, lines)
-        } else if let Some(i) = self.speech.pick(pool, lines) {
-            // Too far for the words, but not for the voice.
-            let text = line_of(pool, i).to_string();
-            self.cues.push(Cue::Line { who, seconds: reading_seconds(&text), text, subtitle: false })
+        // Far away, just after another line or with nothing new to say there is only the voice.
+        if !(near && self.speech.may_have_words() && self.chat_one_of(who, pool, lines)) {
+            self.murmur()
         }
         self.has_spoken()
+    }
+
+    /// His voice from where he is, without words.
+    fn murmur(&mut self) {
+        self.cues.push(Cue::Line { who: Speaker::Daniel, seconds: 2.0, text: String::new(), subtitle: false })
     }
 
     fn has_spoken(&mut self) {
@@ -355,9 +346,10 @@ impl Office {
         if !self.daniel.active || self.daniel.anger == 0 || self.daniel.brain.mood == Mood::Chase {
             return;
         }
-        // Who let them go, and then where the agent is, unless he has just asked it on his rounds.
-        let may_ask = !self.speech.rested(HE_ROAMS, &[5], ROAMING_REST).is_empty();
-        self.chat(Speaker::Daniel, HE_ROAMS, if self.daniel.anger % 2 == 1 || !may_ask { 4 } else { 5 });
+        // Who let them go, and then where the agent is.
+        if !self.chat_one_of(Speaker::Daniel, HE_ROAMS, &[4]) && !self.chat_one_of(Speaker::Daniel, HE_ROAMS, &[5]) {
+            self.murmur()
+        }
         self.has_spoken()
     }
 

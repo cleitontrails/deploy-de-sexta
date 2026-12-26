@@ -35,6 +35,8 @@ pub enum Action {
     Sensitivity,
     WindowMode,
     FrameLimit,
+    Graphics,
+    Quality,
     Back,
     Retry,
     Again,
@@ -104,6 +106,8 @@ pub struct Session {
     /// A bar follows the mouse only when the button went down on it.
     pub grabbed: bool,
     pub settings: Settings,
+    /// Whether something besides the processor draws: what the automatic graphics go by.
+    pub has_card: bool,
     /// Tells `Game` to write the settings to the disk.
     pub must_save: bool,
     pub wants_to_quit: bool,
@@ -136,6 +140,7 @@ impl Session {
             cursor: 0,
             grabbed: false,
             settings: Settings::default(),
+            has_card: true,
             must_save: false,
             wants_to_quit: false,
             with_daniel: true,
@@ -198,28 +203,22 @@ impl Session {
     /// The rows of whatever menu is open. None while playing, nor just after a capture or the end.
     pub fn rows(&self) -> Vec<Row> {
         if self.in_options {
+            let set = self.settings;
+            let row = |action, label, y| Row { action, label, y };
+            let graphics = match set.graphics {
+                Graphics::Automatic if set.look(self.has_card).is_some() => "automático (Alto)",
+                Graphics::Automatic => "automático (Leve)",
+                Graphics::High => "Alto",
+                Graphics::Light => "Leve",
+            };
             return vec![
-                Row {
-                    action: Action::Volume,
-                    label: format!("Volume: {}%", ((self.settings.volume * 100.0).round() as usize)),
-                    y: 84.0,
-                },
-                Row {
-                    action: Action::Sensitivity,
-                    label: format!("Sensibilidade do mouse: {}", one_decimal(self.settings.mouse_sensitivity)),
-                    y: 112.0,
-                },
-                Row {
-                    action: Action::WindowMode,
-                    label: if self.settings.fullscreen { "Tela: cheia".to_string() } else { "Tela: janela".to_string() },
-                    y: 140.0,
-                },
-                Row {
-                    action: Action::FrameLimit,
-                    label: format!("Quadros por segundo: {}", self.settings.frame_limit),
-                    y: 155.0,
-                },
-                Row { action: Action::Back, label: "Voltar".to_string(), y: 170.0 },
+                row(Action::Volume, format!("Volume: {}%", (set.volume * 100.0).round() as usize), 70.0),
+                row(Action::Sensitivity, format!("Sensibilidade do mouse: {}", one_decimal(set.mouse_sensitivity)), 96.0),
+                row(Action::WindowMode, format!("Tela: {}", if set.fullscreen { "cheia" } else { "janela" }), 122.0),
+                row(Action::FrameLimit, format!("Quadros por segundo: {}", set.frame_limit), 136.0),
+                row(Action::Graphics, format!("Gráficos: {graphics}"), 150.0),
+                row(Action::Quality, format!("Qualidade do Alto: {}", set.quality.name()), 164.0),
+                row(Action::Back, "Voltar".to_string(), 182.0),
             ];
         }
         match self.screen {
@@ -371,6 +370,11 @@ impl Session {
             }
             Action::FrameLimit => {
                 self.settings.frame_limit = if self.settings.frame_limit == 30 { 60 } else { 30 };
+            }
+            Action::Graphics => self.settings.change_graphics(),
+            Action::Quality => {
+                self.settings.quality = self.settings.quality.next();
+                self.settings.is_high_too_heavy = false
             }
             Action::Back => self.close_options(),
             Action::Again => self.show_title(),

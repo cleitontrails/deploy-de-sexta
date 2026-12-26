@@ -211,7 +211,7 @@ pub fn gap(p: Point, line: &[Point]) -> f32 {
 /// The whole font with `scale` pixels for each one of the original, in a square of 128 of those: how far
 /// inside the ink each pixel is, in pixels of the font; less than zero outside.
 pub fn fine_letters(font: &Font, scale: usize) -> Option<Vec<f32>> {
-    let old = Image::from_png(include_bytes!("../../../../assets/fonts/deploy_pixel.png"))?;
+    let old = Image::from_png(include_bytes!("../../../assets/fonts/deploy_pixel.png"))?;
     let (width, height) = (old.width() as i32, old.height() as i32);
     let pixels = old.pixels();
     let side = FONT_WIDTH as usize * scale;

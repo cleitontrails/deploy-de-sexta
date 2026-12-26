@@ -114,11 +114,18 @@ fn scenery_the_picture_leaves_out_only_what_is_far_or_beside() {
     finish(&mut o, Who::Contract);
     let eye = o.eye();
     let everything = scene_of(&o);
+    for (width, height) in SHAPES {
+        leaves_out_only_what_does_not_show(&o, eye, &everything, Frame::of(width, height))
+    }
+}
+
+fn leaves_out_only_what_does_not_show(o: &Office, eye: Vec3, everything: &Scene, frame: Frame) {
+    let (across, up) = frame.lens();
     let mut kept = 0;
     let mut dropped = 0;
     for turn in 0..8 {
         let ahead = forward_of(turn as f32 * PI / 4.0);
-        let view = View::of_player(eye, ahead);
+        let view = View::of_player(eye, ahead, frame);
         let mut some = Scene::default();
         some.view = Some(view);
         o.set_scene(&mut some);
@@ -128,13 +135,13 @@ fn scenery_the_picture_leaves_out_only_what_is_far_or_beside() {
             let right = v3(-ahead.z, 0.0, ahead.x);
             // The middle of it inside the picture and before the fog closes.
             let (along, aside) = (to.dot(ahead), to.dot(right).abs());
-            let inside = along > 0.1 && aside / along < 0.9687 && to.y.abs() / along < 0.7265 && to.length() < 21.0;
+            let inside = along > 0.1 && aside / along < across && to.y.abs() / along < up && to.length() < 21.0;
             let is_there = chosen.iter().any(|at| at.distance(c.center) < 0.001);
-            assert!(is_there || !inside);
+            assert!(is_there || !inside, "{frame:?}");
             if is_there { kept += 1 } else { dropped += 1 }
         }
     }
-    assert!(kept > 20 && dropped > kept);
+    assert!(kept > 20 && dropped > kept / 2, "{kept} {dropped}");
 }
 
 #[test]

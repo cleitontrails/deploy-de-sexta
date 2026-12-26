@@ -118,9 +118,6 @@ impl Office {
     pub fn throw_carried(&mut self) {
         // The rest is put down with the bag open.
         if !matches!(self.held(), Some(Thing::Mug | Thing::Stapler)) {
-            if let Some(thing) = self.held() {
-                self.notice(&format!("Isso não se arremessa. [B] abre a mochila e larga: {}.", thing.name()))
-            }
             return;
         }
         let Some(Carried { thing, .. }) = self.spend_held() else {
@@ -156,7 +153,6 @@ impl Office {
                 self.flight = None;
                 self.land(Flight { at: self.daniel.at.add(v3(0.0, 0.02, 0.0)), ..f });
                 self.daniel.noise = Some(f.from);
-                self.notice(&format!("Acertou {}. Agora ele sabe de onde veio.", names().manager));
                 return;
             }
         }
@@ -319,7 +315,6 @@ impl Office {
             return;
         };
         if !self.is_doorway_clear(i) {
-            self.notice("Tem alguém no vão da porta.");
             return;
         }
         let at = self.doors[i].spot.at;
@@ -327,22 +322,19 @@ impl Office {
         if self.doors[i].latch_left > 0.0 {
             self.swing_door(i, false);
             self.make_noise(at, self.tuning.slam_noise);
-            self.notice("O trinco soltou: essa porta fechou, mas não segura.");
             return;
         }
         // On the same side it would only shut the player in with him: the latch is kept for later.
         if self.daniel.active && !self.is_between(i) {
             self.swing_door(i, false);
             self.make_noise(at, self.tuning.slam_noise);
-            self.notice(&format!("Porta fechada. Ela só segura {} do outro lado.", names().manager));
             return;
         }
         let seconds = self.tuning.slam_seconds;
         if self.hold_door(i, seconds) {
             self.doors[i].is_slammed = true;
             self.doors[i].latch_left = self.tuning.latch_rest;
-            self.make_noise(at, self.tuning.slam_noise);
-            self.notice(&format!("Porta batida: segura {} por {} segundos.", names().manager, seconds as usize))
+            self.make_noise(at, self.tuning.slam_noise)
         }
     }
 

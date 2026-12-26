@@ -30,7 +30,7 @@ fn light_the_next_f_turns_on_the_strong_one_which_spends_no_battery_and_ends_onc
         press_light(&mut o)
     }
     press_light(&mut o);
-    assert!(o.player.is_spare_light_on() && o.player.light_level() > 1.0 && notices(&o).contains("luz forte"));
+    assert!(o.player.is_spare_light_on() && o.player.light_level() > 1.0);
     let battery = o.player.battery.ratio();
     stay(&mut o, 5.0);
     assert!(o.player.battery.ratio() == battery);
@@ -42,7 +42,7 @@ fn light_the_next_f_turns_on_the_strong_one_which_spends_no_battery_and_ends_onc
     o.player.spare_light = 0.05;
     stay(&mut o, 0.2);
     assert!(!o.player.is_spare_light_on() && o.player.battery.is_on && o.player.light_level() <= 1.0);
-    assert!(o.colleagues.roster.help(Who::Expenses) == Help::Used && notices(&o).contains("apagou"));
+    assert!(o.colleagues.roster.help(Who::Expenses) == Help::Used);
     press_light(&mut o);
     press_light(&mut o);
     assert!(!o.player.is_spare_light_on());
@@ -166,7 +166,7 @@ fn door_says_so_opens_for_nobody_meanwhile_and_only_once() {
     cross(&mut o, 4, true);
     assert!(o.colleagues.roster.help(Who::Contract) == Help::Used && notices(&o).contains("travou a porta"));
     o.use_door(4);
-    assert!(!o.doors[4].is_open && notices(&o).contains("ainda está segurando"));
+    assert!(!o.doors[4].is_open);
     let from = o.elapsed;
     assert!(wait_for(&mut o, 12.0, |x| !x.doors[4].is_held()));
     assert!(o.elapsed - from > 6.0);

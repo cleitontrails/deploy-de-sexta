@@ -1,5 +1,7 @@
 # Propostas de gráfico estilo PlayStation 2
 
+> A proposta C foi escolhida e aplicada: veja `aplicacao.md`. Este relatório fica como registro. As propostas A e B e os comandos do fim da página existem só no commit `2caedc5`.
+
 Três visuais desenhados de verdade pelo jogo em Rust, nas mesmas câmeras do visual atual. Nada foi baixado: texturas, modelos e efeitos são gerados por código. O jogo normal não mudou: as 155 fotos do comando `shots` saem idênticas, byte a byte, às de antes.
 
 **Recomendação: C, com o visual atual mantido como opção leve para PC sem placa de vídeo.** A C é a que mais muda o jogo e a que mais assusta de perto, mas não é jogável sem placa de vídeo (cerca de 6 quadros por segundo nesta máquina).

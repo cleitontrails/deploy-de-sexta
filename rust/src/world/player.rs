@@ -81,7 +81,6 @@ pub struct Player {
     /// Where a breaker put the lights out.
     pub dark: bool,
     /// Already told how far the flashlight is seen from.
-    pub light_announced: bool,
     /// The hiding place the player is in.
     pub spot: Option<usize>,
     /// On the way in or out of one.
@@ -115,7 +114,6 @@ impl Player {
             spare_announced: false,
             lit: false,
             dark: false,
-            light_announced: false,
             spot: None,
             passage: None,
             handset: Handset::default(),
@@ -147,15 +145,6 @@ impl Player {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Danger {
-    Low,
-    Usual,
-    High,
-    /// He is coming to get the player.
-    Found,
-}
-
 impl Office {
     pub fn eye(&self) -> Vec3 {
         if let Some(way) = &self.player.passage {
@@ -168,6 +157,7 @@ impl Office {
     }
 
     /// How far Daniel would see the player from right now, in metres.
+    #[cfg(test)]
     pub fn seen_from(&self) -> f32 {
         if let Some(i) = self.player.spot {
             return if self.hideouts[i].place.open { self.tuning.open_desk_sight } else { 0.0 };
@@ -180,26 +170,6 @@ impl Office {
             dark: self.player.dark,
         };
         sight_range(self.daniel.tuning, how)
-    }
-
-    /// What the screen says about being seen, and how bad it is.
-    pub fn exposure(&self) -> (String, Danger) {
-        // He saw the player get in, and is coming to pull them out.
-        if self.player.spot.is_some() && self.daniel.brain.hiding_place_known {
-            return ("Ele sabe que você está aí: saia!".to_string(), Danger::Found);
-        }
-        let reach = self.seen_from();
-        if reach <= 0.0 {
-            return ("Escondido".to_string(), Danger::Low);
-        }
-        let danger = if reach > 9.0 {
-            Danger::High
-        } else if reach > 5.0 {
-            Danger::Usual
-        } else {
-            Danger::Low
-        };
-        (format!("Visto a {reach:.0} m"), danger)
     }
 
     /// Daniel hears it if it reaches him.
@@ -216,8 +186,8 @@ impl Office {
     pub fn tick_player(&mut self, delta: f32, c: Controls) {
         if self.player.is_spare_light_on() {
             self.tick_spare_light(delta)
-        } else if self.player.battery.tick(delta) {
-            self.notice("Pilha no fim. Só sobrou a luz do celular: ache pilhas.")
+        } else {
+            self.player.battery.tick(delta);
         }
         let c = self.tick_login(delta, c);
         let c = self.tick_pack(delta, c);
@@ -235,7 +205,7 @@ impl Office {
         if self.player.spot.is_some() || self.player.passage.is_some() {
             let _ = self.player.stamina.tick(delta, false);
             if c.fire_pressed && self.showdown.is_on() {
-                self.notice("Saia do esconderijo para atirar.")
+                self.notice("Saia para atirar.")
             }
         } else {
             if c.light_pressed {
@@ -274,15 +244,6 @@ impl Office {
         }
         self.choose_light();
         self.sting(S_FLASHLIGHT, 0.0);
-        if self.player.battery.is_on && !self.player.spare_on && !self.player.light_announced {
-            self.player.light_announced = true;
-            // Said only once, so it does not depend on how the player is right now.
-            let reach =
-                |crouching| sight_range(self.daniel.tuning, Exposure { flashlight_on: true, crouching, ..Default::default() });
-            let (standing, low) = (reach(false), reach(true));
-            let him = &names().manager;
-            self.notice(&format!("Lanterna acesa: {him} vê você a {standing:.0} m; agachado, a {low:.0} m."))
-        }
     }
 
     pub fn choose_light(&mut self) {
@@ -665,7 +626,7 @@ impl Office {
         }
         let Some(target) = self.target() else {
             if self.is_groping() {
-                self.notice("Escuro demais. Acenda a lanterna: F.")
+                self.notice("Escuro demais. Lanterna: F.")
             }
             return;
         };
@@ -694,7 +655,7 @@ impl Office {
             Item::Batteries => self.player.battery.recharge(self.player.tuning.battery_pickup_ratio),
             Item::Receipt => {
                 self.colleagues.report.take_receipt();
-                self.notice(&format!("Nota fiscal: 1 café, 4 reais e 50. Anexe no monitor de {}.", names().coworkers[0]))
+                self.notice(&format!("Anexe a nota no monitor de {}.", names().coworkers[0]))
             }
         }
     }

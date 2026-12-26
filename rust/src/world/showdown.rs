@@ -1,4 +1,4 @@
-//! The end of the night: with everybody out, a toy of a staple gun waits in the main corridor. Whoever takes
+//! The end of the night: with everybody out, a pistol waits in the main corridor. Whoever takes
 //! it has Daniel after them for good, until he falls or until he catches them. The badge that opens the
 //! exit is in his pocket.
 
@@ -8,8 +8,8 @@ use crate::prelude::*;
 /// the exit, so that there is a way to go once he falls.
 pub const GUN_CASE: Stand = Stand { at: Vec3 { x: 8.9, y: 0.0, z: -33.3 }, yaw: -90.0 };
 
-/// Where the boxes of staples are, all around the gun so that there is always another way to run.
-pub const STAPLE_BOXES: [Vec3; 7] = [
+/// Where the boxes of ammunition are, all around the gun so that there is always another way to run.
+pub const AMMO_BOXES: [Vec3; 7] = [
     Vec3 { x: 7.6, y: 0.0, z: -43.6 },
     Vec3 { x: -3.2, y: 0.0, z: -37.0 },
     Vec3 { x: -3.2, y: 0.0, z: -25.0 },
@@ -75,11 +75,11 @@ pub enum Stage {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Stuff {
     Blood,
-    /// A shot that missed, stuck where it hit.
-    Staple,
+    /// Of a shot that missed, where it hit.
+    Hole,
 }
 
-/// A square of blood or a staple, in the air or where it stopped.
+/// A square of blood or a bullet, in the air or where it stopped.
 #[derive(Clone, Copy)]
 pub struct Speck {
     pub stuff: Stuff,
@@ -92,7 +92,7 @@ pub struct Speck {
 pub struct Showdown {
     pub tuning: ShowdownTuning,
     pub stage: Stage,
-    pub staples: usize,
+    pub rounds: usize,
     pub hits: usize,
     pub shots: usize,
     /// Until the next shot.
@@ -106,7 +106,7 @@ pub struct Showdown {
     /// Where his feet end up as he falls.
     pub feet: Vec3,
     /// Until each box is there again.
-    pub boxes: [f32; STAPLE_BOXES.len()],
+    pub boxes: [f32; AMMO_BOXES.len()],
     pub specks: Vec<Speck>,
 }
 
@@ -115,7 +115,7 @@ impl Default for Showdown {
         Showdown {
             tuning: ShowdownTuning::default(),
             stage: Stage::Peace,
-            staples: 0,
+            rounds: 0,
             hits: 0,
             shots: 0,
             cooldown: 0.0,
@@ -123,7 +123,7 @@ impl Default for Showdown {
             kneels: false,
             badge: Vec3::ZERO,
             feet: Vec3::ZERO,
-            boxes: [0.0; STAPLE_BOXES.len()],
+            boxes: [0.0; AMMO_BOXES.len()],
             specks: Vec::new(),
         }
     }
@@ -178,7 +178,7 @@ impl Office {
     pub fn take_gun(&mut self) {
         let t = self.showdown.tuning;
         self.showdown.stage = Stage::Fight;
-        self.showdown.staples = t.magazine;
+        self.showdown.rounds = t.magazine;
         // He may fall in any room, and the badge with him.
         for (door, _) in KEY_DOORS {
             self.doors[door].needs_key = false
@@ -193,10 +193,9 @@ impl Office {
         self.daniel.brain.start_chase(Reason::Showdown);
         self.daniel.brain.events.clear();
         self.daniel.voice_left = 6.0;
-        self.cut_in(Speaker::Leo, LEO_FIGHT, &[0]);
-        self.chat(Speaker::Daniel, HE_FIGHTS, 1);
+        self.cut_in(Speaker::Daniel, HE_FIGHTS, &[1]);
         self.sting(S_SPOTTED, -5.0);
-        self.notice(&format!("Pistola de grampos! Clique atira: {} acertos derrubam {}.", t.hits_to_fell, names().manager))
+        self.notice("Clique atira.")
     }
 
     /// Runs before Daniel's own step.
@@ -208,7 +207,7 @@ impl Office {
             Stage::Fight => {
                 self.showdown.stun_left = (self.showdown.stun_left - delta).max(0.0);
                 self.keep_after_player();
-                self.tick_staple_boxes(delta)
+                self.tick_ammo_boxes(delta)
             }
             Stage::Fallen(time) => {
                 let time = time + delta;
@@ -265,12 +264,11 @@ impl Office {
         if !self.showdown.is_on() || self.showdown.cooldown > 0.0 {
             return;
         }
-        if self.showdown.staples == 0 {
+        if self.showdown.rounds == 0 {
             self.sting(S_SWITCH, -8.0);
-            self.notice("Sem grampos! Corra até uma caixa amarela.");
             return;
         }
-        self.showdown.staples -= 1;
+        self.showdown.rounds -= 1;
         self.showdown.shots += 1;
         self.showdown.cooldown = self.showdown.tuning.shot_interval;
         let pitch = self.rng.range_f32(0.95, 1.06);
@@ -280,7 +278,7 @@ impl Office {
             self.hit_daniel(end)
         } else {
             let end = end.sub(self.player.gaze().scale(0.02));
-            self.showdown.drop(Speck { stuff: Stuff::Staple, at: end, velocity: Vec3::ZERO, size: 0.03, rests: true })
+            self.showdown.drop(Speck { stuff: Stuff::Hole, at: end, velocity: Vec3::ZERO, size: 0.03, rests: true })
         }
     }
 
@@ -311,10 +309,7 @@ impl Office {
         }
         self.daniel.path_target = None;
         if kneels {
-            self.sound(S_BODY_FALL, self.daniel.at, -6.0);
-            self.notice(&format!("{} caiu de joelhos! Recarregue numa caixa amarela.", names().manager))
-        } else if self.showdown.staples == 0 {
-            self.notice("Acabaram os grampos! Pegue uma caixa amarela.")
+            self.sound(S_BODY_FALL, self.daniel.at, -6.0)
         }
     }
 
@@ -364,8 +359,7 @@ impl Office {
         self.daniel.pose = Pose { at: self.daniel.at, yaw, stance: Stance::Fallen, stride: 0.0, moving: false };
         self.cut_in(Speaker::Daniel, HE_FALLS, &[0, 1]);
         self.chat(Speaker::Leo, LEO_FIGHT, 2);
-        self.sound(S_BODY_FALL, self.daniel.at, 4.0);
-        self.notice(&format!("{} caiu! O crachá está no bolso dele.", names().manager))
+        self.sound(S_BODY_FALL, self.daniel.at, 4.0)
     }
 
     /// How much of him would be inside of something, in metres, lying there on his back.
@@ -470,20 +464,19 @@ impl Office {
         (spread > 0.0).then(|| (pose.at.sub(forward_of(pose.yaw).scale(1.25)), spread))
     }
 
-    // --- Staples
+    // --- Ammunition
     /// Whoever passes over a box takes it: there is no time for keys.
-    fn tick_staple_boxes(&mut self, delta: f32) {
+    fn tick_ammo_boxes(&mut self, delta: f32) {
         let t = self.showdown.tuning;
-        for (i, at) in STAPLE_BOXES.into_iter().enumerate() {
+        for (i, at) in AMMO_BOXES.into_iter().enumerate() {
             self.showdown.boxes[i] = (self.showdown.boxes[i] - delta).max(0.0);
             let near = self.player.spot.is_none() && flat_distance(at, self.player.at) < t.box_reach;
-            if near && self.showdown.boxes[i] == 0.0 && self.showdown.staples < t.magazine {
+            if near && self.showdown.boxes[i] == 0.0 && self.showdown.rounds < t.magazine {
                 self.showdown.boxes[i] = t.box_rest;
-                self.showdown.staples = t.magazine;
+                self.showdown.rounds = t.magazine;
                 self.sting(S_PICKUP, 0.0);
                 // With a coffee: out of breath there is no fight, only a capture.
-                self.player.stamina = Stamina::new(self.player.tuning);
-                self.notice("Pistola recarregada, e um café: fôlego cheio.")
+                self.player.stamina = Stamina::new(self.player.tuning)
             }
         }
     }
@@ -493,14 +486,14 @@ impl Office {
     }
 
     /// Which way the nearest box is, for whoever has nothing left to shoot.
-    pub fn staples_hint(&self) -> String {
-        if !self.showdown.is_on() || self.showdown.staples > 0 {
+    pub fn ammo_hint(&self) -> String {
+        if !self.showdown.is_on() || self.showdown.rounds > 0 {
             return String::new();
         }
         let here = self.player.at;
-        let there = (0..STAPLE_BOXES.len()).filter(|i| self.is_box_there(*i)).map(|i| STAPLE_BOXES[i]);
+        let there = (0..AMMO_BOXES.len()).filter(|i| self.is_box_there(*i)).map(|i| AMMO_BOXES[i]);
         let Some(at) = there.min_by(|a, b| flat_distance(*a, here).total_cmp(&flat_distance(*b, here))) else {
-            return "Sem grampos: as caixas já voltam.".to_string();
+            return "Sem munição.".to_string();
         };
         let turn = angle_difference(self.player.yaw, yaw_of(at.sub(here)));
         let side = if turn.abs() < 0.6 {
@@ -512,7 +505,7 @@ impl Office {
         } else {
             "à direita"
         };
-        format!("Caixa de grampos: {:.0} m {side}", flat_distance(at, here))
+        format!("Munição: {:.0} m {side}", flat_distance(at, here))
     }
 
     /// The badge half out of his pocket, once he is on the floor and while it is still there.
@@ -529,47 +522,39 @@ impl Office {
             return;
         }
         self.sting(S_PICKUP, 0.0);
-        self.cut_in(Speaker::Leo, LEO_FIGHT, &[3]);
-        self.chat(Speaker::Leo, LEO_FIGHT, 4);
+        self.cut_in(Speaker::Leo, LEO_FIGHT, &[4]);
         self.start_fire()
     }
 }
 
-const TOY_ORANGE: Vec3 = Vec3 { x: 1.0, y: 0.45, z: 0.08 };
-const TOY_BLUE: Vec3 = Vec3 { x: 0.12, y: 0.5, z: 0.85 };
-const STAPLE_YELLOW: Vec3 = Vec3 { x: 1.0, y: 0.8, z: 0.12 };
-/// A trace of their own light: the office is dark.
-const TOY: Look = Look { glow: WHITE, energy: 0.12, ..PAINT };
+/// With a trace of its own light: in the hand, the office is dark.
+const GUNMETAL: Look = Look { tint: Vec3 { x: 0.62, y: 0.62, z: 0.68 }, glow: WHITE, energy: 0.07, ..METAL };
+const BRASS: Vec3 = Vec3 { x: 1.0, y: 0.72, z: 0.3 };
 const BLOOD: Look = Look { tile: T_BLOOD, glow: WHITE, energy: 0.22, finish: Finish::Cutout, ..PAINT };
 
 impl Mesh {
-    /// A stapler with a grip: orange and blue plastic, pointing to -Z. Origin at the hand.
-    pub fn staple_gun(&mut self, at: Transform) {
-        let part = |tint: Vec3| Look { tint, ..TOY };
-        self.rounded(at.mul(placed(v3(0.0, -0.05, 0.03), v3(-14.0, 0.0, 0.0))), v3(0.044, 0.13, 0.055), 0.016, part(TOY_BLUE));
-        self.soft(at, v3(0.05, 0.035, 0.27), v3(0.0, 0.02, -0.07), 0.013, part(TOY_BLUE));
-        self.rounded(at.mul(placed(v3(0.0, 0.068, -0.06), v3(-5.0, 0.0, 0.0))), v3(0.056, 0.05, 0.25), 0.02, part(TOY_ORANGE));
-        self.soft(at, v3(0.028, 0.028, 0.045), v3(0.0, 0.03, -0.22), 0.0, METAL);
-        self.wire(
-            at,
-            &[(0.0, 0.004, -0.05), (0.0, -0.036, -0.045), (0.0, -0.04, -0.01), (0.0, -0.02, 0.01)],
-            0.004,
-            5,
-            part(TOY_BLUE),
-        );
-        self.wire(at, &[(0.0, 0.005, -0.03), (0.0, -0.018, -0.026), (0.0, -0.03, -0.031)], 0.0055, 5, part(STAPLE_YELLOW));
-        // Tape around the grip: it broke once.
-        self.rounded(
-            at.mul(placed(v3(0.0, -0.075, 0.037), v3(-14.0, 0.0, 0.0))),
-            v3(0.047, 0.03, 0.058),
-            0.016,
-            stuff(T_PLAIN, v3(0.5, 0.48, 0.42), 4.0),
-        )
+    /// Dark metal, pointing to -Z. Origin at the hand.
+    pub fn pistol(&mut self, at: Transform) {
+        let grip = Look { tint: v3(0.3, 0.27, 0.25), glow: WHITE, energy: 0.05, ..PLASTIC_DARK };
+        self.rounded(at.mul(placed(v3(0.0, -0.045, 0.03), v3(-14.0, 0.0, 0.0))), v3(0.036, 0.125, 0.052), 0.012, grip);
+        self.soft(at, v3(0.032, 0.032, 0.19), v3(0.0, 0.018, -0.055), 0.006, GUNMETAL);
+        self.soft(at, v3(0.036, 0.038, 0.225), v3(0.0, 0.054, -0.06), 0.007, GUNMETAL);
+        self.box_of(at, v3(0.013, 0.013, 0.004), v3(0.0, 0.052, -0.1725), HOLE);
+        // The sights, and where the fingers pull it back.
+        self.box_of(at, v3(0.005, 0.009, 0.012), v3(0.0, 0.077, -0.16), GUNMETAL);
+        for side in [-1.0, 1.0] {
+            self.box_of(at, v3(0.007, 0.009, 0.01), v3(side * 0.01, 0.077, 0.04), GUNMETAL);
+            for i in 0..5 {
+                self.box_of(at, v3(0.002, 0.028, 0.004), v3(side * 0.0185, 0.054, 0.012 + 0.008 * i as f32), HOLE)
+            }
+        }
+        self.wire(at, &[(0.0, 0.004, -0.06), (0.0, -0.032, -0.055), (0.0, -0.036, -0.02), (0.0, -0.018, 0.004)], 0.004, 5, GUNMETAL);
+        self.wire(at, &[(0.0, 0.005, -0.03), (0.0, -0.014, -0.026), (0.0, -0.024, -0.031)], 0.0045, 5, GUNMETAL)
     }
 
     /// The frame on the wall, open at the front.
     pub fn gun_case(&mut self, _: u64) {
-        let red = Look { tint: v3(0.8, 0.12, 0.1), ..TOY };
+        let red = Look { tint: v3(0.8, 0.12, 0.1), glow: WHITE, energy: 0.12, ..PAINT };
         self.box_of(HERE, v3(0.5, 0.42, 0.03), v3(0.0, 1.35, 0.045), PLASTIC_DARK);
         for side in [-1.0, 1.0] {
             self.box_of(HERE, v3(0.04, 0.5, 0.16), v3(0.25 * side, 1.35, 0.1), red);
@@ -585,13 +570,19 @@ impl Mesh {
         }
     }
 
-    pub fn staple_box(&mut self, at: Transform) {
-        let card = Look { tint: STAPLE_YELLOW, glow: WHITE, energy: 0.3, ..stuff(T_CARDBOARD, WHITE, 2.0) };
-        self.soft(at, v3(0.34, 0.2, 0.24), v3(0.0, 0.1, 0.0), 0.012, card);
-        self.box_of(at, v3(0.345, 0.05, 0.245), v3(0.0, 0.1, 0.0), Look { tint: v3(0.75, 0.12, 0.1), ..TOY });
-        for (i, x) in [-0.08, 0.0, 0.09].into_iter().enumerate() {
-            self.block(at, v3(0.05, 0.018, 0.13), v3(x, 0.208, 0.02), WHITE, METAL, v3(0.0, i as f32 * 25.0 - 20.0, 0.0))
+    /// Cardboard, open, with the cartridges standing in it. Nothing of it shines by itself.
+    pub fn ammo_box(&mut self, at: Transform) {
+        self.soft(at, v3(0.34, 0.17, 0.24), v3(0.0, 0.085, 0.0), 0.008, stuff(T_CARDBOARD, v3(0.8, 0.72, 0.58), 2.0));
+        self.box_of(at, v3(0.345, 0.06, 0.245), v3(0.0, 0.085, 0.0), Look { tint: v3(0.16, 0.24, 0.15), ..PAINT });
+        self.box_of(at, v3(0.31, 0.004, 0.21), v3(0.0, 0.171, 0.0), HOLE);
+        let (case, tip) = (Look { tint: BRASS, ..METAL }, Look { tint: v3(0.72, 0.4, 0.26), ..METAL });
+        for i in 0..18 {
+            let place = at_point(at, -0.125 + 0.05 * (i % 6) as f32, 0.17, -0.07 + 0.07 * (i / 6) as f32);
+            self.turned(place, &[(0.016, 0.0), (0.016, 0.035)], 7, case);
+            self.turned(place, &[(0.0145, 0.035), (0.011, 0.052), (0.0, 0.06)], 7, tip)
         }
+        // The lid, thrown back.
+        self.block(at, v3(0.34, 0.005, 0.2), v3(0.0, 0.2, -0.2), v3(0.8, 0.72, 0.58), CARDBOARD, v3(55.0, 0.0, 0.0))
     }
 
     /// One unit of side, to be shrunk into each drop.
@@ -599,8 +590,8 @@ impl Mesh {
         self.ball(at, v3(0.5, 0.5, 0.5), 7, Look { tint: v3(0.8, 0.03, 0.035), ..BLOOD })
     }
 
-    pub fn stuck_staple(&mut self, at: Transform) {
-        self.box_of(at, v3(1.0, 1.0, 1.0), Vec3::ZERO, METAL)
+    pub fn bullet_hole(&mut self, at: Transform) {
+        self.box_of(at, v3(1.0, 1.0, 1.0), Vec3::ZERO, HOLE)
     }
 
     /// Around the middle, a metre and a half across, with arms where the floor is lower.

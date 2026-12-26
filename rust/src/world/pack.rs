@@ -52,10 +52,6 @@ pub struct Pack {
     pub is_spraying: bool,
     pub spray_clock: f32,
     pub foam: Vec<Puff>,
-    /// The kinds the player has already remarked on.
-    pub known: Vec<Thing>,
-    /// What there is still to say about them, for lack of silence.
-    pub unsaid: Vec<Thing>,
 }
 
 impl Pack {
@@ -100,51 +96,10 @@ impl Office {
 
     pub fn pick_up(&mut self, i: usize) {
         let LooseSpot { thing, charge, .. } = self.loose[i];
-        let Some(slot) = self.stow(Carried { thing, charge }) else {
-            self.notice("Mochila cheia: largue alguma coisa. [B] abre.");
-            if self.may_remark() {
-                self.chat(Speaker::Leo, LEO_THINGS, LEO_THINGS_FULL)
-            }
-            return;
-        };
-        self.loose.remove(i);
-        self.sting(S_PICKUP, -4.0);
-        let how = match thing {
-            Thing::Mug | Thing::Stapler => format!("[R] arremessa: o barulho atrai {}.", names().manager),
-            Thing::Extinguisher => "Segure o clique para apagar o fogo. A carga é curta.".to_string(),
-            Thing::Fuse => "Na mão, [E] num disjuntor religa o setor.".to_string(),
-            Thing::Coffee => "Na mão, o clique bebe e devolve o fôlego.".to_string(),
-            Thing::Key => "Na mão, [E] abre uma porta trancada à chave.".to_string(),
-        };
-        let place = if self.pack.hand == Some(slot) { "na mão".to_string() } else { format!("na mochila, [{}]", slot + 1) };
-        self.notice(&format!("{} {place}. {how}", capital(thing.name())));
-        if !self.pack.known.contains(&thing) {
-            self.pack.known.push(thing);
-            self.pack.unsaid.push(thing);
-            self.remark_on_what_was_taken()
-        }
-    }
-
-    /// Not while he is after the player, nor over somebody else.
-    fn may_remark(&self) -> bool {
-        !self.is_hunted() && self.speech.is_quiet()
-    }
-
-    /// As soon as there is silence for it, if the thing is still there.
-    pub fn remark_on_what_was_taken(&mut self) {
-        if self.pack.unsaid.is_empty() || !self.may_remark() {
-            return;
-        }
-        let thing = self.pack.unsaid.remove(0);
-        let line = match thing {
-            Thing::Extinguisher => 0,
-            Thing::Fuse => 1,
-            Thing::Coffee => 2,
-            Thing::Key => 3,
-            Thing::Mug | Thing::Stapler => return,
-        };
-        if self.pack.slots.iter().flatten().any(|carried| carried.thing == thing) {
-            self.chat(Speaker::Leo, LEO_THINGS, line)
+        // When it does not fit, what the key does already says so.
+        if self.stow(Carried { thing, charge }).is_some() {
+            self.loose.remove(i);
+            self.sting(S_PICKUP, -4.0)
         }
     }
 
@@ -165,8 +120,7 @@ impl Office {
         let at = if line_clear(&self.solids, from, to, BLOCKS_BODY) { to } else { from };
         let at = self.within_reach(v3(at.x, 0.0, at.z));
         self.loose.push(LooseSpot { thing, at, yaw: degrees_of(self.player.yaw), thrown: false, charge });
-        self.sting(S_PICKUP, -10.0);
-        self.notice(&format!("{} no chão.", capital(thing.name())))
+        self.sting(S_PICKUP, -10.0)
     }
 
     /// What the click does with the thing in the hand, once.
@@ -177,8 +131,6 @@ impl Office {
                 self.pack.drinking = DRINK_SECONDS;
                 self.sting(S_GULP, -4.0)
             }
-            Some(Thing::Fuse) => self.notice("O fusível vai num disjuntor: chegue perto e use [E]."),
-            Some(Thing::Key) => self.notice("A chave vai numa porta trancada: chegue perto e use [E]."),
             _ => {}
         }
     }
@@ -253,8 +205,7 @@ impl Office {
         }
         let s = &mut self.player.stamina;
         s.amount = s.tuning.stamina_seconds;
-        s.exhausted = false;
-        self.notice("Fôlego de volta. A caneca vazia ainda serve para arremessar: [R].")
+        s.exhausted = false
     }
 
     fn tick_spray(&mut self, delta: f32, sprays: bool) {
@@ -272,8 +223,7 @@ impl Office {
         let Some(Some(held)) = self.pack.slots.get_mut(slot) else { return };
         if held.charge <= 0.0 {
             if !std::mem::replace(&mut self.pack.is_spraying, true) {
-                self.sting(S_DENIED, -14.0);
-                self.notice("Extintor vazio.")
+                self.sting(S_DENIED, -14.0)
             }
             return;
         }
@@ -324,11 +274,9 @@ impl Office {
         }
         fire.pieces[i].soaked = 0.0;
         fire.pieces[i].starts = fire.age + KINDLING + QUENCHED_SECONDS;
-        let opens = fire.blocked == Some(i);
-        if opens {
+        if fire.blocked == Some(i) {
             fire.blocked = None
         }
-        self.notice(if opens { "Caminho aberto! Passe logo: o fogo volta." } else { "Trecho apagado. O fogo volta logo." })
     }
 
     // --- The key

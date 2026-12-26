@@ -18,9 +18,6 @@ pub const LEO_AFRAID: Pool = Pool(0, "Vendo");
 pub const LEO_HIDDEN: Pool = Pool(0, "Escondido");
 pub const LEO_ESCAPED: Pool = Pool(0, "Depois de escapar");
 pub const LEO_AT_THE_PC: Pool = Pool(0, "No PC");
-pub const LEO_THINGS: Pool = Pool(0, "Itens");
-/// The line of it for a full bag.
-pub const LEO_THINGS_FULL: usize = 4;
 pub const LEO_FIGHT: Pool = Pool(0, "Arma");
 
 pub const PARTNER_FOLLOWS: Pool = Pool(1, "Te seguindo");
@@ -138,6 +135,48 @@ pub fn lines_of(pool: Pool) -> &'static [String] {
     found.map_or(&[], |m| &m.lines)
 }
 
+/// The lines that are said outside of the first meetings, each one once in a match. The others of the file were
+/// cut: people who talk all the time frighten nobody.
+const SPOKEN: [(Pool, &[usize]); 32] = [
+    (LEO_START, &[0, 3]),
+    (LEO_EXPLORES, &[1, 3]),
+    (LEO_IN_THE_DARK, &[1, 2]),
+    (LEO_AFRAID, &[0, 2]),
+    (LEO_HIDDEN, &[0]),
+    (LEO_ESCAPED, &[1]),
+    (LEO_AT_THE_PC, &[1, 3]),
+    (LEO_FIGHT, &[1, 2, 4, 5]),
+    (PARTNER_FOLLOWS, &[3, 4]),
+    (PARTNER_WAITS, &[0]),
+    (PARTNER_DANGER, &[0, 1]),
+    (PARTNER_LEAVES, &[0]),
+    (Pool(2, STUCK), &[2]),
+    (Pool(2, FREED), &[2]),
+    (Pool(3, STUCK), &[0]),
+    (Pool(3, FREED), &[2]),
+    (Pool(4, STUCK), &[0]),
+    (Pool(4, FREED), &[1]),
+    (HE_ARRIVES, &[0, 1, 2]),
+    (HE_ROAMS, &[1, 3, 4, 5]),
+    (HE_SPOTS, &[0, 1, 2]),
+    (HE_CHASES, &[0, 1, 3]),
+    (HE_SEARCHES, &[1, 2]),
+    (HE_KNOCKS, &[0]),
+    (HE_CATCHES, &[0, 1, 2]),
+    (HE_FIGHTS, &[0, 1, 2]),
+    (HE_FALLS, &[0, 1]),
+    (FROM_THE_BOARD, &[0]),
+    (FROM_THE_TEAM, &[1, 2, 3]),
+    (FROM_THE_SYSTEM, &[0]),
+    (OBJECTIVES, &[0, 1, 2, 3, 4, 5, 6]),
+    (ENDINGS, &[0, 1, 2, 3, 4]),
+];
+
+/// Which lines of a moment are in the game.
+pub fn spoken(pool: Pool) -> &'static [usize] {
+    SPOKEN.iter().find(|(of, _)| *of == pool).map_or(&[], |(_, lines)| lines)
+}
+
 pub fn line_of(pool: Pool, i: usize) -> &'static str {
     lines_of(pool).get(i).map_or("", String::as_str)
 }
@@ -182,12 +221,13 @@ const fn leo(i: usize) -> Turn {
     (true, LEO_ANSWERS, i)
 }
 
-/// The first meeting with each one, by `Who::index`: the questions before their answers.
+/// The first meeting with each one, by `Who::index`: the questions before their answers. Short on purpose:
+/// what is not here is still in the file, and nobody says it.
 const MEETINGS: [&[Turn]; 4] = [
-    &[them(0), them(1), leo(0), them(2), them(3), them(4)],
-    &[them(0), leo(0), them(1), leo(2), them(2), them(3), them(4), leo(1)],
-    &[them(0), them(1), leo(2), them(2), leo(0), (false, LEO_ANSWERS, 1), them(3), them(4)],
-    &[them(0), them(1), leo(0), them(2), leo(1), them(4), them(3)],
+    &[them(1), leo(0), them(3), them(4)],
+    &[them(1), leo(2), them(2), leo(0), them(3)],
+    &[them(0), leo(0), (false, LEO_ANSWERS, 1), them(3)],
+    &[them(1), leo(0), them(4), them(3)],
 ];
 
 /// Where in `FIRST_MEETING` each one tells a piece of the password.

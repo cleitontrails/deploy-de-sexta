@@ -68,11 +68,12 @@ pub fn read(
     use KeyCode::*;
     let (window, cursor) = *window;
     let captured = !cursor.visible;
-    let (left, top, scale) = jogo::interface_frame(window.width(), window.height());
-    let at = window.cursor_position();
+    let frame = jogo::Frame::of(window.physical_width() as f32, window.physical_height() as f32);
+    let at = window.physical_cursor_position();
     let pointer_moved = !captured && at.is_some() && *last != at;
     *last = at.or(*last);
     let at = last.unwrap_or_default();
+    let pointer = frame.in_block((at.x, at.y));
     let click = !captured && mouse.just_pressed(MouseButton::Left);
     let use_key = keys.just_pressed(KeyE);
     // Com o cursor solto, o movimento é dele, e não de quem olha.
@@ -86,8 +87,8 @@ pub fn read(
         confirm: use_key || keys.any_just_pressed([Enter, Space]),
         use_key,
         escape: keys.just_pressed(Escape),
-        pointer_x: (at.x - left) / scale,
-        pointer_y: (at.y - top) / scale,
+        pointer_x: pointer.0,
+        pointer_y: pointer.1,
         pointer_moved,
         click,
         drag: click || (!captured && mouse.pressed(MouseButton::Left)),

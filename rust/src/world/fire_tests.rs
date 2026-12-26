@@ -43,8 +43,9 @@ fn fire_begins_with_the_badge_and_says_where_to_go() {
     let mut o = on_fire(3, v3(7.4, 0.0, -20.0));
     o.fire.as_mut().unwrap().pieces.iter_mut().for_each(|piece| piece.starts = 60.0);
     stay(&mut o, 9.0);
-    assert!(messages(&o).contains("INCÊNDIO") && subtitles(&o).contains(line_of(LEO_FIGHT, 4)));
-    assert!(notices(&o).contains("FOGO!"));
+    assert!(subtitles(&o).contains(line_of(LEO_FIGHT, 4)));
+    let closed = o.fire.as_ref().unwrap().blocked.is_some();
+    assert!(messages(&o).is_empty() && notices(&o).contains("Dê a volta") == closed, "{}", notices(&o));
     assert!(o.objective().contains("escada"));
     let mut before = quiet_office(3);
     before.save_the_four();
@@ -226,7 +227,7 @@ fn fire_a_step_through_it_hurts_and_staying_a_moment_kills() {
     fire.pieces[here].starts = 0.0;
     fire.pieces[away].starts = 90.0;
     stay(&mut o, 0.6);
-    assert!(o.running && o.fire.as_ref().unwrap().heat > 0.3 && notices(&o).contains("queimando"));
+    assert!(o.running && o.fire.as_ref().unwrap().heat > 0.3 && notices(&o).contains("Saia do fogo"));
     put(&mut o, v3(-10.0, 0.0, -20.0));
     stay(&mut o, 2.0);
     assert!(o.running && o.fire.as_ref().unwrap().heat == 0.0);
@@ -260,7 +261,7 @@ fn fire_shows_few_lights_and_only_the_flames_that_are_near() {
         o.fire_lights(&mut lights);
         assert!(lights.len() <= 3);
         let mut scene = Scene::default();
-        scene.view = Some(View::of_player(o.eye(), forward_of(0.0)));
+        scene.view = Some(View::of_player(o.eye(), forward_of(0.0), Frame::default()));
         o.set_flames(&mut scene);
         assert!(scene.clusters().count() < 90, "{}", scene.clusters().count());
     }

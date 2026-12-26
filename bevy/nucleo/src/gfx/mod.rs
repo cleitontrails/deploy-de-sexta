@@ -5,11 +5,21 @@ mod font;
 #[cfg(test)]
 #[path = "../../../../rust/src/gfx/font_tests.rs"]
 mod font_tests;
+#[path = "../../../../rust/src/gfx/frame.rs"]
+mod frame;
+#[cfg(test)]
+#[path = "../../../../rust/src/gfx/frame_tests.rs"]
+mod frame_tests;
 #[path = "../../../../rust/src/gfx/hud.rs"]
 mod hud;
+#[path = "../../../../rust/src/gfx/icons.rs"]
+mod icons;
+#[path = "../../../../rust/src/gfx/interface.rs"]
 mod interface;
-/// Veio da branch `rust-ps2`; quando ela entrar aqui, este arquivo dá lugar ao de lá.
+#[path = "../../../../rust/src/gfx/letters.rs"]
 mod letters;
+#[path = "../../../../rust/src/gfx/loading.rs"]
+mod loading;
 #[path = "../../../../rust/src/gfx/login_screen.rs"]
 mod login_screen;
 #[path = "../../../../rust/src/gfx/map.rs"]
@@ -26,13 +36,19 @@ mod paint;
 #[path = "../../../../rust/src/gfx/phone.rs"]
 mod phone;
 pub mod rl;
+mod screens;
 
 pub use font::*;
+pub use frame::*;
+#[cfg(test)]
+pub use frame_tests::SHAPES;
 pub use hud::*;
 pub use interface::*;
 pub use letters::*;
+pub use loading::*;
 pub use map::*;
 pub use pack_screen::*;
 pub use packed::*;
 pub use paint::*;
 pub use phone::*;
+pub use screens::*;

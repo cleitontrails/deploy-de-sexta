@@ -28,8 +28,8 @@ pub struct Hud {
 
 impl Hud {
     pub fn show_objective(&mut self, text: &str) {
-        self.objective = format!("Objetivo: {text}");
-        self.objective_left = 6.0;
+        self.objective = text.to_string();
+        self.objective_left = 4.0;
     }
 
     fn say(&mut self, who: &str, text: &str, seconds: f32) {
@@ -56,7 +56,7 @@ impl Hud {
             }
             Cue::Notice(text) => {
                 self.notice.clone_from(text);
-                self.notice_left = 3.5;
+                self.notice_left = 2.5;
             }
             Cue::Message { sender, text, urgent } => {
                 self.sender.clone_from(sender);

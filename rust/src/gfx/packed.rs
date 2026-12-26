@@ -26,6 +26,20 @@ impl PackedVertex {
         mixed
     }
 
+    /// Only where it is and where it looks at. See `with`.
+    pub fn stand(&self) -> Pinned {
+        Pinned { at: self.at.map(|c| (c * Pinned::STEPS).round() as i16), normal: self.normal }
+    }
+
+    /// The same corner in another pose, with the light that it reflects there.
+    pub fn with(&self, stand: &Pinned, albedo: [u16; 4]) -> PackedVertex {
+        PackedVertex { at: stand.at.map(|c| f32::from(c) / Pinned::STEPS), normal: stand.normal, albedo, ..*self }
+    }
+
+    pub fn albedo(&self) -> [u16; 4] {
+        self.albedo
+    }
+
     pub fn place(&self) -> Vec3 {
         v3(self.at[0], self.at[1], self.at[2])
     }
@@ -45,6 +59,18 @@ impl PackedVertex {
             glow: [half(c.glow.x), half(c.glow.y), half(c.glow.z), 0],
         }
     }
+}
+
+/// A corner of a body in one of its poses, in a quarter of the room: there are many poses.
+#[derive(Clone, Copy)]
+pub struct Pinned {
+    at: [i16; 3],
+    normal: [i8; 4],
+}
+
+impl Pinned {
+    /// In a metre. No body goes farther than four of them from its feet.
+    const STEPS: f32 = 8000.0;
 }
 
 /// A number in 16 bits: 11 of precision, up to 65504. Only for zero or more.

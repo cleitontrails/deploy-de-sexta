@@ -82,13 +82,13 @@ fn showdown_the_gun_only_shows_with_everybody_saved_and_the_exit_stays_locked() 
     put(&mut o, at);
     let aim = Errand::Reader.aim(&o);
     use_at(&mut o, aim);
-    assert!(o.exit.lock == Lock::Locked && notices(&o).contains("só com crachá"));
+    assert!(o.exit.lock == Lock::Locked && notices(&o).contains("Só com crachá"));
 }
 
 #[test]
 fn showdown_with_the_gun_he_comes_from_anywhere_after_a_head_start() {
     let mut o = armed(3, v3(-9.0, 0.0, -14.1));
-    assert!(o.showdown.staples == 4 && !o.is_gun_offered());
+    assert!(o.showdown.rounds == 4 && !o.is_gun_offered());
     let from = o.daniel.at;
     stay(&mut o, 1.5);
     assert!(o.daniel.at == from);
@@ -125,14 +125,14 @@ fn showdown_six_hits_with_one_reload_fell_him_and_that_is_the_victory() {
     let mut o = armed(5, FAR);
     let mut speeds = vec![o.showdown.rush()];
     for hit in 1..=6 {
-        if o.showdown.staples == 0 {
+        if o.showdown.rounds == 0 {
             // Nothing comes out of an empty gun.
             let shots = o.showdown.shots;
             let at = chest(&o);
             fire_at(&mut o, at);
-            assert!(o.showdown.shots == shots && o.staples_hint().contains("Caixa de grampos"));
-            put(&mut o, STAPLE_BOXES[0]);
-            assert!(o.showdown.staples == 4 && !o.is_box_there(0) && o.staples_hint().is_empty());
+            assert!(o.showdown.shots == shots && o.ammo_hint().starts_with("Munição: "));
+            put(&mut o, AMMO_BOXES[0]);
+            assert!(o.showdown.rounds == 4 && !o.is_box_there(0) && o.ammo_hint().is_empty());
             put(&mut o, v3(7.4, 0.0, -46.0));
         }
         o.daniel.at = FAR;
@@ -147,7 +147,7 @@ fn showdown_six_hits_with_one_reload_fell_him_and_that_is_the_victory() {
         assert!(o.showdown.shots == hit);
         assert!(o.showdown.kneels == (hit == 3));
         stay(&mut o, 0.75);
-        // Long enough to run for the staples, but not for ever.
+        // Long enough to run for the ammunition, but not for ever.
         assert!((o.showdown.stun_left > 1.5) == (hit == 3));
         if hit == 3 {
             assert!(wait_for(&mut o, 5.0, |x| x.showdown.stun_left == 0.0));
@@ -166,7 +166,7 @@ fn showdown_walls_doors_and_bad_aim_waste_the_shot() {
     let mut o = armed(6, FAR);
     let at = chest(&o).add(v3(1.2, 0.0, 0.0));
     fire_at(&mut o, at);
-    assert!(o.showdown.shots == 1 && o.showdown.hits == 0 && o.showdown.specks[0].stuff == Stuff::Staple);
+    assert!(o.showdown.shots == 1 && o.showdown.hits == 0 && o.showdown.specks[0].stuff == Stuff::Hole);
     stay(&mut o, 0.75);
     o.daniel.at = v3(12.4, 0.0, -36.5);
     o.daniel.pose.at = o.daniel.at;
@@ -178,17 +178,17 @@ fn showdown_walls_doors_and_bad_aim_waste_the_shot() {
 #[test]
 fn showdown_the_boxes_come_back_so_missing_everything_is_not_the_end() {
     let mut o = armed(6, v3(-9.0, 0.0, -14.1));
-    for i in 0..STAPLE_BOXES.len() {
-        assert!(!o.grid.path(Errand::Reader.stand(&o), STAPLE_BOXES[i]).is_empty());
-        let near = o.grid.nearest_point(STAPLE_BOXES[i]);
-        assert!(flat_distance(near, STAPLE_BOXES[i]) < 0.3, "caixa {i} dentro de algo");
+    for i in 0..AMMO_BOXES.len() {
+        assert!(!o.grid.path(Errand::Reader.stand(&o), AMMO_BOXES[i]).is_empty());
+        let near = o.grid.nearest_point(AMMO_BOXES[i]);
+        assert!(flat_distance(near, AMMO_BOXES[i]) < 0.3, "caixa {i} dentro de algo");
         // With a full gun it stays there for later.
-        o.showdown.staples = 4;
-        put(&mut o, STAPLE_BOXES[i]);
+        o.showdown.rounds = 4;
+        put(&mut o, AMMO_BOXES[i]);
         assert!(o.is_box_there(i));
-        o.showdown.staples = 1;
+        o.showdown.rounds = 1;
         stay(&mut o, 0.03);
-        assert!(!o.is_box_there(i) && o.showdown.staples == 4);
+        assert!(!o.is_box_there(i) && o.showdown.rounds == 4);
     }
     o.showdown.boxes[0] = 0.02;
     o.showdown.stun_left = 9.0;
@@ -201,7 +201,7 @@ fn showdown_the_blood_is_few_squares_that_settle() {
     let mut o = armed(7, FAR);
     for _ in 0..12 {
         o.showdown.cooldown = 0.0;
-        o.showdown.staples = 4;
+        o.showdown.rounds = 4;
         o.showdown.hits = 0;
         o.daniel.at = FAR;
         o.daniel.pose.at = FAR;
@@ -432,7 +432,7 @@ fn showdown_a_click_inside_a_hiding_place_says_why_nothing_comes_out() {
     o.cues.clear();
     o.tick(STEP, Controls { fire_pressed: true, ..Controls::default() });
     let told = |o: &Office| o.cues.iter().any(|c| matches!(c, Cue::Notice(text) if text.contains("para atirar")));
-    assert!(told(&o) && o.showdown.shots == 0 && o.showdown.staples == 4);
+    assert!(told(&o) && o.showdown.shots == 0 && o.showdown.rounds == 4);
     // Without the gun there is nothing to say.
     let mut o = before_the_gun(4, v3(-9.0, 0.0, -14.1));
     o.enter_hiding(3);
@@ -489,7 +489,7 @@ fn showdown_clumsy_hands_still_have_a_chance() {
     assert!((0.35..0.75).contains(&rate), "{rate}");
 }
 
-/// The gun has fewer staples than he takes.
+/// The gun has fewer rounds than he takes.
 #[test]
 fn showdown_standing_and_shooting_never_wins() {
     assert!(fights(Fighter::Stands) == 0.0);
@@ -534,7 +534,7 @@ fn showdown_the_click_after_the_last_shot_spends_nothing() {
     assert!(o.pack.drinking > 0.0);
 }
 
-/// His lines of the fight have each its moment, and the others take a while to come back.
+/// His lines of the fight have each its moment, and none comes back.
 #[test]
 fn showdown_he_does_not_say_the_same_again() {
     for seed in 0..12 {
@@ -553,9 +553,8 @@ fn showdown_he_does_not_say_the_same_again() {
             o.cues.clear();
             o.tick(STEP, Controls::default());
             for cue in &o.cues {
-                if let Cue::Line { who: Speaker::Daniel, text, .. } = cue {
-                    let before = said.iter().rev().find(|(line, _)| line == text);
-                    assert!(before.is_none_or(|(_, at)| o.elapsed - at > 19.0), "{seed}: {text}");
+                if let Cue::Line { who: Speaker::Daniel, text, subtitle: true, .. } = cue {
+                    assert!(said.iter().all(|(line, _)| line != text), "{seed}: {text}");
                     assert!(*text != line_of(HE_FIGHTS, 2) || o.showdown.hits >= 5, "{seed}: {text}");
                     said.push((text.clone(), o.elapsed))
                 }
@@ -563,4 +562,28 @@ fn showdown_he_does_not_say_the_same_again() {
         }
         assert!(said.len() >= 4, "{seed}: {said:?}");
     }
+}
+
+/// What he still takes shows on him and nowhere else, and the ammunition is only seen in the light of others.
+#[test]
+fn showdown_nothing_tells_how_much_he_still_takes_and_the_ammunition_does_not_shine() {
+    let mut o = armed(5, FAR);
+    let lights = |o: &Office| {
+        let mut all = Vec::new();
+        o.lights(&mut all);
+        all
+    };
+    for at in AMMO_BOXES {
+        assert!(lights(&o).iter().all(|l| flat_distance(l.at, at) > 0.05), "{at:?}");
+    }
+    let mut mesh = Mesh::default();
+    mesh.ammo_box(HERE);
+    assert!(mesh.vertices.iter().all(|c| c.glow == Vec3::ZERO));
+    for _ in 0..5 {
+        let at = chest(&o);
+        o.hit_daniel(at);
+        assert!(o.objective().starts_with("Derrube"));
+    }
+    let told = notices(&o);
+    assert!(told == "Clique atira.|", "{told}");
 }

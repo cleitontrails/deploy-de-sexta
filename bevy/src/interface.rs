@@ -1,11 +1,11 @@
 //! Textos, menus, celular e mochila sobre a imagem.
 //!
-//! O núcleo anota o que desenhar em pixels de uma tela de 240 de altura (`nucleo::gfx::interface`); aqui as
+//! O núcleo anota o que desenhar em pixels de uma tela de uns 240 de altura (`nucleo::gfx::screens`); aqui as
 //! anotações viram malhas, uma para cada trecho seguido com a mesma figura, vistas por uma segunda câmera.
 
 use crate::camera::{Eyes, Onto};
 use crate::estoque::Making;
-use crate::materiais::{placed, with_mips};
+use crate::materiais::placed;
 use crate::partida::Match;
 use crate::personagens::Cast;
 use bevy::asset::RenderAssetUsages;
@@ -18,17 +18,10 @@ use bevy::render::render_resource::{BlendState, Extent3d, TextureDimension, Text
 use bevy::sprite_render::AlphaMode2d;
 use nucleo::prelude as jogo;
 use nucleo::prelude::rl::{self, Cover, Mark, Rect as Area};
-use nucleo::prelude::{Font, Screens};
+use nucleo::prelude::{Font, Frame, Screens};
 
 /// Só a câmera da interface vê o que está aqui.
 const LAYER: usize = 7;
-/// Pixels da figura das letras para cada um da fonte: em 1080 linhas cada um ocupa 4,5 da tela.
-const FINE: usize = 8;
-const SHEET: f32 = jogo::FONT_WIDTH;
-/// Pixels da fonte.
-const SPARE: f32 = 0.2;
-/// Um canto da figura das letras que é todo cheio, para os retângulos.
-const FULL: (f32, f32) = (124.0, 124.0);
 
 pub fn game_font() -> Font {
     Font::parse(include_str!("../../assets/fonts/deploy_pixel.fnt"))
@@ -43,7 +36,8 @@ pub struct Letters {
 /// Qual figura cobre um trecho.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Sheet {
-    Letters,
+    /// Só a cor.
+    Plain,
     Picture(u32),
 }
 
@@ -78,7 +72,13 @@ impl Run {
 pub struct Pages {
     screens: Screens,
     pieces: Vec<(Entity, Handle<Mesh>)>,
-    materials: HashMap<Sheet, Handle<ColorMaterial>>,
+    looks: HashMap<Sheet, Figure>,
+}
+
+/// Uma figura na placa, e o tamanho em que as anotações contam os pixels dela.
+struct Figure {
+    look: Handle<ColorMaterial>,
+    size: Vec2,
 }
 
 #[derive(Component)]
@@ -131,85 +131,65 @@ fn clipped(mut m: Mark, width: f32, height: f32) -> Option<Mark> {
 }
 
 /// Junta as anotações em trechos, na ordem em que foram feitas.
-fn runs(marks: &[Mark], size_of: impl Fn(u32) -> f32, place: impl Fn(f32, f32) -> Vec2, all: &mut Vec<(Sheet, Run)>) {
+fn runs(marks: &[Mark], size_of: impl Fn(u32) -> Vec2, place: impl Fn(f32, f32) -> Vec2, all: &mut Vec<(Sheet, Run)>) {
     for m in marks {
         let (sheet, uv) = match m.cover {
-            Cover::Plain => (Sheet::Letters, [FULL.0 / SHEET, FULL.1 / SHEET, FULL.0 / SHEET, FULL.1 / SHEET]),
-            Cover::Letter | Cover::Picture(_) => {
-                let (sheet, side) = match m.cover {
-                    Cover::Picture(id) => (Sheet::Picture(id), size_of(id)),
-                    _ => (Sheet::Letters, SHEET),
-                };
+            Cover::Plain => (Sheet::Plain, [0.0; 4]),
+            Cover::Picture(id) => {
+                let size = size_of(id);
                 // Altura negativa: na raylib, as figuras desenhadas pela placa ficam de cabeça para baixo.
                 let (top, bottom) =
                     if m.from.height < 0.0 { (0.0, -m.from.height) } else { (m.from.y, m.from.y + m.from.height) };
-                (sheet, [m.from.x / side, top / side, (m.from.x + m.from.width) / side, bottom / side])
+                (Sheet::Picture(id), [m.from.x / size.x, top / size.y, (m.from.x + m.from.width) / size.x, bottom / size.y])
             }
         };
         if all.last().is_none_or(|(last, _)| *last != sheet) {
             all.push((sheet, Run::default()))
         }
         let Area { x, y, width, height } = m.to;
-        // As letras se tocam na figura: sem esta folga, a borda de uma mostra um fio da vizinha.
-        let (uv, x, y, width, height) = if m.cover == Cover::Letter && m.from.width > 1.0 && m.from.height > 1.0 {
-            let [left, top, right, bottom] = uv;
-            let (across, down) = (SPARE * width / m.from.width, SPARE * height / m.from.height);
-            let cut = SPARE / SHEET;
-            let inner = [left + cut, top + cut, right - cut, bottom - cut];
-            (inner, x + across, y + down, width - across * 2.0, height - down * 2.0)
-        } else {
-            (uv, x, y, width, height)
-        };
         let corners = [place(x, y), place(x + width, y), place(x + width, y + height), place(x, y + height)];
         let run = all.last_mut().expect("acabou de ser posto");
         run.1.face(corners, uv, screen_color(m.color))
     }
 }
 
-/// As letras em uma figura grande, branca, com a tinta no quarto canal.
-fn letter_picture(font: &Font) -> Image {
-    let inside = jogo::fine_letters(font, FINE).expect("a fonte do jogo faz parte do programa");
-    let side = SHEET as usize * FINE;
-    let mut pixels: Vec<[u8; 4]> =
-        inside.iter().map(|far| [255, 255, 255, ((far * FINE as f32 + 0.5).clamp(0.0, 1.0) * 255.0) as u8]).collect();
-    // As letras acabam na linha 91: sobra este canto.
-    let first = side - 8 * FINE;
-    for y in first..side {
-        pixels[y * side + first..(y + 1) * side].fill([255; 4])
-    }
-    with_mips(pixels, side, TextureFormat::Rgba8UnormSrgb)
+fn figure_of(texture: Option<Handle<Image>>, size: Vec2, materials: &mut Assets<ColorMaterial>) -> Figure {
+    Figure { look: materials.add(ColorMaterial { alpha_mode: AlphaMode2d::Blend, texture, ..default() }), size }
 }
 
-fn icon_picture(file: &[u8]) -> Image {
-    let icon = rl::Image::from_png(file).expect("as figuras fazem parte do programa");
-    let size = Extent3d { width: icon.width() as u32, height: icon.height() as u32, depth_or_array_layers: 1 };
-    let data = icon.pixels().as_flattened().to_vec();
-    Image::new(size, TextureDimension::D2, data, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD)
+impl Pages {
+    /// As letras mudam de tamanho com a janela: as novas vão à placa, e as velhas saem dela.
+    fn receive(&mut self, images: &mut Assets<Image>, materials: &mut Assets<ColorMaterial>) {
+        let (made, gone) = rl::take_pictures();
+        for id in gone {
+            self.looks.remove(&Sheet::Picture(id));
+        }
+        for picture in made {
+            let (width, height) = (picture.width as u32, (picture.pixels.len() / picture.width) as u32);
+            let size = Extent3d { width, height, depth_or_array_layers: 1 };
+            let data = picture.pixels.as_flattened().to_vec();
+            let format = TextureFormat::Rgba8UnormSrgb;
+            let image = images.add(Image::new(size, TextureDimension::D2, data, format, RenderAssetUsages::RENDER_WORLD));
+            let figure = figure_of(Some(image), UVec2::new(width, height).as_vec2(), materials);
+            self.looks.insert(Sheet::Picture(picture.id), figure);
+        }
+    }
 }
 
 pub fn raise(world: &mut World) {
-    let screens = Screens::new(game_font());
+    let screens = Screens::new(game_font()).expect("as figuras fazem parte do programa");
     let mut images = world.resource_mut::<Assets<Image>>();
-    let mut figures = vec![(Sheet::Letters, images.add(letter_picture(screens.ui.font_of())))];
-    for (id, file) in screens.ui.icon_ids().into_iter().zip(jogo::ICONS) {
-        figures.push((Sheet::Picture(id), images.add(icon_picture(file))))
-    }
-    let mut stands = Vec::new();
-    for thing in &screens.things {
-        let format = TextureFormat::Rgba8UnormSrgb;
-        let target = images.add(Image::new_target_texture(STAND_SIDE, STAND_SIDE, format, None));
-        figures.push((Sheet::Picture(thing.texture.id), target.clone()));
-        stands.push(target)
-    }
+    let stands = screens
+        .things
+        .map(|_| images.add(Image::new_target_texture(STAND_SIDE, STAND_SIDE, TextureFormat::Rgba8UnormSrgb, None)));
     let mut materials = world.resource_mut::<Assets<ColorMaterial>>();
-    let materials = figures
-        .into_iter()
-        .map(|(sheet, texture)| {
-            let look = ColorMaterial { alpha_mode: AlphaMode2d::Blend, texture: Some(texture), ..default() };
-            (sheet, materials.add(look))
-        })
-        .collect();
-    world.insert_non_send(Pages { screens, pieces: Vec::new(), materials });
+    let mut looks = HashMap::default();
+    looks.insert(Sheet::Plain, figure_of(None, Vec2::ONE, &mut materials));
+    for (thing, target) in screens.things.iter().zip(&stands) {
+        let size = Vec2::splat(thing.texture.width as f32);
+        looks.insert(Sheet::Picture(thing.texture.id), figure_of(Some(target.clone()), size, &mut materials));
+    }
+    world.insert_non_send(Pages { screens, pieces: Vec::new(), looks });
     let onto = world.resource::<Onto>().0.clone();
     let mut camera = world.spawn((
         PageCamera,
@@ -288,30 +268,40 @@ pub fn watch_opening(mut opening: ResMut<Opening>, preparing: Res<Preparing>, ma
     opening.done = opening.quiet > QUIET
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn draw(
     mut commands: Commands,
     now: Res<Match>,
     opening: Res<Opening>,
+    making: Option<Res<Making>>,
     mut pages: NonSendMut<Pages>,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
+    mut materials: ResMut<Assets<ColorMaterial>>,
     eyes: Single<(&Camera, &Projection), With<Eyes>>,
-    time: Res<Time<Real>>,
 ) {
     let (camera, projection) = *eyes;
-    let Some(size) = camera.logical_target_size() else { return };
+    let (Some(size), Some(pixels)) = (camera.logical_target_size(), camera.physical_target_size()) else { return };
+    if pixels.min_element() == 0 {
+        return;
+    }
     let pages = &mut *pages;
     let mut all = Vec::new();
-    let (left, top, scale) = jogo::interface_frame(size.x, size.y);
-    let on_screen = |x: f32, y: f32| Vec2::new(left + x * scale - size.x * 0.5, size.y * 0.5 - top - y * scale);
-    let pack_side = jogo::THING_PIXELS as f32;
-    let things = pages.screens.things.map(|thing| thing.texture.id);
-    let side_of = |id: u32| if things.contains(&id) { pack_side } else { 16.0 };
+    let frame = Frame::of(pixels.x as f32, pixels.y as f32);
+    pages.screens.fit(frame);
+    pages.receive(&mut images, &mut materials);
+    // Os menus contam pixels de verdade; a câmera, os que o sistema aumenta.
+    let shrink = size.x / pixels.x as f32;
+    let on_screen = |x: f32, y: f32| {
+        let at = Vec2::new(frame.left + x * frame.scale, frame.top + y * frame.scale) * shrink;
+        Vec2::new(at.x - size.x * 0.5, size.y * 0.5 - at.y)
+    };
+    let looks = &pages.looks;
+    let size_of = |id: u32| looks.get(&Sheet::Picture(id)).map_or(Vec2::ONE, |figure| figure.size);
     if opening.done {
         let s = &now.session;
-        pages.screens.draw(s, size.x, size.y);
+        pages.screens.draw(s);
         if s.screen != jogo::Screen::Title
-            && let Some((glass, width, height)) = jogo::phone_glass(&s.office)
+            && let Some((glass, width, height)) = jogo::phone_glass(&s.office, frame)
         {
             let (wide, tall) = jogo::PHONE_SCREEN;
             let page = rl::take_page(pages.screens.phone.id);
@@ -322,17 +312,16 @@ pub fn draw(
                 let seen = lens.project_point3(glass.transform_point(p));
                 Vec2::new(seen.x, seen.y) * size * 0.5
             };
-            runs(&page, side_of, on_glass, &mut all)
+            runs(&page, size_of, on_glass, &mut all)
         }
     } else {
-        // Uma volta de pontos, para se ver que o programa não parou.
-        let dots = ".".repeat(1 + (time.elapsed_secs() * 2.5) as usize % 3);
-        pages.screens.loading(&dots, size.x, size.y)
+        // O resto da barra é da placa de vídeo, que prepara os programas dela.
+        pages.screens.loading(making.map_or(0.9, |making| making.part() * 0.9))
     }
-    runs(&rl::take_page(rl::SCREEN_PAGE), side_of, on_screen, &mut all);
+    runs(&rl::take_page(rl::SCREEN_PAGE), size_of, on_screen, &mut all);
     let count = all.len();
     for (i, (sheet, run)) in all.into_iter().enumerate() {
-        let Some(look) = pages.materials.get(&sheet).cloned() else { continue };
+        let Some(look) = pages.looks.get(&sheet).map(|figure| figure.look.clone()) else { continue };
         let at = Transform::from_xyz(0.0, 0.0, i as f32 * 0.1);
         let bundle = (MeshMaterial2d(look), at, Visibility::Inherited);
         match pages.pieces.get(i) {
@@ -415,18 +404,18 @@ mod tests {
 
     #[test]
     fn what_leaves_the_page_is_cut_with_its_picture() {
-        let half = clipped(mark(Cover::Letter, -10.0, 20.0), 100.0, 100.0).expect("metade aparece");
+        let half = clipped(mark(Cover::Picture(1), -10.0, 20.0), 100.0, 100.0).expect("metade aparece");
         assert!(half.to.x == 0.0 && half.to.width == 10.0 && half.from.x == 5.0 && half.from.width == 5.0);
-        assert!(clipped(mark(Cover::Letter, 120.0, 20.0), 100.0, 100.0).is_none())
+        assert!(clipped(mark(Cover::Picture(1), 120.0, 20.0), 100.0, 100.0).is_none())
     }
 
     #[test]
-    fn letters_and_boxes_share_a_run_and_pictures_break_it() {
-        let marks = [Cover::Plain, Cover::Letter, Cover::Picture(3), Cover::Letter].map(|cover| mark(cover, 0.0, 10.0));
+    fn what_follows_with_the_same_picture_shares_a_run() {
+        let marks = [Cover::Picture(1), Cover::Picture(1), Cover::Plain, Cover::Picture(1)].map(|cover| mark(cover, 0.0, 10.0));
         let mut all = Vec::new();
-        runs(&marks, |_| 16.0, Vec2::new, &mut all);
+        runs(&marks, |_| Vec2::splat(16.0), Vec2::new, &mut all);
         let sheets: Vec<Sheet> = all.iter().map(|(sheet, _)| *sheet).collect();
-        assert_eq!(sheets, [Sheet::Letters, Sheet::Picture(3), Sheet::Letters]);
+        assert_eq!(sheets, [Sheet::Picture(1), Sheet::Plain, Sheet::Picture(1)]);
         assert_eq!(all[0].1.at.len(), 8)
     }
 
@@ -436,12 +425,5 @@ mod tests {
         // Meio cinza por baixo: a raylib mistura depois da curva da tela.
         let here = (0.5_f32.powf(2.2) * (1.0 - veil)).powf(1.0 / 2.2);
         assert!((here - 0.5 * 0.28).abs() < 0.01, "{here}")
-    }
-
-    #[test]
-    fn the_corner_used_for_boxes_is_free() {
-        let inside = jogo::fine_letters(&game_font(), 1).expect("a fonte existe");
-        let side = SHEET as usize;
-        assert!((side - 8..side).all(|y| inside[y * side + side - 8..(y + 1) * side].iter().all(|far| *far < 0.0)))
     }
 }

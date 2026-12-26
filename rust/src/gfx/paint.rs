@@ -84,11 +84,16 @@ pub fn hash(x: i32, y: i32, seed: u32) -> f32 {
 /// Smooth noise that repeats at the edges of the texture; `x` and `y` from 0 to 1.
 pub fn noise(x: f32, y: f32, across: i32, down: i32, seed: u32) -> f32 {
     let (px, py) = (x * across as f32, y * down as f32);
-    let (cx, cy) = (px.floor(), py.floor());
     let ease = |t: f32| t * t * (3.0 - 2.0 * t);
-    let (fx, fy) = (ease(px - cx), ease(py - cy));
-    let at = |i: i32, k: i32| hash((cx as i32 + i).rem_euclid(across), (cy as i32 + k).rem_euclid(down), seed);
-    at(0, 0).lerp(at(1, 0), fx).lerp(at(0, 1).lerp(at(1, 1), fx), fy)
+    // The cell and the next one, around the edge. Dividing is slow, and hardly ever needed.
+    let cell = |p: f32, count: i32| {
+        let whole = p as i32 - i32::from(p < 0.0 && p.fract() != 0.0);
+        let first = if (0..count).contains(&whole) { whole } else { whole.rem_euclid(count) };
+        (first, if first + 1 == count { 0 } else { first + 1 }, ease(p - whole as f32))
+    };
+    let ((x0, x1, fx), (y0, y1, fy)) = (cell(px, across), cell(py, down));
+    let at = |i: i32, k: i32| hash(i, k, seed);
+    at(x0, y0).lerp(at(x1, y0), fx).lerp(at(x0, y1).lerp(at(x1, y1), fx), fy)
 }
 
 pub fn cloud(x: f32, y: f32, cells: i32, seed: u32) -> f32 {
@@ -155,7 +160,7 @@ impl Art {
     }
 
     /// The mark left by the bottom of a cup, or the edge of a leak.
-    fn halo(&mut self, at: (f32, f32), radius: f32, thick: f32, color: Vec3, strength: f32) {
+    pub fn halo(&mut self, at: (f32, f32), radius: f32, thick: f32, color: Vec3, strength: f32) {
         let far = radius * 1.18 + thick;
         self.within((at.0 - far, at.1 - far), (at.0 + far, at.1 + far), |x, y, p| {
             let gap = ((x * S - at.0).hypot(y * S - at.1) + (noise(x, y, 12, 12, 17) - 0.5) * radius * 0.35 - radius).abs();
@@ -518,7 +523,7 @@ impl Art {
     }
 
     /// What years without cleaning did to a picture.
-    fn age(&mut self, amount: f32, seed: u32) {
+    pub fn age(&mut self, amount: f32, seed: u32) {
         self.each(|x, y, p| p.scale(1.0 - amount * 0.5 * cloud(x, y, 4, seed)));
         self.stains(v3(0.16, 0.12, 0.07), 3, 0.36, amount, seed + 7);
         self.each(|x, y, p| p.scale(1.0 - amount * 0.6 * noise(x, 0.0, 24, 1, seed + 9).powi(3) * noise(x, y, 40, 4, seed + 11)));
@@ -902,19 +907,25 @@ fn flame(a: &mut Art, moment: i32) {
 /// The font has its own colours and holes: see `paint_sheet`.
 fn letters(_: &mut Art) {}
 
-/// Every texture, with so many pixels on each side.
-pub fn paint_all(side: usize, dirt: f32) -> Vec<Art> {
-    in_parallel(PAINTERS.len(), |i| {
-        let mut art = Art { pixels: vec![Vec3::ZERO; side * side], side, dirt };
-        PAINTERS[i](&mut art);
-        art
-    })
+impl Art {
+    pub fn blank(side: usize, dirt: f32) -> Art {
+        Art { pixels: vec![Vec3::ZERO; side * side], side, dirt }
+    }
+
+    /// Paints one of the textures of the game.
+    pub fn paint(&mut self, tile: u32) {
+        PAINTERS[tile as usize](self)
+    }
 }
 
 /// All of them in one picture, in the video memory. None when the font cannot be read.
 pub fn paint_sheet() -> Option<Texture> {
     const { assert!(PAINTERS.len() <= ACROSS * DOWN) };
-    let painted = paint_all(SIDE, 1.0);
+    let painted = in_parallel(PAINTERS.len(), |i| {
+        let mut art = Art::blank(SIDE, 1.0);
+        art.paint(i as u32);
+        art
+    });
     let mut sheet = vec![[0, 0, 0, 255u8]; SIDE * SIDE * ACROSS * DOWN];
     let start = |i: usize, row: usize| ((i / ACROSS) * SIDE + row) * SIDE * ACROSS + i % ACROSS * SIDE;
     for (i, art) in painted.iter().enumerate() {

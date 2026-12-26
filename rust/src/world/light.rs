@@ -86,15 +86,6 @@ impl Office {
                 decay: 1.0,
             });
         }
-        for (i, at) in STAPLE_BOXES.into_iter().enumerate().filter(|(i, _)| self.is_box_there(*i)) {
-            lights.push(Light {
-                at: at.add(v3(0.0, 0.7, 0.0)),
-                color: to_linear(v3(1.0, 0.8, 0.2)).scale(if i % 2 == 0 { 1.0 } else { 1.1 }),
-                reach: 2.5,
-                layers: L_ALL,
-                decay: 1.0,
-            });
-        }
         if self.showdown.recoil() > 0.85 {
             lights.push(Light {
                 at: self.eye().add(self.player.gaze().scale(0.7)),

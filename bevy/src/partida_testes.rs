@@ -158,7 +158,7 @@ fn the_whole_night_is_played_with_the_keyboard_and_the_mouse() {
         }
         // Quem mira e recarrega bem está nos testes das regras: aqui interessa o clique.
         o.player.at = o.grid.nearest_point(o.daniel.at.add(jogo::v3(0.0, 0.0, 4.0)));
-        o.showdown.staples = 4;
+        o.showdown.rounds = 4;
         o.showdown.stun_left = o.showdown.stun_left.max(0.5);
         let chest = o.daniel.at.add(jogo::v3(0.0, 1.25, 0.0));
         let c = Controls { fire_pressed: i % 30 == 29, ..Bot::look_at(o, chest) };
@@ -197,12 +197,16 @@ fn the_pointer_drags_the_volume_in_a_screen_of_any_shape() {
         let mut desk = Desk::new();
         desk.session().in_options = true;
         let row = desk.session().rows()[0].y;
-        let (left, top, scale) = jogo::interface_frame(width as f32, height as f32);
+        let frame = jogo::Frame::of(width as f32, height as f32);
+        let (aside, above) = frame.middle();
         let window = desk.window;
         let mut seen = desk.app.world_mut().get_mut::<Window>(window).expect("a janela existe");
         seen.resolution.set(width as f32, height as f32);
         let middle = jogo::SLIDER_LEFT + jogo::SLIDER_WIDTH * 0.25;
-        seen.set_cursor_position(Some(Vec2::new(left + middle * scale, top + (row + 18.0) * scale)));
+        seen.set_cursor_position(Some(Vec2::new(
+            frame.left + (aside + middle) * frame.scale,
+            frame.top + (above + row + 18.0) * frame.scale,
+        )));
         let down = MouseButtonInput { button: MouseButton::Left, state: ButtonState::Pressed, window };
         desk.app.world_mut().write_message(down);
         desk.frame();

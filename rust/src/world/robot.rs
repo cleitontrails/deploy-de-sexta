@@ -742,7 +742,7 @@ impl Gunslinger {
     /// To a box when there is little left, or just away from him.
     fn choose(&mut self, o: &Office) {
         let him = o.daniel.at;
-        let boxes = (0..STAPLE_BOXES.len()).filter(|i| o.showdown.staples < 2 && o.is_box_there(*i)).map(|i| STAPLE_BOXES[i]);
+        let boxes = (0..AMMO_BOXES.len()).filter(|i| o.showdown.rounds < 2 && o.is_box_there(*i)).map(|i| AMMO_BOXES[i]);
         let goals: Vec<(Vec3, f32)> = boxes.map(|p| (p, 14.0)).chain(patrol_points().into_iter().map(|p| (p, 0.0))).collect();
         let mut best = f32::MIN;
         for (goal, bonus) in goals {
@@ -775,7 +775,7 @@ impl Gunslinger {
         let gap = gap_to_him(o);
         let sees = line_clear(&o.solids, o.eye(), o.daniel.at.add(v3(0.0, 1.2, 0.0)), BLOCKS_BODY);
         let near = if self.kind == Fighter::Stands { 0.0 } else { 4.5 };
-        if o.showdown.staples > 0 && sees && gap < 16.0 && (gap > near || o.showdown.stun_left > 0.25 && gap > 3.0) {
+        if o.showdown.rounds > 0 && sees && gap < 16.0 && (gap > near || o.showdown.stun_left > 0.25 && gap > 3.0) {
             self.way.clear();
             self.settle -= STEP;
             let to = o.daniel.at.add(v3(0.0, 1.2, 0.0)).sub(o.eye());

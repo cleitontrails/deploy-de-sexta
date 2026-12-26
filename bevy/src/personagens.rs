@@ -328,7 +328,7 @@ impl Sculpted {
         Sculpted { body, pieces, skins, shown: None, last: 0.0 }
     }
 
-    /// As manchas dos grampos que já o acertaram.
+    /// As manchas dos tiros que já o acertaram.
     pub fn stains(&self, foe: &Foe) -> Vec<jogo::Shown> {
         use std::ops::Mul;
         let root = foe.root();

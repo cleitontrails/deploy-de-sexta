@@ -9,6 +9,9 @@ use crate::prelude::*;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Shape {
     Door,
+    GlassDoor,
+    /// O vidro dela, que a luz atravessa.
+    GlassPane,
     Exit,
     ElevatorLeaf,
     LockerFront,
@@ -19,10 +22,10 @@ pub enum Shape {
     Gun,
     Phone,
     GunShutter,
-    StapleBox,
+    AmmoBox,
     BloodDrop,
     BloodPool,
-    StuckStaple,
+    BulletHole,
     BreakerOn,
     BreakerOff,
     Batteries,
@@ -39,6 +42,8 @@ impl Shape {
         use Shape::*;
         let mut all = vec![
             Door,
+            GlassDoor,
+            GlassPane,
             Exit,
             ElevatorLeaf,
             LockerFront,
@@ -48,10 +53,10 @@ impl Shape {
             Gun,
             Phone,
             GunShutter,
-            StapleBox,
+            AmmoBox,
             BloodDrop,
             BloodPool,
-            StuckStaple,
+            BulletHole,
             BreakerOn,
             BreakerOff,
             Batteries,
@@ -66,9 +71,11 @@ impl Shape {
     /// `None` para os do catálogo, que `rich_catalogue` faz de uma vez.
     pub fn build(self) -> Option<Mesh> {
         let here = Transform::IDENTITY;
-        let mut m = Mesh::default();
+        let mut m = Mesh { detail: RICH, ..Mesh::default() };
         match self {
             Shape::Door => m.door_leaf(here),
+            Shape::GlassDoor => m.glass_door_leaf(here),
+            Shape::GlassPane => m.glass_door_pane(here),
             Shape::Exit => m.exit_leaf(here),
             Shape::ElevatorLeaf => m.elevator_leaf(here),
             Shape::LockerFront => m.locker_front(here),
@@ -76,13 +83,13 @@ impl Shape {
             Shape::Thing(i) => m.thing_of(THINGS[i]),
             Shape::Fist => m.hand_that_holds(),
             Shape::Puff => m.puff(),
-            Shape::Gun => m.staple_gun(here),
+            Shape::Gun => m.pistol(here),
             Shape::Phone => m.phone_in_hand(),
             Shape::GunShutter => m.gun_shutter(here),
-            Shape::StapleBox => m.staple_box(here),
+            Shape::AmmoBox => m.ammo_box(here),
             Shape::BloodDrop => m.blood_drop(here),
             Shape::BloodPool => m.blood_pool(here),
-            Shape::StuckStaple => m.stuck_staple(here),
+            Shape::BulletHole => m.bullet_hole(here),
             Shape::BreakerOn => m.pilot_light(here, v3(0.35, 1.0, 0.45)),
             Shape::BreakerOff => m.pilot_light(here, v3(1.0, 0.25, 0.15)),
             Shape::Batteries => m.batteries(here),
@@ -141,7 +148,7 @@ pub fn stretched(at: Vec3, size: Vec3) -> Transform {
 pub struct Foe {
     pub id: usize,
     pub pose: Pose,
-    /// Quantos grampos já o acertaram.
+    /// Quantos tiros já o acertaram.
     pub wounds: usize,
 }
 
@@ -158,7 +165,7 @@ impl Foe {
     }
 }
 
-/// O tamanho da mancha de cada grampo na camisa.
+/// O tamanho da mancha de cada tiro na camisa.
 pub const STAINS: [f32; 6] = [0.1, 0.12, 0.09, 0.13, 0.1, 0.17];
 
 /// Os inimigos que estão no andar.
@@ -203,7 +210,13 @@ pub fn shown(o: &Office, scene: &mut Scene, papers: &[Paper]) -> Vec<Shown> {
 
 fn openings(o: &Office, all: &mut Vec<Shown>) {
     let leaf = |at, yaw, angle| hinged(at, yaw, DOOR_WIDTH * -0.5, 0.0, angle);
-    all.extend(o.doors.iter().map(|d| one(Shape::Door, leaf(d.spot.at, d.spot.yaw, d.angle))));
+    for d in &o.doors {
+        if d.spot.is_glass {
+            all.extend([Shape::GlassDoor, Shape::GlassPane].map(|shape| one(shape, d.leaf())))
+        } else {
+            all.push(one(Shape::Door, d.leaf()))
+        }
+    }
     all.push(one(Shape::Exit, leaf(EXIT_AT, EXIT.yaw, o.exit.angle)));
     let x = 0.35 + 0.62 * o.elevator.ratio;
     all.extend([-1.0, 1.0].map(|side| one(Shape::ElevatorLeaf, ELEVATOR.place().mul(placed_yaw(v3(side * x, 0.0, 0.0), 0.0)))));
@@ -236,7 +249,7 @@ fn loose_things(o: &Office, all: &mut Vec<Shown>) {
     }
 }
 
-/// A arma na caixa dela, os grampos para pegar e o sangue.
+/// A arma na caixa dela, a munição para pegar e o sangue.
 fn showdown(o: &Office, all: &mut Vec<Shown>) {
     let case = GUN_CASE.place();
     if o.is_gun_offered() {
@@ -248,12 +261,12 @@ fn showdown(o: &Office, all: &mut Vec<Shown>) {
     if let Some(at) = o.badge_on_body() {
         all.push(Shown { glow: 3.0, ..one(Shape::Badge, placed(at, v3(-12.0, 25.0, 6.0))) })
     }
-    let boxes = STAPLE_BOXES.into_iter().enumerate().filter(|(i, _)| o.is_box_there(*i));
-    all.extend(boxes.map(|(i, at)| one(Shape::StapleBox, placed_yaw(at, i as f32 * 35.0))));
+    let boxes = AMMO_BOXES.into_iter().enumerate().filter(|(i, _)| o.is_box_there(*i));
+    all.extend(boxes.map(|(i, at)| one(Shape::AmmoBox, placed_yaw(at, i as f32 * 35.0))));
     for s in &o.showdown.specks {
         let on_floor = s.rests && s.at.y < 0.02;
         let (shape, size) = match s.stuff {
-            Stuff::Staple => (Shape::StuckStaple, v3(s.size, s.size * 0.5, s.size)),
+            Stuff::Hole => (Shape::BulletHole, v3(s.size, s.size, s.size)),
             Stuff::Blood if on_floor => (Shape::BloodDrop, v3(s.size * 1.7, 0.01, s.size * 1.7)),
             Stuff::Blood => (Shape::BloodDrop, v3(s.size, s.size, s.size)),
         };
@@ -271,11 +284,11 @@ fn sway_of(p: &Player) -> (f32, f32) {
 }
 
 /// O que está nas mãos, visto dos olhos: x para a direita, y para cima, -z para a frente.
-pub fn held(o: &Office) -> Vec<Shown> {
+pub fn held(o: &Office, frame: Frame) -> Vec<Shown> {
     let p = &o.player;
     let mut all = Vec::new();
     if p.handset.is_in_hand() {
-        all.push(one(Shape::Phone, phone_pose(p.handset.raise, sway_of(p))));
+        all.push(one(Shape::Phone, phone_pose(frame, p.handset.raise, sway_of(p))));
         return all;
     }
     if o.showdown.is_on() && p.spot.is_none() && p.passage.is_none() {
@@ -293,9 +306,9 @@ pub fn held(o: &Office) -> Vec<Shown> {
 }
 
 /// Onde fica a tela do aparelho, vista dos olhos: o meio dela e o tamanho. `None` com ele no bolso.
-pub fn phone_glass(o: &Office) -> Option<(Transform, f32, f32)> {
+pub fn phone_glass(o: &Office, frame: Frame) -> Option<(Transform, f32, f32)> {
     let p = &o.player;
-    let at = phone_pose(p.handset.raise, sway_of(p));
+    let at = phone_pose(frame, p.handset.raise, sway_of(p));
     p.handset.is_in_hand().then_some((at, PHONE_SCREEN.0 * PHONE_PIXEL, PHONE_SCREEN.1 * PHONE_PIXEL))
 }
 
@@ -321,7 +334,7 @@ mod tests {
         }
         for _ in 0..600 {
             s.office.tick(TICK, Controls::default());
-            for one in shown(&s.office, &mut scene, &scattered_papers()).iter().chain(&held(&s.office)) {
+            for one in shown(&s.office, &mut scene, &scattered_papers()).iter().chain(&held(&s.office, Frame::default())) {
                 match one.shape {
                     Shape::Prop(i) => assert!(i < catalogue),
                     shape => assert!(fixed.contains(&shape), "{shape:?} não tem modelo"),
@@ -358,11 +371,14 @@ mod tests {
     fn the_hand_only_shows_what_it_has() {
         let (_, mut s) = session();
         s.start_attempt();
-        assert!(held(&s.office).is_empty() && phone_glass(&s.office).is_none());
+        assert!(held(&s.office, Frame::default()).is_empty() && phone_glass(&s.office, Frame::default()).is_none());
         s.office.take_phone_out();
         for _ in 0..60 {
             s.office.tick(TICK, Controls::default())
         }
-        assert!(held(&s.office).iter().any(|one| one.shape == Shape::Phone) && phone_glass(&s.office).is_some())
+        assert!(
+            held(&s.office, Frame::default()).iter().any(|one| one.shape == Shape::Phone)
+                && phone_glass(&s.office, Frame::default()).is_some()
+        )
     }
 }

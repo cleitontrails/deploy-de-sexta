@@ -1,10 +1,39 @@
-//! The programs of the samples. One text for all of them: each look turns parts of it on.
+//! The programs of the high graphics. One text for all the qualities, which only change some numbers.
+//!
+//! They keep to what GLSL 3.30 promises, since each video card does something else with the rest: the
+//! slopes of the texture and of the surface are taken before anything branches, whatever is read inside
+//! a branch or a loop says its size, and nothing divides by zero or takes the root of less than that.
 
 use super::Style;
 use crate::prelude::*;
 use std::ffi::CString;
 
 const HEAD: &str = "#version 330 core\n";
+
+/// The look itself, the same in all the qualities.
+const LOOK: &str = "
+#define BUMP 0.0075
+#define LENS 0.012
+#define MOTES 1.0
+#define SPREAD 0.0030
+#define FOG vec3(0.0014, 0.0021, 0.0025)
+#define AMBIENT vec3(0.0015, 0.0021, 0.0031)
+#define BOUNCE 0.0055
+#define TORCH_MIST 0.0016
+#define LAMP_MIST 0.0045
+#define MIRROR 1.2
+#define HALO 0.32
+#define EXPOSURE 1.70
+#define SATURATION 0.98
+#define SHADE vec3(0.94, 1.01, 1.06)
+#define BRIGHT vec3(1.05, 1.0, 0.93)
+#define CORNERS 0.6
+#define GRAIN 0.022
+// Another number for each point of the screen, from 0 to 1.
+float spread_out(vec2 at) {
+    return fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715))));
+}
+";
 
 /// The lamps of the floor, with the formula of the game.
 const LAMPS: &str = "
@@ -26,12 +55,13 @@ vec3 to_light(vec3 c) {
     return c * (c * (c * 0.305306 + 0.682171) + 0.012523);
 }
 vec3 to_screen(vec3 c) {
+    c = max(c, vec3(0.0));
     vec3 root = sqrt(c);
     return 1.038 * root + 0.0587 * sqrt(root) - 0.0967 * c;
 }
 ";
 
-/// The cone of the flashlight, without the dark ring of the game in the smooth looks.
+/// The cone of the flashlight.
 const TORCH: &str = "
 uniform vec4 u_torch_at;
 uniform vec3 u_torch_axis;
@@ -41,16 +71,16 @@ uniform vec4 u_shadow_view[4];
 uniform sampler2D u_shadow;
 const vec3 TORCH = vec3(1.0, 0.82, 0.56);
 float torch_cone(float edge) {
-    float rim = (1.0 - edge) / (1.0 - u_torch_shape.y);
+    float rim = max(1.0 - edge, 0.0) / max(1.0 - u_torch_shape.y, 0.0001);
     float ring = (rim - 0.4) * 9.0;
-    return 0.75 * exp(-rim * 6.0) + 0.42 * (1.0 - smoothstep(mix(0.3, 0.42, u_lit), 1.0, rim)) - 0.045 * exp(-ring * ring);
+    return max(0.75 * exp(-rim * 6.0) + 0.42 * (1.0 - smoothstep(mix(0.3, 0.42, u_lit), 1.0, rim)) - 0.045 * exp(-ring * ring), 0.0);
 }
 float torch_fall(float d) {
     return pow(max(1.0 - d / u_torch_shape.x, 0.0), 1.4) * mix(1.5 / (0.62 + d * 0.3), 3.0 / (1.0 + d * 0.2), u_lit);
 }
 vec3 in_torch(vec3 p) {
     vec4 clip = mat4(u_shadow_view[0], u_shadow_view[1], u_shadow_view[2], u_shadow_view[3]) * vec4(p, 1.0);
-    return clip.xyz / clip.w * 0.5 + 0.5;
+    return clip.xyz / max(clip.w, 0.0001) * 0.5 + 0.5;
 }
 ";
 
@@ -69,34 +99,21 @@ out vec3 v_normal;
 out vec3 v_albedo;
 out vec3 v_glow;
 flat out int v_kind;
-#ifdef LAMPS_AT_CORNERS
-out vec3 v_lamps;
-#endif
+flat out vec2 v_matter;    // How much it shines, and whether it is skin.
 void main() {
     vec4 world = mat4(u_model[0], u_model[1], u_model[2], u_model[3]) * vec4(a_pos, 1.0);
     // Letters and screens count as a little nearer than the wall they are on.
     float gap = a_albedo.w > 299.5 && a_albedo.w < 399.5 ? 0.02 : (a_albedo.w > 199.5 && a_albedo.w < 299.5 ? 0.01 : 0.0);
-    gl_Position = mat4(u_view[0], u_view[1], u_view[2], u_view[3]) * vec4(world.xyz + normalize(u_eye - world.xyz) * gap, 1.0);
+    vec3 to_eye = u_eye - world.xyz;
+    gl_Position = mat4(u_view[0], u_view[1], u_view[2], u_view[3]) * vec4(world.xyz + to_eye / max(length(to_eye), 0.0001) * gap, 1.0);
     v_uv = a_uv;
     v_pos = world.xyz;
     v_normal = mat3(u_model[0].xyz, u_model[1].xyz, u_model[2].xyz) * a_normal;
     v_albedo = a_albedo.rgb;
     v_glow = a_glow;
     v_kind = int(a_albedo.w + 0.5);
-#ifdef LAMPS_AT_CORNERS
-    vec3 normal = normalize(v_normal);
-    v_lamps = vec3(0.0);
-    int count = v_kind < 200 ? int(u_light_count) : 0;
-    for (int i = 0; i < count; i++) {
-        vec3 to = u_light_at[i].xyz - v_pos;
-        float d = length(to);
-        if (d < u_light_at[i].w) {
-            // What leans away from the lamp still gets a little: there is light coming back from the walls.
-            float facing = max(dot(normal, to / d) * 0.86 + 0.14, 0.0);
-            v_lamps += u_light_color[i].rgb * facing * falloff(d, u_light_at[i].w, u_light_color[i].a);
-        }
-    }
-#endif
+    int tile = v_kind % 100;
+    v_matter = vec2(GLOSS[tile], SKINS[tile]);
 }
 ";
 
@@ -107,24 +124,18 @@ in vec3 v_normal;
 in vec3 v_albedo;
 in vec3 v_glow;
 flat in int v_kind;
-#ifdef LAMPS_AT_CORNERS
-in vec3 v_lamps;
-#endif
+flat in vec2 v_matter;
 out vec4 o_color;
 uniform sampler2DArray u_atlas;
 uniform vec3 u_eye;
 uniform float u_glow;
 uniform float u_smoke;
 uniform vec4 u_him;
-uniform vec4 u_size;       // Of the picture, and 1 while the mirror of the floor is drawn.
-#ifdef MIRROR
+uniform vec4 u_size;       // Of the picture; 1 while the mirror of the floor is drawn; 1 for what is not in the room.
 uniform sampler2D u_mirror;
-#endif
-#ifdef LAMP_SHADOW
 uniform vec4 u_caster;     // The lamp that casts a shadow; 0 when there is none.
 uniform vec4 u_caster_view[4];
 uniform sampler2D u_caster_depth;
-#endif
 vec3 in_fog(vec3 color, float distance_) {
     float smoke = u_smoke * smoothstep(0.6, 3.0, v_pos.y);
     float near = mix(1.2, 2.0, u_lit) - smoke * 0.6;
@@ -132,26 +143,21 @@ vec3 in_fog(vec3 color, float distance_) {
     float fog = pow(smoothstep(near, far, distance_), 0.8) * 0.94;
     return mix(color, mix(FOG, vec3(0.030, 0.011, 0.005), u_smoke), fog);
 }
-#ifdef BUMP
 // The dark of the paint is deep and the light is high: the slope between neighbours leans the surface.
-vec3 in_relief(vec3 normal, float height, float distance_) {
-    vec3 across = dFdx(v_pos);
-    vec3 down = dFdy(v_pos);
+vec3 in_relief(vec3 normal, vec3 across, vec3 down, vec2 rise, float distance_) {
     vec3 r1 = cross(down, normal);
     vec3 r2 = cross(normal, across);
     float det = dot(across, r1);
-    vec3 slope = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
-    return normalize(max(abs(det), 1e-9) * normal - slope * BUMP / (1.0 + distance_ * 0.35));
+    vec3 slope = sign(det) * (rise.x * r1 + rise.y * r2);
+    vec3 leant = max(abs(det), 1e-9) * normal - slope * BUMP * mix(0.14, 1.0, smoothstep(0.25, 1.5, distance_)) / (1.0 + distance_ * 0.35);
+    float size = length(leant);
+    return size > 1e-12 ? leant / size : normal;
 }
-#endif
 // Soft edges: the depth is read in several places around the point.
 float torch_reaches(vec3 normal, vec3 to) {
     vec3 at = in_torch(v_pos + normal * 0.02 + to * 0.03);
-#if SOFT == 0
-    return at.z > texture(u_shadow, at.xy).r ? 0.0 : 1.0;
-#else
     float open = 0.0;
-    float turn = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;
+    float turn = spread_out(gl_FragCoord.xy) * 6.2832;
     float wide = SPREAD;
 #ifdef WIDENING
     // The farther from what is in the way, the softer the edge.
@@ -159,24 +165,22 @@ float torch_reaches(vec3 normal, vec3 to) {
     float count = 0.0;
     for (int i = 0; i < 7; i++) {
         float a = turn + float(i) * 2.399963;
-        float z = texture(u_shadow, at.xy + vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 7.0) * 0.012).r;
+        float z = textureLod(u_shadow, at.xy + vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 7.0) * 0.012, 0.0).r;
         if (z < at.z) { blocker += z; count += 1.0; }
     }
     if (count == 0.0) return 1.0;
     // Depths grow as 1 / distance: back to metres.
-    float metres = 1.0 / (1.0001 - at.z);
-    float hidden = 1.0 / (1.0001 - blocker / count);
+    float metres = 1.0 / max(1.0001 - at.z, 0.0001);
+    float hidden = 1.0 / max(1.0001 - blocker / count, 0.0001);
     wide = clamp(SPREAD * 0.35 + (metres - hidden) / metres * 0.022, SPREAD * 0.35, 0.013);
 #endif
     for (int i = 0; i < SOFT; i++) {
         float a = turn + float(i) * 2.399963;
         vec2 off = vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / float(SOFT)) * wide;
-        open += at.z > texture(u_shadow, at.xy + off).r ? 0.0 : 1.0;
+        open += at.z > textureLod(u_shadow, at.xy + off, 0.0).r ? 0.0 : 1.0;
     }
     return open / float(SOFT);
-#endif
 }
-#ifdef LAMP_SHADOW
 float lamp_reaches(vec3 normal, vec3 to) {
     vec4 clip = mat4(u_caster_view[0], u_caster_view[1], u_caster_view[2], u_caster_view[3]) * vec4(v_pos + normal * 0.03 + to * 0.04, 1.0);
     if (clip.w < 0.1) return 1.0;
@@ -184,25 +188,38 @@ float lamp_reaches(vec3 normal, vec3 to) {
     vec2 edge = abs(at.xy - 0.5);
     float outside = smoothstep(0.42, 0.5, max(edge.x, edge.y));
     float open = 0.0;
-    float turn = fract(sin(dot(gl_FragCoord.xy, vec2(39.346, 11.135))) * 43758.5453) * 6.2832;
-    for (int i = 0; i < 5; i++) {
+    float turn = spread_out(gl_FragCoord.yx + 17.0) * 6.2832;
+    for (int i = 0; i < LAMP_SOFT; i++) {
         float a = turn + float(i) * 2.399963;
-        vec2 off = vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 5.0) * 0.007;
-        open += at.z > texture(u_caster_depth, at.xy + off).r ? 0.0 : 1.0;
+        vec2 off = vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / float(LAMP_SOFT)) * 0.007;
+        open += at.z > textureLod(u_caster_depth, at.xy + off, 0.0).r ? 0.0 : 1.0;
     }
-    return mix(open / 5.0, 1.0, max(outside, 1.0 - u_caster.w));
+    return mix(open / float(LAMP_SOFT), 1.0, max(outside, 1.0 - u_caster.w));
 }
-#endif
+vec3 halfway(vec3 a, vec3 b) {
+    vec3 sum = a + b;
+    return sum / max(length(sum), 0.0001);
+}
 void main() {
     int finish = v_kind / 100;
     int tile = v_kind - finish * 100;
-    vec4 pixel = texture(u_atlas, vec3(v_uv, float(tile)));
-    if (finish == 3) {
-        if (pixel.r < 0.5) discard;
+    // The bottom of a flame does not go on at its top: it is read only up to the edges.
+    vec2 uv_across = dFdx(v_uv);
+    vec2 uv_down = dFdy(v_uv);
+    vec2 uv = finish == 4 ? clamp(v_uv, 0.004, 0.996) : v_uv;
+    vec4 pixel = textureGrad(u_atlas, vec3(uv, float(tile)), uv_across, uv_down);
+    float height = dot(pixel.rgb, vec3(0.3, 0.59, 0.11));
+    vec3 across = dFdx(v_pos);
+    vec3 down = dFdy(v_pos);
+    vec2 rise = vec2(dFdx(height), dFdy(height));
+    vec2 wide = fwidth(v_uv) * 128.0;
+    if (tile == LETTERS) {
+        // Half is the edge of the letter. From afar it gets thicker, or there would be gaps in it.
+        if (textureLod(u_atlas, vec3(v_uv, float(tile)), 0.0).r < 0.5 - 0.22 * clamp(max(wide.x, wide.y) - 0.5, 0.0, 1.0)) discard;
         pixel = vec4(1.0);
     }
     vec3 texel = to_light(pixel.rgb);
-    float distance_ = length(v_pos - u_eye);
+    float distance_ = max(length(v_pos - u_eye), 0.0001);
     if (finish == 4) {
         if (pixel.r < 0.2) discard;
         o_color = vec4(to_screen(in_fog(texel * v_glow, distance_)), 1.0);
@@ -215,17 +232,11 @@ void main() {
     }
     vec3 normal = normalize(v_normal);
     vec3 view = (u_eye - v_pos) / distance_;
-    float gloss = GLOSS[tile];
+    float gloss = v_matter.x;
     vec3 smooth_ = normal;
-#ifdef BUMP
-    if (u_size.z < 0.5) normal = in_relief(normal, dot(pixel.rgb, vec3(0.3, 0.59, 0.11)), distance_);
-#endif
-#ifdef SKIN
+    if (u_size.z < 0.5) normal = in_relief(normal, across, down, rise, distance_);
     // Light goes a little way through skin, and comes back red.
-    vec3 through = SKINS[tile] * vec3(0.34, 0.10, 0.06);
-#else
-    const vec3 through = vec3(0.0);
-#endif
+    vec3 through = v_matter.y * vec3(0.34, 0.10, 0.06);
     vec3 light = AMBIENT * (0.65 + 0.35 * normal.y);
     float under = 1.0;
     if (u_him.w > 0.5) {
@@ -233,40 +244,36 @@ void main() {
         under = 1.0 - 0.8 * exp(-dot(off, off) * 7.0) * step(v_pos.y, 0.05);
     }
     vec3 shine = vec3(0.0);
-#ifdef LAMPS_AT_CORNERS
-    light += v_lamps * under;
-#else
     int count = int(u_light_count);
     for (int i = 0; i < count; i++) {
         vec3 to = u_light_at[i].xyz - v_pos;
         float d = length(to);
         if (d < u_light_at[i].w) {
-            to /= d;
+            to /= max(d, 0.0001);
             vec3 lamp = u_light_color[i].rgb * under * falloff(d, u_light_at[i].w, u_light_color[i].a);
             float open = 1.0;
-#ifdef LAMP_SHADOW
             vec3 apart = u_light_at[i].xyz - u_caster.xyz;
             if (dot(apart, apart) < 0.0001 && u_caster.w > 0.0) open = lamp_reaches(normal, to);
-#endif
             light += lamp * (max(dot(normal, to), 0.0) * 0.86 * open + 0.08 * (dot(normal, to) * 0.5 + 0.5));
-            float s2 = max(dot(normal, normalize(to + view)), 0.0);
+            float s2 = max(dot(normal, halfway(to, view)), 0.0);
             s2 *= s2;
             float s8 = s2 * s2 * s2 * s2;
             shine += lamp * open * gloss * (s8 * 0.08 + s8 * s8 * s8 * s8 * 0.5);
         }
     }
-#endif
     if (u_torch_at.w > 0.0) {
         vec3 to = u_torch_at.xyz - v_pos;
-        float d = length(to);
+        float d = max(length(to), 0.0001);
         to /= d;
         float edge = dot(-to, u_torch_axis);
         if (d < u_torch_shape.x && edge > u_torch_shape.y) {
-            // The eye gets used to what is near.
-            vec3 beam = TORCH * u_torch_at.w * mix(0.5, 1.0, smoothstep(0.7, 3.2, d)) * torch_cone(edge) * torch_fall(d) * torch_reaches(normal, to);
+            // The eye gets used to what is near: up close, more light only burns the colours.
+            vec3 beam = TORCH * u_torch_at.w * mix(0.17, 1.0, smoothstep(0.3, 5.2, d)) * torch_cone(edge) * torch_fall(d) * torch_reaches(normal, to);
             float facing = dot(normal, to);
-            light += beam * (max((vec3(facing) + through) / (1.0 + through), 0.0) * 0.96 + 0.015);
-            float s2 = max(dot(normal, normalize(to + view)), 0.0);
+            // Darker towards the sides than a flat surface would be: it brings out the folds and the wrinkles.
+            vec3 lit = max((vec3(facing) + through) / (1.0 + through), 0.0);
+            light += beam * (lit * mix(vec3(0.62), vec3(1.0), lit) * 0.98 + 0.015);
+            float s2 = max(dot(normal, halfway(to, view)), 0.0);
             s2 *= s2;
             float s8 = s2 * s2 * s2 * s2;
             shine += beam * gloss * (s8 * 0.05 + s8 * s8 * s8 * s2 * 0.3);
@@ -274,20 +281,21 @@ void main() {
         // What comes back from wherever the flashlight points at.
         light += TORCH * u_torch_at.w * BOUNCE * exp(-d * 0.42);
     }
+    // Beside a lamp, the colours stay instead of burning.
+    float peak = max(light.r, max(light.g, light.b));
+    light /= 1.0 + max(peak - 0.55, 0.0) * 0.62;
     vec3 surface = finish == 1 ? v_albedo : texel * v_albedo;
     vec3 color = surface * light + texel * v_glow * u_glow + shine * (0.25 + texel) * smoothstep(0.0, 0.2, v_albedo.g);
-#ifdef MIRROR
     // The varnish and the glaze give back the room, less where they are worn.
-    if (smooth_.y > 0.9 && v_pos.y < 0.02 && gloss > 0.4 && u_size.z < 0.5) {
+    if (smooth_.y > 0.9 && v_pos.y < 0.02 && gloss > 0.4 && u_size.z + u_size.w < 0.5) {
         float flat_ = 1.0 - max(dot(view, smooth_), 0.0);
         float worn = smoothstep(0.02, 0.22, texel.g);
         vec2 at = gl_FragCoord.xy / u_size.xy + (texel.rg - 0.12) * vec2(0.012, 0.03);
         float tall = 0.006 + 0.05 / (1.0 + distance_);
-        vec3 seen = to_light(texture(u_mirror, at).rgb) * 0.4 + to_light(texture(u_mirror, at - vec2(0.002, tall)).rgb) * 0.3
-            + to_light(texture(u_mirror, at + vec2(0.002, tall)).rgb) * 0.3;
+        vec3 seen = to_light(textureLod(u_mirror, at, 0.0).rgb) * 0.4 + to_light(textureLod(u_mirror, at - vec2(0.002, tall), 0.0).rgb) * 0.3
+            + to_light(textureLod(u_mirror, at + vec2(0.002, tall), 0.0).rgb) * 0.3;
         color += seen * MIRROR * gloss * mix(0.10, 0.85, flat_ * flat_ * flat_) * (0.35 + 0.65 * worn);
     }
-#endif
     float alpha = finish == 1 ? pixel.r * 0.8 : 1.0;
     o_color = vec4(to_screen(in_fog(color, distance_)), alpha);
 }
@@ -316,67 +324,63 @@ uniform float u_time;
 uniform vec4 u_lamp_at[6];
 uniform vec4 u_lamp_color[6];
 uniform float u_lamps;
-#ifdef LAMP_SHADOW
 uniform vec4 u_caster;
 uniform vec3 u_caster_color;
 uniform vec4 u_caster_view[4];
 uniform sampler2D u_caster_depth;
-#endif
+uniform vec2 u_lens;       // From the middle to the right and to the top of the picture, one metre away.
 float dust(vec3 p) {
     vec3 q = p * 0.21 + vec3(u_time * 0.013, -u_time * 0.006, u_time * 0.009);
-    float a = texture(u_clouds, vec3(q.xz + q.y * 0.7, CLOUDS)).r;
-    float b = texture(u_clouds, vec3(q.xy * 1.9 + q.z * 1.3, CLOUDS)).r;
+    float a = textureLod(u_clouds, vec3(q.xz + q.y * 0.7, CLOUDS), 2.0).r;
+    float b = textureLod(u_clouds, vec3(q.xy * 1.9 + q.z * 1.3, CLOUDS), 2.0).r;
     return 0.25 + a * b * 2.4;
 }
 void main() {
-    vec2 flat_ = (v_at * 2.0 - 1.0) * vec2(0.968723, 0.726542);
+    vec2 flat_ = (v_at * 2.0 - 1.0) * u_lens;
     vec3 ray = u_ahead + u_right * flat_.x + u_up * flat_.y;
     float long_ = length(ray);
-    float z = texture(u_depth, v_at).r * 2.0 - 1.0;
+    float z = textureLod(u_depth, v_at, 0.0).r * 2.0 - 1.0;
     float far = min(2.0 * 0.04 * 60.0 / (60.04 - z * 59.96) * long_, 15.0);
     ray /= long_;
-    float shade = 1.0;
-#ifdef CORNER_SHADE
     // The corners, where little light arrives: how much of what is around is nearer than it should be.
     vec3 here = u_eye + ray * far;
-    vec3 flat_way = normalize(cross(dFdx(here), dFdy(here)));
-    float spin = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832;
+    vec3 flat_way = cross(dFdx(here), dFdy(here));
+    flat_way /= max(length(flat_way), 1e-12);
+    float spin = spread_out(gl_FragCoord.xy) * 6.2832;
     float hidden = 0.0;
     if (far < 14.0) {
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < CORNER_TAPS; i++) {
             float a = spin + float(i) * 2.399963;
-            vec2 off = vec2(cos(a), sin(a) * 1.333) * sqrt((float(i) + 0.5) / 12.0) * min(0.32 / far, 0.12);
+            vec2 off = vec2(cos(a), sin(a) * u_lens.x / u_lens.y) * sqrt((float(i) + 0.5) / float(CORNER_TAPS)) * min(0.32 / max(far, 0.04), 0.12);
             vec2 at = v_at + off;
-            vec2 f = (at * 2.0 - 1.0) * vec2(0.968723, 0.726542);
+            vec2 f = (at * 2.0 - 1.0) * u_lens;
             vec3 other = u_ahead + u_right * f.x + u_up * f.y;
-            float zz = texture(u_depth, at).r * 2.0 - 1.0;
+            float zz = textureLod(u_depth, at, 0.0).r * 2.0 - 1.0;
             vec3 to = u_eye + other * (2.0 * 0.04 * 60.0 / (60.04 - zz * 59.96)) - here;
             float d = length(to);
             hidden += max(abs(dot(to / max(d, 0.001), flat_way)) - 0.18, 0.0) * step(dot(to, -ray), 1.0) * step(0.0, dot(to, -ray)) * (1.0 - smoothstep(0.2, 0.7, d));
         }
     }
-    shade = 1.0 - min(hidden / 12.0 * 1.9, 0.8);
-#endif
+    float shade = 1.0 - min(hidden / float(CORNER_TAPS) * 1.9, 0.8);
     vec3 sum = vec3(0.0);
-    float start = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + u_time * 0.618);
+    float start = fract(spread_out(gl_FragCoord.xy) + u_time * 0.618);
     if (u_torch_at.w > 0.0) {
         float reach = min(far, 9.0);
         float step_ = reach / float(STEPS);
         for (int i = 0; i < STEPS; i++) {
             vec3 p = u_eye + ray * step_ * (float(i) + start);
             vec3 from = p - u_torch_at.xyz;
-            float d = length(from);
+            float d = max(length(from), 0.0001);
             float edge = dot(from / d, u_torch_axis);
             if (edge > u_torch_shape.y) {
                 vec3 at = in_torch(p);
-                float open = at.z > texture(u_shadow, at.xy).r ? 0.0 : 1.0;
+                float open = at.z > textureLod(u_shadow, at.xy, 0.0).r ? 0.0 : 1.0;
                 // Next to the lens there would be only white.
                 sum += TORCH * (open * torch_cone(edge) * torch_fall(d) * u_torch_at.w * dust(p) * step_ * smoothstep(0.1, 1.5, d));
             }
         }
         sum *= TORCH_MIST;
     }
-#ifdef LAMP_SHADOW
     // The lamp that casts shadows casts them on the dust too.
     if (u_caster.w > 0.0) {
         float reach = min(far, 8.0);
@@ -388,16 +392,15 @@ void main() {
             if (clip.w > 0.1) {
                 vec3 at = clip.xyz / clip.w * 0.5 + 0.5;
                 if (max(abs(at.x - 0.5), abs(at.y - 0.5)) < 0.5) {
-                    float open = at.z > texture(u_caster_depth, at.xy).r ? 0.0 : 1.0;
+                    float open = at.z > textureLod(u_caster_depth, at.xy, 0.0).r ? 0.0 : 1.0;
                     vec3 from = p - u_caster.xyz;
-                    float down = -from.y / length(from);
+                    float down = -from.y / max(length(from), 0.0001);
                     shafts += u_caster_color * (open * dust(p) * smoothstep(0.25, 0.9, down) / (0.6 + dot(from, from)) * step_);
                 }
             }
         }
         sum += shafts * u_caster.w * LAMP_MIST * 5.0;
     }
-#endif
     int count = int(u_lamps);
     float cloud = count > 0 ? dust(u_eye + ray * min(far, 4.0)) : 0.0;
     for (int i = 0; i < count; i++) {
@@ -420,16 +423,16 @@ uniform vec2 u_way;        // 0 takes only what is bright.
 uniform vec2 u_pixel;
 void main() {
     if (u_way == vec2(0.0)) {
-        vec3 a = to_light(texture(u_from, v_at + u_pixel * vec2(-1.0, -1.0)).rgb) + to_light(texture(u_from, v_at + u_pixel * vec2(1.0, -1.0)).rgb)
-            + to_light(texture(u_from, v_at + u_pixel * vec2(-1.0, 1.0)).rgb) + to_light(texture(u_from, v_at + u_pixel).rgb);
+        vec3 a = to_light(textureLod(u_from, v_at + u_pixel * vec2(-1.0, -1.0), 0.0).rgb) + to_light(textureLod(u_from, v_at + u_pixel * vec2(1.0, -1.0), 0.0).rgb)
+            + to_light(textureLod(u_from, v_at + u_pixel * vec2(-1.0, 1.0), 0.0).rgb) + to_light(textureLod(u_from, v_at + u_pixel, 0.0).rgb);
         a *= 0.25;
         float top = max(a.r, max(a.g, a.b));
         o_color = vec4(to_screen(a * smoothstep(0.12, 0.7, top)), 1.0);
         return;
     }
-    vec3 sum = to_light(texture(u_from, v_at).rgb) * 0.227;
-    sum += (to_light(texture(u_from, v_at + u_way * 1.385).rgb) + to_light(texture(u_from, v_at - u_way * 1.385).rgb)) * 0.316;
-    sum += (to_light(texture(u_from, v_at + u_way * 3.231).rgb) + to_light(texture(u_from, v_at - u_way * 3.231).rgb)) * 0.0703;
+    vec3 sum = to_light(textureLod(u_from, v_at, 0.0).rgb) * 0.227;
+    sum += (to_light(textureLod(u_from, v_at + u_way * 1.385, 0.0).rgb) + to_light(textureLod(u_from, v_at - u_way * 1.385, 0.0).rgb)) * 0.316;
+    sum += (to_light(textureLod(u_from, v_at + u_way * 3.231, 0.0).rgb) + to_light(textureLod(u_from, v_at - u_way * 3.231, 0.0).rgb)) * 0.0703;
     o_color = vec4(to_screen(sum), 1.0);
 }
 ";
@@ -452,60 +455,42 @@ float hash(vec3 p) {
 }
 vec3 scene(vec2 v_at) {
     vec2 px = 1.0 / u_size.xy;
-#if EDGES == 1
-    // The filter of the televisions: each line takes some of the ones above and below.
-    return texture(u_scene, v_at).rgb * 0.56 + texture(u_scene, v_at + vec2(px.x * 0.5, px.y)).rgb * 0.22
-        + texture(u_scene, v_at - vec2(px.x * 0.5, px.y)).rgb * 0.22;
-#elif EDGES == 2
     // Smooths only where there is a step.
     const vec3 GREY = vec3(0.3, 0.59, 0.11);
-    vec3 m = texture(u_scene, v_at).rgb;
-    float a = dot(texture(u_scene, v_at + px * vec2(-0.5, -0.5)).rgb, GREY);
-    float b = dot(texture(u_scene, v_at + px * vec2(0.5, -0.5)).rgb, GREY);
-    float c = dot(texture(u_scene, v_at + px * vec2(-0.5, 0.5)).rgb, GREY);
-    float d = dot(texture(u_scene, v_at + px * vec2(0.5, 0.5)).rgb, GREY);
+    vec3 m = textureLod(u_scene, v_at, 0.0).rgb;
+    float a = dot(textureLod(u_scene, v_at + px * vec2(-0.5, -0.5), 0.0).rgb, GREY);
+    float b = dot(textureLod(u_scene, v_at + px * vec2(0.5, -0.5), 0.0).rgb, GREY);
+    float c = dot(textureLod(u_scene, v_at + px * vec2(-0.5, 0.5), 0.0).rgb, GREY);
+    float d = dot(textureLod(u_scene, v_at + px * vec2(0.5, 0.5), 0.0).rgb, GREY);
     float low = min(min(a, b), min(c, d));
     float high = max(max(a, b), max(c, d));
     if (high - low < max(0.03, high * 0.14)) return m;
     vec2 way = vec2(-((a + b) - (c + d)), (a + c) - (b + d));
     way = clamp(way / (min(abs(way.x), abs(way.y)) + 0.02), -4.0, 4.0) * px;
-    return (texture(u_scene, v_at + way * -0.1667).rgb + texture(u_scene, v_at + way * 0.1667).rgb) * 0.35
-        + (texture(u_scene, v_at + way * 0.5).rgb + texture(u_scene, v_at - way * 0.5).rgb) * 0.15;
-#else
-    return texture(u_scene, v_at).rgb;
-#endif
+    return (textureLod(u_scene, v_at + way * -0.1667, 0.0).rgb + textureLod(u_scene, v_at + way * 0.1667, 0.0).rgb) * 0.35
+        + (textureLod(u_scene, v_at + way * 0.5, 0.0).rgb + textureLod(u_scene, v_at - way * 0.5, 0.0).rgb) * 0.15;
 }
 void main() {
     vec2 at = v_at;
-#ifdef HEAT
     // Hot air bends what is behind it.
     float t = u_time / 24.0;
     at += u_smoke * smoothstep(0.1, 0.6, v_at.y) * 0.0035
         * vec2(sin(v_at.y * 61.0 - t * 7.0) + sin(v_at.y * 23.0 + v_at.x * 31.0 - t * 4.3), cos(v_at.x * 47.0 - t * 5.0) * 0.5);
-#endif
     vec3 color = to_light(scene(at));
-#ifdef LENS
     // The glass of the camera splits the colours a little, near the edges.
     vec2 off = (v_at - 0.5) * dot(v_at - 0.5, v_at - 0.5) * LENS;
-    color.r = to_light(texture(u_scene, at + off).rgb).r;
-    color.b = to_light(texture(u_scene, at - off).rgb).b;
-#endif
-#ifdef MISTY
+    color.r = to_light(textureLod(u_scene, at + off, 0.0).rgb).r;
+    color.b = to_light(textureLod(u_scene, at - off, 0.0).rgb).b;
     // Four at a time: between two of them there are no steps.
     vec2 gap = 1.0 / vec2(textureSize(u_mist, 0));
-    vec3 mist = (to_light(texture(u_mist, v_at + gap * vec2(0.5, 1.5)).rgb) + to_light(texture(u_mist, v_at + gap * vec2(-1.5, 0.5)).rgb)
-        + to_light(texture(u_mist, v_at + gap * vec2(-0.5, -1.5)).rgb) + to_light(texture(u_mist, v_at + gap * vec2(1.5, -0.5)).rgb)) * 0.25;
-#ifdef CORNER_SHADE
-    float shade = (texture(u_mist, v_at + gap * vec2(0.5, 1.5)).a + texture(u_mist, v_at + gap * vec2(-1.5, 0.5)).a
-        + texture(u_mist, v_at + gap * vec2(-0.5, -1.5)).a + texture(u_mist, v_at + gap * vec2(1.5, -0.5)).a) * 0.25;
+    vec3 mist = (to_light(textureLod(u_mist, v_at + gap * vec2(0.5, 1.5), 0.0).rgb) + to_light(textureLod(u_mist, v_at + gap * vec2(-1.5, 0.5), 0.0).rgb)
+        + to_light(textureLod(u_mist, v_at + gap * vec2(-0.5, -1.5), 0.0).rgb) + to_light(textureLod(u_mist, v_at + gap * vec2(1.5, -0.5), 0.0).rgb)) * 0.25;
+    float shade = (textureLod(u_mist, v_at + gap * vec2(0.5, 1.5), 0.0).a + textureLod(u_mist, v_at + gap * vec2(-1.5, 0.5), 0.0).a
+        + textureLod(u_mist, v_at + gap * vec2(-0.5, -1.5), 0.0).a + textureLod(u_mist, v_at + gap * vec2(1.5, -0.5), 0.0).a) * 0.25;
     // What gives light by itself has no corners.
     color *= mix(shade, 1.0, smoothstep(0.35, 0.9, max(color.r, max(color.g, color.b))));
-#endif
     color = color * (1.0 - min(dot(mist, vec3(0.33)) * 1.2, 0.5)) + mist;
-#endif
-#ifdef HALO
-    color += to_light(texture(u_halo, v_at).rgb) * HALO;
-#endif
+    color += to_light(textureLod(u_halo, v_at, 0.0).rgb) * HALO;
     // The strong lights bend instead of breaking into white.
     color *= EXPOSURE;
     color = color * (1.0 + color * 0.08) / (1.0 + color * 0.85);
@@ -518,9 +503,6 @@ void main() {
     color = mix(color, vec3(grey * 1.15, grey * 0.8, grey * 0.8), u_danger * (0.35 + 0.65 * edge));
     vec2 cell = floor(v_at * u_size.xy);
     float dust = hash(vec3(cell, u_time)) - 0.5;
-#if GRAIN_SIZE == 2
-    dust = dust * 0.6 + (hash(vec3(floor(cell * 0.5), u_time + 31.0)) - 0.5) * 0.7;
-#endif
     // At least one step of colour, so that the dark has no rings.
     color += dust * max(GRAIN * mix(0.55, 1.0, smoothstep(0.0, 0.3, grey)) * (1.0 - 0.5 * grey), 0.006);
     o_color = vec4(clamp(color, 0.0, 1.0), 1.0);
@@ -562,19 +544,20 @@ pub fn surface(s: &Style) -> (CString, CString) {
         skins.join(", "),
         gloss.join(", ")
     );
+    let letters = format!("#define LETTERS {T_FONT}\n");
     (
-        joined(&[HEAD, s.switches, LAMPS, SURFACE_VERTEX]),
-        joined(&[HEAD, s.switches, &table, LAMPS, COLOURS, TORCH, SURFACE_FRAGMENT]),
+        joined(&[HEAD, &table, SURFACE_VERTEX]),
+        joined(&[HEAD, LOOK, &letters, s.switches, LAMPS, COLOURS, TORCH, SURFACE_FRAGMENT]),
     )
 }
 
 pub fn post(s: &Style) -> (CString, CString) {
-    (joined(&[HEAD, POST_VERTEX]), joined(&[HEAD, s.switches, COLOURS, POST]))
+    (joined(&[HEAD, POST_VERTEX]), joined(&[HEAD, LOOK, s.switches, COLOURS, POST]))
 }
 
 pub fn mist(s: &Style) -> (CString, CString) {
     let layer = format!("const float CLOUDS = {}.0;\n", T_CLOUDS);
-    (joined(&[HEAD, POST_VERTEX]), joined(&[HEAD, s.switches, &layer, COLOURS, TORCH, MIST]))
+    (joined(&[HEAD, POST_VERTEX]), joined(&[HEAD, LOOK, s.switches, &layer, COLOURS, TORCH, MIST]))
 }
 
 pub fn halo() -> (CString, CString) {
@@ -595,7 +578,14 @@ out vec2 v_uv;
 out vec3 v_pos;
 out float v_age;
 out float v_seed;
-float h(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+// Of whole numbers and their halves, without the sine, which is another in each card.
+float h(float n) {
+    uint x = uint(int(floor(n * 2.0 + 0.5)));
+    x = (x ^ (x >> 16)) * 0x45d9f3bu;
+    x = (x ^ (x >> 16)) * 0x45d9f3bu;
+    x ^= x >> 16;
+    return float(x >> 8) / 16777216.0;
+}
 void main() {
     float i = float(gl_VertexID / 6);
     int c = gl_VertexID % 6;
@@ -612,7 +602,7 @@ void main() {
         at = u_eye + mod(own - u_eye, box) - box * 0.5;
         size = 0.0022 + 0.004 * h(i + 41.0) * h(i + 43.0);
     } else {
-        vec4 fire = u_fires[int(mod(i, max(u_burning, 1.0)))];
+        vec4 fire = u_fires[min(gl_VertexID / 6 % max(int(u_burning), 1), 5)];
         float speed = u_kind < 1.5 ? 0.16 + 0.1 * v_seed : 0.35 + 0.4 * v_seed;
         float turns = u_time * speed + h(i + 5.0);
         v_age = fract(turns);
@@ -620,7 +610,7 @@ void main() {
         vec2 spot = vec2(h(life + 1.0), h(life + 2.0)) - 0.5;
         if (u_kind < 1.5) {
             // Up to the ceiling, and then along it.
-            float up = 1.0 - pow(1.0 - v_age, 2.2);
+            float up = 1.0 - pow(max(1.0 - v_age, 0.0), 2.2);
             float wide = smoothstep(0.35, 1.0, v_age);
             at = fire.xyz + vec3(spot.x * (1.2 + wide * 5.0), 0.9 + up * 1.65, spot.y * (1.2 + wide * 5.0));
             size = (0.45 + v_age * 1.1) * fire.w;
@@ -652,7 +642,7 @@ uniform float u_time;
 float metres(float depth) { return 2.0 * 0.04 * 60.0 / (60.04 - (depth * 2.0 - 1.0) * 59.96); }
 void main() {
     // Soft against what is solid.
-    float gap = metres(texture(u_depth, gl_FragCoord.xy / u_size.xy).r) - metres(gl_FragCoord.z);
+    float gap = metres(textureLod(u_depth, gl_FragCoord.xy / u_size.xy, 0.0).r) - metres(gl_FragCoord.z);
     if (gap < 0.0) discard;
     float round_ = max(1.0 - dot(v_uv, v_uv), 0.0);
     float away = length(v_pos - u_eye);
@@ -664,11 +654,11 @@ void main() {
     }
     if (u_torch_at.w > 0.0) {
         vec3 from = v_pos - u_torch_at.xyz;
-        float d = length(from);
+        float d = max(length(from), 0.0001);
         float edge = dot(from / d, u_torch_axis);
         if (edge > u_torch_shape.y && d < u_torch_shape.x) {
             vec3 at = in_torch(v_pos);
-            light += TORCH * u_torch_at.w * torch_cone(edge) * torch_fall(d) * (at.z > texture(u_shadow, at.xy).r ? 0.0 : 1.0);
+            light += TORCH * u_torch_at.w * torch_cone(edge) * torch_fall(d) * (at.z > textureLod(u_shadow, at.xy, 0.0).r ? 0.0 : 1.0);
         }
     }
     if (u_kind < 0.5) {
@@ -676,11 +666,11 @@ void main() {
         float strong = round_ * round_ * near * (0.45 + 0.55 * sin(u_time * (0.6 + v_seed) + v_seed * 40.0)) * MOTES;
         o_color = vec4(to_screen(min(light * 0.5, vec3(1.0))), clamp(strong * dot(light, vec3(0.6)), 0.0, 0.9));
     } else if (u_kind < 1.5) {
-        float puff = texture(u_clouds, vec3(v_uv * 0.32 + v_seed * 7.0 + u_time * 0.02, CLOUDS)).r;
+        float puff = textureLod(u_clouds, vec3(v_uv * 0.32 + v_seed * 7.0 + u_time * 0.02, CLOUDS), 1.0).r;
         float alpha = round_ * smoothstep(0.15, 0.75, puff + round_ * 0.35) * smoothstep(0.0, 0.12, v_age) * (1.0 - smoothstep(0.55, 1.0, v_age));
         alpha *= smoothstep(0.0, 0.5, gap) * smoothstep(0.3, 1.3, away) * 0.8;
         // Young smoke still has the fire under it.
-        vec3 color = vec3(0.012, 0.011, 0.011) + light * 0.075 + vec3(0.30, 0.09, 0.02) * pow(1.0 - v_age, 5.0);
+        vec3 color = vec3(0.012, 0.011, 0.011) + light * 0.075 + vec3(0.30, 0.09, 0.02) * pow(max(1.0 - v_age, 0.0), 5.0);
         o_color = vec4(to_screen(min(color, vec3(1.0))), alpha);
     } else {
         o_color = vec4(to_screen(mix(vec3(1.0, 0.62, 0.2), vec3(0.8, 0.12, 0.02), v_age)), round_ * (1.0 - v_age));
@@ -690,5 +680,5 @@ void main() {
 
 pub fn air(s: &Style) -> (CString, CString) {
     let layer = format!("const float CLOUDS = {}.0;\n", T_CLOUDS);
-    (joined(&[HEAD, AIR_VERTEX]), joined(&[HEAD, s.switches, &layer, LAMPS, COLOURS, TORCH, AIR_FRAGMENT]))
+    (joined(&[HEAD, AIR_VERTEX]), joined(&[HEAD, LOOK, s.switches, &layer, LAMPS, COLOURS, TORCH, AIR_FRAGMENT]))
 }

@@ -140,7 +140,6 @@ impl Office {
             self.close_login();
             self.put_phone_away();
             self.sound(S_TOTEM_STEP, at, -6.0);
-            self.notice("Senha aceita. Segure [E] para voltar a versão.");
             return;
         }
         self.login.typed.clear();

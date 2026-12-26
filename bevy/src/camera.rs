@@ -11,7 +11,10 @@ use bevy::core_pipeline::tonemapping::{Tonemapping, tonemapping};
 use bevy::ecs::schedule::ScheduleConfigs;
 use bevy::ecs::system::BoxedSystem;
 use bevy::light::{FogVolume, ShadowFilteringMethod, VolumetricFog};
-use bevy::pbr::{ContactShadows, DistanceFog, FogFalloff, ScreenSpaceAmbientOcclusion, ScreenSpaceReflections};
+use bevy::pbr::{
+    ContactShadows, DistanceFog, FogFalloff, ScreenSpaceAmbientOcclusion, ScreenSpaceAmbientOcclusionQualityLevel,
+    ScreenSpaceReflections,
+};
 use bevy::post_process::bloom::Bloom;
 use bevy::post_process::effect_stack::{ChromaticAberration, Vignette};
 use bevy::prelude::*;
@@ -20,10 +23,10 @@ use bevy::render::extract_component::ExtractComponent;
 use bevy::render::render_resource::ShaderType;
 use bevy::render::view::{ColorGrading, ColorGradingGlobal};
 use bevy::shader::ShaderRef;
+use nucleo::prelude::{Frame, Quality};
 
 /// Com esta exposição, uma vela vale um na conta da cor: as forças das luzes são as do jogo, convertidas.
 pub const PLAIN_EXPOSURE: f32 = -0.263_034_4;
-pub const FIELD_OF_VIEW: f32 = 72.0;
 /// Tamanho da caixa de poeira em volta de quem olha.
 const DUST_BOX: Vec3 = Vec3::new(20.0, 3.0, 20.0);
 pub const COLD: LinearRgba = LinearRgba::rgb(0.0014, 0.0021, 0.0025);
@@ -36,6 +39,30 @@ pub struct Eyes;
 /// Para onde vai a imagem. `None` é a janela.
 #[derive(Resource, Default, Clone)]
 pub struct Onto(pub Option<Handle<Image>>);
+
+/// A forma da imagem: por ela se sabe onde a mão e o celular ficam.
+#[derive(Resource, Default)]
+pub struct View(pub Frame);
+
+/// O quanto se desenha, conforme as opções. `None` são os gráficos leves.
+#[derive(Resource, Default, Clone, Copy, PartialEq, Debug)]
+pub struct Grade(pub Option<Quality>);
+
+impl Grade {
+    /// Quantas lâmpadas, além da lanterna, fazem sombra ao mesmo tempo.
+    pub fn casters(self) -> usize {
+        self.0.map_or(2, |quality| [4, 8, 10][quality as usize])
+    }
+
+    /// Quantas delas aparecem no ar como um facho.
+    pub fn shafts(self) -> usize {
+        self.0.map_or(0, |quality| [2, 4, 6][quality as usize])
+    }
+
+    pub fn is_soft(self) -> bool {
+        self.0.is_some_and(|quality| quality > Quality::Low)
+    }
+}
 
 /// O último passo da imagem: grão de filme, o vermelho do perigo e o ar quente que treme.
 #[derive(Component, ExtractComponent, Clone, Copy, ShaderType, Default)]
@@ -63,7 +90,11 @@ pub struct EyesPlugin;
 impl Plugin for EyesPlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "shaders/filme.wesl");
-        app.add_plugins(FullscreenMaterialPlugin::<Film>::default()).init_resource::<Onto>().add_systems(Startup, raise);
+        app.add_plugins(FullscreenMaterialPlugin::<Film>::default())
+            .init_resource::<Onto>()
+            .init_resource::<View>()
+            .init_resource::<Grade>()
+            .add_systems(Startup, raise);
     }
 }
 
@@ -72,8 +103,14 @@ pub fn is_off(part: &str) -> bool {
     std::env::var("DEPLOY_SEM").is_ok_and(|all| all.split(',').any(|name| name == part))
 }
 
+/// Em pé, a janela mostra mais para cima e para baixo. A imagem do jogo passa um pouco da janela, por ter um
+/// número inteiro de pixels: aqui só se vê o que cabe.
+fn field_of_view(frame: Frame, height: f32) -> f32 {
+    2.0 * (frame.lens().1 * height / (frame.height * frame.scale)).atan()
+}
+
 pub fn raise(mut commands: Commands, mut images: ResMut<Assets<Image>>, onto: Res<Onto>) {
-    let projection = PerspectiveProjection { fov: FIELD_OF_VIEW.to_radians(), near: 0.04, far: 60.0, ..default() };
+    let projection = PerspectiveProjection { near: 0.04, far: 60.0, ..default() };
     let mut eyes = commands.spawn((
         Eyes,
         Camera3d::default(),
@@ -90,23 +127,6 @@ pub fn raise(mut commands: Commands, mut images: ResMut<Assets<Image>>, onto: Re
     ));
     if !is_off("taa") {
         eyes.insert(TemporalAntiAliasing::default());
-    }
-    if !is_off("ssao") {
-        eyes.insert(ScreenSpaceAmbientOcclusion::default());
-    }
-    if !is_off("ssr") && !is_off("adiado") {
-        eyes.insert(ScreenSpaceReflections {
-            max_perceptual_roughness: 0.62..0.75,
-            linear_steps: 24,
-            edge_fadeout: 0.0..0.12,
-            ..default()
-        });
-    }
-    if !is_off("contato") {
-        eyes.insert(ContactShadows::default());
-    }
-    if !is_off("nevoa") {
-        eyes.insert(VolumetricFog { ambient_intensity: 0.0, step_count: 48, jitter: 0.25, ..default() });
     }
     if !is_off("final") {
         eyes.insert((
@@ -131,13 +151,67 @@ pub fn raise(mut commands: Commands, mut images: ResMut<Assets<Image>>, onto: Re
     ));
 }
 
-#[allow(clippy::type_complexity)]
+/// Põe e tira da câmera o que cada qualidade tem. Quem chega aqui pela primeira vez ainda não tem nada.
+pub fn regrade(
+    mut commands: Commands,
+    now: Res<Match>,
+    eyes: Single<Entity, With<Eyes>>,
+    mut grade: ResMut<Grade>,
+    mut is_set: Local<bool>,
+) {
+    let wanted = Grade(now.session.settings.look(now.session.has_card));
+    if *is_set && *grade == wanted {
+        return;
+    }
+    *is_set = true;
+    *grade = wanted;
+    let mut eyes = commands.entity(*eyes);
+    eyes.remove::<(ScreenSpaceAmbientOcclusion, ScreenSpaceReflections, ContactShadows, VolumetricFog)>();
+    let Some(quality) = wanted.0 else { return };
+    let of = |all: [u32; 3]| all[quality as usize];
+    if !is_off("ssao") {
+        let level = match quality {
+            Quality::Low => ScreenSpaceAmbientOcclusionQualityLevel::Low,
+            Quality::Medium => ScreenSpaceAmbientOcclusionQualityLevel::High,
+            Quality::High => ScreenSpaceAmbientOcclusionQualityLevel::Ultra,
+        };
+        eyes.insert(ScreenSpaceAmbientOcclusion { quality_level: level, ..default() });
+    }
+    if !is_off("ssr") && !is_off("adiado") && quality > Quality::Low {
+        eyes.insert(ScreenSpaceReflections {
+            max_perceptual_roughness: 0.62..0.75,
+            linear_steps: of([0, 24, 48]),
+            edge_fadeout: 0.0..0.12,
+            ..default()
+        });
+    }
+    if !is_off("contato") && quality > Quality::Low {
+        eyes.insert(ContactShadows::default());
+    }
+    if !is_off("nevoa") {
+        eyes.insert(VolumetricFog { ambient_intensity: 0.0, step_count: of([20, 48, 80]), jitter: 0.25, ..default() });
+    }
+}
+
 pub fn look(
     now: Res<Match>,
-    eyes: Single<(&mut Transform, &mut DistanceFog, Option<&mut Film>, Option<&mut TemporalAntiAliasing>), With<Eyes>>,
+    mut view: ResMut<View>,
+    eyes: Single<
+        (&mut Transform, &mut DistanceFog, Option<&mut Film>, Option<&mut TemporalAntiAliasing>, &Camera, &mut Projection),
+        With<Eyes>,
+    >,
     air: Single<(&mut Transform, &mut FogVolume), Without<Eyes>>,
 ) {
-    let (mut at, mut fog, film, taa) = eyes.into_inner();
+    let (mut at, mut fog, film, taa, camera, mut projection) = eyes.into_inner();
+    if let Some(size) = camera.physical_target_size().filter(|size| size.min_element() > 0) {
+        view.0 = Frame::of(size.x as f32, size.y as f32);
+        let fov = field_of_view(view.0, size.y as f32);
+        if let Projection::Perspective(lens) = &mut *projection
+            && lens.fov != fov
+        {
+            lens.fov = fov
+        }
+    }
     let (eye, ahead, smoke) = (vec(now.camera.eye), vec(now.camera.ahead()), now.smoke());
     // Depois de um corte, o quadro anterior não diz nada sobre este.
     if at.translation.distance(eye) > 1.0
@@ -158,4 +232,25 @@ pub fn look(
     let wind = Vec3::new(0.013, -0.006, 0.009) * now.time();
     dust.density_texture_offset = (middle + wind * 4.0) / DUST_BOX;
     dust.density_factor = 0.05 + 0.25 * smoke
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wide_window_sees_as_much_up_and_down_and_a_standing_one_sees_more() {
+        let of = |width: f32, height: f32| field_of_view(Frame::of(width, height), height).to_degrees();
+        assert!((of(1280.0, 960.0) - 72.0).abs() < 0.1);
+        for (width, height) in [(1920.0, 1080.0), (2560.0, 1080.0), (1920.0, 1200.0)] {
+            assert!((of(width, height) - 72.0).abs() < 1.0, "{width}x{height}: {}", of(width, height))
+        }
+        assert!(of(900.0, 1600.0) > 90.0)
+    }
+
+    #[test]
+    fn each_quality_has_more_than_the_one_below() {
+        let all = [None, Some(Quality::Low), Some(Quality::Medium), Some(Quality::High)].map(Grade);
+        assert!(all.is_sorted_by(|a, b| a.casters() < b.casters() && a.shafts() < b.shafts()))
+    }
 }

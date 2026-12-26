@@ -1,42 +1,46 @@
-//! Os corpos, as texturas e os movimentos da proposta C, de `rust/src/sample`. Os programas da placa e as
+//! Os corpos, as texturas e os movimentos dos gráficos no Alto, de `rust/src/high`. Os programas da placa e as
 //! medições de lá não entram: aqui quem desenha é o Bevy.
 
-#[path = "../../../rust/src/sample/bodies.rs"]
+#[path = "../../../rust/src/high/bodies.rs"]
 mod bodies;
 #[cfg(test)]
-#[path = "../../../rust/src/sample/bodies_tests.rs"]
+#[path = "../../../rust/src/high/bodies_tests.rs"]
 mod bodies_tests;
-#[path = "../../../rust/src/sample/dynamics.rs"]
+#[path = "../../../rust/src/high/details.rs"]
+mod details;
+#[path = "../../../rust/src/high/dynamics.rs"]
 mod dynamics;
-#[path = "../../../rust/src/sample/textures.rs"]
+#[path = "../../../rust/src/high/textures.rs"]
 mod textures;
 
-use crate::prelude::{PackedVertex, Vec3, v3};
+use crate::prelude::{Font, Loading, PackedVertex, Vec3, v3};
 
 pub use bodies::*;
 pub use dynamics::*;
 pub use textures::*;
 
-/// Faz as vezes de `rust/src/sample/gl.rs`: guarda as texturas pintadas em vez de mandá-las à placa.
+/// Faz as vezes de `rust/src/high/gl.rs`: guarda as texturas pintadas em vez de mandá-las à placa.
 pub mod gl {
     use std::cell::RefCell;
-
-    pub enum Pixels {
-        Full(Vec<[u8; 4]>),
-        Half(Vec<u16>),
-    }
 
     thread_local! {
         static PAINTED: RefCell<Vec<[u8; 4]>> = const { RefCell::new(Vec::new()) };
     }
 
-    pub fn layers(pixels: &Pixels, side: usize, count: usize) -> u32 {
-        if let Pixels::Full(all) = pixels {
-            assert_eq!(all.len(), side * side * count);
-            PAINTED.with_borrow_mut(|kept| kept.clone_from(all))
-        }
+    pub fn layers(side: usize, count: usize) -> u32 {
+        PAINTED.set(vec![[0; 4]; side * side * count]);
         1
     }
+
+    pub fn fill_layer(_: u32, side: usize, layer: usize, pixels: &[[u8; 4]]) {
+        let size = side * side;
+        PAINTED.with_borrow_mut(|all| all[layer * size..][..size].copy_from_slice(pixels))
+    }
+
+    pub fn finish_layers(_: u32) {}
+
+    /// Quem desenha já lê as figuras entre um pixel e outro.
+    pub fn filter(_: u32, _: bool) {}
 
     pub fn take() -> Vec<[u8; 4]> {
         PAINTED.take()
@@ -51,9 +55,11 @@ pub struct Sheet {
 
 impl Sheet {
     /// Leva um ou dois segundos: são dezenas de pinturas. `None` se a fonte não puder ser lida.
-    pub fn paint(side: usize, dirt: f32) -> Option<Sheet> {
-        fine_sheet(side, dirt, false)?;
-        Some(Sheet { side, pixels: gl::take() })
+    pub fn paint(font: &Font, show: &mut dyn FnMut(f32)) -> Option<Sheet> {
+        fine_sheet(font, &mut Loading::new(show), 1.0)?;
+        let pixels = gl::take();
+        let side = (pixels.len() / (T_ALIVE as usize + 1)).isqrt();
+        Some(Sheet { side, pixels })
     }
 
     pub fn tile(&self, tile: u32) -> &[[u8; 4]] {

@@ -86,6 +86,7 @@ impl Mesh {
         let ways = directions(if is_crowded || !self.is_fine() { 16 } else { 32 });
         let darkens = if is_crowded { DARKENS_CROWDED } else { DARKENS };
         let mut near: Vec<&Blocker> = Vec::new();
+        let mut ahead: Vec<&Blocker> = Vec::new();
         let mut last = v3(f32::MAX, 0.0, 0.0);
         let around = 0.12;
         self.vertices
@@ -101,7 +102,14 @@ impl Mesh {
                         middle.distance(from) < reach + darkens + around
                     }));
                 }
-                if near.is_empty() {
+                // No ray goes behind the surface.
+                ahead.clear();
+                ahead.extend(near.iter().filter(|b| {
+                    let (middle, reach) = b.middle_and_reach();
+                    let to = middle.sub(from);
+                    to.dot(c.normal) > -reach && to.length_sq() < (reach + darkens) * (reach + darkens)
+                }));
+                if ahead.is_empty() {
                     return 1.0;
                 }
                 let side = if c.normal.y.abs() < 0.9 { Vec3::Y } else { Vec3::X }.cross(c.normal).normalize_or_zero();
@@ -109,7 +117,7 @@ impl Mesh {
                 let mut closed = 0.0;
                 for w in &ways {
                     let way = side.scale(w.x).add(up.scale(w.y)).add(c.normal.scale(w.z));
-                    let gap = near.iter().filter_map(|b| b.hit(from, way, darkens)).fold(darkens, f32::min);
+                    let gap = ahead.iter().filter_map(|b| b.hit(from, way, darkens)).fold(darkens, f32::min);
                     closed += 1.0 - gap / darkens;
                 }
                 let open = 1.0 - (closed / ways.len() as f32 * strength).min(0.97);

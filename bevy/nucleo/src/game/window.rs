@@ -83,6 +83,11 @@ pub struct Renderer {
     pub drawn: usize,
 }
 
+impl Renderer {
+    /// Quem desenha já deixa alguns quadros passarem antes de cada foto.
+    pub fn settle(&mut self, _: &mut Office) {}
+}
+
 impl Game {
     pub fn new(plan: &Plan, seed: usize, palco: Box<dyn Palco>) -> Game {
         let renderer = Renderer { screen: render_texture(1, 1), drawn: 0 };
