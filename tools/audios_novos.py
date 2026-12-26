@@ -31,7 +31,10 @@ LOOPS = {
     "chase_loop": ("musica/chase theme 5.wav", 0.0, None, 0.0),
     "server_hum": ("ambiente/Boiler Room Machinery 496221__subtletransmissions__machinery-whine.wav", 5.0, 8.0, 1.0),
     "lamp_hum": ("ambiente/VHS Hum 166178__jacobzeier__vhs-hum.wav", 1.0, 6.0, 1.0),
+    "phone_static": ("ambiente/Tv Static 116395__funnyman374__tv-static.wav", 10.0, 6.0, 0.5),
 }
+# O som que dá o nível a um loop novo, sem versão antiga.
+LEVEL_LIKE = {"phone_static": "server_hum"}
 
 # nome: (arquivo, início, duração máxima, fade final). O silêncio antes do ataque é cortado.
 SHOTS = {
@@ -186,7 +189,7 @@ def main() -> None:
     source = Path(sys.argv[1])
     OUT.mkdir(exist_ok=True)
     for name, (file, *how) in LOOPS.items():
-        save(name, close_seam(level(loop(source / file, *how), name)), True)
+        save(name, close_seam(level(loop(source / file, *how), LEVEL_LIKE.get(name, name))), True)
     for name, (file, *how) in SHOTS.items():
         save(name, level(shot(source / file, *how), name), False)
     for name, (file, *how, reference) in LEO.items():

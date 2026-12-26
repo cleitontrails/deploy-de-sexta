@@ -26,6 +26,10 @@ Crédito exigido (CC BY), sons cortados e com volume ajustado:
 - roganderrick, https://freesound.org/s/260434/ (CC BY 3.0): `mug_break`
 - fartbiscuit1700, https://freesound.org/s/322477/ (CC BY 3.0): `stapler_drop`
 
+O chiado do celular:
+
+- DiArchangeli, https://freesound.org/s/116395/ (CC0, sem crédito exigido): `phone_static`
+
 A voz do Leo ferido:
 
 - georgisound, https://freesound.org/s/369294/ (CC0, sem crédito exigido): `hurt_breath_1`, `hurt_breath_2`, `hurt_breath_3` e `fire_gasp`

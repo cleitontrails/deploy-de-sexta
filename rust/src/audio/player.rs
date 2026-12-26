@@ -36,6 +36,9 @@ pub struct Ear {
     pub yaw: f32,
 }
 
+/// Of the hiss of the phone at its loudest.
+const STATIC_DB: f32 = -8.0;
+
 /// Shared with the thread of the sound card, which has no other way to reach it.
 static MIXER: OnceLock<Mutex<Mixer>> = OnceLock::new();
 
@@ -256,6 +259,9 @@ impl Audio {
         self.sustain(mixer, S_SERVER_HUM, true, gain_of(2.0), Origin::Point(v3(-9.0, 1.4, -84.2)));
         self.sustain(mixer, S_SERVER_EAST, true, gain_of(-2.0), Origin::Point(v3(-8.2, 1.4, -81.9)));
         self.sustain(mixer, S_VENDING, true, gain_of(-13.0), Origin::Point(v3(8.5, 1.0, -145.4)));
+        // In the pocket or in the hand; only the player hears it.
+        let hiss = if o.running { o.static_level() } else { 0.0 };
+        self.sustain(mixer, S_STATIC, hiss > 0.0, gain_of(STATIC_DB) * hiss, Origin::Head);
         let burning = o.fire.as_ref().filter(|_| o.running);
         self.sustain(mixer, S_ALARM, burning.is_some(), gain_of(-17.0), Origin::Head);
         let flames = burning.and_then(|fire| fire.nearest_flames(ear.at));
