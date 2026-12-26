@@ -56,6 +56,28 @@ impl Shots<'_> {
         }
     }
 
+    /// Os planos encenados do Bevy (`bevy/src/planos.rs`): dois lugares de cada área.
+    fn cameras(&mut self) {
+        let places = [
+            ("entrada", v3(-9.0, 0.0, -53.5), v3(-3.0, 0.0, -51.0)),
+            ("corredor", v3(7.5, 0.0, -14.0), v3(7.5, 0.0, -21.0)),
+            ("sala-de-vidro", v3(0.0, 0.0, -71.0), v3(3.5, 0.0, -74.5)),
+            ("reuniao", v3(-21.0, 0.0, -71.0), v3(-27.5, 0.0, -78.0)),
+            ("banheiro-feminino", v3(10.2, 0.0, -12.0), v3(13.0, 0.0, -11.0)),
+            ("banheiro-masculino", v3(10.2, 0.0, -4.0), v3(13.0, 0.0, -3.0)),
+        ];
+        for (i, (name, first, second)) in places.into_iter().enumerate() {
+            for (letter, at) in [("a", first), ("b", second)] {
+                self.pose(at, at.add(v3(-2.0, 1.4, -2.0)), true);
+                self.save(&format!("camera-{}{letter}-{name}", i + 1));
+            }
+        }
+        // Com Daniel perto, a câmera que segue.
+        self.pose(v3(7.5, 0.0, -14.0), v3(7.5, 1.4, -22.0), true);
+        self.office().summon(v3(7.5, 0.0, -21.0), PI);
+        self.save("camera-7-daniel-perto");
+    }
+
     fn floor(&mut self) {
         self.save("01-titulo");
         self.pose(START_AT, v3(-9.0, 1.1, -37.0), false);
@@ -782,6 +804,7 @@ impl Game {
     pub fn shots(&mut self, folder: &Path, wanted: &[String]) -> bool {
         let mut shots = Shots { game: self, folder, wanted, all_saved: true };
         shots.floor();
+        shots.cameras();
         shots.daniel();
         shots.poses();
         shots.colleagues();

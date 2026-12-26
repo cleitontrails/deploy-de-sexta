@@ -179,6 +179,11 @@ impl Palco for Studio {
             return 0;
         }
         let mut drawn = 0;
+        // Uma foto não espera o plano entrar.
+        let still = self.still;
+        if let Some(mut chase) = self.world().get_resource_mut::<crate::terceira::Chase>() {
+            chase.instant = still
+        }
         self.lend(session, |studio| {
             for _ in 0..if studio.still { studio.settle } else { 1 } {
                 studio.frame()

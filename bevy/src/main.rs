@@ -28,6 +28,7 @@ mod passos;
 #[cfg(test)]
 mod partida_testes;
 mod personagens;
+mod planos;
 mod som;
 mod terceira;
 mod vitrine;
