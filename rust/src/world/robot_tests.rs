@@ -53,9 +53,10 @@ fn robot_cautious_plays_the_whole_night_and_leaves_in_16_of_48() {
 }
 
 #[test]
-fn robot_running_with_the_light_on_caught_in_more_than_half() {
+fn robot_running_with_the_light_on_caught_in_half_or_more() {
     let t = play_seeds(1, 8, true, 400.0);
-    assert!(t.caught > 4);
+    // One grab is forgiven now: it was more than half before there was any life.
+    assert!(t.caught >= 4);
 }
 
 /// By the key and the eyes, not by calling what the key does.

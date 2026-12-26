@@ -3,6 +3,9 @@
 
 use crate::prelude::*;
 
+/// Between two heavy breaths.
+const HURT_BREATH_SECONDS: f32 = 3.6;
+
 pub enum Cue {
     Sound {
         id: usize,
@@ -33,6 +36,8 @@ pub enum Cue {
     Notice(String),
     Vibrate,
     Caught(Reason),
+    /// He grabbed and the player got loose, with less life.
+    Grabbed,
     /// Out of the building, with Daniel on the floor.
     Won,
 }
@@ -118,6 +123,8 @@ pub enum Target {
     Switch(usize),
     Loose(usize),
     Breaker(usize),
+    /// A coffee machine.
+    Brewer(usize),
     Gun,
     /// Daniel's, with the badge in the pocket.
     Body,
@@ -141,6 +148,14 @@ pub struct Office {
     pub assisted: bool,
     /// Seconds in which he still cannot catch anybody: just after going through a door.
     pub grace: f32,
+    pub life: Life,
+    /// Seconds left of the struggle: nobody is at the controls.
+    pub grabbed_left: f32,
+    /// Seconds he still stands there, the struggle included.
+    pub stagger_left: f32,
+    /// Until the next heavy breath of whoever is hurt.
+    pub breath_left: f32,
+    pub brewers: Brewers,
     /// The crouch key flips instead of being held: the player's choice.
     pub crouch_toggle: bool,
     pub working: Option<Target>,
@@ -250,6 +265,11 @@ impl Office {
             closed_hideouts: plan.places.len(),
             assisted: false,
             grace: 0.0,
+            life: Life::new(LifeTuning::default()),
+            grabbed_left: 0.0,
+            stagger_left: 0.0,
+            breath_left: 0.0,
+            brewers: Brewers::default(),
             crouch_toggle: false,
             working: None,
             grid,
@@ -310,6 +330,14 @@ impl Office {
         }
         self.elapsed += delta;
         self.grace = (self.grace - delta).max(0.0);
+        self.stagger_left = (self.stagger_left - delta).max(0.0);
+        self.tick_breath(delta);
+        let controls = if self.grabbed_left > 0.0 {
+            self.grabbed_left = (self.grabbed_left - delta).max(0.0);
+            Controls::default()
+        } else {
+            controls
+        };
         self.tick_player(delta, controls);
         if let Some(zone) = zone_of(self.player.at) {
             self.visited[zone] = true;
@@ -320,6 +348,7 @@ impl Office {
         self.tick_doors(delta);
         self.tick_flight(delta);
         self.tick_breakers(delta);
+        self.tick_brewers(delta);
         self.tick_hideouts(delta);
         self.tick_elevator(delta);
         self.tick_exit(delta);
@@ -345,6 +374,19 @@ impl Office {
 
     pub fn sound(&mut self, id: usize, at: Vec3, db: f32) {
         self.cues.push(Cue::Sound { id, at: Some(at), db, pitch: 1.0 })
+    }
+
+    /// Hurt, the breath is heavy: it is how the life shows, with the picture.
+    fn tick_breath(&mut self, delta: f32) {
+        if !self.life.is_hurt() {
+            self.breath_left = 0.0;
+            return;
+        }
+        self.breath_left -= delta;
+        if self.breath_left <= 0.0 {
+            self.breath_left = HURT_BREATH_SECONDS;
+            self.sting(S_BREATH, -9.0)
+        }
     }
 
     /// Played inside the player's head.

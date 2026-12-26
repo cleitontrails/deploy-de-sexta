@@ -267,6 +267,8 @@ fn chase(plan: &Plan, balance: Balance, m: Meeting, what: Conduct, seed: usize) 
     o.without_daniel();
     o.begin();
     o.player.at = m.player;
+    // One grab from the end: what is measured is being reached, as before there was any life.
+    o.life.hurt(o.life.tuning.grab_damage);
     o.player.tuning = balance.player;
     o.player.coffee_left = if balance.coffee { balance.player.coffee_seconds } else { 0.0 };
     // Walking, with his back to him or not: the way the player looks is not what matters.

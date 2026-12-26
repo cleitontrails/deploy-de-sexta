@@ -375,6 +375,7 @@ fn showdown_the_session_tells_the_choice_and_ends_in_a_screen_of_its_own() {
 fn showdown_the_stairs_have_no_corner_out_of_his_reach() {
     for corner in [v3(-17.9, 0.0, -54.6), v3(-17.9, 0.0, -52.4), v3(-15.6, 0.0, -54.6), v3(-15.6, 0.0, -52.4), STAIRS_AT] {
         let mut o = armed(4, FAR);
+        o.life.hurt(o.life.tuning.grab_damage);
         o.solids[o.exit.solid].layer = 0;
         put(&mut o, corner);
         assert!(wait_for(&mut o, 20.0, |x| !x.running), "não pegou em {corner:?}: parou em {:?}", o.daniel.at);
@@ -462,8 +463,8 @@ fn fights(kind: Fighter) -> f32 {
         (times[23] + times[24]) * 0.5,
         times[47]
     );
-    // Neither over at once nor a chore.
-    assert!(times[24] < 30.0 && times[47] < 90.0);
+    // Neither over at once nor a chore. The longest ones are of whoever was grabbed once and got loose.
+    assert!(times[24] < 30.0 && times[47] < 125.0);
     rate
 }
 

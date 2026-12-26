@@ -172,7 +172,8 @@ pub fn follow(
     let (ahead, right) = (vec(flat.ahead()), vec(flat.right()));
     // No caminho, os olhos abaixam e giram: nada disso é da câmera.
     flat.pitch = if o.player.passage.is_some() { 0.0 } else { now.camera.pitch };
-    let aiming = if o.player.aiming { 1.0 } else { 0.0 };
+    // Na luta do agarrão a câmera fecha nos dois, como ao mirar.
+    let aiming = if o.player.aiming || o.grabbed_left > 0.0 { 1.0 } else { 0.0 };
     chase.aim += (aiming - chase.aim) * (1.0 - (-PULL * 2.0 * delta).exp());
     let mut wanted = chase.anchor - ahead * (BACK - AIM_CLOSER * chase.aim) + right * (ASIDE + AIM_ASIDE * chase.aim);
     // Alta quando dá; por baixo da verga quando é por uma porta que se olha.

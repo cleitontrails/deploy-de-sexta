@@ -59,6 +59,8 @@ fn slice_standing_in_front_of_him_he_sees_chases_and_catches() {
 #[test]
 fn slice_hiding_in_his_sight_does_not_work_hiding_unseen_does() {
     let mut seen = new_office(5);
+    // Already grabbed once tonight.
+    seen.life.hurt(seen.life.tuning.grab_damage);
     seen.player.at = v3(-28.7, 0.0, -120.0);
     seen.summon(v3(-23.5, 0.0, -120.0), PI * 0.5);
     for _ in 0..300 {

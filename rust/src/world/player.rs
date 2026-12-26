@@ -380,6 +380,7 @@ impl Office {
             }
             Target::Reader => "[E] Usar leitor".to_string(),
             Target::Task(job) => hold_prompt(job.verb(), self.sabotage.progress(job)),
+            Target::Brewer(i) => self.brewer_prompt(i),
             Target::Switch(i) => match i {
                 0 => "[E] Desligar projetor 1".to_string(),
                 1 => "[E] Desligar projetor 2".to_string(),
@@ -527,6 +528,11 @@ impl Office {
                 boxes.push((Target::Task(job), stand.case(size, center)))
             }
         }
+        for (i, at) in BREWERS.iter().enumerate() {
+            if self.player.at.distance(*at) < 5.0 {
+                boxes.push((Target::Brewer(i), Office::brewer_box(i)))
+            }
+        }
         if self.player.at.distance(PANEL.at) < 5.0 {
             for i in 0..3 {
                 if self.sabotage.switches.off[i] {
@@ -551,8 +557,10 @@ impl Office {
         let Some(target) = self.target() else {
             return;
         };
-        if let Target::Task(job) = target {
-            self.hold_job(job, delta)
+        match target {
+            Target::Task(job) => self.hold_job(job, delta),
+            Target::Brewer(i) => self.hold_brewer(i, delta),
+            _ => {}
         }
     }
 
@@ -581,7 +589,7 @@ impl Office {
             Target::Body => self.take_badge(),
             Target::Switch(i) => self.use_switch(i),
             // The work itself is in `hold_target`.
-            Target::Task(_) => {}
+            Target::Task(_) | Target::Brewer(_) => {}
         }
     }
 
