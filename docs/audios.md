@@ -17,7 +17,7 @@ Ninguém ouviu as escolhas: a última coluna diz no que cada uma se baseou. Toda
 | Som | No jogo | Arquivo de origem (em `audios/`) | Origem | Licença | Escolhido por |
 | --- | --- | --- | --- | --- | --- |
 | `ambient` | Fundo do andar (loop) | `ambiente/Ambience Scary 320568__doty21__scary-ambience.wav` | [doty21](https://freesound.org/s/320568/) | CC0 | nome e espectro |
-| `chase_loop` | Música de perseguição (loop) | `musica/chase theme 2.wav` | sem origem (extraído do jogo) | **nenhuma** | nome e forma de onda |
+| `chase_loop` | Música de perseguição (loop) | `musica/chase theme 5.wav` | sem origem (extraído do jogo) | **nenhuma** | nome e forma de onda |
 | `server_hum` | Sala dos servidores (loop) | `ambiente/Boiler Room Machinery 496221__subtletransmissions__machinery-whine.wav` | [subtletransmissions](https://freesound.org/s/496221/) | CC BY 3.0 | nome e espectro |
 | `lamp_hum` | Zumbido das lâmpadas e da máquina de venda (loop) | `ambiente/VHS Hum 166178__jacobzeier__vhs-hum.wav` | [jacobzeier](https://freesound.org/s/166178/) | CC0 | nome e espectro |
 | `sting_spotted` | Ele te viu | `musica/Jumpscare 380785__sapisvr__fuzzy-jumpscare.wav` | [sapisvr](https://freesound.org/s/380785/) | **não verificável** (som apagado do freesound) | nome e forma de onda |

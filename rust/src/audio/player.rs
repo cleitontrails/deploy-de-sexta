@@ -240,7 +240,7 @@ impl Audio {
         let mixer = &mut *mixer;
         self.sustain(mixer, S_AMBIENT, true, gain_of(-13.0), Origin::Head);
         let chasing = o.running && o.daniel.active && o.daniel.brain.mood == Mood::Chase;
-        let (goal, speed) = if chasing { (-9.0, 120.0) } else { (-60.0, 22.0) };
+        let (goal, speed) = if chasing { (-2.0, 120.0) } else { (-60.0, 22.0) };
         self.chase_db = move_toward(self.chase_db, goal, delta * speed);
         self.sustain(mixer, S_CHASE, self.chase_db > -60.0 && o.running, gain_of(self.chase_db), Origin::Head);
         self.sustain(mixer, S_SERVER_HUM, true, gain_of(2.0), Origin::Point(v3(-11.8, 1.4, -64.4)));

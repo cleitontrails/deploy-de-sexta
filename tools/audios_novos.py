@@ -26,7 +26,7 @@ SANGUE = "sfx/sangue_e_violencia/"
 # Trechos que se repetem. xfade em segundos; 0 quando a gravação já foi feita para repetir.
 LOOPS = {
     "ambient": ("ambiente/Ambience Scary 320568__doty21__scary-ambience.wav", 5.0, 30.0, 3.0),
-    "chase_loop": ("musica/chase theme 2.wav", 0.0, None, 0.0),
+    "chase_loop": ("musica/chase theme 5.wav", 0.0, None, 0.0),
     "server_hum": ("ambiente/Boiler Room Machinery 496221__subtletransmissions__machinery-whine.wav", 5.0, 8.0, 1.0),
     "lamp_hum": ("ambiente/VHS Hum 166178__jacobzeier__vhs-hum.wav", 1.0, 6.0, 1.0),
 }
