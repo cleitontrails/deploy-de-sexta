@@ -7,7 +7,7 @@
 //!   deploy-de-sexta-bevy percurso                 uma volta pelo andar, passo a passo
 //!
 //! `DEPLOY_TELA=1920x1080` muda o tamanho das imagens sem janela. As regras são as de `../rust`, sem cópia:
-//! veja `nucleo/`. Um `nomes.cfg` ao lado do programa muda os nomes, e um `modelos/daniel.glb`, o corpo.
+//! veja `nucleo/`. Um `nomes.cfg` ao lado do programa muda os nomes, e um `modelos/monstro.glb`, o corpo.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 // Os sistemas do Bevy dizem do que precisam pelos argumentos e pelos tipos deles.
@@ -106,7 +106,7 @@ fn clock_seed() -> usize {
 fn play() -> ExitCode {
     let path = settings_path();
     let saved = path.as_deref().filter(|path| path.exists()).map(jogo::load_settings);
-    let settings = saved.unwrap_or_else(|| jogo::Settings { fullscreen: true, ..jogo::Settings::default() });
+    let settings = saved.unwrap_or_else(|| jogo::Settings { fullscreen: true, frame_limit: 60, ..jogo::Settings::default() });
     let plan = Plan::build(interface::game_font());
     let mut session = Session::new(&plan, clock_seed());
     session.settings = settings;

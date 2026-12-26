@@ -30,6 +30,7 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "bevy_animation",
     "bevy_gltf",
     "gltf_animation",
+    "reflect_auto_register",
     "bevy_world_serialization",
     "pbr_clustered_decals",
     "pbr_light_textures",

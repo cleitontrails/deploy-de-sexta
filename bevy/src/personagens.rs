@@ -1,12 +1,13 @@
 //! O Daniel e os colegas.
 //!
-//! Cada um pode ter um arquivo `modelos/<nome>.glb` ao lado do programa, com esqueleto e animações. Quem não
+//! Cada um pode ter um arquivo `modelos/<nome>.glb` ao lado do programa, com esqueleto e animações, em metros,
+//! com os pés na origem e olhando para -Z. Quem não
 //! tem aparece feito por código, como no jogo da raylib. Os nomes estão em `FILES`; as animações, em
 //! `clip_of` e `friend_clip`.
 
 use crate::andar::{Floor, Piece, part_of};
 use crate::estoque::Body;
-use crate::materiais::{Paint, placed, tangents, vec};
+use crate::materiais::{Paint, placed, tangents, vec, with_mips};
 use crate::partida::Match;
 use bevy::animation::RepeatAnimation;
 use bevy::animation::graph::{AnimationGraph, AnimationGraphHandle, AnimationNodeIndex};
@@ -14,6 +15,7 @@ use bevy::animation::transition::AnimationTransitions;
 use bevy::asset::{LoadState, RenderAssetUsages};
 use bevy::camera::visibility::NoFrustumCulling;
 use bevy::gltf::Gltf;
+use bevy::light::NotShadowCaster;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
@@ -41,7 +43,7 @@ impl Role {
 /// O arquivo de cada um. Os nomes que aparecem no jogo mudam com o `nomes.cfg`; estes não.
 pub fn file_of(role: Role) -> &'static str {
     match role {
-        Role::Manager => "daniel.glb",
+        Role::Manager => "monstro.glb",
         Role::Friend(i) if i == Who::Expenses.index() => "gabriel.glb",
         Role::Friend(i) if i == Who::Meeting.index() => "michel.glb",
         Role::Friend(i) if i == Who::Contract.index() => "benhur.glb",
@@ -53,24 +55,25 @@ pub fn file_of(role: Role) -> &'static str {
 pub fn clip_of(stance: Stance, moving: bool) -> &'static str {
     match stance {
         Stance::Walk if !moving => IDLE,
-        Stance::Walk => "andar",
-        Stance::Chase => "perseguir",
-        Stance::Reach => "agarrar",
-        Stance::Stoop => "curvar",
+        Stance::Walk => "andando",
+        Stance::Chase => "correndo",
+        Stance::Reach => "agarrando",
+        Stance::Stoop => "abaixando",
         Stance::Hurt => "ferido",
-        Stance::Kneel => "ajoelhar",
-        Stance::Fallen => "cair",
+        Stance::Kneel => "ajoelhando",
+        Stance::Fallen => FALL,
     }
 }
 
 const IDLE: &str = "parado";
+const FALL: &str = "caindo";
 /// Sem ela, um colega preso usa `parado`.
 const STUCK: &str = "preso";
 
 fn friend_clip(friend: &jogo::Friend) -> &'static str {
     match friend.pose {
         None => STUCK,
-        Some(pose) if pose.moving => "andar",
+        Some(pose) if pose.moving => "andando",
         Some(_) => IDLE,
     }
 }
@@ -79,8 +82,8 @@ fn friend_clip(friend: &jogo::Friend) -> &'static str {
 /// não o relógio: assim o pé não escorrega.
 fn phase_of(clip: &str, stride: f32) -> Option<f32> {
     match clip {
-        "andar" | "perseguir" => Some((stride * 0.5).rem_euclid(1.0)),
-        "cair" => Some(stride.clamp(0.0, 0.999)),
+        "andando" | "correndo" => Some((stride * 0.5).rem_euclid(1.0)),
+        FALL => Some(stride.clamp(0.0, 0.999)),
         _ => None,
     }
 }
@@ -209,12 +212,16 @@ pub fn direct(
             continue;
         };
         let cue = cues.swap_remove(i);
+        let rig = &cast.ready[&cue.role];
         *at = cue.root;
+        if cue.clip == FALL && !rig.clips.contains_key(FALL) {
+            // Sem a animação, cai de costas como uma tábua.
+            at.rotate_local_x(cue.stride.clamp(0.0, 1.0) * std::f32::consts::FRAC_PI_2)
+        }
         // O jogo muda o passo poucas vezes por segundo; aqui ele desliza.
         let gap = cue.stride - actor.stride;
         actor.stride += if gap.abs() > 2.0 { gap } else { gap * (1.0 - (-time.delta_secs() * 16.0).exp()) };
         let Some((mut player, mut transitions)) = actor.player.and_then(|p| players.get_mut(p).ok()) else { continue };
-        let rig = &cast.ready[&cue.role];
         let (name, clip) = match rig.clips.get(cue.clip) {
             Some(clip) => (cue.clip, clip),
             None => match rig.clips.get(IDLE) {
@@ -235,9 +242,8 @@ pub fn direct(
         let rig = &cast.ready[&cue.role];
         let actor = Actor { role: cue.role, id: cue.id, player: None, playing: String::new(), stride: cue.stride };
         let actor = commands.spawn((actor, cue.root, Visibility::default(), ChildOf(*floor))).id();
-        // No glTF a frente é +Z, e no jogo é -Z.
-        let turned = Transform::from_rotation(Quat::from_rotation_y(std::f32::consts::PI));
-        commands.spawn((WorldAssetRoot(rig.scene.clone()), turned, ChildOf(actor))).observe(find_player);
+        // Os arquivos olham para -Z, como tudo no jogo.
+        commands.spawn((WorldAssetRoot(rig.scene.clone()), ChildOf(actor))).observe(find_player);
     }
 }
 
@@ -250,13 +256,44 @@ fn find_player(
     children: Query<&Children>,
     mut actors: Query<&mut Actor>,
     players: Query<(), With<AnimationPlayer>>,
+    dressed: Query<&MeshMaterial3d<StandardMaterial>>,
+    materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
 ) {
+    for part in children.iter_descendants(ready.entity) {
+        let Ok(material) = dressed.get(part) else { continue };
+        // A caixa da malha é a da pose de repouso: um braço esticado sairia dela.
+        commands.entity(part).insert(NoFrustumCulling);
+        let Some(material) = materials.get(&material.0) else { continue };
+        // As pontas dos fios são finas demais para a sombra.
+        if matches!(material.alpha_mode, AlphaMode::Blend) {
+            commands.entity(part).insert(NotShadowCaster);
+        }
+        let pictures = [
+            &material.base_color_texture,
+            &material.normal_map_texture,
+            &material.metallic_roughness_texture,
+            &material.emissive_texture,
+        ];
+        pictures.into_iter().flatten().for_each(|picture| shrink(picture, &mut images))
+    }
     let Ok(parent) = parents.get(ready.entity) else { return };
     let Ok(mut actor) = actors.get_mut(parent.parent()) else { return };
     let Some(rig) = cast.ready.get(&actor.role) else { return };
     let Some(player) = children.iter_descendants(ready.entity).find(|child| players.contains(*child)) else { return };
     commands.entity(player).insert((AnimationGraphHandle(rig.graph.clone()), AnimationTransitions::new()));
     actor.player = Some(player)
+}
+
+/// As cópias menores de uma figura, que os arquivos não trazem.
+fn shrink(handle: &Handle<Image>, images: &mut Assets<Image>) {
+    let Some(image) = images.get(handle).filter(|image| image.texture_descriptor.mip_level_count == 1) else { return };
+    let (side, format) = (image.width() as usize, image.texture_descriptor.format);
+    let is_square = side == image.height() as usize && side.is_power_of_two();
+    let Some(pixels) = image.data.as_ref().filter(|data| is_square && data.len() == side * side * 4) else { return };
+    let made = with_mips(pixels.as_chunks::<4>().0.to_vec(), side, format);
+    // A figura acabou de ser lida: continua lá.
+    let _ = images.insert(handle, made);
 }
 
 /// O corpo do gerente feito por código, para quando não há arquivo.
@@ -390,9 +427,9 @@ mod tests {
 
     #[test]
     fn a_step_goes_around_and_a_fall_only_goes_down() {
-        assert_eq!(phase_of("andar", 2.5), Some(0.25));
-        assert_eq!(phase_of("andar", 4.5), Some(0.25));
-        assert!(phase_of("cair", 1.0).is_some_and(|p| p < 1.0));
+        assert_eq!(phase_of("andando", 2.5), Some(0.25));
+        assert_eq!(phase_of("andando", 4.5), Some(0.25));
+        assert!(phase_of(FALL, 1.0).is_some_and(|p| p < 1.0));
         assert_eq!(phase_of("parado", 3.0), None)
     }
 }
