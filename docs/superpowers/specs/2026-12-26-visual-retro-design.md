@@ -19,9 +19,8 @@ Objetivo: horror 3D retrô / low-poly, sem perder a leitura do Daniel ao longe.
 
 ## Referência
 
-`~/Projects/game-terror` (jogo Unity; o usuário informa que é de código aberto):
-`PixelNostalgia.cs` (janela 256×240, Bayer, bits por canal) e `CRT.cs`. Os shaders não estão na
-pasta; o efeito será escrito em WGSL. Conferir a licença do repositório de origem antes de distribuir.
+O gênero slasher low-poly de PS1. Só o estilo serve de referência: nenhum código, shader, textura,
+modelo, cenário ou som de jogo de terceiros entra no projeto. O efeito é escrito do zero em WGSL.
 
 ## Pronto quando
 

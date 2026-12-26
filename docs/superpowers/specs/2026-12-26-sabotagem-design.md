@@ -23,19 +23,6 @@ Substitui a campanha de resgate na branch `terceira-pessoa`.
 - Cada sabotagem concluída o deixa mais furioso: revista mais esconderijos.
 - Os disjuntores de setor continuam como hoje (apagam um setor por um tempo). O quadro geral é uma peça nova.
 
-## Aparições do Daniel
-
-- Além da ronda, depois de um tempo sumido (1 a 3 min) ele reaparece: numa esquina à frente ou já
-  esperando numa sala. Nunca à vista do jogador nem a menos de 8 m, e sempre com um aviso antes.
-- Sem sabotagens, só a esquina. A partir da primeira, também a sala.
-
-## Esconderijo com risco
-
-- Quando ele revista, há uma chance de achar você, conforme o lugar: fechado (armário) baixa,
-  aberto (debaixo de mesa) média, muito exposto alta. Valores iniciais: 10%, 25% e 40%.
-- A cada sabotagem concluída a chance sobe um pouco. Com o quadro geral desligado, cai pela metade.
-- Os valores ficam numa tabela só, para ajustar depois de jogar.
-
 ## Arma
 
 - O estojo abre depois da terceira sabotagem. A quarta é opcional e deixa o confronto mais fácil.
@@ -67,7 +54,6 @@ incêndio e os modelos do Leo e do Daniel.
 ## Testes
 
 - Cada sabotagem aplica o seu efeito e só ele.
-- A aparição respeita a distância e a linha de visão; a chance do esconderijo segue a tabela.
 - O estojo abre com três, em qualquer combinação, e não antes.
 - Ser pego restaura o ponto de controle.
 - A partida inteira pelo robô de testes (`bot.rs`): três sabotagens, tiroteio, fuga.
