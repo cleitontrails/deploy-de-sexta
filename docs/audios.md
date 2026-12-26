@@ -23,7 +23,11 @@ Ninguém ouviu as escolhas: a última coluna diz no que cada uma se baseou. Toda
 | `sting_spotted` | Ele te viu | `musica/Jumpscare 380785__sapisvr__fuzzy-jumpscare.wav` | [sapisvr](https://freesound.org/s/380785/) | **não verificável** (som apagado do freesound) | nome e forma de onda |
 | `sting_caught` | Captura | `musica/Death Music 108619__nikolino__goodsound.wav` | [nikolino](https://freesound.org/s/108619/) | CC BY 3.0 | nome e forma de onda |
 | `victory` | Vitória | `musica/Save Room 263479__orangefreesounds__dreamy-melodic-synth-loop.wav` | [orangefreesounds](https://freesound.org/s/263479/) | CC BY 3.0 | nome apenas |
-| `breath` | Fôlego esgotado / fogo | `sfx/gritos_e_vozes_de_efeito/MaleFleeDying2 275388__metaepitome__horse-breathing.wav` | [metaepitome](https://freesound.org/s/275388/) | CC0 | nome e forma de onda |
+| `hurt_gasp` | Leo agarrado (o instante do dano) | `sfx/gritos_e_vozes_de_efeito/Gasp Male 140585__thecluegeek__pain-gasp.wav` | [thecluegeek](https://freesound.org/s/140585/) | **não verificável** (som apagado do freesound) | nome, duração e espectro |
+| `hurt_breath_1` | Leo ferido: respiração 1 | `sfx/gritos_e_vozes_de_efeito/Bunny Breath 369294__georgisound__creepy-breathing.wav` | [georgisound](https://freesound.org/s/369294/) | CC0 | nome, duração e espectro |
+| `hurt_breath_2` | Leo ferido: respiração 2 | `sfx/gritos_e_vozes_de_efeito/Bunny Breath 369294__georgisound__creepy-breathing.wav` | [georgisound](https://freesound.org/s/369294/) | CC0 | nome, duração e espectro |
+| `hurt_breath_3` | Leo ferido: respiração 3 | `sfx/gritos_e_vozes_de_efeito/Bunny Breath 369294__georgisound__creepy-breathing.wav` | [georgisound](https://freesound.org/s/369294/) | CC0 | nome, duração e espectro |
+| `fire_gasp` | Leo entrando no fogo | `sfx/gritos_e_vozes_de_efeito/Bunny Breath 369294__georgisound__creepy-breathing.wav` | [georgisound](https://freesound.org/s/369294/) | CC0 | nome, duração e espectro |
 | `lamp_flicker` | Lâmpada falhando | `sfx/objetos_e_interface/Light Failing 2 143915__scotchio__flickeringlight.wav` | [scotchio](https://freesound.org/s/143915/) | CC0 | nome e forma de onda |
 | `step_player_1` | Passo do Leo 1 | `sfx/passos_e_movimento/IndoorMan_B_2.wav` | sem origem (extraído do jogo) | **nenhuma** | nome e forma de onda |
 | `step_player_2` | Passo do Leo 2 | `sfx/passos_e_movimento/IndoorMan_B_3.wav` | sem origem (extraído do jogo) | **nenhuma** | nome e forma de onda |
@@ -47,6 +51,18 @@ Ninguém ouviu as escolhas: a última coluna diz no que cada uma se baseou. Toda
 | `gun_shot` | Tiro | `sfx/armas/Pistol Shot 9mm.wav` | sem origem (extraído do jogo) | **nenhuma** | nome e forma de onda |
 | `gun_hit` | Tiro acertando | `sfx/sangue_e_violencia/Hit Wall 2 346059__martingunchev__punch-a-wall.wav` | [martingunchev](https://freesound.org/s/346059/) | CC0 | nome apenas |
 | `body_fall` | Corpo caindo | `sfx/sangue_e_violencia/Fall 504617__neospica__body-falling.wav` | [neospica](https://freesound.org/s/504617/) | CC0 | nome e duração |
+
+## A voz do Leo
+
+Antes havia um só som, `breath` (uma respiração de **cavalo**), para o ferido e para o fogo. Agora:
+
+- No agarrão toca `hurt_gasp`; a primeira respiração de ferido espera 1,2 s.
+- Ferido (meia vida ou menos), `hurt_breath_1`, `2` e `3` se revezam a cada 2,4 s, junto do coração, a -8 dB.
+- Ao pisar no fogo toca `fire_gasp`.
+
+As quatro respirações saem da mesma gravação, um pouco mais grave e mais rápida (tabela `LEO` em `tools/audios_novos.py`). Os sons são só das versões em Rust e Bevy; o `assets/sounds/breath.wav` continua sendo o do Godot.
+
+Se o `hurt_gasp` tiver de sair antes de publicar, dá para fazer o grito com um trecho do próprio `Bunny Breath` (CC0): troque a linha dele em `LEO` por `(RESPIRA, 10.9, 11.65, 0.9, 1.1, 5000, 0.01, 0.25, "body_fall")`.
 
 ## Mantidos
 

@@ -384,7 +384,7 @@ impl Office {
         let warns = is_in && !fire.warned;
         fire.warned = is_in || (fire.warned && fire.heat > 0.0);
         if warns {
-            self.sting(S_BREATH, 0.0);
+            self.sting(S_FIRE_GASP, -4.0);
             self.notice("Saia do fogo!")
         }
         if is_dead {

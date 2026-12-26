@@ -22,6 +22,8 @@ OBJETOS = "sfx/objetos_e_interface/"
 METAL = "sfx/madeira_vidro_metal/"
 PASSOS = "sfx/passos_e_movimento/"
 SANGUE = "sfx/sangue_e_violencia/"
+VOZ = "sfx/gritos_e_vozes_de_efeito/"
+RESPIRA = VOZ + "Bunny Breath 369294__georgisound__creepy-breathing.wav"
 
 # Trechos que se repetem. xfade em segundos; 0 quando a gravação já foi feita para repetir.
 LOOPS = {
@@ -36,7 +38,6 @@ SHOTS = {
     "sting_spotted": ("musica/Jumpscare 380785__sapisvr__fuzzy-jumpscare.wav", 0.0, 1.8, 0.6),
     "sting_caught": ("musica/Death Music 108619__nikolino__goodsound.wav", 0.35, 3.3, 0.6),
     "victory": ("musica/Save Room 263479__orangefreesounds__dreamy-melodic-synth-loop.wav", 0.0, 4.5, 1.8),
-    "breath": ("sfx/gritos_e_vozes_de_efeito/MaleFleeDying2 275388__metaepitome__horse-breathing.wav", 0.1, 2.2, 0.25),
     "lamp_flicker": (OBJETOS + "Light Failing 2 143915__scotchio__flickeringlight.wav", None, 0.35, 0.08),
     "step_player_1": (PASSOS + "IndoorMan_B_2.wav", 0.0, 0.3, 0.08),
     "step_player_2": (PASSOS + "IndoorMan_B_3.wav", 0.0, 0.3, 0.08),
@@ -60,6 +61,16 @@ SHOTS = {
     "gun_shot": ("sfx/armas/Pistol Shot 9mm.wav", 0.0, 1.0, 0.3),
     "gun_hit": (SANGUE + "Hit Wall 2 346059__martingunchev__punch-a-wall.wav", 0.0, 0.5, 0.15),
     "body_fall": (SANGUE + "Fall 504617__neospica__body-falling.wav", 0.0, 0.82, 0.1),
+}
+
+# A voz do Leo. nome: (arquivo, início, fim, tom, andamento, corte dos agudos, entrada, saída,
+# som antigo que dá o nível). O tom abaixo de 1 engrossa a voz; o andamento acima de 1 deixa ofegante.
+LEO = {
+    "hurt_gasp": (VOZ + "Gasp Male 140585__thecluegeek__pain-gasp.wav", 0.0, 0.68, 0.9, 1.0, 6000, 0.004, 0.12, "body_fall"),
+    "hurt_breath_1": (RESPIRA, 9.5, 12.6, 0.92, 1.4, 4500, 0.08, 0.45, "breath"),
+    "hurt_breath_2": (RESPIRA, 14.35, 17.3, 0.92, 1.4, 4500, 0.08, 0.45, "breath"),
+    "hurt_breath_3": (RESPIRA, 1.3, 3.9, 0.92, 1.3, 4500, 0.08, 0.4, "breath"),
+    "fire_gasp": (RESPIRA, 4.7, 6.6, 0.92, 1.15, 5000, 0.03, 0.25, "breath"),
 }
 
 
@@ -160,6 +171,17 @@ def shot(path: Path, start: float | None, seconds: float, fade: float) -> np.nda
     return x
 
 
+def voice(path: Path, start: float, end: float, pitch: float, tempo: float, treble: int,
+          fade_in: float, fade_out: float) -> np.ndarray:
+    filters = (f"atrim=start={start}:end={end},asetpts=PTS-STARTPTS,aresample=44100,asetrate={round(44100 * pitch)},"
+               f"aresample={RATE},atempo={tempo / pitch:.4f},highpass=f=80,lowpass=f={treble}")
+    x = load(path, filters).copy()
+    a, b = int(fade_in * RATE), int(fade_out * RATE)
+    x[:a] *= np.linspace(0, 1, a)
+    x[-b:] *= np.linspace(1, 0, b) ** 2
+    return x
+
+
 def main() -> None:
     source = Path(sys.argv[1])
     OUT.mkdir(exist_ok=True)
@@ -167,7 +189,9 @@ def main() -> None:
         save(name, close_seam(level(loop(source / file, *how), name)), True)
     for name, (file, *how) in SHOTS.items():
         save(name, level(shot(source / file, *how), name), False)
-    print(f"{len(LOOPS) + len(SHOTS)} sons em {OUT}")
+    for name, (file, *how, reference) in LEO.items():
+        save(name, level(voice(source / file, *how), reference), False)
+    print(f"{len(LOOPS) + len(SHOTS) + len(LEO)} sons em {OUT}")
 
 
 if __name__ == "__main__":

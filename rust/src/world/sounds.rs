@@ -29,7 +29,8 @@ pub const S_SERVER_HUM: usize = 16;
 pub const S_AMBIENT: usize = 17;
 pub const S_CHASE: usize = 18;
 pub const S_HEARTBEAT: usize = 19;
-pub const S_BREATH: usize = 20;
+/// The first of the `HURT_BREATHS`.
+pub const S_HURT_BREATH: usize = 20;
 pub const S_FLASHLIGHT: usize = 21;
 pub const S_PICKUP: usize = 22;
 pub const S_PHONE: usize = 23;
@@ -67,7 +68,14 @@ pub const S_GULP: usize = 54;
 pub const S_KEY: usize = 55;
 
 /// One mouth for the recorded lines of each voice, Daniel and the player: the recording changes with the line.
-pub const S_SAID: usize = 56;
+pub const S_SAID: usize = 60;
+
+/// At the instant the player is hurt.
+pub const S_HURT_GASP: usize = 56;
+/// The breath of whoever is hurt, one after the other so that it does not repeat.
+pub const HURT_BREATHS: [usize; 3] = [S_HURT_BREATH, 57, 58];
+/// The breath of whoever has just stepped into the fire.
+pub const S_FIRE_GASP: usize = 59;
 
 /// The players of the crackle, shared by all the lamps.
 pub const CRACKLES: [usize; 3] = [S_CRACKLE, S_CRACKLE_2, S_CRACKLE_3];
@@ -89,7 +97,7 @@ pub fn murmur_of(who: Speaker, seconds: f32) -> usize {
 }
 
 /// Without a reach, it plays inside the player's head.
-pub const SOUNDS: [SoundSpec; 58] = [
+pub const SOUNDS: [SoundSpec; 62] = [
     spec("step_player_1", 10.0, 60.0),
     spec("step_player_2", 10.0, 60.0),
     spec("step_player_3", 10.0, 60.0),
@@ -110,7 +118,7 @@ pub const SOUNDS: [SoundSpec; 58] = [
     spec("ambient", 0.0, 0.0),
     spec("chase_loop", 0.0, 0.0),
     spec("heartbeat", 0.0, 0.0),
-    spec("breath", 0.0, 0.0),
+    spec("hurt_breath_1", 0.0, 0.0),
     spec("flashlight", 0.0, 0.0),
     spec("pickup", 0.0, 0.0),
     spec("phone_notify", 0.0, 0.0),
@@ -146,6 +154,10 @@ pub const SOUNDS: [SoundSpec; 58] = [
     spec("spray", 4.0, 16.0),
     spec("gulp", 0.0, 0.0),
     spec("key", 3.0, 9.0),
+    spec("hurt_gasp", 0.0, 0.0),
+    spec("hurt_breath_2", 0.0, 0.0),
+    spec("hurt_breath_3", 0.0, 0.0),
+    spec("fire_gasp", 0.0, 0.0),
     // Until a line is said, the files of the murmurs hold their places.
     spec("murmur_0a", 6.0, 30.0),
     spec("murmur_1a", 0.0, 0.0),
@@ -181,7 +193,6 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
     sounds! {
         "../../../assets/sounds_novos/": [
             "ambient",
-            "breath",
             "chase_loop",
             "door_close",
             "door_held",
@@ -211,6 +222,11 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
             "mug_break",
             "stapler_drop",
             "victory",
+            "hurt_gasp",
+            "hurt_breath_1",
+            "hurt_breath_2",
+            "hurt_breath_3",
+            "fire_gasp",
         ]
         "../../../assets/sounds/": [
             "elevator",

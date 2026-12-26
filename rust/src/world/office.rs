@@ -5,6 +5,8 @@ use crate::prelude::*;
 
 /// Between two heavy breaths.
 const HURT_BREATH_SECONDS: f32 = 2.4;
+/// The first one waits for the cry of the grab to be over.
+pub const FIRST_HURT_BREATH_SECONDS: f32 = 1.2;
 /// The push that gets the player loose: in the last part of the struggle, away from him.
 const SHOVE_SECONDS: f32 = 0.5;
 const SHOVE_SPEED: f32 = 1.2;
@@ -158,6 +160,8 @@ pub struct Office {
     pub stagger_left: f32,
     /// Until the next heavy breath of whoever is hurt.
     pub breath_left: f32,
+    /// How many of them were heard, to take turns among the recordings.
+    pub breaths: usize,
     pub brewers: Brewers,
     /// The crouch key flips instead of being held: the player's choice.
     pub crouch_toggle: bool,
@@ -272,6 +276,7 @@ impl Office {
             grabbed_left: 0.0,
             stagger_left: 0.0,
             breath_left: 0.0,
+            breaths: 0,
             brewers: Brewers::default(),
             crouch_toggle: false,
             working: None,
@@ -389,7 +394,8 @@ impl Office {
         self.breath_left -= delta;
         if self.breath_left <= 0.0 {
             self.breath_left = HURT_BREATH_SECONDS;
-            self.sting(S_BREATH, -2.0);
+            self.sting(HURT_BREATHS[self.breaths % HURT_BREATHS.len()], -8.0);
+            self.breaths += 1;
             self.sting(S_HEARTBEAT, -4.0)
         }
     }

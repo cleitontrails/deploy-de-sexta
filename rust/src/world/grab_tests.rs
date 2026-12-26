@@ -124,3 +124,23 @@ fn grab_getting_loose_throws_the_player_back_and_says_what_it_cost() {
     assert!(flat_distance(o.player.at, o.daniel.at) > gap + 0.4);
     assert!(o.cues.iter().any(|c| matches!(c, Cue::Notice(text) if text.contains("café"))))
 }
+
+/// The sounds of the player's own voice, in the order they were asked for.
+fn voice(o: &Office) -> Vec<usize> {
+    let is_voice = |id: &usize| *id == S_HURT_GASP || HURT_BREATHS.contains(id) || *id == S_FIRE_GASP;
+    o.cues.iter().filter_map(|c| if let Cue::Sound { id, .. } = c { Some(*id) } else { None }).filter(is_voice).collect()
+}
+
+#[test]
+fn grab_the_cry_comes_at_once_and_the_heavy_breaths_take_turns_after_it() {
+    let mut o = grabbed(5);
+    assert_eq!(voice(&o), [S_HURT_GASP]);
+    // Nothing over the cry.
+    stay(&mut o, 1.0);
+    assert_eq!(voice(&o), [S_HURT_GASP]);
+    // Without him around, or the second grab would end the night.
+    o.daniel.active = false;
+    stay(&mut o, 7.5);
+    let [a, b, c] = HURT_BREATHS;
+    assert_eq!(voice(&o), [S_HURT_GASP, a, b, c, a]);
+}

@@ -82,11 +82,15 @@ fn sounds_all_the_files_are_there_and_the_loops_are_known() {
 
 #[test]
 fn sounds_the_second_players_point_to_the_right_files() {
-    assert!(SOUNDS.len() == 58 && S_SAID + 2 == SOUNDS.len());
+    assert!(SOUNDS.len() == 62 && S_SAID + 2 == SOUNDS.len());
     assert!(SOUNDS[S_SERVER_EAST].file == "server_hum" && SOUNDS[S_VENDING].file == "lamp_hum");
     assert!(SOUNDS[S_DENIED_NEAR].file == "reader_denied" && SOUNDS[S_LAMP_HUM_3].file == "lamp_hum");
     assert!(SOUNDS[S_MUG].file == "mug_break" && SOUNDS[S_STAPLER].file == "stapler_drop");
     assert!(SOUNDS[S_SHOT].file == "gun_shot" && SOUNDS[S_VICTORY].file == "victory");
+    assert!(SOUNDS[S_HURT_GASP].file == "hurt_gasp" && SOUNDS[S_FIRE_GASP].file == "fire_gasp");
+    for (turn, id) in HURT_BREATHS.into_iter().enumerate() {
+        assert_eq!(SOUNDS[id].file, format!("hurt_breath_{}", turn + 1));
+    }
     for id in CRACKLES {
         assert!(SOUNDS[id].file == "lamp_flicker" && SOUNDS[id].reach == SOUNDS[S_CRACKLE].reach);
     }
