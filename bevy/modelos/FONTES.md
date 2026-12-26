@@ -63,3 +63,13 @@ gerador/construir.sh   # grava daniel.glb, monstro.glb e michel.glb aqui
 - Encaixe no esqueleto: `gerador/encaixar.py`.
 - Animações: Mixamo (Adobe), aplicadas por `gerador/mixamo.py`. Os FBX originais
   não podem ser redistribuídos e não estão no repositório.
+
+## Leo estilo PS1 (vale este; substitui o Tripo acima)
+
+- Malha (1044 triângulos), textura de 256 px, rosto e roupa: tudo gerado por `gerador/ps1.py`, sem asset
+  de terceiros e sem a foto do usuário.
+- Do arquivo anterior ficaram o esqueleto e os clips `parado`, `andando` e `correndo` (Mixamo).
+- `agachar` (descer; de trás para a frente, levantar), `agachado` e `agachado_andando` (1,30 m por volta)
+  são calculados por `ps1.py`, por cinemática inversa.
+- Refazer: `blender -b --factory-startup -P gerador/ps1.py -- leo.glb leo.glb`. O `construir.sh` não monta
+  mais o leo por padrão, para não sobrescrever este.

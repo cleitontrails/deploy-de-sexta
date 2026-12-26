@@ -273,6 +273,9 @@ pub fn direct(
                 animation.set_repeat(RepeatAnimation::Forever).set_weight(gait.weights[i]);
                 if crate::passos::Gait::is_step(i) {
                     animation.pause().seek_to(gait.phase * seconds);
+                } else if i == crate::passos::LOWERING {
+                    // No fim exato ela voltaria ao começo.
+                    animation.pause().seek_to(gait.crouch.min(0.999) * seconds);
                 }
             }
             continue;
@@ -295,7 +298,8 @@ pub fn direct(
     }
     for cue in cues {
         let rig = &cast.ready[&cue.role];
-        let actor = Actor { role: cue.role, id: cue.id, player: None, playing: String::new(), stride: cue.stride, gait: default() };
+        let actor =
+            Actor { role: cue.role, id: cue.id, player: None, playing: String::new(), stride: cue.stride, gait: default() };
         let actor = commands.spawn((actor, cue.root, Visibility::default(), ChildOf(*floor))).id();
         // Os arquivos olham para -Z, como tudo no jogo.
         commands.spawn((WorldAssetRoot(rig.scene.clone()), ChildOf(actor))).observe(find_player);
@@ -339,7 +343,10 @@ fn find_player(
             &material.metallic_roughness_texture,
             &material.emissive_texture,
         ];
-        pictures.into_iter().flatten().for_each(|picture| shrink(picture, &mut images))
+        // A figura de quem joga é de 256 px e fica sem suavização, como o arquivo pede.
+        if !is_player {
+            pictures.into_iter().flatten().for_each(|picture| shrink(picture, &mut images))
+        }
     }
     let Ok(parent) = parents.get(ready.entity) else { return };
     let Ok(mut actor) = actors.get_mut(parent.parent()) else { return };
