@@ -63,6 +63,8 @@ pub struct Settings {
     pub is_high_too_heavy: bool,
     /// The look of an old console: few lines and few colours. Only the Bevy version draws it.
     pub retro: bool,
+    /// One touch to get down and another to get up; otherwise the key is held.
+    pub crouch_toggle: bool,
 }
 
 impl Default for Settings {
@@ -76,6 +78,7 @@ impl Default for Settings {
             quality: Quality::Medium,
             is_high_too_heavy: false,
             retro: true,
+            crouch_toggle: true,
         }
     }
 }
@@ -97,6 +100,8 @@ impl Settings {
             let stored = pair.1.trim();
             if section == "[input]" && key == "mouse_sensitivity" {
                 s.mouse_sensitivity = number(stored, s.mouse_sensitivity, MIN_SENSITIVITY, MAX_SENSITIVITY);
+            } else if section == "[input]" && key == "crouch" {
+                s.crouch_toggle = stored != "segurar";
             } else if section == "[audio]" && key == "volume" {
                 s.volume = number(stored, s.volume, 0.0, 1.0);
             } else if section == "[video]" && key == "screen" && (stored == "cheia" || stored == "janela") {
@@ -119,9 +124,10 @@ impl Settings {
 
     pub fn format(&self) -> String {
         format!(
-            "[input]\nmouse_sensitivity={}\n[audio]\nvolume={}\n[video]\nscreen={}\nfps={}\n\
+            "[input]\nmouse_sensitivity={}\ncrouch={}\n[audio]\nvolume={}\n[video]\nscreen={}\nfps={}\n\
              graphics={}\nquality={}\nhigh_too_heavy={}\nretro={}\n",
             self.mouse_sensitivity,
+            if self.crouch_toggle { "alternar" } else { "segurar" },
             self.volume,
             if self.fullscreen { "cheia" } else { "janela" },
             self.frame_limit,

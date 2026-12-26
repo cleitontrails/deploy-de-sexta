@@ -339,10 +339,10 @@ for bone in arm.data.bones:
 animation = arm.animation_data
 for track in list(animation.nla_tracks):
     track.mute = True
-    if track.name.startswith('agacha'):
+    if track.name.startswith(('agacha', 'mira')):
         animation.nla_tracks.remove(track)
 for action in list(bpy.data.actions):
-    if action.name.startswith('agacha'):
+    if action.name.startswith(('agacha', 'mira')):
         bpy.data.actions.remove(action)
 
 
@@ -622,6 +622,38 @@ def crouching_clips():
         track.mute = True
 
 
+    def aiming_torso(pelvis, lean):
+        """Os dois braços à frente, com as mãos juntas na arma, e o tronco inclinado."""
+        arms = {'r': ((.16, .86, -.42), (-.22, 1, .10)), 'l': ((.04, .80, -.50), (-.46, .90, .12))}
+        return body_pose(pelvis, lean, 0, 0, 0, arms)
+
+
+    def aiming():
+        pelvis = V((0, -.03, standing_at['pelvis'].z - .045))
+        feet = {'l': planted(-.15, .14, 0, 'l'), 'r': planted(.17, -.15, 12, 'r')}
+        return with_legs(aiming_torso(pelvis, 14), feet, .1)
+
+
+    def aiming_walk(i, count):
+        """As pernas de `andando` por baixo do tronco de quem mira."""
+        first, last = bpy.data.actions['andando'].frame_range
+        frame = first + (last - first) * i / count
+        use(bpy.data.actions['andando'])
+        scene.frame_set(int(frame), subframe=frame % 1)
+        turns = {k: (arm.pose.bones[k].matrix.to_quaternion()
+                     @ arm.data.bones[k].matrix_local.to_quaternion().inverted()) for k in order}
+        pelvis = arm.pose.bones['pelvis'].head.copy()
+        _, upper = aiming_torso(pelvis, 14)
+        for k, q in upper.items():
+            if k != 'pelvis':
+                turns[k] = q
+        return pelvis, turns
+
+
+    raised = aiming()
+    walking = [aiming_walk(i, FRAMES) for i in range(FRAMES + 1)]
+    make('mirando', [raised, raised])
+    make('mirando_andando', walking, 1.79)
     make('agachar', [lowering(i / 20) for i in range(21)])
     make('agachado', [crouched(i / 90) for i in range(91)])
     make('agachado_andando', [sneaking(i / FRAMES) for i in range(FRAMES + 1)], METRES)

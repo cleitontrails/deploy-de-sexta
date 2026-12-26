@@ -136,7 +136,16 @@ impl Office {
             Target::Place(i) => self.gap_to_hideout(i) <= BY_HAND,
             _ => false,
         };
-        shines || self.player.battery.is_on || self.light_at(p) > ENOUGH
+        shines || self.is_lit(p)
+    }
+
+    /// Há luz para ver o que está ali: a da lanterna, ou a do lugar.
+    pub fn is_lit(&self, p: Vec3) -> bool {
+        #[cfg(test)]
+        if self.sees_in_the_dark {
+            return true;
+        }
+        self.player.battery.is_on || self.light_at(p) > ENOUGH
     }
 
     /// What E does something to: within reach, in front of everything else and lit.

@@ -99,9 +99,11 @@ def loop(clip, angle):
 # o modelo de pé, no primeiro quadro de `parado`
 strip('modelo', [('parado', 0, a) for a in (0, 30, 90, 180)])
 for clip in sorted(a.name for a in bpy.data.actions):
-    if clip in ('andando', 'correndo', 'agachado_andando', 'agarrando'):
+    if clip in ('andando', 'correndo', 'agachado_andando', 'agarrando', 'mirando_andando'):
         strip(clip, loop(clip, 90))
         strip(clip + '_frente', loop(clip, 30)[::2])
+if 'mirando' in bpy.data.actions:
+    strip('mirando', [('mirando', 0, a) for a in (0, 30, 90, 180)])
 if 'agachar' in bpy.data.actions:
     strip('agachar', [('agachar', i / 12, a) for a in (90, 30) for i in range(9)][:18])
     strip('agachado', [('agachado', 0, a) for a in (0, 90, 180)])

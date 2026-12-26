@@ -27,6 +27,8 @@ mod handset;
 mod handset_tests;
 mod hiding;
 #[cfg(test)]
+mod aim_tests;
+#[cfg(test)]
 mod hiding_tests;
 mod light;
 #[cfg(test)]

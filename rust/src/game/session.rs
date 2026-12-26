@@ -38,6 +38,7 @@ pub enum Action {
     Graphics,
     Quality,
     Retro,
+    CrouchMode,
     Back,
     Retry,
     Again,
@@ -245,6 +246,11 @@ impl Session {
                     back.y = 196.0
                 }
             }
+            if let Some(back) = rows.pop() {
+                let hold = if set.crouch_toggle { "alternar" } else { "segurar" };
+                rows.push(row(Action::CrouchMode, format!("Agachar: {hold}"), back.y));
+                rows.push(Row { y: back.y + 14.0, ..back });
+            }
             return rows;
         }
         match self.screen {
@@ -402,6 +408,7 @@ impl Session {
                 self.settings.is_high_too_heavy = false
             }
             Action::Retro => self.settings.retro = !self.settings.retro,
+            Action::CrouchMode => self.settings.crouch_toggle = !self.settings.crouch_toggle,
             Action::Back => self.close_options(),
             Action::Again => self.show_title(),
             Action::Quit => {
@@ -427,6 +434,7 @@ impl Session {
             throw_pressed: controls.throw_pressed || self.pending.throw_pressed,
             fire_pressed: controls.fire_pressed || self.pending.fire_pressed,
             slam_pressed: controls.slam_pressed || self.pending.slam_pressed,
+            crouch_pressed: controls.crouch_pressed || self.pending.crouch_pressed,
             phone_pressed: controls.phone_pressed || self.pending.phone_pressed,
             pack_pressed: controls.pack_pressed || self.pending.pack_pressed,
             slot_pressed: controls.slot_pressed.or(self.pending.slot_pressed),
@@ -435,6 +443,7 @@ impl Session {
             tilt: controls.tilt * self.settings.mouse_sensitivity + self.pending.tilt,
             ..controls
         };
+        self.office.crouch_toggle = self.settings.crouch_toggle;
         self.play_time += delta;
         // After a hitch the game slows down instead of jumping.
         self.left_over += delta.min(0.1);
@@ -448,6 +457,7 @@ impl Session {
                 throw_pressed: false,
                 fire_pressed: false,
                 slam_pressed: false,
+                crouch_pressed: false,
                 phone_pressed: false,
                 pack_pressed: false,
                 slot_pressed: None,

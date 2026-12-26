@@ -32,6 +32,7 @@ pub struct Figure {
     pub yaw: f32,
     pub speed: f32,
     /// Low, for a desk.
+    #[allow(dead_code)] // Only the Bevy version draws the body.
     pub crouched: bool,
 }
 
@@ -140,6 +141,8 @@ impl Office {
         let place = self.hideouts[i].place;
         self.player.passage = Some(self.passage(i, true));
         self.player.came_yaw = self.player.yaw;
+        self.player.crouch_latched = false;
+        self.player.aiming = false;
         self.put_phone_away();
         self.player.velocity = Vec3::ZERO;
         self.player.running = false;

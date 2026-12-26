@@ -22,6 +22,8 @@ pub fn controls(keys: &ButtonInput<KeyCode>, mouse: &ButtonInput<MouseButton>, m
         ahead: axis(KeyW, KeyS),
         run: keys.any_pressed([ShiftLeft, ShiftRight]),
         crouch: keys.any_pressed([ControlLeft, ControlRight, KeyC]),
+        crouch_pressed: keys.any_just_pressed([ControlLeft, ControlRight, KeyC]),
+        aim: mouse.pressed(MouseButton::Right),
         use_pressed: keys.just_pressed(KeyE),
         use_held: keys.pressed(KeyE),
         light_pressed: keys.just_pressed(KeyF),

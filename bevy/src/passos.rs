@@ -3,10 +3,11 @@
 //! A conta corre a cada quadro, mas o corpo só recebe o resultado `POSES` vezes por segundo, como no PS1.
 
 /// Na ordem dos pesos. `agachar` é o caminho de pé até agachado: não toca sozinha, fica no ponto pedido.
-pub const CLIPS: [&str; 6] = ["parado", "andando", "correndo", "agachado", "agachado_andando", "agachar"];
+pub const CLIPS: [&str; 8] =
+    ["parado", "andando", "correndo", "agachado", "agachado_andando", "agachar", "mirando", "mirando_andando"];
 pub const LOWERING: usize = 5;
 /// Quantos metros cada volta cobre (`extras.metros` do `leo.glb`); zero para as que não andam.
-const METRES: [f32; 6] = [0.0, 1.79, 3.23, 0.0, 1.30, 0.0];
+const METRES: [f32; 8] = [0.0, 1.79, 3.23, 0.0, 1.30, 0.0, 0.0, 1.79];
 /// Quantas poses por segundo, sem meio-termo entre elas. Vale para quem joga e para o gerente.
 pub const POSES: f32 = 12.0;
 /// Abaixo desta velocidade, em m/s, o corpo mistura o passo com o parado.
@@ -20,7 +21,7 @@ const EDGE: f32 = 0.12;
 
 #[derive(Default, Clone, Copy)]
 pub struct Gait {
-    pub weights: [f32; 6],
+    pub weights: [f32; 8],
     /// De 0 a 1, em que ponto da volta.
     pub phase: f32,
     /// De 0, de pé, a 1, agachado: o ponto de `agachar`.
@@ -38,12 +39,14 @@ pub struct Wanted {
     moving: f32,
     running: f32,
     crouch: bool,
+    /// De arma erguida: seco, sem mistura com o resto.
+    pub aim: bool,
 }
 
 pub fn wanted(speed: f32, walk: f32, run: f32, crouch: bool) -> Wanted {
     let moving = (speed / FULL_STEP).clamp(0.0, 1.0);
     let running = ((speed - walk) / (run - walk).max(0.1)).clamp(0.0, 1.0);
-    Wanted { moving, running, crouch }
+    Wanted { moving, running, crouch, aim: false }
 }
 
 impl Gait {
@@ -64,11 +67,15 @@ impl Gait {
         let ends = still * (1.0 - between);
         let (up, down) = if k < 0.5 { (ends, 0.0) } else { (0.0, ends) };
         let standing = m * (1.0 - low);
-        self.weights = [up, standing * (1.0 - r), standing * r, down, m * low, still * between];
+        self.weights = [up, standing * (1.0 - r), standing * r, down, m * low, still * between, 0.0, 0.0];
+        if wanted.aim {
+            self.weights = [0.0; 8];
+            (self.weights[6], self.weights[7]) = (still, m);
+        }
 
         let steps: f32 = (0..CLIPS.len()).filter(|i| Self::is_step(*i)).map(|i| self.weights[i]).sum();
         // Um salto não é andar.
-        if steps > 0.001 && walked < 0.5 {
+        if steps > 0.001 && walked.abs() < 0.5 {
             let metres: f32 = (0..CLIPS.len()).map(|i| self.weights[i] * METRES[i]).sum::<f32>() / steps;
             self.pace = metres.recip();
             self.phase = (self.phase + walked / metres).rem_euclid(1.0)

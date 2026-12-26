@@ -18,6 +18,9 @@ const BACK: f32 = 3.9;
 const RISE: f32 = 1.3;
 /// Um pouco ao lado do ombro, para a cabeça não tapar o que está à frente.
 const ASIDE: f32 = 0.3;
+/// Mirando, quanto ela chega mais perto e vai para o lado do ombro.
+const AIM_CLOSER: f32 = 0.8;
+const AIM_ASIDE: f32 = 0.3;
 /// A altura a que ela desce quando a verga de uma porta está no caminho.
 const UNDER_DOORS: f32 = 2.3;
 /// Quanto ela fica longe do que não atravessa, e a largura da lente, que também não pode atravessar.
@@ -56,6 +59,8 @@ pub struct Chase {
     /// Dentro de um esconderijo, ou entrando e saindo dele.
     pub hiding: bool,
     yaw: f32,
+    /// De 0 a 1, quanto ela está no enquadramento de quem mira.
+    aim: f32,
     /// O que o olhar de quem está escondido soma a `yaw`.
     peek: f32,
     reach: f32,
@@ -77,6 +82,7 @@ impl Default for Chase {
             instant: false,
             hiding: false,
             yaw: 0.0,
+            aim: 0.0,
             peek: 0.0,
             reach: 1.0,
             anchor: Vec3::ZERO,
@@ -145,7 +151,9 @@ pub fn follow(mut chase: ResMut<Chase>, mut now: ResMut<Match>, keys: Option<Res
     let (ahead, right) = (vec(flat.ahead()), vec(flat.right()));
     // No caminho, os olhos abaixam e giram: nada disso é da câmera.
     flat.pitch = if o.player.passage.is_some() { 0.0 } else { now.camera.pitch };
-    let mut wanted = chase.anchor - ahead * BACK + right * ASIDE;
+    let aiming = if o.player.aiming { 1.0 } else { 0.0 };
+    chase.aim += (aiming - chase.aim) * (1.0 - (-PULL * 2.0 * delta).exp());
+    let mut wanted = chase.anchor - ahead * (BACK - AIM_CLOSER * chase.aim) + right * (ASIDE + AIM_ASIDE * chase.aim);
     // Alta quando dá; por baixo da verga quando é por uma porta que se olha.
     let high = (head.y + RISE - flat.pitch * 1.6).clamp(1.0, jogo::HEIGHT - 0.4);
     let low = high.min(UNDER_DOORS);
@@ -157,7 +165,11 @@ pub fn follow(mut chase: ResMut<Chase>, mut now: ResMut<Match>, keys: Option<Res
     // Encosta na hora, para não atravessar; afasta aos poucos.
     chase.reach = if free < chase.reach { free } else { chase.reach + (free - chase.reach) * (1.0 - (-PULL * delta).exp()) };
     chase.eye = head.lerp(wanted, chase.reach) + Vec3::Y * OVER * (1.0 - chase.reach);
-    let at = chase.anchor + ahead * 1.2 - Vec3::Y * (0.5 - flat.pitch * 1.2);
+    let mut at = chase.anchor + ahead * 1.2 - Vec3::Y * (0.5 - flat.pitch * 1.2);
+    // Com alvo, ele entra no quadro.
+    if let Some(chest) = o.locked_aim() {
+        at = at.lerp(at.lerp(vec(chest), 0.5), chase.aim);
+    }
 
     let step = if chase.instant { 10.0 } else { delta };
     chase.cut.step(o.player.at, threat(o), recentre, step);
@@ -232,7 +244,9 @@ pub fn steer(
     // Espaço atira, para não precisar do mouse.
     c.fire_pressed |= keys.just_pressed(KeyCode::Space);
     c.fire_held |= keys.pressed(KeyCode::Space);
-    (c.turn, c.tilt) = (0.0, -o.player.pitch);
+    // Mirando sem alvo, o mouse vira o corpo; com alvo, quem vira é a trava.
+    let free_turn = if o.player.aiming && o.lockable().is_none() { c.turn } else { 0.0 };
+    (c.turn, c.tilt) = (free_turn, -o.player.pitch);
     let push = Vec2::new(c.right, c.ahead);
     if push == Vec2::ZERO || o.pack.is_open {
         *held = None;
@@ -243,6 +257,12 @@ pub fn steer(
     *held = Some((push, base));
     let ahead = jogo::forward_of(base);
     let way = ahead.scale(push.y).add(jogo::v3(-ahead.z, 0.0, ahead.x).scale(push.x));
+    // Mirando, o corpo não vira: anda-se de lado e de costas sem deixar de encarar.
+    if o.player.aiming {
+        let front = jogo::forward_of(o.player.yaw);
+        (c.ahead, c.right) = (way.x * front.x + way.z * front.z, way.z * front.x - way.x * front.z);
+        return;
+    }
     let gap = jogo::angle_difference(o.player.yaw, jogo::yaw_of(way));
     c.turn = gap * (1.0 - (-STEER * time.delta_secs()).exp());
     c.right = 0.0;

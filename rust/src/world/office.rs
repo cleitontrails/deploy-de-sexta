@@ -139,6 +139,8 @@ pub struct Office {
     pub closed_hideouts: usize,
     /// Terceira pessoa: veja `assist.rs`.
     pub assisted: bool,
+    /// The crouch key flips instead of being held: the player's choice.
+    pub crouch_toggle: bool,
     pub working: Option<Target>,
     pub pickups: Vec<Pickup>,
     /// What can be thrown, what is in the hand and what is in the air.
@@ -245,6 +247,7 @@ impl Office {
             hideouts: places.map(|place| Hideout { place: *place, front: 0.0, open_left: 0.0 }).collect::<Vec<_>>(),
             closed_hideouts: plan.places.len(),
             assisted: false,
+            crouch_toggle: false,
             working: None,
             grid,
             loose: plan.loose.clone(),

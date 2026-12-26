@@ -6,6 +6,8 @@ const NOTHING: Controls = Controls {
     ahead: 0.0,
     run: false,
     crouch: false,
+    crouch_pressed: false,
+    aim: false,
     use_pressed: false,
     use_held: false,
     light_pressed: false,

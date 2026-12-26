@@ -2,6 +2,9 @@
 
 use crate::prelude::*;
 
+/// Walking with the gun raised, this part of the pace.
+const AIM_PACE: f32 = 0.4;
+
 /// What the player asked for in one step. The turns are in radians.
 #[derive(Clone, Copy)]
 pub struct Controls {
@@ -10,6 +13,10 @@ pub struct Controls {
     pub ahead: f32,
     pub run: bool,
     pub crouch: bool,
+    /// The same key, on the step it goes down: what flips it when crouching is a toggle.
+    pub crouch_pressed: bool,
+    /// Kept down: with the gun, takes aim.
+    pub aim: bool,
     pub use_pressed: bool,
     pub use_held: bool,
     pub light_pressed: bool,
@@ -38,6 +45,8 @@ impl Default for Controls {
             ahead: 0.0,
             run: false,
             crouch: false,
+            crouch_pressed: false,
+            aim: false,
             use_pressed: false,
             use_held: false,
             light_pressed: false,
@@ -63,6 +72,9 @@ pub struct Player {
     pub velocity: Vec3,
     pub height: f32,
     pub crouching: bool,
+    /// Down by the toggle, until the key is touched again.
+    pub crouch_latched: bool,
+    pub aiming: bool,
     pub running: bool,
     pub stamina: Stamina,
     pub battery: Battery,
@@ -100,6 +112,8 @@ impl Player {
             velocity: Vec3::ZERO,
             height: 1.7,
             crouching: false,
+            crouch_latched: false,
+            aiming: false,
             running: false,
             lit: false,
             dark: false,
@@ -170,9 +184,24 @@ impl Office {
         self.player.battery.tick(delta);
         let c = self.tick_pack(delta, c);
         let c = self.tick_handset(delta, c);
-        let c = self.tick_work(delta, c);
+        let mut c = self.tick_work(delta, c);
+        let is_free = self.player.spot.is_none() && self.player.passage.is_none();
+        if self.crouch_toggle {
+            self.player.crouch_latched ^= c.crouch_pressed && is_free;
+            c.crouch = self.player.crouch_latched;
+        }
+        self.player.aiming = c.aim && self.assisted && is_free && self.showdown.holds_gun() && !self.pack.is_open;
+        if self.player.aiming {
+            // Aiming is done standing.
+            self.player.crouch_latched = false;
+            c.crouch = false;
+            c.run = false;
+        }
         if self.player.passage.is_none_or(|way| !way.is_entering) {
             self.turn_player(c.turn, c.tilt)
+        }
+        if self.player.aiming {
+            self.track_the_locked(delta)
         }
         if self.player.passage.is_some() {
             self.tick_passage(delta)
@@ -235,10 +264,15 @@ impl Office {
 
     pub fn move_player(&mut self, delta: f32, c: Controls) {
         let tuning = self.player.tuning;
-        self.player.crouching = c.crouch;
-        self.player.running = self.player.stamina.tick(delta, c.run && !c.crouch && c.ahead > 0.0);
-        let speed = if c.crouch {
+        // With no room over the head, it stays down.
+        let is_low = self.player.height < tuning.stand_height - 0.05 && !self.has_headroom();
+        let crouch = c.crouch || is_low;
+        self.player.crouching = crouch;
+        self.player.running = self.player.stamina.tick(delta, c.run && !crouch && c.ahead > 0.0);
+        let speed = if crouch {
             tuning.crouch_speed
+        } else if self.player.aiming {
+            tuning.walk_speed * AIM_PACE
         } else if self.player.running {
             tuning.run_speed
         } else {
@@ -253,9 +287,18 @@ impl Office {
         let before = self.player.at;
         self.player.at =
             slide(&self.solids, before, self.player.velocity.scale(delta), tuning.radius, self.player.height, BLOCKS_BODY);
-        let height = if c.crouch { tuning.crouch_height } else { tuning.stand_height };
+        let height = if crouch { tuning.crouch_height } else { tuning.stand_height };
         self.player.height = self.player.height.lerp(height, 1.0 - (-tuning.crouch_blend_speed * delta).exp());
         self.player_steps(flat_distance(before, self.player.at))
+    }
+
+    fn has_headroom(&self) -> bool {
+        let tuning = self.player.tuning;
+        let r = tuning.radius * 0.7;
+        [(0.0, 0.0), (r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)].into_iter().all(|(x, z)| {
+            let low = self.player.at.add(v3(x, tuning.crouch_height, z));
+            line_clear(&self.solids, low, low.add(v3(0.0, tuning.stand_height - tuning.crouch_height, 0.0)), BLOCKS_BODY)
+        })
     }
 
     pub fn player_steps(&mut self, distance: f32) {
