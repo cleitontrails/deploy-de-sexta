@@ -1,5 +1,5 @@
 //! The approved plan of the floor, in the numbers of `docs/mapa-aprovado.json`: what each part is, the
-//! banks of desks and the doors. x grows to the east and z to the south.
+//! islands of desks, the doors and the walls. x grows to the east and z to the south.
 
 use crate::prelude::*;
 
@@ -7,53 +7,142 @@ pub const L_IT: u32 = 4;
 pub const L_LEGAL: u32 = 8;
 pub const L_STORAGE: u32 = 16;
 pub const L_HR: u32 = 32;
-pub const L_HALL: u32 = 64;
+pub const L_ACCESSIBLE: u32 = 64;
 pub const L_WOMEN: u32 = 1 << 10;
 pub const L_MEN: u32 = 1 << 11;
+pub const L_AUDITORIUM: u32 = 1 << 12;
 
 /// A part of the floor with a name.
 pub struct Zone {
     pub name: &'static str,
     pub area: Area,
+    pub ground: Look,
+    /// Which lights fall on it.
+    pub layers: u32,
+    /// How its solid walls look from inside.
+    pub wall: Look,
+    /// Walls all around, and doors to get in.
+    /// Read by the Bevy version, for the transition of the doors.
+    #[allow(dead_code)]
+    pub is_room: bool,
 }
 
-const fn zone(name: &'static str, x: f32, z: f32, width: f32, depth: f32) -> Zone {
-    Zone { name, area: Area { x, z, width, depth } }
+const fn zone(
+    name: &'static str,
+    (x, z, width, depth): (f32, f32, f32, f32),
+    ground: Look,
+    layers: u32,
+    wall: Look,
+    is_room: bool,
+) -> Zone {
+    Zone { name, area: Area { x, z, width, depth }, ground, layers, wall, is_room }
 }
 
-/// Each name is only here once: it is how the game tells the player where something is. The approved
-/// plan only says "Corredor", "Área de trabalho" and "Sala de vidro" for several of them.
-/// The servers come before the reception, which goes around them.
-pub const ZONES: [Zone; 25] = [
-    zone("MESAS LESTE", -12.0, -48.0, 18.0, 48.0),
-    zone("MESAS OESTE", -33.0, -48.0, 18.0, 24.5),
-    zone("CORREDOR PRINCIPAL", 6.0, -95.0, 3.0, 95.0),
-    zone("CORREDOR DAS MESAS", -15.0, -48.0, 3.0, 48.0),
-    zone("CORREDOR DO MEIO", -32.0, -68.0, 38.0, 3.0),
-    zone("CORREDOR DAS SALAS", -17.0, -95.0, 3.0, 27.0),
-    zone("SALA DA TI", -33.0, -23.5, 18.0, 14.0),
-    zone("JURÍDICO", -33.0, -9.5, 18.0, 9.0),
-    zone("DEPÓSITO", 9.0, -41.0, 7.0, 7.5),
-    zone("RH", 9.0, -33.5, 7.0, 9.0),
-    zone("HALL DO ELEVADOR", 9.0, -24.5, 7.0, 8.5),
-    zone("BANHEIRO FEMININO", 9.0, -16.0, 7.0, 8.0),
-    zone("BANHEIRO MASCULINO", 9.0, -8.0, 7.0, 8.0),
-    zone("SERVIDORES", -15.0, -65.0, 12.5, 6.5),
-    zone("RECEPÇÃO", -15.0, -65.0, 21.0, 17.0),
-    zone("COPA", -32.0, -110.5, 34.5, 15.5),
-    zone("COZINHA", 2.5, -110.5, 6.5, 15.5),
-    zone("TREINAMENTO", -32.0, -95.0, 15.0, 13.5),
-    zone("REUNIÃO GRANDE", -32.0, -81.5, 15.0, 13.5),
-    zone("SALA 1", -14.0, -95.0, 10.0, 9.0),
-    zone("SALA 2", -4.0, -95.0, 10.0, 9.0),
-    zone("SALA 3", -14.0, -86.0, 10.0, 9.0),
-    zone("SALA 4", -4.0, -86.0, 10.0, 9.0),
-    zone("SALA 5", -14.0, -77.0, 10.0, 9.0),
-    zone("SALA 6", -4.0, -77.0, 10.0, 9.0),
+/// Each name is only here once: it is how the game tells the player where something is, on the phone and
+/// in the objectives. None of them is written anywhere on the floor.
+/// The ones inside another come before it: the servers and the elevator before the reception, the stage
+/// before the auditorium.
+pub const ZONES: [Zone; 40] = [
+    zone("MESAS DO CENTRO", (-12.0, -68.0, 18.0, 68.0), CARPET, L_OPEN, WALL_WHITE, false),
+    zone("MESAS OESTE", (-30.0, -68.0, 15.0, 45.0), CARPET, L_OPEN, WALL_WHITE, false),
+    zone("MESAS LESTE", (9.0, -68.0, 18.0, 37.5), CARPET, L_OPEN, WALL_WHITE, false),
+    zone("CORREDOR PRINCIPAL", (6.0, -133.0, 3.0, 133.0), PLANKS, L_OPEN, WALL_WHITE, false),
+    zone("CORREDOR OESTE", (-15.0, -133.0, 3.0, 133.0), PLANKS, L_OPEN, WALL_WHITE, false),
+    zone("CORREDOR DO MEIO", (-12.0, -97.0, 18.0, 3.0), PLANKS, L_OPEN, WALL_WHITE, false),
+    zone("SALA DA TI", (-30.0, -23.0, 15.0, 13.5), CARPET, L_IT, WALL_MEETING, false),
+    zone("JURÍDICO", (-30.0, -9.5, 15.0, 9.5), DARK_PARQUET, L_LEGAL, PANELLING, true),
+    zone("DEPÓSITO", (9.0, -30.5, 7.0, 4.5), CONCRETE, L_STORAGE, CONCRETE, true),
+    zone("RH", (9.0, -26.0, 7.0, 11.0), CARPET, L_HR, WALL_OFFICE, true),
+    zone("ARMÁRIOS DO MEIO", (9.0, -15.0, 7.0, 2.0), CONCRETE, L_OPEN, WALL_WHITE, false),
+    zone("BANHEIRO FEMININO", (9.0, -13.0, 7.0, 5.5), TILES, L_WOMEN, TILE_WALL, true),
+    zone("BANHEIRO MASCULINO", (9.0, -7.5, 7.0, 5.5), TILES, L_MEN, TILE_WALL, true),
+    zone("ARMÁRIOS DO SUL", (9.0, -2.0, 7.0, 2.0), CONCRETE, L_OPEN, WALL_WHITE, false),
+    zone("SERVIDORES", (-12.0, -85.0, 9.5, 4.5), TILES, L_SERVERS, CONCRETE, true),
+    zone("ELEVADOR", (-12.0, -78.0, 3.5, 4.0), METAL, L_CABIN, METAL, false),
+    zone("RECEPÇÃO", (-12.0, -85.0, 18.0, 17.0), PARQUET, L_OPEN, WALL_WHITE, false),
+    zone("ESCADA", (-19.0, -78.0, 4.0, 7.0), CONCRETE, L_STAIRS, CONCRETE, false),
+    zone("PALANQUE", (12.0, -84.0, 12.0, 3.5), DARK_PARQUET, L_AUDITORIUM, WALL_MEETING, false),
+    zone("AUDITÓRIO", (9.0, -85.0, 18.0, 17.0), CARPET, L_AUDITORIUM, WALL_MEETING, true),
+    zone("ÁREA ABERTA", (9.0, -103.0, 3.0, 18.0), PLANKS, L_OPEN, WALL_WHITE, false),
+    zone("BANHEIRO FEMININO NORTE", (12.0, -91.5, 15.0, 6.5), TILES, L_WOMEN, TILE_WALL, true),
+    zone("BANHEIRO MASCULINO NORTE", (12.0, -98.0, 15.0, 6.5), TILES, L_MEN, TILE_WALL, true),
+    zone("BANHEIRO ACESSÍVEL", (12.0, -103.0, 15.0, 5.0), TILES, L_ACCESSIBLE, TILE_WALL, true),
+    zone("COPA", (-71.5, -153.0, 66.5, 20.0), TILES, L_OPEN, WALL_WHITE, false),
+    zone("COZINHA", (-5.0, -153.0, 14.0, 20.0), TILES, L_OPEN, TILE_WALL, false),
+    zone("DESPENSA", (-51.0, -133.0, 21.0, 9.0), CONCRETE, L_STORAGE, CONCRETE, true),
+    zone("SALA GRANDE 1", (-30.0, -103.0, 15.0, 15.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA GRANDE 2", (-30.0, -118.0, 15.0, 15.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA GRANDE 3", (-30.0, -133.0, 15.0, 15.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 1", (-12.0, -94.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 2", (-3.0, -94.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 3", (-12.0, -106.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 4", (-3.0, -106.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 5", (-12.0, -115.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 6", (-3.0, -115.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 7", (-12.0, -124.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 8", (-3.0, -124.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 9", (-12.0, -133.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 10", (-3.0, -133.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
 ];
 
+// The places of `ZONES` that the code calls by name.
+pub const Z_CENTRE_DESKS: usize = 0;
+pub const Z_WEST_DESKS: usize = 1;
+pub const Z_EAST_DESKS: usize = 2;
+pub const Z_MAIN_CORRIDOR: usize = 3;
+pub const Z_WEST_CORRIDOR: usize = 4;
+pub const Z_MIDDLE_CORRIDOR: usize = 5;
+pub const Z_IT: usize = 6;
+pub const Z_LEGAL: usize = 7;
+#[allow(dead_code)]
+pub const Z_STORAGE: usize = 8;
+pub const Z_HR: usize = 9;
+pub const Z_LOCKERS_NORTH: usize = 10;
+pub const Z_WOMEN: usize = 11;
+pub const Z_MEN: usize = 12;
+pub const Z_LOCKERS_SOUTH: usize = 13;
+pub const Z_SERVERS: usize = 14;
+pub const Z_ELEVATOR: usize = 15;
+pub const Z_RECEPTION: usize = 16;
+pub const Z_STAIRS: usize = 17;
+pub const Z_STAGE: usize = 18;
+pub const Z_AUDITORIUM: usize = 19;
+pub const Z_FOYER: usize = 20;
+pub const Z_WOMEN_NORTH: usize = 21;
+pub const Z_MEN_NORTH: usize = 22;
+#[allow(dead_code)]
+pub const Z_ACCESSIBLE: usize = 23;
+pub const Z_CANTEEN: usize = 24;
+pub const Z_KITCHEN: usize = 25;
+#[allow(dead_code)]
+pub const Z_PANTRY: usize = 26;
+pub const Z_HALL_1: usize = 27;
+#[allow(dead_code)]
+pub const Z_HALL_2: usize = 28;
+#[allow(dead_code)]
+pub const Z_HALL_3: usize = 29;
+pub const Z_ROOM_1: usize = 30;
+#[allow(dead_code)]
+pub const Z_ROOM_2: usize = 31;
+#[allow(dead_code)]
+pub const Z_ROOM_3: usize = 32;
+#[allow(dead_code)]
+pub const Z_ROOM_4: usize = 33;
+#[allow(dead_code)]
+pub const Z_ROOM_5: usize = 34;
+#[allow(dead_code)]
+pub const Z_ROOM_6: usize = 35;
+#[allow(dead_code)]
+pub const Z_ROOM_7: usize = 36;
+#[allow(dead_code)]
+pub const Z_ROOM_8: usize = 37;
+#[allow(dead_code)]
+pub const Z_ROOM_9: usize = 38;
+#[allow(dead_code)]
+pub const Z_ROOM_10: usize = 39;
+
 /// Of `ZONES`: the small glass rooms are from this one on.
-pub const SMALL_ROOMS: usize = 19;
+pub const SMALL_ROOMS: usize = Z_ROOM_1;
 
 pub fn zone_of(at: Vec3) -> Option<usize> {
     ZONES.iter().position(|z| z.area.holds(at))
@@ -61,17 +150,7 @@ pub fn zone_of(at: Vec3) -> Option<usize> {
 
 /// Which lights fall on a zone.
 pub fn layers_of(zone: usize) -> u32 {
-    match zone {
-        6 => L_IT,
-        7 => L_LEGAL,
-        8 => L_STORAGE,
-        9 => L_HR,
-        10 => L_HALL,
-        11 => L_WOMEN,
-        12 => L_MEN,
-        13 => L_SERVERS,
-        _ => L_OPEN,
-    }
+    ZONES[zone].layers
 }
 
 const SHORT_WORDS: [&str; 5] = ["DA", "DAS", "DE", "DO", "E"];
@@ -86,7 +165,7 @@ pub fn place_name(zone: usize) -> String {
     ZONES[zone].name.split(' ').map(word).collect::<Vec<_>>().join(" ")
 }
 
-/// Where somebody is. Outside of the zones there are only the stairs and the elevator.
+/// Where somebody is; outside of the zones there is only a doorway.
 pub fn where_is(at: Vec3) -> String {
     match zone_of(at) {
         Some(zone) => place_name(zone),
@@ -101,67 +180,110 @@ const fn inside(zone: usize) -> Area {
 }
 
 // What is left of the rooms inside their walls.
-pub const STORAGE: Area = inside(8);
-pub const HR: Area = inside(9);
-pub const HALL: Area = inside(10);
-pub const WOMEN: Area = inside(11);
-pub const MEN: Area = inside(12);
-pub const SERVERS: Area = inside(13);
-pub const STAIRS: Area = Area { x: -18.2, z: -54.9, width: 3.0, depth: 2.8 };
-pub const CABIN: Area = Area { x: 16.2, z: -21.0, width: 2.0, depth: 2.0 };
+pub const WOMEN: Area = inside(Z_WOMEN);
+pub const MEN: Area = inside(Z_MEN);
+pub const SERVERS: Area = inside(Z_SERVERS);
 
-pub const START_AT: Vec3 = Vec3 { x: -3.0, y: 0.0, z: -27.0 };
-/// The door to the stairs, in the west wall of the reception; its front is the inside of the building.
-pub const EXIT: Stand = Stand { at: Vec3 { x: -15.1, y: 0.0, z: -53.5 }, yaw: 90.0 };
+/// The corridor beside the mark of the start, which falls on the chairs.
+pub const START_AT: Vec3 = Vec3 { x: -3.0, y: 0.0, z: -25.5 };
+/// The door to the stairs, west of the reception; its front is the inside of the building.
+pub const EXIT: Stand = Stand { at: Vec3 { x: -15.0, y: 0.0, z: -74.5 }, yaw: 90.0 };
 pub const EXIT_AT: Vec3 = EXIT.at;
-/// In the east wall of its hall.
-pub const ELEVATOR: Stand = Stand { at: Vec3 { x: 16.05, y: 0.0, z: -20.0 }, yaw: -90.0 };
+/// In the east face of its block, facing the reception.
+pub const ELEVATOR: Stand = Stand { at: Vec3 { x: -8.5, y: 0.0, z: -76.0 }, yaw: 90.0 };
 pub const ELEVATOR_AT: Vec3 = ELEVATOR.at;
-pub const MANAGER_ENTRY: Vec3 = Vec3 { x: 17.15, y: 0.0, z: -20.0 };
-/// Coming out of the elevator, to the west.
-pub const MANAGER_YAW: f32 = std::f32::consts::FRAC_PI_2;
+pub const MANAGER_ENTRY: Vec3 = Vec3 { x: -9.9, y: 0.0, z: -76.0 };
+/// Coming out of the elevator, to the east.
+pub const MANAGER_YAW: f32 = -std::f32::consts::FRAC_PI_2;
+/// The height of the stage: only drawn, and under the feet of whoever walks on it.
+pub const STAGE_HEIGHT: f32 = 0.18;
+
+/// How much higher than the floor whoever stands there shows.
+pub fn step_at(at: Vec3) -> f32 {
+    if ZONES[Z_STAGE].area.holds(at) { STAGE_HEIGHT } else { 0.0 }
+}
 
 // --- Desks
-pub const BANK_LENGTH: f32 = 6.5;
-/// Desks on each side of a bank; what is left of its length is a planter.
-pub const DESKS_PER_SIDE: usize = 4;
+/// What each desk of an island takes along it; what is left of it has a chest of drawers.
+pub const DESK_SPAN: f32 = 2.5;
+/// Of an island with two rows, from its north edge to where their backs meet.
+const BACKS: f32 = 1.5;
 
-/// The north-west corner of each bank: the open floor to the east, the one to the west, the IT room and
-/// the legal department.
-pub const BANKS: [(f32, f32); 32] = [
-    (-10.5, -42.5),
-    (-2.0, -42.5),
-    (-10.5, -38.0),
-    (-2.0, -38.0),
-    (-10.5, -34.0),
-    (-2.0, -34.0),
-    (-10.5, -30.0),
-    (-2.0, -30.0),
-    (-10.5, -26.0),
-    (-2.0, -26.0),
-    (-10.5, -22.0),
-    (-2.0, -22.0),
-    (-10.5, -18.0),
-    (-2.0, -18.0),
-    (-10.5, -14.0),
-    (-2.0, -14.0),
-    (-10.5, -5.0),
-    (-2.0, -5.0),
-    (-31.5, -42.5),
-    (-22.9, -42.5),
-    (-31.5, -38.0),
-    (-22.9, -38.0),
-    (-31.5, -34.0),
-    (-22.9, -34.0),
-    (-31.5, -30.0),
-    (-22.9, -30.0),
-    (-31.5, -20.5),
-    (-22.9, -20.5),
-    (-31.5, -14.0),
-    (-22.9, -14.0),
-    (-31.5, -6.0),
-    (-22.9, -6.0),
+/// A group of desks: its north-west corner as drawn, how many along it and in how many rows. With one
+/// row, the chairs are to the south.
+pub struct Island {
+    pub x: f32,
+    pub z: f32,
+    pub desks: usize,
+    pub rows: usize,
+}
+
+const fn island(x: f32, z: f32, desks: usize, rows: usize) -> Island {
+    Island { x, z, desks, rows }
+}
+
+impl Island {
+    /// The line between the backs of the two rows.
+    pub fn middle(&self) -> f32 {
+        self.z + if self.rows == 2 { BACKS } else { DESK_DEPTH * 0.5 }
+    }
+
+    pub fn length(&self) -> f32 {
+        DESK_SPAN * self.desks as f32
+    }
+
+    pub fn sides(&self) -> &'static [i32] {
+        if self.rows == 2 { &[1, -1] } else { &[1] }
+    }
+}
+
+/// The open floor in the middle, to the east and to the west, the IT room and the legal department.
+pub const ISLANDS: [Island; 41] = [
+    island(-10.5, -4.5, 6, 2),
+    island(-10.5, -9.5, 6, 2),
+    island(-10.5, -14.5, 6, 2),
+    island(-10.5, -19.5, 6, 2),
+    island(-10.5, -24.5, 6, 2),
+    island(-10.5, -29.5, 6, 2),
+    island(-10.5, -34.5, 6, 2),
+    island(-10.5, -39.5, 6, 2),
+    island(-10.5, -44.5, 6, 2),
+    island(-10.5, -49.5, 6, 2),
+    island(-10.5, -54.5, 6, 2),
+    island(-10.5, -59.5, 6, 2),
+    island(-10.5, -64.5, 6, 2),
+    island(10.5, -34.5, 6, 2),
+    island(10.5, -39.5, 6, 2),
+    island(10.5, -44.5, 6, 2),
+    island(10.5, -49.5, 6, 2),
+    island(10.5, -54.5, 6, 2),
+    island(10.5, -59.5, 6, 2),
+    island(10.5, -64.5, 6, 2),
+    island(-28.5, -29.5, 2, 2),
+    island(-21.5, -29.5, 2, 2),
+    island(-28.5, -34.5, 2, 2),
+    island(-21.5, -34.5, 2, 2),
+    island(-28.5, -39.5, 2, 2),
+    island(-21.5, -39.5, 2, 2),
+    island(-28.5, -44.5, 2, 2),
+    island(-21.5, -44.5, 2, 2),
+    island(-28.5, -49.5, 2, 2),
+    island(-21.5, -49.5, 2, 2),
+    island(-28.5, -54.5, 2, 2),
+    island(-21.5, -54.5, 2, 2),
+    island(-28.5, -59.5, 2, 2),
+    island(-21.5, -59.5, 2, 2),
+    island(-28.5, -64.5, 2, 2),
+    island(-21.5, -64.5, 2, 2),
+    island(-27.5, -14.5, 4, 2),
+    island(-28.5, -19.5, 3, 2),
+    island(-19.0, -19.5, 1, 1),
+    island(-28.5, -6.5, 2, 2),
+    island(-21.5, -6.5, 2, 2),
 ];
+/// Of `ISLANDS`: where the ones of the IT room and of the legal department begin.
+pub const IT_ISLANDS: usize = 36;
+pub const LEGAL_ISLANDS: usize = 39;
 
 /// A place at a desk, counted from the west; side 1 has the chair to the south, side -1 to the north.
 #[derive(Clone, Copy, PartialEq)]
@@ -175,57 +297,225 @@ pub const fn slot(bank: usize, desk: usize, side: i32) -> Slot {
     Slot { bank, desk, side }
 }
 
-/// The light in which the desks of a bank stand.
+/// The light in which the desks of an island stand.
 pub fn bank_layer(bank: usize) -> u32 {
     match bank {
-        0..26 => L_OPEN,
-        26..30 => L_IT,
+        0..IT_ISLANDS => L_OPEN,
+        IT_ISLANDS..LEGAL_ISLANDS => L_IT,
         _ => L_LEGAL,
     }
 }
 
-/// Where the first desk begins: the planters are at the outer ends of each pair.
-pub fn first_desk_x(bank: usize) -> f32 {
-    let x = BANKS[bank].0;
-    if x == -10.5 || x == -22.9 { x + BANK_LENGTH - DESK_WIDTH * DESKS_PER_SIDE as f32 } else { x }
-}
-
 pub fn slot_place(s: Slot) -> Transform {
     let side = s.side as f32;
+    let island = &ISLANDS[s.bank];
     placed_yaw(
-        v3(first_desk_x(s.bank) + DESK_WIDTH * ((s.desk as f32) + 0.5), 0.0, BANKS[s.bank].1 + 1.0 + side * DESK_DEPTH * 0.5),
+        v3(island.x + DESK_SPAN * ((s.desk as f32) + 0.5), 0.0, island.middle() + side * DESK_DEPTH * 0.5),
         if s.side > 0 { 0.0 } else { 180.0 },
     )
 }
 
 // --- Doors
+// Of `DOORS`.
+#[allow(dead_code)]
+pub const D_LEGAL: usize = 0;
+#[allow(dead_code)]
+pub const D_STORAGE: usize = 1;
+#[allow(dead_code)]
+pub const D_HR: usize = 2;
+#[allow(dead_code)]
+pub const D_WOMEN: usize = 3;
+#[allow(dead_code)]
+pub const D_MEN: usize = 4;
+#[allow(dead_code)]
+pub const D_SERVERS: usize = 5;
+#[allow(dead_code)]
+pub const D_RECEPTION: usize = 6;
+#[allow(dead_code)]
+pub const D_AUDITORIUM: usize = 7;
+#[allow(dead_code)]
+pub const D_WOMEN_NORTH: usize = 8;
+#[allow(dead_code)]
+pub const D_MEN_NORTH: usize = 9;
+#[allow(dead_code)]
+pub const D_ACCESSIBLE: usize = 10;
+#[allow(dead_code)]
+pub const D_ROOM_1: usize = 11;
+#[allow(dead_code)]
+pub const D_ROOM_2: usize = 12;
+#[allow(dead_code)]
+pub const D_ROOM_3: usize = 13;
+#[allow(dead_code)]
+pub const D_ROOM_4: usize = 14;
+#[allow(dead_code)]
+pub const D_ROOM_5: usize = 15;
+#[allow(dead_code)]
+pub const D_ROOM_6: usize = 16;
+#[allow(dead_code)]
+pub const D_ROOM_7: usize = 17;
+#[allow(dead_code)]
+pub const D_ROOM_8: usize = 18;
+#[allow(dead_code)]
+pub const D_ROOM_9: usize = 19;
+#[allow(dead_code)]
+pub const D_ROOM_10: usize = 20;
+#[allow(dead_code)]
+pub const D_HALL_1: usize = 21;
+#[allow(dead_code)]
+pub const D_HALL_2: usize = 22;
+#[allow(dead_code)]
+pub const D_HALL_3: usize = 23;
+#[allow(dead_code)]
+pub const D_PANTRY: usize = 24;
+
 /// Where it is, whether its wall runs along Z, the side to which it opens and whether it starts open.
-pub const DOORS: [(f32, f32, bool, f32, bool); 18] = [
-    (9.0, -37.5, true, 1.0, false),
-    (13.5, -33.5, false, 1.0, true),
+/// The doors of the stairs and of the elevator have rules of their own.
+pub const DOORS: [(f32, f32, bool, f32, bool); 25] = [
+    (-15.0, -2.5, true, -1.0, false),
     (9.0, -29.0, true, 1.0, false),
-    (14.5, -24.5, false, 1.0, true),
-    (9.0, -20.0, true, 1.0, false),
-    (-13.5, -48.5, false, -1.0, false),
-    (-15.0, -4.5, true, -1.0, false),
-    (-5.5, -58.5, false, -1.0, false),
-    (9.0, -12.0, true, 1.0, false),
-    (9.0, -4.0, true, 1.0, false),
-    (6.0, -72.5, true, -1.0, false),
-    (6.0, -81.5, true, -1.0, false),
-    (6.0, -90.5, true, -1.0, false),
-    (-14.0, -72.5, true, 1.0, false),
-    (-14.0, -81.5, true, 1.0, false),
-    (-14.0, -90.5, true, 1.0, false),
-    (-17.0, -74.5, true, -1.0, false),
-    (-17.0, -88.5, true, -1.0, false),
+    (9.0, -20.5, true, 1.0, false),
+    (10.5, -13.0, false, 1.0, false),
+    (10.5, -2.0, false, -1.0, false),
+    (-5.5, -80.5, false, -1.0, false),
+    (-10.5, -68.0, false, -1.0, true),
+    (9.0, -83.0, true, 1.0, false),
+    (12.0, -88.0, true, 1.0, false),
+    (12.0, -94.5, true, 1.0, false),
+    (12.0, -100.5, true, 1.0, false),
+    (-7.5, -94.0, false, 1.0, false),
+    (1.5, -94.0, false, 1.0, false),
+    (-12.0, -101.5, true, 1.0, false),
+    (6.0, -101.5, true, -1.0, false),
+    (-12.0, -110.5, true, 1.0, false),
+    (6.0, -110.5, true, -1.0, false),
+    (-12.0, -119.5, true, 1.0, false),
+    (6.0, -119.5, true, -1.0, false),
+    (-12.0, -128.5, true, 1.0, false),
+    (6.0, -128.5, true, -1.0, false),
+    (-15.0, -95.5, true, -1.0, false),
+    (-15.0, -110.5, true, -1.0, false),
+    (-15.0, -125.5, true, -1.0, false),
+    (-32.5, -133.0, false, 1.0, true),
 ];
 
-/// The way into the IT room, which the plan draws without a door.
-pub const IT_OPENING: Gap = opening(-12.0, 2.4);
+// --- Walls
+#[derive(Clone, Copy, PartialEq)]
+pub enum Kind {
+    Wall,
+    /// Towards the night outside.
+    Window,
+    Glass,
+    /// Glass with the blinds shut: it hides as a wall does.
+    Blind,
+}
 
-/// The doors in a wall, in order.
-fn doors_in(vertical: bool, line: f32, from: f32, to: f32) -> Vec<Gap> {
+/// Whether it runs along Z, on which line, from where to where and what it is made of.
+pub const WALLS: [(bool, f32, f32, f32, Kind); 71] = [
+    (true, -71.5, -153.0, -133.0, Kind::Window),
+    (false, -153.0, -71.5, -5.0, Kind::Window),
+    (false, -153.0, -5.0, 9.0, Kind::Wall),
+    (true, 9.0, -153.0, -133.0, Kind::Wall),
+    (false, -133.0, -71.5, -30.0, Kind::Wall),
+    (false, -133.0, -30.0, -15.0, Kind::Glass),
+    (false, -133.0, -12.0, 6.0, Kind::Glass),
+    (true, -51.0, -133.0, -124.0, Kind::Wall),
+    (false, -124.0, -51.0, -30.0, Kind::Wall),
+    (true, -30.0, -133.0, -124.0, Kind::Wall),
+    (true, -30.0, -124.0, -88.0, Kind::Window),
+    (false, -88.0, -30.0, -15.0, Kind::Wall),
+    (false, -118.0, -30.0, -15.0, Kind::Glass),
+    (false, -103.0, -30.0, -15.0, Kind::Glass),
+    (true, -15.0, -133.0, -88.0, Kind::Glass),
+    (true, -15.0, -88.0, -68.0, Kind::Wall),
+    (false, -78.0, -19.0, -15.0, Kind::Wall),
+    (false, -71.0, -19.0, -15.0, Kind::Wall),
+    (true, -19.0, -78.0, -71.0, Kind::Wall),
+    (false, -68.0, -30.0, -15.0, Kind::Wall),
+    (true, -30.0, -68.0, -23.0, Kind::Window),
+    (true, -30.0, -23.0, 0.0, Kind::Wall),
+    (false, -9.5, -30.0, -15.0, Kind::Glass),
+    (true, -15.0, -20.0, 0.0, Kind::Glass),
+    (false, 0.0, -30.0, 16.0, Kind::Wall),
+    (true, -12.0, -133.0, -97.0, Kind::Glass),
+    (true, -12.0, -94.0, -85.0, Kind::Glass),
+    (true, -12.0, -85.0, -80.5, Kind::Wall),
+    (true, -12.0, -78.0, -74.0, Kind::Wall),
+    (true, 6.0, -133.0, -97.0, Kind::Glass),
+    (true, 6.0, -94.0, -85.0, Kind::Glass),
+    (true, 6.0, -80.5, -73.5, Kind::Wall),
+    (true, -3.0, -133.0, -97.0, Kind::Glass),
+    (true, -3.0, -94.0, -85.0, Kind::Glass),
+    (false, -124.0, -12.0, 6.0, Kind::Glass),
+    (false, -115.0, -12.0, 6.0, Kind::Glass),
+    (false, -106.0, -12.0, 6.0, Kind::Glass),
+    (false, -97.0, -12.0, 6.0, Kind::Glass),
+    (false, -94.0, -12.0, 6.0, Kind::Glass),
+    (false, -85.0, -12.0, -2.5, Kind::Wall),
+    (false, -85.0, -2.5, 6.0, Kind::Glass),
+    (false, -85.0, 9.0, 27.0, Kind::Wall),
+    (false, -80.5, -12.0, -2.5, Kind::Wall),
+    (true, -2.5, -85.0, -80.5, Kind::Wall),
+    (false, -78.0, -12.0, -8.5, Kind::Wall),
+    (false, -74.0, -12.0, -8.5, Kind::Wall),
+    (true, -8.5, -78.0, -74.0, Kind::Wall),
+    (false, -82.0, -2.5, 6.0, Kind::Glass),
+    (false, -68.0, -12.0, 6.0, Kind::Glass),
+    (true, 9.0, -133.0, -103.0, Kind::Wall),
+    (true, 9.0, -103.0, -87.0, Kind::Wall),
+    (true, 9.0, -85.0, -68.0, Kind::Glass),
+    (true, 9.0, -30.5, -26.0, Kind::Wall),
+    (true, 9.0, -26.0, -15.0, Kind::Blind),
+    (true, 9.0, -13.0, -2.0, Kind::Wall),
+    (false, -103.0, 9.0, 27.0, Kind::Wall),
+    (true, 12.0, -103.0, -85.0, Kind::Wall),
+    (true, 27.0, -103.0, -85.0, Kind::Wall),
+    (false, -98.0, 12.0, 27.0, Kind::Wall),
+    (false, -91.5, 12.0, 27.0, Kind::Wall),
+    (false, -68.0, 9.0, 27.0, Kind::Glass),
+    (true, 27.0, -85.0, -68.0, Kind::Glass),
+    (true, 27.0, -68.0, -30.5, Kind::Window),
+    (false, -30.5, 9.0, 16.0, Kind::Wall),
+    (false, -30.5, 16.0, 27.0, Kind::Window),
+    (true, 16.0, -30.5, 0.0, Kind::Wall),
+    (false, -26.0, 9.0, 16.0, Kind::Wall),
+    (false, -15.0, 9.0, 16.0, Kind::Wall),
+    (false, -13.0, 9.0, 16.0, Kind::Wall),
+    (false, -7.5, 9.0, 16.0, Kind::Wall),
+    (false, -2.0, 9.0, 16.0, Kind::Wall),
+];
+
+/// Whether some side of the place is a wall of glass: from outside one already sees what is in it. The
+/// shut blinds of the RH do not count.
+#[allow(dead_code)] // Read by the Bevy version, for the transition of the doors.
+pub fn has_glass(zone: usize) -> bool {
+    let a = ZONES[zone].area;
+    WALLS.iter().any(|&(vertical, line, from, to, kind)| {
+        let (sides, low, high) =
+            if vertical { ([a.x, a.x + a.width], a.z, a.z + a.depth) } else { ([a.z, a.z + a.depth], a.x, a.x + a.width) };
+        matches!(kind, Kind::Glass) && sides.iter().any(|side| (side - line).abs() < 0.01) && to.min(high) - from.max(low) > 0.1
+    })
+}
+
+/// The line cut where the zones beside it change.
+fn cuts(vertical: bool, line: f32, from: f32, to: f32) -> Vec<f32> {
+    let mut all = vec![from, to];
+    for z in &ZONES {
+        let a = z.area;
+        // Only the ones beside this line.
+        let (low, high) = if vertical { (a.x, a.x + a.width) } else { (a.z, a.z + a.depth) };
+        if line < low - 0.3 || line > high + 0.3 {
+            continue;
+        }
+        let ends = if vertical { [a.z, a.z + a.depth] } else { [a.x, a.x + a.width] };
+        all.extend(ends.into_iter().filter(|at| *at > from && *at < to));
+    }
+    all.sort_by(f32::total_cmp);
+    all.dedup();
+    all
+}
+
+/// The doors and the other ways through a wall, in order.
+fn gaps_in(vertical: bool, line: f32, from: f32, to: f32) -> Vec<Gap> {
     let mut all: Vec<Gap> = Vec::new();
     for (i, d) in DOORS.iter().enumerate() {
         let (across, along) = if d.2 { (d.0, d.1) } else { (d.1, d.0) };
@@ -233,64 +523,31 @@ fn doors_in(vertical: bool, line: f32, from: f32, to: f32) -> Vec<Gap> {
             all.push(door(along, i))
         }
     }
+    for (at, width) in [(EXIT_AT, DOOR_WIDTH), (ELEVATOR_AT, ELEVATOR_WIDTH)] {
+        if vertical && at.x == line && at.z > from && at.z < to {
+            all.push(opening(at.z, width))
+        }
+    }
     all.sort_by(|a, b| a.from.total_cmp(&b.from));
     all
 }
 
+pub const ELEVATOR_WIDTH: f32 = 1.4;
+
 impl Plan {
     /// Floors, ceilings, walls and glass.
     pub fn shell(&mut self) {
-        let grounds: [(usize, Look); 14] = [
-            (0, CARPET),
-            (1, CARPET),
-            (2, PLANKS),
-            (3, PLANKS),
-            (4, PLANKS),
-            (5, PLANKS),
-            (14, PARQUET),
-            (15, TILES),
-            (16, TILES),
-            (17, CARPET),
-            (18, CARPET),
-            (6, CARPET),
-            (7, DARK_PARQUET),
-            (13, TILES),
-        ];
-        for (i, ground) in grounds {
-            let layers = layers_of(i);
-            // The reception without the servers.
-            if i == 14 {
-                self.floor(Area { x: -15.0, z: -58.5, width: 21.0, depth: 10.5 }, ground, layers);
-                self.floor(Area { x: -2.5, z: -65.0, width: 8.5, depth: 6.5 }, ground, layers)
-            } else {
-                self.floor(ZONES[i].area, ground, layers)
+        for (i, z) in ZONES.iter().enumerate() {
+            for piece in ground_of(i) {
+                self.floor(piece, z.ground, z.layers)
             }
         }
-        for z in &ZONES[SMALL_ROOMS..] {
-            self.floor(z.area, CARPET, L_OPEN)
+        for (vertical, line, from, to, kind) in WALLS {
+            self.raise(vertical, line, from, to, kind)
         }
-        self.outer_walls();
-        self.inner_walls();
-        self.glass_walls();
-        // The rooms with walls of their own.
-        let gap_of = |side: Side, i: usize| {
-            let along = if DOORS[i].2 { DOORS[i].1 } else { DOORS[i].0 };
-            Hole { side, middle: along, width: DOOR_WIDTH }
-        };
-        self.room(STORAGE, L_STORAGE, CONCRETE, CONCRETE, &[gap_of(Side::West, 0), gap_of(Side::South, 1)]);
-        self.room(HR, L_HR, WALL_OFFICE, CARPET, &[gap_of(Side::West, 2), gap_of(Side::North, 1), gap_of(Side::South, 3)]);
-        let elevator = Hole { side: Side::East, middle: ELEVATOR_AT.z, width: 1.4 };
-        self.room(HALL, L_HALL, WALL_WHITE, PLANKS, &[gap_of(Side::West, 4), gap_of(Side::North, 3), elevator]);
-        self.room(WOMEN, L_WOMEN, TILE_WALL, TILES, &[gap_of(Side::West, 8)]);
-        self.room(MEN, L_MEN, TILE_WALL, TILES, &[gap_of(Side::West, 9)]);
-        let out = Hole { side: Side::East, middle: EXIT_AT.z, width: DOOR_WIDTH };
-        self.room(STAIRS, L_STAIRS, CONCRETE, CONCRETE, &[out]);
-        self.room(CABIN, L_CABIN, METAL, METAL, &[Hole { side: Side::West, ..elevator }]);
-        for (at, yaw, half, layers) in [(EXIT_AT, EXIT.yaw, 60, L_STAIRS), (ELEVATOR_AT, ELEVATOR.yaw, 70, L_HALL | L_CABIN)] {
+        for (at, yaw, half, layers) in [(EXIT_AT, EXIT.yaw, 60, L_STAIRS), (ELEVATOR_AT, ELEVATOR.yaw, 70, L_CABIN)] {
             self.thing("batente de aço", half, placed_yaw(at, yaw), layers | L_OPEN, Mesh::steel_frame)
         }
-        let way_in = placed_yaw(v3(-15.0, 0.0, -12.0), 90.0);
-        self.thing("batente de aço", 120, way_in, L_OPEN | L_IT, Mesh::steel_frame);
         for (x, z, vertical, to, starts_open) in DOORS {
             let place = placed_yaw(v3(x, 0.0, z), if vertical { 90.0 } else { 0.0 });
             let layers = [0.6, -0.6].map(|off| zone_of(place.transform_point3(v3(0.0, 0.0, off))).map_or(L_OPEN, layers_of));
@@ -303,6 +560,53 @@ impl Plan {
                 starts_open,
                 is_glass,
             })
+        }
+    }
+
+    /// A wall with its doors. Each side of a solid one is a leaf of its own, in the light of its zone.
+    fn raise(&mut self, vertical: bool, line: f32, from: f32, to: f32, kind: Kind) {
+        let gaps = gaps_in(vertical, line, from, to);
+        let cuts = cuts(vertical, line, from, to);
+        for piece in cuts.windows(2) {
+            let (from, to) = (piece[0], piece[1]);
+            let inside: Vec<Gap> = gaps.iter().filter(|g| g.from >= from && g.to <= to).copied().collect();
+            let middle = (from + to) * 0.5;
+            let beside = |off: f32| zone_of(if vertical { v3(line + off, 0.0, middle) } else { v3(middle, 0.0, line + off) });
+            let sides = [beside(-0.2), beside(0.2)];
+            let lit = sides.iter().flatten().fold(0, |all, z| all | layers_of(*z));
+            if kind == Kind::Glass {
+                self.glass_doors.extend(inside.iter().filter_map(|gap| gap.door));
+                self.pierced(vertical, line, from, to, &inside, GLASS, lit);
+                continue;
+            }
+            // The middle of the wall: what culls what is behind it.
+            let mut middle_line = line;
+            for (side, off) in [(0, -WALL * 0.5), (1, WALL * 0.5)] {
+                // With nothing on one side, the only leaf is on that side, outside.
+                let Some(zone) = sides[side].or(sides[1 - side]) else { continue };
+                if sides[side].is_some() && sides[1 - side].is_none() {
+                    continue;
+                }
+                let look = match kind {
+                    Kind::Window if sides.contains(&None) => NIGHT_WINDOW,
+                    Kind::Blind => BLINDS,
+                    _ => ZONES[zone].wall,
+                };
+                if sides[side].is_none() {
+                    middle_line = line + off
+                }
+                self.pierced(vertical, line + off, from, to, &inside, look, layers_of(zone))
+            }
+            self.hide(vertical, middle_line, from, to, inside.clone());
+            // The threshold covers the thickness of both leaves.
+            for g in inside {
+                let sill = if vertical {
+                    Area { x: line - 0.13, z: g.from, width: 0.26, depth: g.to - g.from }
+                } else {
+                    Area { x: g.from, z: line - 0.13, width: g.to - g.from, depth: 0.26 }
+                };
+                self.slab(sill, 0.004, WOOD_DARK, lit | L_OPEN, false)
+            }
         }
     }
 
@@ -323,85 +627,30 @@ impl Plan {
             }
         }
     }
+}
 
-    fn outer_walls(&mut self) {
-        let mut wall = |vertical, line, from, to, look, layers| {
-            self.wall(WallRun { vertical, line, from, to, bottom: 0.0, top: HEIGHT }, look, layers)
-        };
-        // West, from the south to the north.
-        wall(true, -33.05, -9.4, -0.5, NIGHT_WINDOW, L_LEGAL);
-        wall(true, -33.05, -23.5, -9.4, NIGHT_WINDOW, L_IT);
-        wall(true, -33.05, -48.0, -23.5, NIGHT_WINDOW, L_OPEN);
-        wall(false, -48.05, -33.0, -15.0, WALL_WHITE, L_OPEN);
-        wall(false, -64.95, -32.0, -15.0, WALL_WHITE, L_OPEN);
-        wall(true, -32.05, -95.0, -65.0, WALL_WHITE, L_OPEN);
-        wall(true, -32.05, -110.5, -95.0, NIGHT_WINDOW, L_OPEN);
-        wall(false, -110.55, -32.0, 2.5, NIGHT_WINDOW, L_OPEN);
-        wall(false, -110.55, 2.5, 9.0, TILE_WALL, L_OPEN);
-        wall(false, -0.45, -33.0, -15.0, PANELLING, L_LEGAL);
-        wall(false, 0.05, -15.0, 9.0, WALL_WHITE, L_OPEN);
-        wall(true, 8.95, -110.5, -95.0, TILE_WALL, L_OPEN);
-        let exit = [Gap { from: EXIT_AT.z - DOOR_WIDTH * 0.5, to: EXIT_AT.z + DOOR_WIDTH * 0.5, door: None }];
-        self.pierced(true, -15.05, -65.0, -48.0, &exit, WALL_WHITE, L_OPEN)
-    }
-
-    /// Each side of a wall is a leaf of its own, in the light of its room.
-    fn inner_walls(&mut self) {
-        let east = doors_in(true, 9.0, -48.0, 0.0);
-        self.pierced(true, 8.95, -95.0, 0.0, &east, WALL_WHITE, L_OPEN);
-        self.hide(true, 9.0, -110.5, 0.0, east);
-        for i in [1, 3] {
-            let (x, z) = (DOORS[i].0, DOORS[i].1);
-            self.hide(false, z, 9.0, 16.0, vec![door(x, i)])
+/// The floor of a zone without what another one inside it covers.
+fn ground_of(zone: usize) -> Vec<Area> {
+    let part = |x: f32, z: f32, width: f32, depth: f32| Area { x, z, width, depth };
+    match zone {
+        // Without the servers and the elevator.
+        Z_RECEPTION => {
+            vec![
+                part(-2.5, -85.0, 8.5, 4.5),
+                part(-12.0, -80.5, 18.0, 2.5),
+                part(-8.5, -78.0, 14.5, 4.0),
+                part(-12.0, -74.0, 18.0, 6.0),
+            ]
         }
-        for z in [-16.0, -8.0] {
-            self.hide(false, z, 9.0, 16.0, vec![])
+        // Without the stage.
+        Z_AUDITORIUM => {
+            vec![
+                part(9.0, -85.0, 18.0, 1.0),
+                part(9.0, -84.0, 3.0, 3.5),
+                part(24.0, -84.0, 3.0, 3.5),
+                part(9.0, -80.5, 18.0, 12.5),
+            ]
         }
-        // The servers, seen from around them.
-        let south = doors_in(false, -58.5, -15.0, -2.5);
-        self.pierced(false, -65.05, -15.0, -2.4, &[], WALL_WHITE, L_OPEN);
-        self.pierced(false, -58.45, -15.0, -2.4, &south, WALL_WHITE, L_OPEN);
-        self.pierced(true, -2.45, -65.1, -58.4, &[], WALL_WHITE, L_OPEN);
-        self.pierced(false, -64.95, -14.9, -2.6, &[], CONCRETE, L_SERVERS);
-        self.pierced(false, -58.55, -14.9, -2.6, &south, CONCRETE, L_SERVERS);
-        self.pierced(true, -2.55, -65.0, -58.5, &[], CONCRETE, L_SERVERS);
-        self.pierced(true, -14.95, -65.0, -58.5, &[], CONCRETE, L_SERVERS);
-        self.hide(false, -65.0, -32.0, -2.5, vec![]);
-        self.hide(false, -58.5, -15.0, -2.5, south);
-        self.hide(true, -2.5, -65.0, -58.5, vec![]);
-        // The IT room and the legal department.
-        self.pierced(false, -23.55, -33.0, -14.95, &[], WALL_WHITE, L_OPEN);
-        self.pierced(false, -23.45, -33.0, -14.95, &[], WALL_MEETING, L_IT);
-        self.hide(false, -23.5, -33.0, -15.0, vec![]);
-        // In the middle of the wall: along its face, it would hide the wall itself from who is in the room.
-        self.hide(false, -48.05, -33.0, -15.0, vec![]);
-        self.pierced(true, -14.95, -14.5, -9.5, &[IT_OPENING], WALL_WHITE, L_OPEN);
-        self.pierced(true, -15.05, -14.5, -9.5, &[IT_OPENING], WALL_MEETING, L_IT);
-        self.pierced(true, -14.95, -3.0, 0.0, &[], WALL_WHITE, L_OPEN);
-        self.pierced(true, -15.05, -3.0, -0.5, &[], PANELLING, L_LEGAL);
-    }
-
-    fn glass_walls(&mut self) {
-        let mut pane = |vertical, line, from, to, layers| {
-            let gaps = doors_in(vertical, line, from, to);
-            self.glass_doors.extend(gaps.iter().filter_map(|gap| gap.door));
-            self.pierced(vertical, line, from, to, &gaps, GLASS, layers)
-        };
-        // The three rows of small rooms.
-        for x in [-14.0, -4.0, 6.0] {
-            pane(true, x, -95.0, -68.0, L_OPEN)
-        }
-        for z in [-95.0, -86.0, -77.0, -68.0] {
-            pane(false, z, -14.0, 6.0, L_OPEN)
-        }
-        // The two large ones.
-        pane(true, -17.0, -95.0, -68.0, L_OPEN);
-        for z in [-95.0, -81.5, -68.0] {
-            pane(false, z, -32.0, -17.0, L_OPEN)
-        }
-        pane(false, -48.5, -15.0, 6.0, L_OPEN);
-        pane(true, -15.0, -23.4, -14.5, L_IT);
-        pane(false, -9.5, -33.0, -15.0, L_IT | L_LEGAL);
-        pane(true, -15.0, -9.5, -3.0, L_LEGAL)
+        _ => vec![ZONES[zone].area],
     }
 }

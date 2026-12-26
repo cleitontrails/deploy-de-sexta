@@ -18,15 +18,18 @@ const fn area(west: f32, north: f32, east: f32, south: f32) -> Area {
 }
 
 /// The first one that holds a point counts.
-pub const SECTORS: [Sector; 8] = [
-    sector("MESAS, SUL", area(-15.0, -24.0, 9.0, 0.1), 5.59, -17.0, 90.0),
-    sector("MESAS, NORTE", area(-15.0, -48.5, 9.0, -24.0), 5.59, -33.0, 90.0),
-    sector("MESAS, OESTE", area(-33.1, -48.5, -15.0, -23.5), -29.0, -23.61, 180.0),
-    sector("TI E JURÍDICO", area(-33.1, -23.5, -15.0, 0.1), -18.6, -23.39, 0.0),
-    sector("SALAS A LESTE", area(9.0, -41.1, 18.5, 0.1), 8.89, -26.4, -90.0),
-    sector("RECEPÇÃO", area(-15.0, -65.0, 9.0, -48.5), 8.89, -55.0, -90.0),
-    sector("SALAS DE VIDRO", area(-32.1, -95.0, 9.0, -65.0), 8.89, -78.5, -90.0),
-    sector("COPA E COZINHA", area(-32.1, -110.6, 9.0, -95.0), 8.89, -96.4, -90.0),
+pub const SECTORS: [Sector; 11] = [
+    sector("MESAS, SUL", area(-15.0, -35.0, 9.0, 0.1), 5.69, -23.0, 90.0),
+    sector("MESAS, NORTE", area(-15.0, -68.0, 9.0, -35.0), 5.69, -43.0, 90.0),
+    sector("MESAS, OESTE", area(-30.1, -68.0, -15.0, -23.0), -29.99, -43.0, 90.0),
+    sector("TI E JURÍDICO", area(-30.1, -23.0, -15.0, 0.1), -29.99, -16.0, 90.0),
+    sector("SALAS A LESTE", area(9.0, -30.5, 16.1, 0.1), 8.89, -9.0, -90.0),
+    sector("MESAS, LESTE", area(9.0, -68.0, 27.1, -30.5), 18.0, -30.61, 180.0),
+    sector("RECEPÇÃO", area(-19.1, -85.0, 9.0, -68.0), -10.5, -80.39, 0.0),
+    sector("AUDITÓRIO", area(9.0, -85.0, 27.1, -68.0), 11.8, -84.89, 0.0),
+    sector("BANHEIROS", area(9.0, -103.0, 27.1, -85.0), 9.11, -92.0, 90.0),
+    sector("SALAS DE VIDRO", area(-30.1, -133.0, 9.0, -85.0), 8.89, -90.0, -90.0),
+    sector("COPA E COZINHA", area(-71.6, -153.1, 9.1, -124.0), -40.0, -152.99, 0.0),
 ];
 
 pub fn sector_of(at: Vec3) -> Option<usize> {
@@ -45,21 +48,9 @@ pub struct Breaker {
 impl Plan {
     pub fn breakers(&mut self) {
         for s in SECTORS {
-            let layers = zone_of(s.breaker.point(v3(0.0, 0.0, 0.5))).map_or(L_OPEN, |zone| if zone == 6 { L_IT } else { L_OPEN });
+            let layers = zone_of(s.breaker.point(v3(0.0, 0.0, 0.5))).map_or(L_OPEN, layers_of);
             let place = s.breaker.place();
             self.thing("disjuntor", 0, place, layers, Mesh::breaker_box);
-            self.write(
-                "DISJUNTOR",
-                Lettering {
-                    at: s.breaker.point(v3(0.0, 1.95, 0.064)),
-                    yaw: s.breaker.yaw,
-                    pixel: 0.026,
-                    color: v3(0.8, 0.65, 0.2),
-                    centered: true,
-                    limit: 0.0,
-                    layers,
-                },
-            )
         }
     }
 }

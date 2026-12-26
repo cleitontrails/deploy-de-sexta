@@ -257,12 +257,12 @@ impl Interface {
             self.draw_battery(&o.player.battery, sway);
             self.draw_belongings(o, sway)
         });
-        let s = o.player.stamina;
-        if s.ratio() < 0.99 {
-            let color = if s.exhausted { ink(0.7, 0.2, 0.15, 1.0) } else { ink(0.7, 0.72, 0.68, 1.0) };
+        // Only while a coffee lasts.
+        if o.player.coffee_left > 0.0 {
+            let ratio = o.player.coffee_left / o.player.tuning.coffee_seconds;
             self.moved((aside, low), || {
                 self.fill(130.0 + sway, 230.0, 60.0, 2.0, ink(0.1, 0.1, 0.1, 0.7));
-                self.fill(130.0 + sway, 230.0, 60.0 * s.ratio(), 2.0, color)
+                self.fill(130.0 + sway, 230.0, 60.0 * ratio, 2.0, ink(0.75, 0.55, 0.3, 1.0))
             })
         }
         if hand <= 0.0 {

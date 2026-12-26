@@ -1,5 +1,7 @@
 //! The floor: its geometry, who walks on it and what happens there. Nothing here draws or plays.
 
+#[cfg(test)]
+mod aim_tests;
 mod assist;
 mod bake;
 mod balloons;
@@ -26,8 +28,6 @@ mod handset;
 #[cfg(test)]
 mod handset_tests;
 mod hiding;
-#[cfg(test)]
-mod aim_tests;
 #[cfg(test)]
 mod hiding_tests;
 mod light;

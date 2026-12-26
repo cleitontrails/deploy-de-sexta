@@ -7,6 +7,7 @@ use crate::materiais::{Cut, Look, Paint};
 use bevy::light::NotShadowCaster;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
+use bevy::camera::visibility::VisibilityRange;
 use nucleo::prelude::{Reach, Shape};
 
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
@@ -43,6 +44,9 @@ pub fn part_of(
     part.id()
 }
 
+/// Até onde se desenha, do meio de cada vizinhança à câmera: os 30 m do plano e a meia vizinhança.
+const SEEN: f32 = 36.0;
+
 pub fn upload(parts: Vec<Cut>, meshes: &mut Assets<Mesh>) -> Vec<Piece> {
     parts.into_iter().map(|part| Piece { look: part.look, mesh: meshes.add(part.mesh) }).collect()
 }
@@ -56,6 +60,8 @@ pub fn raise(
     paint: &mut Paint,
     materials: &mut Assets<StandardMaterial>,
 ) {
+    // A névoa fecha muito antes: o que está longe nem vai para a placa de vídeo.
+    let near = VisibilityRange { use_aabb: true, ..VisibilityRange::abrupt(0.0, SEEN) };
     for Chunk { reach, parts } in std::mem::take(&mut stock.chunks) {
         for piece in upload(parts, meshes) {
             let part = part_of(commands, floor, &piece, 1.0, paint, materials);
@@ -63,9 +69,14 @@ pub fn raise(
             if matches!(reach, Reach::Slab | Reach::Guide) {
                 commands.entity(part).insert(NotShadowCaster);
             }
+            // O chão e o teto custam pouco; as placas de saída guiam de longe.
+            if !matches!(reach, Reach::Slab | Reach::Guide) {
+                commands.entity(part).insert(near.clone());
+            }
         }
     }
     for piece in upload(std::mem::take(&mut stock.furniture), meshes) {
-        part_of(commands, floor, &piece, 1.0, paint, materials);
+        let part = part_of(commands, floor, &piece, 1.0, paint, materials);
+        commands.entity(part).insert(near.clone());
     }
 }

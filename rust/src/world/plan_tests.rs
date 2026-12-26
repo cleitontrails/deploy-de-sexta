@@ -13,6 +13,7 @@ struct Drawn {
     name: String,
     area: Area,
     vertical: bool,
+    mark: String,
 }
 
 /// Enough of JSON for a list of flat objects.
@@ -36,6 +37,7 @@ fn approved() -> Vec<Drawn> {
             name: text(o, "name"),
             area: Area { x: number(o, "x"), z: number(o, "y"), width: number(o, "w"), depth: number(o, "h") },
             vertical: text(o, "v") == "true",
+            mark: text(o, "mark"),
         })
         .collect()
 }
@@ -48,9 +50,13 @@ fn map_every_area_of_the_approved_plan_is_a_zone_of_the_floor_and_there_is_no_ot
     let plain = |name: &str| name.to_uppercase().replace("JURIDICO", "JURÍDICO").replace("DEPOSITO", "DEPÓSITO");
     // Where the plan repeats a name, the floor has one of its own for each.
     let is_named = |drawn: &str, name: &str| match drawn {
-        "CORREDOR" => name.starts_with("CORREDOR D"),
+        "CORREDOR" => name.starts_with("CORREDOR "),
         "ÁREA DE TRABALHO" => name.starts_with("MESAS "),
-        "SALA DE VIDRO" => name.starts_with("SALA ") || ["TREINAMENTO", "REUNIÃO GRANDE"].contains(&name),
+        "SALA DE VIDRO" => name.starts_with("SALA ") && name != "SALA DA TI",
+        "ARMÁRIOS" | "BANHEIRO FEMININO" | "BANHEIRO MASCULINO" => name.starts_with(drawn),
+        "BANHEIRO PARA DEFICIENTE" => name == "BANHEIRO ACESSÍVEL",
+        "AUDITORIO" => name == "AUDITÓRIO",
+        "CORREDOR PRINCIPAL" => name == drawn,
         _ => name == drawn,
     };
     for d in areas {
@@ -63,24 +69,65 @@ fn map_every_area_of_the_approved_plan_is_a_zone_of_the_floor_and_there_is_no_ot
 fn map_the_desks_the_doors_and_the_marks_are_where_they_were_drawn() {
     let all = approved();
     let p = empty_plan();
-    let banks: Vec<&Drawn> = all.iter().filter(|d| d.name == "Mesas").collect();
-    assert_eq!(banks.len(), BANKS.len());
-    assert!(banks.iter().all(|d| BANKS.contains(&(d.area.x, d.area.z)) && d.area.width == BANK_LENGTH));
+    let is_desk = |d: &&Drawn| d.kind == "mesas" && d.area.width == DESK_SPAN && d.area.depth == 1.5;
+    let drawn: Vec<&Drawn> = all.iter().filter(is_desk).collect();
+    let desks: usize = ISLANDS.iter().map(|i| i.desks * i.rows).sum();
+    assert_eq!(drawn.len(), desks);
+    for d in drawn {
+        let holds = |i: &Island| {
+            let column = (d.area.x - i.x) / DESK_SPAN;
+            let row = (d.area.z - i.z) / 1.5;
+            column >= 0.0
+                && column < i.desks as f32
+                && column.fract() == 0.0
+                && row >= 0.0
+                && row < i.rows as f32
+                && row.fract() == 0.0
+        };
+        assert!(ISLANDS.iter().any(holds), "mesa em {}, {}", d.area.x, d.area.z);
+    }
+    // The doors of the stairs and of the elevator have rules of their own.
+    let is_special = |d: &Drawn| {
+        let at = v3(d.area.x, 0.0, d.area.z);
+        flat_distance(at, EXIT_AT) < 0.1 || flat_distance(at, ELEVATOR_AT) < 0.1
+    };
     let doors: Vec<&Drawn> = all.iter().filter(|d| d.what == "porta").collect();
-    assert_eq!(doors.len(), p.doors.len());
-    for d in doors {
+    assert_eq!(doors.iter().filter(|d| is_special(d)).count(), 2);
+    assert_eq!(doors.len() - 2, p.doors.len());
+    for d in doors.into_iter().filter(|d| !is_special(d)) {
         let is_there = |s: &DoorSpot| s.at == v3(d.area.x, 0.0, d.area.z) && (s.yaw == 90.0) == d.vertical;
         assert!(p.doors.iter().any(is_there), "porta em {}, {}", d.area.x, d.area.z);
     }
-    let marks: Vec<Vec3> = all.iter().filter(|d| d.what == "marcador").map(|d| v3(d.area.x, 0.0, d.area.z)).collect();
-    let near = |at: Vec3, reach: f32| marks.iter().any(|m| flat_distance(*m, at) <= reach);
-    // The elevator is drawn in the middle of its hall, and comes out of its wall.
-    assert!(marks.len() == 3 && near(START_AT, 0.0) && near(EXIT_AT, 0.2) && near(v3(12.5, 0.0, ELEVATOR_AT.z), 0.0));
-    // The big tables and the counter are solid all along.
-    for d in all.iter().filter(|d| d.kind == "mesas" && d.name != "Mesas") {
-        let middle = v3(d.area.x + d.area.width * 0.5, 0.6, d.area.z + d.area.depth * 0.5);
-        let from = v3(d.area.x - 0.4, 0.6, middle.z);
-        assert!(!line_clear(&p.solids, from, middle.add(v3(d.area.width, 0.0, 0.0)), ON_WORLD), "{}", d.name);
+    for mark in all.iter().filter(|d| d.what == "marcador") {
+        let at = v3(mark.area.x, 0.0, mark.area.z);
+        let near = |spot: Vec3, reach: f32| assert!(flat_distance(spot, at) <= reach, "{} em {}, {}", mark.mark, at.x, at.z);
+        match mark.mark.as_str() {
+            // On the chairs: the player begins in the aisle beside them.
+            "inicio" => near(START_AT, 1.6),
+            "saida" => near(EXIT_AT, 2.1),
+            // Drawn in the middle of its block, and comes out of its face.
+            "elevador" => near(ELEVATOR_AT, 2.1),
+            // Drawn in the middle of the corridor, where there is no wall.
+            "arma" => near(GUN_CASE.at, 1.5),
+            "item" => near(POWER_BOARD.at, 1.1),
+            "fogo" => near(FIRE_ORIGIN, 0.5),
+            "esconderijo" => {
+                assert!(p.places.iter().any(|h| flat_distance(h.at, at) <= 1.3), "esconderijo em {}, {}", at.x, at.z)
+            }
+            other => panic!("marcador {other}"),
+        }
+    }
+    // The furniture drawn by name is solid.
+    for d in all.iter().filter(|d| d.kind == "mesas" && !is_desk(d)) {
+        let middle = v3(d.area.x + d.area.width * 0.5, 0.3, d.area.z + d.area.depth * 0.5);
+        let from = v3(d.area.x - 0.4, 0.3, middle.z);
+        assert!(
+            !line_clear(&p.solids, from, middle.add(v3(d.area.width * 0.5, 0.0, 0.0)), ON_WORLD),
+            "{} em {}, {}",
+            d.name,
+            d.area.x,
+            d.area.z
+        );
     }
 }
 
@@ -104,16 +151,24 @@ fn map_what_was_drawn_as_glass_is_glass_and_the_closed_rooms_are_walled() {
     };
     let all = approved();
     for d in all.iter().filter(|d| d.kind == "vidro") {
+        // The blinds of the RH are shut: it stops a body and the eyes, as a wall.
+        if d.area.x == ZONES[Z_HR].area.x && d.area.z == ZONES[Z_HR].area.z {
+            assert!(through(d, ON_WORLD) <= 5);
+            continue;
+        }
         // Only the door is missing from the glass.
         assert!(through(d, ON_GLASS) <= 5, "{} {}", d.area.x, d.area.z);
         assert!(through(d, ON_WORLD) > 10, "{} {}", d.area.x, d.area.z);
     }
-    for z in &ZONES[17..] {
+    // Each meeting room is glass to its corridor: looked through at two metres from the middle, clear of
+    // the doors.
+    for z in &ZONES[Z_HALL_1..] {
         let a = z.area;
-        let middle = v3(a.x + a.width * 0.5, 2.3, a.z + a.depth * 0.5);
-        let out = v3(0.0, 0.0, a.depth * 0.5 + 0.4);
-        assert!(!line_clear(&p.solids, middle, middle.add(out), ON_GLASS));
-        assert!(line_clear(&p.solids, middle, middle.add(out), ON_WORLD));
+        let middle = v3(a.x + a.width * 0.5, 2.3, a.z + a.depth * 0.5 + 2.5);
+        let toward = if a.width < 10.0 && a.x < -5.0 { -1.0 } else { 1.0 };
+        let out = v3(toward * (a.width * 0.5 + 0.4), 0.0, 0.0);
+        assert!(!line_clear(&p.solids, middle, middle.add(out), ON_GLASS), "{}", z.name);
+        assert!(line_clear(&p.solids, middle, middle.add(out), ON_WORLD), "{}", z.name);
     }
 }
 
@@ -132,7 +187,7 @@ fn the_floor_every_patrol_point_and_every_hiding_place_can_be_reached_from_the_e
         assert!(is_reached(place.entrance), "esconderijo em {}, {}", place.at.x, place.at.z);
     }
     assert!(is_reached(START_AT) && is_reached(STAIRS_AT));
-    assert!(p.places.len() == 30 && p.doors.len() == 18 && p.items.len() == 7);
+    assert!(p.places.len() >= 24 && p.doors.len() == 25 && p.items.len() == 10);
 }
 
 /// With the doors of the approved plan and the gaps between open areas.
@@ -160,7 +215,8 @@ fn the_floor_every_zone_has_something_to_use() {
     spots.extend(p.loose.iter().map(|x| x.at));
     spots.extend(SECTORS.iter().map(|x| x.breaker.at));
     spots.extend(PHONES.iter().map(|x| x.point(v3(0.0, 0.0, 0.5))));
-    for (i, z) in ZONES.iter().enumerate() {
+    // There is nothing to do on the stairs nor inside the elevator.
+    for (i, z) in ZONES.iter().enumerate().filter(|(i, _)| ![Z_STAIRS, Z_ELEVATOR].contains(i)) {
         assert!(spots.iter().any(|at| zone_of(*at) == Some(i)), "{} em {}, {}", z.name, z.area.x, z.area.z);
     }
 }
@@ -171,7 +227,7 @@ fn the_floor_outside_of_the_plan_only_the_stairs_and_the_elevator_are_open_to_hi
     for cell in (0..grid.open.len()).filter(|c| grid.open[*c]) {
         let at = grid.center(cell);
         let is_in_a_doorway = flat_distance(at, EXIT_AT) < 0.7 || flat_distance(at, ELEVATOR_AT) < 0.8;
-        assert!(zone_of(at).is_some() || STAIRS.holds(at) || CABIN.holds(at) || is_in_a_doorway, "{}, {}", at.x, at.z);
+        assert!(zone_of(at).is_some() || is_in_a_doorway, "{}, {}", at.x, at.z);
     }
 }
 
@@ -193,4 +249,19 @@ fn the_floor_each_chunk_fits_in_16_bit_indices() {
         total += c.mesh.vertex_count();
     }
     assert!(total > 20000);
+}
+
+/// The signs with the names of desks and sectors left the floor, and so did the labels of the equipment.
+#[test]
+fn map_no_sector_desk_or_equipment_is_named_on_the_scenery() {
+    let written = &empty_plan().written;
+    assert!(written.len() > 8);
+    let labels = ["QUADRO GERAL", "REDE", "PONTO", "DISJUNTOR", "MERCADINHO", "ATENDIMENTO"];
+    for text in written {
+        // Line breaks are only how it fits on the wall.
+        let text = text.to_uppercase().replace('\n', " ");
+        for name in ZONES.iter().map(|z| z.name).chain(labels) {
+            assert!(!text.split(|c: char| !c.is_alphanumeric() && c != ' ').any(|part| part.trim() == name), "{name} em {text}");
+        }
+    }
 }

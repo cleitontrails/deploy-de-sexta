@@ -21,12 +21,16 @@ enum Conduct {
     Stands,
     /// Walks away from him in a straight line, until something is in the way.
     WalksStraight,
+    /// The same, running: a straight line must not be a way out by itself.
+    RunsStraight,
 }
 
 #[derive(Clone, Copy)]
 struct Balance {
     manager: ManagerTuning,
     player: PlayerTuning,
+    /// Has just drunk a coffee.
+    coffee: bool,
 }
 
 /// One chase: where the player and Daniel are when it begins.
@@ -55,7 +59,7 @@ fn meetings(o: &Office) -> Vec<Meeting> {
 }
 
 fn is_dead_end(at: Vec3) -> bool {
-    [SERVERS, WOMEN, MEN, HALL].iter().any(|room| room.holds(at))
+    [SERVERS, WOMEN, MEN].iter().any(|room| room.holds(at))
 }
 
 struct Runaway {
@@ -110,8 +114,7 @@ impl Runaway {
                 return;
             }
             // Seconds between getting there and him getting there.
-            let running = length.min(o.player.stamina.amount * o.player.tuning.run_speed);
-            let mine = running / o.player.tuning.run_speed + (length - running) / o.player.tuning.walk_speed;
+            let mine = length / o.player.tuning.run_speed;
             let spare = length_of(&forward_way(o, him, goal)) / o.daniel.tuning.chase_speed - mine;
             // To get in unseen takes a moment, and there is no other way out of a room with one door.
             if (spare < 3.0 && spot.is_some()) || (is_dead_end(goal) && (spare < 4.0 || o.daniel.sees_player)) {
@@ -169,14 +172,14 @@ impl Runaway {
         if self.plan == Conduct::Stands || time < REACTION {
             return Controls::default();
         }
-        if self.plan == Conduct::WalksStraight {
+        if matches!(self.plan, Conduct::WalksStraight | Conduct::RunsStraight) {
             let away = o.player.at.sub(o.daniel.at).normalize_or_zero();
             // Chosen once: he does not turn to go around anything.
             if self.way.is_empty() {
                 self.way.push(o.player.at.add(away.scale(100.0)))
             }
             let look = Bot::look_at(o, self.way[0]);
-            return Controls { ahead: 1.0, tilt: 0.0, ..look };
+            return Controls { ahead: 1.0, tilt: 0.0, run: self.plan == Conduct::RunsStraight, ..look };
         }
         if o.player.spot.is_some() {
             return Controls::default();
@@ -248,6 +251,8 @@ struct Score {
     /// Of whoever was caught, how many only when he looked inside the hiding place.
     inspected: usize,
     lost_after: f32,
+    /// Seconds until the capture.
+    caught_after: f32,
     where_caught: std::collections::BTreeMap<&'static str, usize>,
 }
 
@@ -263,7 +268,7 @@ fn chase(plan: &Plan, balance: Balance, m: Meeting, what: Conduct, seed: usize) 
     o.begin();
     o.player.at = m.player;
     o.player.tuning = balance.player;
-    o.player.stamina = Stamina::new(balance.player);
+    o.player.coffee_left = if balance.coffee { balance.player.coffee_seconds } else { 0.0 };
     // Walking, with his back to him or not: the way the player looks is not what matters.
     o.player.yaw = yaw_of(m.player.sub(m.daniel));
     o.summon(m.daniel, yaw_of(m.player.sub(m.daniel)));
@@ -280,7 +285,7 @@ fn chase(plan: &Plan, balance: Balance, m: Meeting, what: Conduct, seed: usize) 
             lost = o.elapsed;
         }
     }
-    (caught_by(&o), lost)
+    (caught_by(&o), if caught_by(&o).is_some() { o.elapsed } else { lost })
 }
 
 /// Every meeting, shared by the two cores of the machine.
@@ -306,6 +311,7 @@ fn measure(balance: Balance, what: Conduct) -> Score {
     for (m, end, after) in ends {
         if let Some(reason) = end {
             s.caught += 1;
+            s.caught_after += after;
             s.inspected += usize::from(reason == Reason::Inspection);
             *s.where_caught.entry(room_of(m.player)).or_default() += 1;
         } else {
@@ -313,57 +319,41 @@ fn measure(balance: Balance, what: Conduct) -> Score {
         }
     }
     s.lost_after /= (s.chases - s.caught).max(1) as f32;
+    s.caught_after /= s.caught.max(1) as f32;
     s
 }
 
 fn room_of(at: Vec3) -> &'static str {
     match zone_of(at) {
-        Some(0 | 1) => "mesas",
-        Some(2..=5) => "corredor",
-        Some(14..=16) => "aberto",
+        Some(Z_CENTRE_DESKS | Z_WEST_DESKS | Z_EAST_DESKS) => "mesas",
+        Some(Z_MAIN_CORRIDOR..=Z_MIDDLE_CORRIDOR) => "corredor",
+        Some(Z_RECEPTION | Z_CANTEEN | Z_KITCHEN) => "aberto",
         _ => "sala",
     }
 }
 
-/// The numbers of the game before somebody played it and could never get away.
+/// The chase of when the breath ran out, now that it does not.
 fn old_balance() -> Balance {
     Balance {
-        manager: ManagerTuning {
-            chase_speed: 3.7,
-            chase_warning: 0.0,
-            chase_grace: 0.9,
-            hiding_grace: 0.9,
-            inspect_chance: 0.65,
-            inspect_radius: 6.0,
-            chase_timeout: 7.0,
-            chase_vision_range: 15.0,
-            ..Default::default()
-        },
-        player: PlayerTuning {
-            walk_speed: 2.3,
-            run_speed: 4.5,
-            stamina_seconds: 4.5,
-            stamina_regen_per_second: 0.55,
-            stamina_regen_delay: 1.0,
-            stamina_recover_ratio: 0.35,
-            ..Default::default()
-        },
+        manager: ManagerTuning { chase_speed: 3.2, chase_warning: 0.7, chase_timeout: 3.0, ..Default::default() },
+        ..new_balance()
     }
 }
 
 fn new_balance() -> Balance {
-    Balance { manager: ManagerTuning::default(), player: PlayerTuning::default() }
+    Balance { manager: ManagerTuning::default(), player: PlayerTuning::default(), coffee: false }
 }
 
 /// `cargo test escape_ -- --nocapture` tells the numbers.
 fn tell(name: &str, s: &Score) {
     eprintln!(
-        "{name}: escapa em {:.0}% de {} ({} pegos, {} em revista; perde de vista em {:.1} s) {:?}",
+        "{name}: escapa em {:.0}% de {} ({} pegos, {} em revista; perde de vista em {:.1} s; pego em {:.1} s) {:?}",
         s.escapes() * 100.0,
         s.chases,
         s.caught,
         s.inspected,
         s.lost_after,
+        s.caught_after,
         s.where_caught
     );
 }
@@ -375,28 +365,45 @@ fn told(name: &str, balance: Balance, what: Conduct) -> Score {
     s
 }
 
+/// Without any limit to running, being seen is still a risk: about one in two gets away.
 #[test]
-fn escape_most_of_those_who_react_and_run_get_away() {
-    assert!(told("agora", new_balance(), Conduct::Flees).escapes() > 0.6);
+fn escape_those_who_react_get_away_but_not_always() {
+    let flees = told("agora", new_balance(), Conduct::Flees).escapes();
+    assert!((0.5..0.7).contains(&flees), "{flees}");
 }
 
 #[test]
-fn escape_running_is_enough_without_any_hiding_place() {
-    assert!(told("agora", new_balance(), Conduct::OnlyRuns).escapes() > 0.6);
+fn escape_running_out_of_sight_works_without_any_hiding_place() {
+    let runs = told("agora", new_balance(), Conduct::OnlyRuns).escapes();
+    assert!((0.55..0.75).contains(&runs), "{runs}");
 }
 
-/// The doors do not make it a formality: it was 92% on the old floor when he forgot whoever slammed one.
-/// Here most of the places have no door near, and a shut one takes the flashlight to find.
 #[test]
-fn escape_slamming_the_doors_helps_but_not_too_much() {
+fn escape_slamming_the_doors_is_no_formality_either() {
     let slamming = told("agora", new_balance(), Conduct::SlamsDoors).escapes();
-    assert!((0.60..0.895).contains(&slamming), "{slamming}");
+    assert!((0.5..0.75).contains(&slamming), "{slamming}");
 }
 
-/// The same robot, so that what changed is the balance.
+/// What ends a chase is getting out of his sight: a straight line gets nobody there for free.
 #[test]
-fn escape_with_the_old_numbers_nobody_did() {
-    assert!(told("antes", old_balance(), Conduct::Flees).escapes() < 0.05);
+fn escape_running_in_a_straight_line_is_not_a_way_out() {
+    let straight = told("agora", new_balance(), Conduct::RunsStraight).escapes();
+    assert!(straight < 0.2, "{straight}");
+}
+
+/// A coffee is worth keeping for when he shows up.
+#[test]
+fn escape_with_a_coffee_is_easier() {
+    let balance = Balance { coffee: true, ..new_balance() };
+    let with = told("com café", balance, Conduct::Flees).escapes();
+    let without = told("agora", new_balance(), Conduct::Flees).escapes();
+    assert!(with > without + 0.1, "{without} -> {with}");
+}
+
+/// Why he got faster: at the speed he had, running without end got away almost every time.
+#[test]
+fn escape_at_the_old_speed_running_would_be_too_much() {
+    assert!(told("antes", old_balance(), Conduct::OnlyRuns).escapes() > 0.8);
 }
 
 #[test]

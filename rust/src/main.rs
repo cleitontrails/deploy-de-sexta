@@ -88,6 +88,12 @@ fn main() -> ExitCode {
     if !playing || window.is_some() {
         settings.fullscreen = false
     }
+    // A planta só precisa do mundo: nenhuma janela abre.
+    if arg(0) == "plan" {
+        let to = if args.len() > 1 { arg(1) } else { "planta.png" };
+        let drawn = save_blueprint(&Plan::build(Font { glyphs: Vec::new() }), std::path::Path::new(to));
+        return if drawn { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
     let seed = if playing { clock_seed() } else { 7 };
     let (width, height) = window.unwrap_or((960, 720));
     if !rl::open_window(width, height, c"Deploy de Sexta") {
@@ -104,10 +110,6 @@ fn main() -> ExitCode {
             true
         }
         "shots" => game.shots(std::path::Path::new(if args.len() > 1 { arg(1) } else { "." }), &args[args.len().min(2)..]),
-        "plan" => save_blueprint(
-            &Plan::build(Font { glyphs: Vec::new() }),
-            std::path::Path::new(if args.len() > 1 { arg(1) } else { "planta.png" }),
-        ),
         "bench" => {
             game.bench();
             true

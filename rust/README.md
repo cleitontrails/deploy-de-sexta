@@ -159,11 +159,11 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 
 ## O andar
 
-A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte para cima. Um teste compara o andar construído com ela, e outro confere que se chega a pé a todos os lugares. O mapa do celular mostra só as áreas já visitadas, com os nomes, onde você está e para onde olha; no incêndio, também o trecho que fecha o caminho, mesmo sem ter passado lá. A planta repete "Corredor", "Área de trabalho" e "Sala de vidro"; no jogo cada área tem um nome só dela (`ZONES`, em `src/world/floor.rs`).
+A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte para cima: recepção, auditório, dez salas de vidro, três salas grandes, copa, cozinha e despensa, além das mesas, da TI, do jurídico, do RH e dos banheiros. Testes comparam o andar construído com o desenho e conferem que se chega a pé a todos os lugares. Nenhuma mesa nem setor tem nome escrito no cenário. O mapa do celular mostra só as áreas já visitadas, com os nomes, onde você está e para onde olha, e rola quando o andar não cabe nele; no incêndio, também o trecho que fecha o caminho.
 
 ## A missão
 
-1. Sabotar o que o Daniel usa: desligar o quadro geral (cozinha), derrubar a rede (servidores) e apagar ponto e e-mail (RH). Desligar o telão da reunião grande é opcional.
+1. Sabotar o que o Daniel usa: três das quatro, com o quadro geral obrigatoriamente entre elas: desligar o quadro geral (parede oeste da copa), derrubar a rede (servidores), apagar ponto e e-mail (relógio de ponto da recepção) e desligar o telão (auditório).
 2. A caixa vermelha do corredor principal abre: pegar a pistola e derrubar o Daniel.
 3. Pegar o crachá no bolso dele. O escritório começa a pegar fogo.
 4. Correr até a escada, ao lado da Recepção, e usar o crachá. É o único final.
@@ -178,7 +178,7 @@ São quatro espaços. Lanterna, celular e o que é da missão ficam nos bolsos. 
 | --- | --- | --- |
 | Extintor | apaga um trecho do fogo, até o que fecha o caminho | 6 s de carga; 1,4 s por trecho, que volta a queimar depois de 12 s |
 | Fusível | no disjuntor, religa as luzes do setor: você enxerga sem lanterna, e o Daniel enxerga você melhor | uma vez |
-| Café | devolve o fôlego inteiro e vira caneca, que se arremessa | 1,4 s para beber |
+| Café | 18% mais rápido por 10 s, e vira caneca, que se arremessa | 1,4 s para beber |
 | Chave | abre o banheiro feminino e a sala 1 | não se gasta |
 | Caneca e grampeador | arremessar | ver abaixo |
 
@@ -207,7 +207,7 @@ Sem a lanterna só aparecem telas, placas, o celular e poucas lâmpadas. Portas,
 | Daniel | espera 2 s e vem de onde estiver, sempre sabendo onde você está, também nos esconderijos e na escada. Cada acerto o para por 0,45 s e o deixa mais rápido |
 | Tiro | 4 tiros por carga, um a cada 0,7 s; paredes, vidros e portas param a bala. Não há mira na tela: em terceira pessoa o tiro vai no alvo travado ou, sem mirar, perdoa 12 graus |
 | Vida dele | nada na tela mostra. Vê-se nele: sangra, fala, corre mais e, a certa altura, cai de joelhos por 3 s, a hora de recarregar |
-| Recarga | 7 caixas de munição pelo andar, que não brilham: a tela diz a distância da mais próxima quando a arma está vazia. Basta passar por cima. Devolvem também o fôlego e voltam depois de 15 s |
+| Recarga | 7 caixas de munição pelo andar, que não brilham: a tela diz a distância da mais próxima quando a arma está vazia. Basta passar por cima. Voltam depois de 15 s |
 | Ser pego | recomeça do zero, como sempre |
 
 O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTuning` (`src/rules/tuning.rs`). `cargo test --locked showdown_ -- --nocapture` mostra quantas lutas os robôs vencem.
@@ -216,7 +216,7 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/rules/` | regras puras: sentidos, fôlego, bateria, patrulha, diretor de tensão, missões e a cabeça do Daniel |
+| `src/rules/` | regras puras: sentidos, bateria, patrulha, diretor de tensão, missões e a cabeça do Daniel |
 | `src/world/` | o andar, os móveis e os personagens gerados por código, a sombra calculada ao abrir, colisão, navegação, jogador, Daniel, robôs que jogam e a simulação sem janela |
 | `src/audio/` | leitura das gravações e o misturador: eco, distância, paredes e lados |
 | `src/gfx/` | ligação com a raylib, shaders, texturas pintadas por código, renderizador, fonte e interface |
@@ -237,8 +237,8 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 
 - **Captura:** não há ponto de controle. Ser pego recomeça a partida do zero: missão, itens, portas, ajudas e o tempo da tela final.
 - **Missão e final:** só se sai depois de derrubar o Daniel e fugir do incêndio.
-- **Fuga:** quem é visto, reage e corre consegue escapar na maioria das vezes. Na perseguição, o Daniel para 0,7 s antes de correr, corre a 3,2 m/s (eram 3,7), enxerga até 10 m (eram 15; a lanterna acesa e os lugares claros ainda aumentam isso) e desiste 3 s depois de perder você de vista (eram 7). O jogador corre a 4,6 m/s por 8 s (eram 4,5 e 4,5) e recupera o fôlego mais rápido. O barulho mostra a ele para onde ir, mas não prolonga a perseguição. Entrar num esconderijo 0,2 s depois de sumir da vista dele já basta, e a chance de ele revistar um caiu de 65% para 40%. Ficar parado ou andar em linha reta continua dando captura.
-- **Andar:** é outro, feito a partir de uma planta aprovada, com 25 áreas em cerca de 110 m por 48 m.
+- **Fuga:** correr não cansa. Na perseguição, o Daniel para 0,4 s antes de correr, corre a 3,8 m/s (o jogador, a 4,6), enxerga até 10 m e desiste 2,5 s depois de perder você de vista. Nos testes, quem reage, sai da vista e se esconde escapa em cerca de metade das vezes; correr em linha reta quase nunca salva, e ficar parado ou andar dá sempre captura. O café acelera 18% por 10 s.
+- **Andar:** é outro, feito a partir de uma planta aprovada, com 40 áreas em 98,5 m por 153 m.
 - **Celular e mochila:** só existem aqui.
 - **Despistar:** arremesso, porta batida, disjuntores e qualquer mesa como esconderijo só existem aqui.
 - **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,5 m em vez de 7,5; a tela não diz a distância. A bateria dura 300 s (eram 170).

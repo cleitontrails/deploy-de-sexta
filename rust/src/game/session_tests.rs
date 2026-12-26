@@ -445,8 +445,8 @@ fn map_shows_only_what_was_visited_with_its_names() {
     let mut s = playing_session();
     s.advance(TICK, Input::default());
     let names = |s: &Session| known_zones(&s.office).into_iter().map(place_name).collect::<Vec<_>>();
-    assert!(names(&s) == ["Mesas Leste"]);
-    for (at, name) in [(v3(12.0, 0.0, -28.0), "RH"), (v3(-6.0, 0.0, -52.0), "Recepção"), (v3(5.8, 0.0, -100.0), "Cozinha")] {
+    assert!(names(&s) == ["Mesas do Centro"]);
+    for (at, name) in [(v3(12.0, 0.0, -20.0), "RH"), (v3(-6.0, 0.0, -72.0), "Recepção"), (v3(2.0, 0.0, -144.0), "Cozinha")] {
         s.office.player.at = at;
         s.advance(TICK, Input::default());
         assert!(names(&s).iter().any(|known| known == name), "{name}");
@@ -474,7 +474,9 @@ fn map_the_whole_floor_fits_on_the_phone() {
         let at = v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5);
         o.player.at = at;
         let ((left, top), (right, bottom)) = (on_map(v3(a.x, 0.0, a.z), at), on_map(v3(a.x + a.width, 0.0, a.z + a.depth), at));
-        assert!(left >= 0.0 && right <= PHONE_SCREEN.0 && left < right && top < bottom);
+        // The floor is wider than the phone: the map scrolls, and only a wider zone goes out of it.
+        assert!(left < right && top < bottom);
+        assert!(a.width > 40.0 || (left >= 0.0 && right <= PHONE_SCREEN.0), "{}: {left} a {right}", z.name);
         let (x, y) = on_map(at, at);
         assert!(x > 0.0 && x < PHONE_SCREEN.0 && (MAP_TOP..=MAP_BOTTOM).contains(&y));
         let named = named_zones(&o);

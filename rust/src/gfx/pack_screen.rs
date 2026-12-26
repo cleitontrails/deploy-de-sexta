@@ -27,7 +27,7 @@ pub fn use_of(thing: Thing) -> &'static str {
         Thing::Stapler => "Arremesse com [R]. Dá para pegar de volta.",
         Thing::Extinguisher => "Segure o clique contra o fogo. Apaga um trecho por alguns segundos.",
         Thing::Fuse => "[E] num disjuntor: religa as luzes do setor.",
-        Thing::Coffee => "O clique bebe: fôlego inteiro de volta. Sobra a caneca.",
+        Thing::Coffee => "O clique bebe: pernas mais rápidas por 10 s. Sobra a caneca.",
         Thing::Key => "[E] numa porta trancada à chave.",
     }
 }

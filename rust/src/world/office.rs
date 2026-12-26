@@ -586,7 +586,7 @@ impl Office {
     /// with Daniel fallen there: the badge is on him.
     pub fn tick_elevator(&mut self, delta: f32) {
         self.elevator.hold_left -= delta;
-        let is_in = |at: Vec3| (at.z - ELEVATOR_AT.z).abs() < 1.0 && at.x > ELEVATOR_AT.x - 0.4;
+        let is_in = |at: Vec3| (at.z - ELEVATOR_AT.z).abs() < 1.0 && at.x < ELEVATOR_AT.x + 0.4;
         let inside = is_in(self.player.at) && self.elevator.ratio > 0.0;
         let holds = self.showdown.has_fallen() && is_in(self.daniel.at);
         let wanted: f32 = if self.elevator.hold_left > 0.0 || inside || holds { 1.0 } else { 0.0 };

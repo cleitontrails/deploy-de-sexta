@@ -1,6 +1,6 @@
 //! Every number that affects balance. The defaults are the values of the Godot version
 //! (`scripts/tuning/*.gd`, with nothing overridden in `resources/tuning/*.tres`),
-//! except for the chase: his in `ManagerTuning` and the player's stamina, set by `escape_tests.rs`.
+//! except for the chase: his in `ManagerTuning` and the player's coffee, set by `escape_tests.rs`.
 
 #[derive(Clone, Copy)]
 pub struct ManagerTuning {
@@ -83,7 +83,7 @@ impl Default for ManagerTuning {
             patrol_speed: 1.45,
             investigate_speed: 2.1,
             search_speed: 1.7,
-            chase_speed: 3.2,
+            chase_speed: 3.8,
             acceleration: 9.0,
             turn_speed: 7.0,
             vision_range: 7.5,
@@ -105,10 +105,10 @@ impl Default for ManagerTuning {
             patrol_wait_min: 0.6,
             patrol_wait_max: 2.6,
             investigate_wait: 2.2,
-            chase_warning: 0.7,
+            chase_warning: 0.4,
             chase_grace: 0.4,
             hiding_grace: 0.2,
-            chase_timeout: 3.0,
+            chase_timeout: 2.5,
             search_duration: 13.0,
             search_wait: 1.3,
             search_radius: 9.0,
@@ -151,10 +151,9 @@ pub struct PlayerTuning {
     /// Distance from the top of the body to the eyes.
     pub eye_offset: f32,
     pub crouch_blend_speed: f32,
-    pub stamina_seconds: f32,
-    pub stamina_regen_per_second: f32,
-    pub stamina_regen_delay: f32,
-    pub stamina_recover_ratio: f32,
+    /// How long a coffee hurries whoever drank it, and by how much.
+    pub coffee_seconds: f32,
+    pub coffee_pace: f32,
     pub battery_seconds: f32,
     pub battery_low_ratio: f32,
     pub battery_pickup_ratio: f32,
@@ -186,10 +185,8 @@ impl Default for PlayerTuning {
             crouch_height: 0.95,
             eye_offset: 0.12,
             crouch_blend_speed: 9.0,
-            stamina_seconds: 8.0,
-            stamina_regen_per_second: 0.8,
-            stamina_regen_delay: 0.8,
-            stamina_recover_ratio: 0.3,
+            coffee_seconds: 10.0,
+            coffee_pace: 1.18,
             battery_seconds: 300.0,
             battery_low_ratio: 0.2,
             battery_pickup_ratio: 0.5,

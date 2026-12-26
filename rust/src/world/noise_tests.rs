@@ -56,12 +56,12 @@ fn noise_walking_is_heard_only_at_arm_s_length_and_crouched_not_even_there() {
 fn noise_getting_into_a_locker_is_heard_from_beside_it_and_not_from_down_the_corridor() {
     for gap in [1.2_f32, 4.0] {
         let mut o = listener(6, v3(7.4, 0.0, -13.0));
-        o.daniel.at = o.hideouts[9].place.entrance.add(v3(0.0, 0.0, gap));
-        o.player.at = v3(7.7, 0.0, -44.5);
-        o.tick_player(STEP, Bot::look_at(&o, v3(8.6, 1.4, -44.5)));
+        o.daniel.at = o.hideouts[24].place.entrance.add(v3(0.0, 0.0, gap));
+        o.player.at = v3(-28.7, 0.0, -120.0);
+        o.tick_player(STEP, Bot::look_at(&o, v3(-29.6, 1.4, -120.0)));
         o.daniel.noise = None;
         o.tick_player(STEP, Controls { use_pressed: true, ..Default::default() });
-        assert!(o.player.passage.is_some_and(|way| way.place == 9) && has_heard(&mut o) == (gap < 2.0));
+        assert!(o.player.passage.is_some_and(|way| way.place == 24) && has_heard(&mut o) == (gap < 2.0));
     }
 }
 
@@ -80,10 +80,10 @@ fn noise_getting_out_in_a_hurry_is_heard_and_crouched_it_is_not() {
 #[test]
 fn noise_the_doors_are_heard() {
     for gap in [2.0_f32, 8.0] {
-        let mut o = listener(6, v3(7.4, 0.0, -4.0 - gap));
-        o.player.at = v3(8.0, 0.0, -4.0);
-        o.use_door(9);
-        assert!(o.doors[9].is_open && has_heard(&mut o) == (gap < 4.0));
+        let mut o = listener(6, v3(7.4, 0.0, -29.0 - gap));
+        o.player.at = v3(8.0, 0.0, -29.0);
+        o.use_door(1);
+        assert!(o.doors[1].is_open && has_heard(&mut o) == (gap < 4.0));
     }
 }
 
