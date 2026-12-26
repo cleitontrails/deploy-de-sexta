@@ -47,8 +47,24 @@ Nada novo nesta parte. O Daniel dos momentos marcados é da parte 5.
 
 - Cada um dos dois estágios começa com uma fala do Daniel e uma mensagem no celular, que dão a
   pista do que mudou.
-- São quatro textos novos. Entram no roteiro só depois de aprovados pelo usuário, como os outros.
 - As falas seguem o padrão em andamento: voz em inglês, legenda em português.
+- As mensagens vêm do próprio Daniel, como convite e como chamado; nenhum personagem novo.
+- Os quatro textos abaixo foram aprovados pelo usuário em 26/12/2026 e entram em
+  `rust/docs/roteiro.json` na implementação.
+
+**Depois da primeira sabotagem**
+
+- Daniel, voz: "I take notes on everything, Leo. Including where you like to hide."
+  Legenda: "Eu anoto tudo, Leo. Inclusive onde você gosta de se esconder."
+- Celular, convite: "Convite: Política de portas fechadas. Organizador: Daniel. Pauta: quem deixou
+  essa porta aberta?"
+
+**Depois da segunda**
+
+- Daniel, voz: "Systematically speaking, the same trick twice is rework."
+  Legenda: "Sistematicamente falando, o mesmo truque duas vezes é retrabalho."
+- Celular, chamado: "Chamado aberto por Daniel: queda de energia no setor. Vou ao quadro verificar
+  pessoalmente."
 
 ## Celular que chia
 
