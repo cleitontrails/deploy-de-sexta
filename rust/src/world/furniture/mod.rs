@@ -4,11 +4,14 @@
 use crate::prelude::*;
 use meshes::MIRROR;
 
+mod canteen;
 mod chokes;
 mod closed;
 mod meshes;
 mod rooms;
 
+#[cfg(test)]
+pub use canteen::{DIVISIONS, SHELF_THICK};
 #[cfg(test)]
 pub use chokes::{CHOKES, Choke};
 #[cfg(test)]
@@ -53,6 +56,7 @@ impl Plan {
         self.desk_islands();
         self.close_the_work_areas();
         self.choke_the_corridors();
+        self.divide_the_canteen();
         self.lamps_and_signs();
         self.open_floor_props();
         self.reception_props();

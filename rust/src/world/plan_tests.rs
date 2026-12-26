@@ -411,3 +411,31 @@ fn map_the_chokes_narrow_the_corridor_without_closing_it() {
         assert!(p.places.iter().any(|h| flat_distance(h.entrance, middle) < 25.0), "{name} sem esconderijo");
     }
 }
+
+/// Games, counters and tables: from one to the next there are two ways, and no corner of the canteen is
+/// left with only one.
+#[test]
+fn map_the_canteen_has_two_ways_through_each_division() {
+    let all = approved();
+    let p = empty_plan();
+    let grid = p.navigation();
+    for (x, shelves) in DIVISIONS {
+        for (north, south) in shelves {
+            let drawn = |d: &Drawn| d.name == "Estante alta" && (d.area.x - x).abs() < 0.01 && (d.area.z - north).abs() < 0.01;
+            assert!(all.iter().any(drawn), "estante em {x}, {north}");
+            assert!(south - north >= 2.0);
+        }
+        // The stretches of the line of the division where one can walk.
+        let (mut ways, mut wide, mut z) = (0, 0.0_f32, -153.0_f32);
+        while z < -133.0 {
+            if grid.open[grid.cell_of(v3(x + SHELF_THICK * 0.5, 0.0, z))] {
+                wide += 0.2;
+            } else {
+                ways += usize::from(wide > 1.0);
+                wide = 0.0;
+            }
+            z += 0.2;
+        }
+        assert_eq!(ways + usize::from(wide > 1.0), 2, "divisória em {x}");
+    }
+}
