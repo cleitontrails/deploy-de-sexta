@@ -12,6 +12,9 @@ mod collision;
 mod collision_tests;
 mod crew;
 mod daniel;
+mod encounters;
+#[cfg(test)]
+mod encounters_tests;
 mod errands;
 #[cfg(test)]
 mod escape_tests;
@@ -97,6 +100,7 @@ pub use colleagues::*;
 pub use collision::*;
 pub use crew::*;
 pub use daniel::*;
+pub use encounters::*;
 pub use errands::*;
 pub use fire::*;
 pub use fixtures::*;

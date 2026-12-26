@@ -222,7 +222,7 @@ impl Office {
         }
     }
 
-    fn sees_colleague(&self, who: Who, reach: f32) -> bool {
+    pub fn sees_colleague(&self, who: Who, reach: f32) -> bool {
         let Some(at) = self.place_of(who) else { return false };
         let gap = flat_distance(at, self.player.at);
         if self.player.spot.is_some() || gap > reach {
@@ -289,7 +289,7 @@ impl Office {
         }
         for who in EVERYBODY {
             let i = who.index();
-            if !self.speech.met[i] && self.sees_colleague(who, MEETING_REACH) {
+            if !self.speech.met[i] && !self.encounters.is_silent(who) && self.sees_colleague(who, MEETING_REACH) {
                 self.start_meeting(who);
                 return;
             }
@@ -303,6 +303,10 @@ impl Office {
     /// The next turn, if there is one.
     fn go_on_with_meeting(&mut self) {
         let Some((who, i)) = self.speech.meeting else { return };
+        // The rest is for when Daniel is gone.
+        if self.encounters.is_silent(who) {
+            return;
+        }
         let Some((speaker, text, has_piece)) = meeting_turn(who, i) else {
             self.end_meeting_now();
             return;

@@ -184,6 +184,7 @@ pub struct Office {
     pub colleagues: Colleagues,
     pub evacuees: Vec<Evacuee>,
     pub speech: Speech,
+    pub encounters: Encounters,
     pub balloons: Vec<Balloons>,
     pub coworkers: Vec<Coworker>,
     pub later: Vec<(f32, Later)>,
@@ -294,6 +295,7 @@ impl Office {
             daniel: Daniel::new(seed, plan.places.iter().map(|place| place.entrance).collect::<Vec<_>>()),
             evacuees: EVERYBODY.map(Evacuee::new).into(),
             speech: Speech::new(seed),
+            encounters: Encounters::new(seed),
             coworkers,
             balloons: plan.balloons.clone(),
             rng: Rng::seeded((seed + 17).try_into().unwrap()),
@@ -374,6 +376,7 @@ impl Office {
             self.tick_showdown(delta)
         }
         if self.running {
+            self.tick_encounters(delta);
             self.tick_daniel(delta)
         }
         self.tick_tension(delta);

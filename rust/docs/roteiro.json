@@ -81,6 +81,9 @@
    "Eu não te conheço! Eu não te conheço!",
    "Fica quieto. Muito quieto."
   ],
+  "Depois que ele vai embora": [
+   "Foi pra lá. Eu não te falei nada."
+  ],
   "Indo embora": [
    "Tô indo pela escada. Boa sorte. De verdade.",
    "Se você não sair, posso ficar com seu teclado?"
@@ -108,6 +111,9 @@
    "Depois me conta se o rollback funcionou. Na segunda.",
    "Não sobe mais nada hoje, pelo amor de Deus."
   ],
+  "Depois que ele vai embora": [
+   "Foi pra lá. Agora é problema de lá."
+  ],
   "Resposta do Leo": [
    "Foi necessário. Só não esperava que ele fosse cair."
   ]
@@ -129,6 +135,9 @@
    "Obrigado! Te devo um café. Requentado, mas te devo.",
    "Vou sair pela escada. Elevador tá com bug.",
    "Se o sorteio sair hoje, guarda o meu."
+  ],
+  "Depois que ele vai embora": [
+   "Foi pra lá. Sem previsão de retorno."
   ],
   "Resposta do Leo": [
    "Michel. Agora não.",
@@ -153,6 +162,9 @@
    "Mas bah, tu é dos bons! Tô te devendo um churrasco.",
    "Vou me mandar a la cria. Te cuida, vivente!",
    "Segunda eu trago o mate. Se tiver segunda."
+  ],
+  "Depois que ele vai embora": [
+   "Se foi pra lá, guri. Aproveita."
   ],
   "Resposta do Leo": [
    "Consegue correr?",
@@ -193,6 +205,11 @@
   "Batendo na porta": [
    "Isso é reunião de portas abertas.",
    "Abre. Sistematicamente falando, abre."
+  ],
+  "Reunião com um colega": [
+   "Opa. Tem um minutinho?",
+   "Sistematicamente falando, é bem rapidinho.",
+   "Vamos fazer uma reunião. Já estamos nela."
   ],
   "Ao te pegar": [
    "Anotei aqui. Vamos alinhar isso... para sempre.",

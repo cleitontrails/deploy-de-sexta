@@ -31,6 +31,7 @@ pub const HE_SPOTS: Pool = Pool(5, "Te viu");
 pub const HE_CHASES: Pool = Pool(5, "Perseguindo");
 pub const HE_SEARCHES: Pool = Pool(5, "Procurando");
 pub const HE_KNOCKS: Pool = Pool(5, "Batendo");
+pub const HE_MEETS: Pool = Pool(5, "Reunião");
 pub const HE_CATCHES: Pool = Pool(5, "Ao te pegar");
 pub const HE_FIGHTS: Pool = Pool(5, "No confronto");
 pub const HE_FALLS: Pool = Pool(5, "Caindo");
@@ -52,6 +53,7 @@ impl Who {
 pub const FIRST_MEETING: &str = "Primeiro encontro";
 pub const STUCK: &str = "Enquanto espera";
 pub const FREED: &str = "Solto";
+pub const HE_LEFT: &str = "Depois que ele";
 pub const LEO_ANSWERS: &str = "Resposta do Leo";
 
 /// One moment of the file.
@@ -137,7 +139,7 @@ pub fn lines_of(pool: Pool) -> &'static [String] {
 
 /// The lines that are said outside of the first meetings, each one once in a match. The others of the file were
 /// cut: people who talk all the time frighten nobody.
-const SPOKEN: [(Pool, &[usize]); 32] = [
+const SPOKEN: [(Pool, &[usize]); 37] = [
     (LEO_START, &[0, 3]),
     (LEO_EXPLORES, &[1, 3]),
     (LEO_IN_THE_DARK, &[1, 2]),
@@ -162,6 +164,11 @@ const SPOKEN: [(Pool, &[usize]); 32] = [
     (HE_CHASES, &[0, 1, 3]),
     (HE_SEARCHES, &[1, 2]),
     (HE_KNOCKS, &[0]),
+    (HE_MEETS, &[0, 1, 2]),
+    (Pool(1, HE_LEFT), &[0]),
+    (Pool(2, HE_LEFT), &[0]),
+    (Pool(3, HE_LEFT), &[0]),
+    (Pool(4, HE_LEFT), &[0]),
     (HE_CATCHES, &[0, 1, 2]),
     (HE_FIGHTS, &[0, 1, 2]),
     (HE_FALLS, &[0, 1]),

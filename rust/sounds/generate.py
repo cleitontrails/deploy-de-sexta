@@ -214,7 +214,23 @@ def key() -> list[float]:
     return out
 
 
+def psst() -> list[float]:
+    """Um "psiu" baixinho: o estalo dos lábios e o ar que passa entre os dentes, duas vezes."""
+    rng, out = random.Random(47), [0.0] * int(RATE * 0.5)
+    for start, seconds, loud in ((0.0, 0.09, 0.6), (0.14, 0.3, 1.0)):
+        before = low = 0.0
+        for i in range(int(RATE * seconds)):
+            t = i / (RATE * seconds)
+            air = rng.uniform(-1, 1)
+            # Só o agudo, um pouco abafado.
+            low += 0.55 * (air - low)
+            out[int(RATE * start) + i] += loud * (low - before) * min(1.0, t * 12) * (1 - t) ** 1.3
+            before = low
+    return out
+
+
 if __name__ == "__main__":
+    save("psst", psst())
     save("spray", spray())
     save("gulp", gulp())
     save("key", key())

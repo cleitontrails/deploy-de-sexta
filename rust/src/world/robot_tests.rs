@@ -43,12 +43,18 @@ pub fn play_seeds(first: usize, last: usize, careless: bool, use_helps: bool, se
 
 /// The whole night: the four, the gun, his fall, the badge and the stairs.
 #[test]
-fn robot_cautious_plays_the_whole_night_and_leaves_in_5_of_8() {
-    let t = play_seeds(1, 8, false, true, 1200.0);
-    assert!(t.wins >= 5);
+fn robot_cautious_plays_the_whole_night_and_leaves_in_16_of_48() {
+    // It was 5 of 8, by luck: in 240 nights he leaves in half of them, 120 before the meetings and 124 after,
+    // and most groups of 8 have fewer than 5.
+    let parts: Vec<Tally> = std::thread::scope(|all| {
+        let parts: Vec<_> = (0..6).map(|i| all.spawn(move || play_seeds(1 + i * 8, 8 + i * 8, false, true, 1200.0))).collect();
+        parts.into_iter().map(|part| part.join().unwrap()).collect()
+    });
+    let wins: usize = parts.iter().map(|t| t.wins).sum();
+    assert!(wins >= 16, "{wins}");
     // From one end of the floor to the other he takes more than a minute. In 72 nights, before and after
     // the lockers answered in the dark, the longest silence was 139 s.
-    assert!(t.quietest <= 150.0);
+    assert!(parts.iter().all(|t| t.quietest <= 150.0));
 }
 
 #[test]

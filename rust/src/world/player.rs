@@ -344,6 +344,10 @@ impl Office {
     /// What the key does to somebody.
     pub fn coworker_line(&self, who: Who) -> String {
         let name = who.name();
+        // With Daniel around there is no answer.
+        if self.encounters.is_silent(who) && self.speech.met[who.index()] {
+            return String::new();
+        }
         if self.speech.meeting.is_some_and(|(with, _)| with == who) {
             return "[E] Próxima fala".to_string();
         }

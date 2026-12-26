@@ -312,7 +312,7 @@ impl Office {
     }
 }
 
-fn degrees_of(yaw: f32) -> f32 {
+pub fn degrees_of(yaw: f32) -> f32 {
     yaw * 180.0 / PI
 }
 

@@ -73,6 +73,10 @@ pub const S_FIRE: usize = 71;
 pub const S_SPRAY: usize = 72;
 pub const S_GULP: usize = 73;
 pub const S_KEY: usize = 74;
+/// A colleague who asks for silence: he is coming.
+pub const S_PSST: usize = 75;
+/// Another player of the typing, for whoever pretends to work.
+pub const S_TYPING_CREW: usize = 76;
 
 /// The players of the crackle, shared by all the lamps.
 pub const CRACKLES: [usize; 3] = [S_CRACKLE, S_CRACKLE_2, S_CRACKLE_3];
@@ -95,7 +99,7 @@ pub fn murmur_of(who: Speaker, seconds: f32) -> usize {
 }
 
 /// Without a reach, it plays inside the player's head.
-pub const SOUNDS: [SoundSpec; 75] = [
+pub const SOUNDS: [SoundSpec; 77] = [
     spec("step_player_1", 10.0, 60.0),
     spec("step_player_2", 10.0, 60.0),
     spec("step_player_3", 10.0, 60.0),
@@ -171,6 +175,8 @@ pub const SOUNDS: [SoundSpec; 75] = [
     spec("spray", 4.0, 16.0),
     spec("gulp", 0.0, 0.0),
     spec("key", 3.0, 9.0),
+    spec("psst", 3.5, 14.0),
+    spec("typing", 3.0, 12.0),
 ];
 
 /// Which of the `CRACKLES` plays for the lamp at `at`, given the lamps that they still play for.
@@ -222,6 +228,7 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
                 "spray" => Some(include_bytes!("../../sounds/spray.wav")),
                 "gulp" => Some(include_bytes!("../../sounds/gulp.wav")),
                 "key" => Some(include_bytes!("../../sounds/key.wav")),
+                "psst" => Some(include_bytes!("../../sounds/psst.wav")),
                 _ => None,
             }
         };

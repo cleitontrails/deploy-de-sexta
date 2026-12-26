@@ -45,7 +45,8 @@ Para despistar o Daniel:
 - com uma caneca ou um grampeador na mão, R ou o botão esquerdo do mouse arremessa;
 - Q bate a porta aberta ao seu lado e segura o Daniel por 3 segundos;
 - E num disjuntor apaga as luzes do setor por 25 segundos; depois ele descansa 45, ou 20 com fusível;
-- agachado, E entra embaixo de qualquer mesa.
+- agachado, E entra embaixo de qualquer mesa;
+- um barulho perto de um colega preso faz o Daniel parar para uma reunião com ele, por uns 8 segundos.
 
 Gráficos: em Opções há "automático", "Alto" e "Leve", e a troca vale na hora. O automático usa o Alto quando
 há placa de vídeo e baixa a qualidade sozinho se o jogo engasgar. Se o Alto ficar pesado, ponha a

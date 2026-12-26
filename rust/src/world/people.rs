@@ -493,82 +493,209 @@ pub fn piece(who: Who, part: usize) -> usize {
     who.index() * BODY_PIECES + part
 }
 
+/// What somebody shows about Daniel, each from 0 to 1, and where he is: degrees to the left of where they face.
+#[derive(Clone, Copy, Default)]
+pub struct Manner {
+    pub hush: f32,
+    pub fright: f32,
+    pub tell: f32,
+    pub toward: f32,
+}
+
+impl Manner {
+    pub fn is_calm(&self) -> bool {
+        self.hush.max(self.fright).max(self.tell) <= 0.0
+    }
+}
+
+/// How each part is turned, in degrees; positive x is forward for what hangs and backward for what stands.
+#[derive(Clone, Copy)]
+struct Joints {
+    hip: f32,
+    torso: Vec3,
+    head: Vec3,
+    /// Of the shoulder and of the elbow, on the left and on the right.
+    arms: [(Vec3, Vec3); 2],
+    thighs: [f32; 2],
+    shins: [f32; 2],
+}
+
+impl Joints {
+    fn toward(self, to: Joints, t: f32) -> Joints {
+        let mix = |a: f32, b: f32| a + (b - a) * t;
+        let arm = |i: usize| (self.arms[i].0.lerp(to.arms[i].0, t), self.arms[i].1.lerp(to.arms[i].1, t));
+        Joints {
+            hip: mix(self.hip, to.hip),
+            torso: self.torso.lerp(to.torso, t),
+            head: self.head.lerp(to.head, t),
+            arms: [arm(0), arm(1)],
+            thighs: [mix(self.thighs[0], to.thighs[0]), mix(self.thighs[1], to.thighs[1])],
+            shins: [mix(self.shins[0], to.shins[0]), mix(self.shins[1], to.shins[1])],
+        }
+    }
+
+    /// Small: on the keyboard whoever has one, with the hands over the head whoever does not.
+    fn hushed(self, who: Who, seated: bool, tremble: Vec3) -> Joints {
+        if seated && who == Who::Expenses {
+            // Each hand strikes the keys at its own time.
+            let arm = |x: f32, side: f32| (v3(60.0, 0.0, -5.0 * side), v3(50.0 + x * 9.0, 0.0, 0.0));
+            let arms = [arm(tremble.x, -1.0), arm(tremble.z, 1.0)];
+            return Joints { torso: v3(-20.0, 0.0, 0.0), head: v3(-16.0, tremble.y * 2.0, 0.0), arms, ..self };
+        }
+        let over = |side: f32| (v3(148.0, 0.0, -20.0 * side), v3(118.0, 0.0, -14.0 * side));
+        // Michel does not let go of his coffee.
+        let holds_mug = who == Who::Meeting && !seated;
+        let arms = [over(-1.0), if holds_mug { (v3(62.0, 0.0, -10.0), v3(78.0, 0.0, -14.0)) } else { over(1.0) }];
+        let small = Joints { torso: v3(-34.0, 0.0, 0.0), head: v3(-20.0, 0.0, 0.0).add(tremble), arms, ..self };
+        if seated {
+            return small;
+        }
+        Joints { hip: 0.52, thighs: [76.0, 70.0], shins: [-130.0, -124.0], ..small }
+    }
+
+    /// Stiff, away from him and with the hands up, looking at his face.
+    fn frightened(self, toward: f32, tremble: Vec3) -> Joints {
+        let look = toward.clamp(-78.0, 78.0);
+        let away = if look > 0.0 { -1.0 } else { 1.0 };
+        let up = |side: f32| (v3(52.0, 0.0, 8.0 * side).add(tremble), v3(100.0, 0.0, -8.0 * side).add(tremble));
+        Joints {
+            torso: v3(7.0, look * 0.15, 7.0 * -away).add(tremble.scale(0.4)),
+            head: v3(16.0, look * 0.85, 0.0).add(tremble),
+            arms: [up(-1.0), up(1.0)],
+            ..self
+        }
+    }
+
+    /// One arm to where he went, and the other hand beside the mouth.
+    fn telling(self, toward: f32) -> Joints {
+        let left = toward > 0.0;
+        let point = (v3(84.0, toward.clamp(-125.0, 125.0), 0.0), v3(4.0, 0.0, 0.0));
+        let hush = |side: f32| (v3(62.0, 0.0, -16.0 * side), v3(112.0, 0.0, -22.0 * side));
+        Joints {
+            torso: v3(-6.0, 0.0, 0.0),
+            head: v3(-4.0, toward.clamp(-60.0, 60.0) * 0.5, 0.0),
+            arms: if left { [point, hush(1.0)] } else { [hush(-1.0), point] },
+            ..self
+        }
+    }
+
+    fn with_manner(self, who: Who, seated: bool, m: Manner, tremble: Vec3) -> Joints {
+        let mut low = self.toward(self.hushed(who, seated, tremble), m.hush);
+        if m.hush > 0.0 && !seated {
+            low.hip = low.height_of_legs()
+        }
+        low.toward(self.frightened(m.toward, tremble.scale(1.6)), m.fright).toward(self.telling(m.toward), m.tell)
+    }
+
+    /// How high the hips are for the feet to be on the floor, on the toes when the shins lean.
+    fn height_of_legs(&self) -> f32 {
+        let of = |i: usize| {
+            let (thigh, shin) = (radians(self.thighs[i]), radians(self.thighs[i] + self.shins[i]));
+            0.42 * thigh.cos() + 0.46 * shin.cos() + 0.19 * (-shin.sin()).max(0.0)
+        };
+        of(0).max(of(1))
+    }
+
+    fn put_arms(&self, who: Who, torso: Transform, holds_mug: bool, parts: &mut Vec<Prop>) {
+        for (i, side) in [-1.0_f32, 1.0].into_iter().enumerate() {
+            let arm = torso.mul(placed(v3(0.28 * side, 0.5, 0.0), self.arms[i].0));
+            parts.push(Prop { mesh: piece(who, B_ARM), at: arm });
+            let forearm = if holds_mug && i == 1 { B_STUCK_ARM } else { B_FOREARM };
+            parts.push(Prop { mesh: piece(who, forearm), at: arm.mul(placed(v3(0.0, -0.28, 0.0), self.arms[i].1)) })
+        }
+    }
+
+    fn put_legs(&self, who: Who, root: Transform, parts: &mut Vec<Prop>) {
+        for (i, side) in [-1.0_f32, 1.0].into_iter().enumerate() {
+            let leg = root.mul(placed(v3(0.11 * side, self.hip, 0.0), v3(self.thighs[i], 0.0, 0.0)));
+            parts.push(Prop { mesh: piece(who, B_THIGH), at: leg });
+            parts.push(Prop { mesh: piece(who, B_SHIN), at: leg.mul(placed(v3(0.0, -0.42, 0.0), v3(self.shins[i], 0.0, 0.0))) })
+        }
+    }
+}
+
+/// Eleven times a second, another tremble, so that it looks like the movement of a puppet.
+fn tremble_of(who: Who, elapsed: f32) -> Rng {
+    Rng::seeded((((elapsed * 11.0) as usize) * 4 + who.index()).try_into().unwrap())
+}
+
 /// On his feet.
-pub fn standing_body(who: Who, pose: BodyPose, parts: &mut Vec<Prop>) {
+pub fn standing_body(who: Who, pose: BodyPose, manner: Manner, elapsed: f32, parts: &mut Vec<Prop>) {
     let root = placed_yaw(pose.at, pose.yaw * 180.0 / PI);
     let beat = pose.stride * PI;
     let swing: f32 = if pose.moving { beat.sin() * 30.0 } else { 0.0 };
     let bounce: f32 = if pose.moving { beat.cos().abs() * 0.035 } else { 0.0 };
-    let torso = root.mul(placed(v3(0.0, STAND_HIP + bounce, 0.0), Vec3::ZERO));
     let look: f32 = if pose.moving { (beat * 0.5).sin() * 14.0 } else { 0.0 };
+    let arm = |step: f32| (v3(-step * 0.8, 0.0, 0.0), v3(12.0, 0.0, 0.0));
+    let walking = Joints {
+        hip: STAND_HIP,
+        torso: Vec3::ZERO,
+        head: v3(0.0, look, 0.0),
+        arms: [arm(swing), arm(-swing)],
+        thighs: [swing, -swing],
+        shins: [swing.min(0.0) * 0.8, (-swing).min(0.0) * 0.8],
+    };
+    let joints = walking.with_manner(who, false, manner, jitter(&mut tremble_of(who, elapsed), 1.0));
+    let torso = root.mul(placed(v3(0.0, joints.hip + bounce, 0.0), joints.torso));
     parts.extend([
         Prop { mesh: piece(who, B_TORSO), at: torso },
-        Prop { mesh: piece(who, B_HEAD), at: torso.mul(placed(v3(0.0, 0.63, 0.0), v3(0.0, look, 0.0))) },
+        Prop { mesh: piece(who, B_HEAD), at: torso.mul(placed(v3(0.0, 0.63, 0.0), joints.head)) },
     ]);
-    for side in [-1.0_f32, 1.0] {
-        let step = -swing * side;
-        let leg = root.mul(placed(v3(0.11 * side, STAND_HIP, 0.0), v3(step, 0.0, 0.0)));
-        parts.push(Prop { mesh: piece(who, B_THIGH), at: leg });
-        parts
-            .push(Prop { mesh: piece(who, B_SHIN), at: leg.mul(placed(v3(0.0, -0.42, 0.0), v3(step.min(0.0) * 0.8, 0.0, 0.0))) });
-        let arm = torso.mul(placed(v3(0.28 * side, 0.5, 0.0), v3(-step * 0.8, 0.0, 0.0)));
-        parts.push(Prop { mesh: piece(who, B_ARM), at: arm });
-        parts.push(Prop { mesh: piece(who, B_FOREARM), at: arm.mul(placed(v3(0.0, -0.28, 0.0), v3(12.0, 0.0, 0.0))) })
-    }
+    joints.put_legs(who, root, parts);
+    joints.put_arms(who, torso, false, parts)
 }
 
 /// Frozen in the middle of a gesture, barely trembling: eleven poses per second, now and then with a
-/// stronger jolt.
-pub fn stuck_body(who: Who, elapsed: f32, parts: &mut Vec<Prop>) {
+/// stronger jolt. Out of it only because of Daniel.
+pub fn stuck_body(who: Who, elapsed: f32, manner: Manner, parts: &mut Vec<Prop>) {
     let stand = coworker_stand(who);
     let root = stand.place();
-    let mut rng = Rng::seeded((((elapsed * 11.0) as usize) * 4 + who.index()).try_into().unwrap());
+    let mut rng = tremble_of(who, elapsed);
     let reach: f32 = if rng.below(50) == 0 { 3.5 } else { 0.7 };
-    let hip = if who.is_seated() { SEAT_HIP } else { STAND_HIP };
-    let torso = root.mul(placed(v3(0.0, hip, 0.0), jitter(&mut rng, reach * 0.4)));
+    let shaken = jitter(&mut rng, reach * 0.4);
     let rest = match who {
         Who::Expenses => v3(-4.0, -52.0, 4.0),
         Who::Meeting => v3(6.0, -8.0, 0.0),
         Who::Contract => v3(-4.0, 0.0, -3.0),
         Who::Deploy => v3(-4.0, 12.0, 7.0),
     };
+    let head = rest.add(jitter(&mut rng, reach));
+    let still = Joints {
+        hip: if who.is_seated() { SEAT_HIP } else { STAND_HIP },
+        torso: shaken,
+        head,
+        arms: match who {
+            Who::Expenses => [(v3(38.0, 0.0, 4.0), v3(40.0, 0.0, 0.0)), (v3(38.0, 0.0, -4.0), v3(56.0, 0.0, 0.0))],
+            Who::Meeting => [(v3(-4.0, 0.0, -5.0), v3(14.0, 0.0, 0.0)), (v3(42.0, 0.0, -10.0), v3(82.0, 0.0, -14.0))],
+            // Where the arms that are crossed begin to open.
+            Who::Contract => [(v3(28.0, 0.0, 0.0), v3(80.0, 0.0, 30.0)), (v3(28.0, 0.0, 0.0), v3(80.0, 0.0, -30.0))],
+            Who::Deploy => [(v3(40.0, 0.0, 6.0), v3(46.0, 0.0, 0.0)), (v3(96.0, 0.0, 24.0), v3(104.0, 0.0, 20.0))],
+        },
+        thighs: [0.0; 2],
+        shins: [0.0; 2],
+    };
+    let joints = still.with_manner(who, who.is_seated(), manner, jitter(&mut rng, 1.0));
+    let torso = root.mul(placed(v3(0.0, joints.hip, 0.0), joints.torso));
+    let is_still = manner.is_calm();
+    if is_still || who.is_seated() {
+        parts.push(Prop { mesh: piece(who, B_STUCK_LEGS), at: root })
+    } else {
+        joints.put_legs(who, root, parts)
+    }
     parts.extend([
-        Prop { mesh: piece(who, B_STUCK_LEGS), at: root },
-        Prop { mesh: piece(who, B_STUCK_TORSO), at: torso },
-        Prop { mesh: piece(who, B_HEAD), at: torso.mul(placed(v3(0.0, 0.63, 0.0), rest.add(jitter(&mut rng, reach)))) },
+        Prop { mesh: piece(who, if is_still { B_STUCK_TORSO } else { B_TORSO }), at: torso },
+        Prop { mesh: piece(who, B_HEAD), at: torso.mul(placed(v3(0.0, 0.63, 0.0), joints.head)) },
     ]);
-    for side in [-1.0_f32, 1.0] {
-        if who == Who::Contract {
+    if who == Who::Contract && is_still {
+        for side in [-1.0_f32, 1.0] {
             parts.push(Prop {
                 mesh: piece(who, B_STUCK_ARM),
                 at: torso.mul(placed(v3(0.3 * side, 0.51, 0.0), v3(28.0, 0.0, 0.0))),
-            });
-            continue;
+            })
         }
-        let left = side < 0.0;
-        // Of the shoulder and of the elbow; positive x is forward.
-        let turns: (Vec3, Vec3) = match who {
-            Who::Expenses => (v3(38.0, 0.0, -4.0 * side), v3(48.0 + 8.0 * side, 0.0, 0.0)),
-            Who::Meeting => {
-                if left {
-                    (v3(-4.0, 0.0, -5.0), v3(14.0, 0.0, 0.0))
-                } else {
-                    (v3(42.0, 0.0, -10.0), v3(82.0, 0.0, -14.0))
-                }
-            }
-            _ => {
-                if left {
-                    (v3(40.0, 0.0, 6.0), v3(46.0, 0.0, 0.0))
-                } else {
-                    (v3(96.0, 0.0, 24.0), v3(104.0, 0.0, 20.0))
-                }
-            }
-        };
-        let arm = torso.mul(placed(v3(0.28 * side, 0.5, 0.0), turns.0));
-        parts.push(Prop { mesh: piece(who, B_ARM), at: arm });
-        let forearm = if who == Who::Meeting && !left { B_STUCK_ARM } else { B_FOREARM };
-        parts.push(Prop { mesh: piece(who, forearm), at: arm.mul(placed(v3(0.0, -0.28, 0.0), turns.1)) })
+        return;
     }
+    joints.put_arms(who, torso, who == Who::Meeting, parts)
 }
 
 pub fn jitter(rng: &mut Rng, reach: f32) -> Vec3 {
