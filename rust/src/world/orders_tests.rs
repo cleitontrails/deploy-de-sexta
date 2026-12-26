@@ -41,8 +41,8 @@ fn orders_the_four_sabotages_in_any_order_open_the_case_and_lead_out() {
     let plan = empty_plan();
     for order in orders_of(4) {
         let mut o = floor_alone(plan);
-        for (done, i) in order.iter().enumerate() {
-            assert!(o.mission.case_open == (done >= JOBS_TO_ARM));
+        for i in &order {
+            assert!(o.mission.case_open == o.sabotage.opens_case());
             o.finish_job(JOBS[*i])
         }
         leave_now(&mut o);

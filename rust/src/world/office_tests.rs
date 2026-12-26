@@ -169,7 +169,7 @@ fn battery_spare_cells_and_noise_reach_the_simulation() {
     stay(&mut o, 80.0);
     let before = o.player.battery.ratio();
     assert!(before < 0.75);
-    o.player.at = v3(10.7, 0.0, -34.7);
-    use_at(&mut o, v3(9.7, 1.0, -34.4));
+    o.player.at = v3(2.0, 0.0, -71.0);
+    use_at(&mut o, v3(2.0, 1.15, -72.0));
     assert!(o.pickups[0].taken && o.player.battery.ratio() > before);
 }

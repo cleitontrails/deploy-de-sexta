@@ -2,8 +2,10 @@
 //! the hiding places, the lamps and the batteries. The shapes are in `meshes.rs`.
 
 use crate::prelude::*;
+use meshes::MIRROR;
 
 mod meshes;
+mod rooms;
 
 /// Closed desks to hide under.
 pub const HIDING_SLOTS: [Slot; 7] =
@@ -42,10 +44,25 @@ fn size_code(size: Vec3, kind: u64) -> u64 {
 impl Plan {
     pub fn furniture(&mut self) {
         self.desk_islands();
+        self.lamps_and_signs();
+        self.open_floor_props();
+        self.reception_props();
+        self.coffee_corner();
+        self.server_props();
+        self.it_props();
+        self.legal_props();
+        self.storage_props();
+        self.hr_props();
+        self.locker_areas();
+        self.bathroom_props();
+        self.auditorium_props();
+        self.glass_room_props();
+        self.canteen_props();
+        self.kitchen_props();
+        self.pantry_props();
+        self.hiding_marks();
+        self.spare_batteries();
     }
-
-    /// What fell, leaked or was left behind: nothing that anybody bumps into.
-    pub fn clutter(&mut self) {}
 
     // --- Desks
     /// The islands where they were drawn: the backs of the two rows meet, and a chest of drawers and a low
@@ -68,7 +85,13 @@ impl Plan {
                 if desk + 1 < island.desks {
                     let x = island.x + DESK_SPAN * (desk + 1) as f32;
                     let variant = (bank + desk) as u64 % 4;
-                    self.thing("gaveteiro", variant * 10 + island.rows as u64, placed_yaw(v3(x, 0.0, z), 0.0), layers, Mesh::divider)
+                    self.thing(
+                        "gaveteiro",
+                        variant * 10 + island.rows as u64,
+                        placed_yaw(v3(x, 0.0, z), 0.0),
+                        layers,
+                        Mesh::divider,
+                    )
                 }
             }
         }
@@ -157,5 +180,4 @@ impl Plan {
     fn sofa(&mut self, at: Vec3, yaw: f32, width: f32, kind: Bulk, layers: u32) {
         self.thing("sofá", size_code(v3(width, 0.8, 0.78), kind as u64), placed_yaw(at, yaw), layers, Mesh::bulk)
     }
-
 }

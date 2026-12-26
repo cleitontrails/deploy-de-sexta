@@ -10,7 +10,7 @@ pub const P_TREE_STRINGS: usize = 3;
 pub const P_RACK_STRINGS: usize = 5;
 pub const P_FLAMES: usize = 7;
 pub const P_BALLOONS: usize = 10;
-pub const TREE_AT: Vec3 = Vec3 { x: 3.9, y: 0.0, z: -50.6 };
+pub const TREE_AT: Vec3 = Vec3 { x: 4.6, y: 0.0, z: -69.6 };
 pub const TREE_SWAP: f32 = 0.9;
 pub const RACK_SWAP: f32 = 0.37;
 
@@ -109,7 +109,7 @@ pub fn build_catalogue(p: &Plan, detail: u8) -> Vec<Mesh> {
         build(&mut m);
         all.push(m)
     };
-    add(&|m| m.panel(HERE, 5.6, 2.0, BIG_SCREEN));
+    add(&|m| m.panel(HERE, 9.6, 2.3, BIG_SCREEN));
     add(&|m| m.ball(HERE, v3(0.05, 0.045, 0.02), 9, Look { tint: v3(0.7, 0.98, 1.35), ..TUBE }));
     add(&|m| m.ball(HERE, v3(0.045, 0.026, 0.018), 8, Look { tint: v3(1.0, 0.25, 0.15), ..BULB }));
     for which in 0..2 {
@@ -167,8 +167,8 @@ impl Office {
     /// The big screen, the projectors and the switches that turn them off.
     fn set_screens(&self, all: &mut Scene) {
         let off = self.sabotage.switches.off;
-        let screen = WALL_SCREEN.point(v3(0.0, 1.45, 0.065));
-        if !off[2] && all.open(screen, 3.1, 40.0) {
+        let screen = WALL_SCREEN.point(v3(0.0, 1.55, 0.065));
+        if !off[2] && all.open(screen, 5.0, 40.0) {
             all.put(P_BIG_SCREEN, placed_yaw(screen, WALL_SCREEN.yaw));
         }
         for (i, x) in [1.42, -1.58].into_iter().enumerate() {
@@ -273,9 +273,9 @@ impl Office {
         vec![
             Board {
                 how: Lettering {
-                    at: WALL_SCREEN.point(v3(-2.65, 2.5, 0.09)),
+                    at: WALL_SCREEN.point(v3(-4.3, 2.5, 0.09)),
                     yaw: WALL_SCREEN.yaw,
-                    pixel: 0.085,
+                    pixel: 0.1,
                     color: red,
                     centered: false,
                     limit: 0.0,
@@ -285,9 +285,9 @@ impl Office {
             },
             Board {
                 how: Lettering {
-                    at: WALL_SCREEN.point(v3(-2.65, 1.5, 0.09)),
+                    at: WALL_SCREEN.point(v3(-4.3, 1.55, 0.09)),
                     yaw: WALL_SCREEN.yaw,
-                    pixel: 0.042,
+                    pixel: 0.05,
                     color: green,
                     centered: false,
                     limit: 0.0,

@@ -586,11 +586,21 @@ fn ground_of(zone: usize) -> Vec<Area> {
     match zone {
         // Without the servers and the elevator.
         Z_RECEPTION => {
-            vec![part(-2.5, -85.0, 8.5, 4.5), part(-12.0, -80.5, 18.0, 2.5), part(-8.5, -78.0, 14.5, 4.0), part(-12.0, -74.0, 18.0, 6.0)]
+            vec![
+                part(-2.5, -85.0, 8.5, 4.5),
+                part(-12.0, -80.5, 18.0, 2.5),
+                part(-8.5, -78.0, 14.5, 4.0),
+                part(-12.0, -74.0, 18.0, 6.0),
+            ]
         }
         // Without the stage.
         Z_AUDITORIUM => {
-            vec![part(9.0, -85.0, 18.0, 1.0), part(9.0, -84.0, 3.0, 3.5), part(24.0, -84.0, 3.0, 3.5), part(9.0, -80.5, 18.0, 12.5)]
+            vec![
+                part(9.0, -85.0, 18.0, 1.0),
+                part(9.0, -84.0, 3.0, 3.5),
+                part(24.0, -84.0, 3.0, 3.5),
+                part(9.0, -80.5, 18.0, 12.5),
+            ]
         }
         _ => vec![ZONES[zone].area],
     }

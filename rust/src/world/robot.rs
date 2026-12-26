@@ -50,10 +50,14 @@ impl Default for Robot {
     }
 }
 
-/// Three of the four, chosen and ordered by the seed.
+/// Three of the four, chosen and ordered by the seed, always with the main board among them.
 pub fn order_for(seed: usize) -> Vec<Job> {
     let step = if seed / 4 % 2 == 0 { 1 } else { 3 };
-    (0..JOBS_TO_ARM).map(|i| JOBS[(seed + i * step) % 4]).collect()
+    let mut order: Vec<Job> = (0..JOBS_TO_ARM).map(|i| JOBS[(seed + i * step) % 4]).collect();
+    if !order.contains(&Job::Power) {
+        order[seed / 2 % JOBS_TO_ARM] = Job::Power
+    }
+    order
 }
 
 impl Robot {

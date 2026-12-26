@@ -16,7 +16,8 @@ const NAME_HEIGHT: f32 = 12.0;
 pub const NAMED: usize = 3;
 /// The zones by their numbers. The small rooms come first, so that room 6 is number 6.
 const ORDER: [usize; ZONES.len()] = [
-    30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 27, 28, 29, 6, 7, 8, 9, 14, 16, 17, 15, 19, 18, 20, 21, 22, 23, 24, 25, 26, 0, 1, 2, 3, 4, 5, 10, 11, 12, 13,
+    30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 27, 28, 29, 6, 7, 8, 9, 14, 16, 17, 15, 19, 18, 20, 21, 22, 23, 24, 25, 26, 0, 1, 2,
+    3, 4, 5, 10, 11, 12, 13,
 ];
 
 /// The line of the floor at the top of the strip.

@@ -39,14 +39,14 @@ fn sabotagem_each_one_has_its_effect_and_only_it() {
 }
 
 #[test]
-fn sabotagem_the_case_opens_with_any_three_and_not_before() {
+fn sabotagem_the_case_opens_with_the_main_board_and_two_more_and_not_before() {
     for left_out in JOBS {
         let mut o = quiet_office(3);
         for job in JOBS.into_iter().filter(|job| *job != left_out) {
             assert!(!o.is_gun_offered(), "arma com {} feitas", o.sabotage.count());
             o.finish_job(job);
         }
-        assert!(o.is_gun_offered(), "sem {left_out:?}");
+        assert!(o.is_gun_offered() == (left_out != Job::Power), "sem {left_out:?}");
         o.finish_job(left_out);
         assert!(o.is_gun_offered() && o.sabotage.count() == 4);
     }

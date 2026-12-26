@@ -115,6 +115,9 @@ pub struct ItemSpot {
 pub struct Plan {
     pub font: Font,
     pub chunks: Vec<Chunk>,
+    /// What is written on the walls, for the tests to read.
+    #[cfg(test)]
+    pub written: Vec<String>,
     /// The furniture: what there is, and where each one stands.
     pub models: Vec<Model>,
     pub pieces: Vec<Fixture>,
@@ -180,29 +183,29 @@ pub const PATROL: [(f32, f32); 86] = [
     (2.0, -135.5),
     (-14.0, -135.0),
     (-10.0, -143.0),
-    (-3.0, -2.0),
-    (-9.0, -7.0),
-    (2.0, -12.0),
-    (-8.0, -17.0),
-    (-3.0, -22.0),
-    (3.0, -27.0),
-    (-8.0, -32.0),
-    (-2.0, -37.0),
-    (2.0, -47.0),
-    (-9.0, -52.0),
-    (-4.0, -57.0),
-    (2.0, -62.0),
+    (-3.0, -0.8),
+    (-9.0, -5.5),
+    (2.0, -10.5),
+    (-8.0, -15.5),
+    (-3.0, -20.5),
+    (3.0, -25.5),
+    (-8.0, -30.5),
+    (-2.0, -35.5),
+    (2.0, -45.5),
+    (-9.0, -50.5),
+    (-4.0, -55.5),
+    (2.0, -60.5),
     (-9.0, -66.5),
-    (16.0, -32.0),
-    (24.0, -37.0),
-    (14.0, -47.0),
-    (22.0, -57.0),
+    (16.0, -35.5),
+    (24.0, -40.5),
+    (14.0, -45.5),
+    (22.0, -55.5),
     (18.0, -66.5),
-    (-24.0, -22.0),
-    (-18.0, -32.0),
-    (-27.0, -42.0),
-    (-18.0, -52.0),
-    (-27.0, -62.0),
+    (-24.0, -25.5),
+    (-18.0, -30.5),
+    (-27.0, -40.5),
+    (-18.0, -50.5),
+    (-27.0, -60.5),
     (-24.0, -66.5),
     (-25.0, -11.0),
     (-20.0, -2.0),
@@ -211,7 +214,7 @@ pub const PATROL: [(f32, f32); 86] = [
     (12.0, -10.0),
     (12.0, -5.0),
     (-5.0, -73.0),
-    (2.0, -73.0),
+    (0.4, -73.0),
     (2.0, -79.0),
     (18.0, -72.0),
     (10.5, -82.0),
@@ -243,6 +246,8 @@ impl Plan {
         let mut p = Plan {
             font,
             chunks: Vec::new(),
+            #[cfg(test)]
+            written: Vec::new(),
             models: Vec::new(),
             pieces: Vec::new(),
             leaves: Vec::new(),
@@ -551,6 +556,8 @@ pub struct Lettering {
 
 impl Plan {
     pub fn write(&mut self, text: &str, how: Lettering) {
+        #[cfg(test)]
+        self.written.push(text.to_string());
         let i = self.chunk(how.layers, how.at, Reach::Always);
         self.chunks[i].mesh.write(&self.font, text, how)
     }
@@ -642,7 +649,10 @@ impl Plan {
             },
         );
         // Big, with a light of its own to be read through the fog.
-        self.write(&n.company_long, Lettering { at: LOGO.point(v3(0.0, 2.1, 0.0)), yaw: LOGO.yaw, pixel: 0.11, color: pale, ..plain });
+        self.write(
+            &n.company_long,
+            Lettering { at: LOGO.point(v3(0.0, 2.1, 0.0)), yaw: LOGO.yaw, pixel: 0.11, color: pale, ..plain },
+        );
         self.light(LOGO.point(v3(0.0, 2.9, 1.4)), v3(0.55, 0.7, 1.0), 1.0, 5.5, L_OPEN);
         self.write(
             &format!("{}:\n0 dias sem deploy\nna sexta", n.deploy_system),

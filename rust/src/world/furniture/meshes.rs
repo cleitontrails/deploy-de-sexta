@@ -3,7 +3,7 @@
 use super::*;
 
 /// Nobody shows in it any more.
-const MIRROR: Look = Look { tile: T_SCREEN_OFF, tint: Vec3 { x: 1.9, y: 2.1, z: 2.1 }, ..PAINT };
+pub(super) const MIRROR: Look = Look { tile: T_SCREEN_OFF, tint: Vec3 { x: 1.9, y: 2.1, z: 2.1 }, ..PAINT };
 
 impl Mesh {
     /// Metal shelves along X, with boxes on them; `variant` is a seed and the length in decimetres.
@@ -586,7 +586,7 @@ impl Mesh {
     // --- Glass rooms
     /// Around the big screen, with the two projectors in front of it.
     pub fn big_frame(&mut self, _: u64) {
-        self.soft(HERE, v3(5.8, 2.2, 0.05), v3(0.0, 1.45, 0.03), 0.02, PLASTIC_DARK);
+        self.soft(HERE, v3(9.8, 2.5, 0.05), v3(0.0, 1.55, 0.03), 0.02, PLASTIC_DARK);
         for x in [-1.5_f32, 1.5] {
             self.wire(HERE, &[(x, HEIGHT, 4.2), (x, HEIGHT - 0.3, 4.2)], 0.022, 6, IRON);
             self.soft(HERE, v3(0.42, 0.15, 0.32), v3(x, HEIGHT - 0.36, 4.2), 0.03, PLASTIC_LIGHT);
@@ -608,4 +608,127 @@ impl Mesh {
 
 fn at_z(at: Vec3) -> Transform {
     placed_yaw(at, 0.0)
+}
+
+impl Mesh {
+    /// Along X: a low box of earth with dry plants, high enough to hide whoever crouches. `variant` is the
+    /// length in decimetres.
+    pub fn planter_wall(&mut self, variant: u64) {
+        let length = variant as f32 * 0.1;
+        self.soft(HERE, v3(length, 0.9, 0.34), v3(0.0, 0.45, 0.0), 0.02, WOOD_DARK);
+        self.box_of(HERE, v3(length + 0.04, 0.05, 0.38), v3(0.0, 0.9, 0.0), PLASTIC_DARK);
+        let mut rng = Rng::seeded(variant);
+        let count = (length / 0.55) as usize;
+        for i in 0..count {
+            let x = (i as f32 + 0.5) * length / count as f32 - length * 0.5;
+            self.dry_plant(v3(x, 0.92, 0.0), rng.range_f32(0.4, 0.55), &mut rng)
+        }
+    }
+
+    /// Three metres and sixty by two, with its balls where they stopped.
+    pub fn pool_table(&mut self, _: u64) {
+        let cloth = stuff(T_CARPET, v3(0.4, 1.3, 0.6), 2.0);
+        self.box_of(HERE, v3(3.4, 0.04, 1.8), v3(0.0, 0.8, 0.0), cloth);
+        for (size, at) in [
+            (v3(3.6, 0.14, 0.12), v3(0.0, 0.8, 0.94)),
+            (v3(3.6, 0.14, 0.12), v3(0.0, 0.8, -0.94)),
+            (v3(0.12, 0.14, 1.8), v3(1.74, 0.8, 0.0)),
+            (v3(0.12, 0.14, 1.8), v3(-1.74, 0.8, 0.0)),
+        ] {
+            self.box_of(HERE, size, at, WOOD)
+        }
+        self.box_of(HERE, v3(3.3, 0.18, 1.7), v3(0.0, 0.69, 0.0), WOOD_DARK);
+        for x in [-1.55_f32, 1.55] {
+            for z in [-0.75_f32, 0.75] {
+                self.box_of(HERE, v3(0.16, 0.62, 0.16), v3(x, 0.31, z), WOOD_DARK)
+            }
+        }
+        for (x, z, tint) in [
+            (0.4_f32, 0.2_f32, v3(0.9, 0.9, 0.85)),
+            (-0.6, -0.3, v3(0.8, 0.1, 0.1)),
+            (-0.75, 0.4, v3(0.9, 0.7, 0.1)),
+            (1.1, -0.5, v3(0.1, 0.2, 0.7)),
+            (-0.2, 0.55, v3(0.05, 0.05, 0.06)),
+        ] {
+            self.ball(placed_yaw(v3(x, 0.855, z), 0.0), v3(0.035, 0.035, 0.035), 8, Look { tint, ..PAINT })
+        }
+        // A cue left across it.
+        self.wire(HERE, &[(-1.6, 0.9, -0.6), (0.9, 0.86, 0.1)], 0.014, 6, WOOD)
+    }
+
+    pub fn beanbag(&mut self, variant: u64) {
+        let tint = if variant == 0 { v3(0.75, 0.22, 0.2) } else { v3(0.2, 0.3, 0.7) };
+        let look = stuff(T_WEAVE, tint, 1.4);
+        self.ball(placed_yaw(v3(0.0, 0.26, 0.0), 0.0), v3(0.62, 0.27, 0.62), 12, look);
+        self.ball(placed(v3(0.0, 0.46, -0.24), v3(-24.0, 0.0, 0.0)), v3(0.45, 0.24, 0.3), 10, look)
+    }
+
+    pub fn small_television(&mut self, _: u64) {
+        self.soft(HERE, v3(1.4, 0.82, 0.06), Vec3::ZERO, 0.02, PLASTIC_DARK);
+        self.border(at_z(v3(0.0, 0.0, 0.032)), (1.32, 0.74), 0.009, PLASTIC_DARK)
+    }
+}
+
+impl Mesh {
+    /// The main board: much bigger than a breaker, with its two doors, the yellow and black stripes under it,
+    /// the meters, the amber lamp and the thick pipes up to the ceiling. Told apart with no lettering.
+    pub fn main_board(&mut self, _: u64) {
+        self.soft(HERE, v3(1.5, 1.6, 0.22), v3(0.0, 1.3, 0.11), 0.02, DRAWERS);
+        for x in [-0.37_f32, 0.37] {
+            self.box_of(HERE, v3(0.68, 1.3, 0.02), v3(x, 1.24, 0.23), METAL);
+            self.box_of(HERE, v3(0.05, 0.22, 0.04), v3(x - x.signum() * 0.27, 1.24, 0.26), IRON);
+            let dial = placed(v3(x, 1.96, 0.232), v3(90.0, 0.0, 0.0));
+            self.turned(dial, &[(0.11, 0.0), (0.11, 0.02), (0.001, 0.021)], 14, SHEET);
+            self.wire(HERE, &[(x, 1.96, 0.26), (x + 0.06, 2.02, 0.26)], 0.006, 4, IRON);
+            self.wire(HERE, &[(x, 2.1, 0.1), (x, HEIGHT, 0.1)], 0.05, 8, IRON)
+        }
+        for i in 0..11 {
+            let tint = if i % 2 == 0 { v3(1.0, 0.78, 0.08) } else { v3(0.05, 0.05, 0.05) };
+            self.block(HERE, v3(0.14, 0.14, 0.02), v3(-0.68 + 0.136 * i as f32, 0.42, 0.23), tint, PAINT, NONE)
+        }
+        // The big lever.
+        self.block(HERE, v3(0.1, 0.34, 0.08), v3(0.0, 1.6, 0.3), v3(0.85, 0.12, 0.08), PAINT, v3(20.0, 0.0, 0.0));
+        let amber = Look { tint: v3(1.0, 0.62, 0.05), glow: WHITE, energy: 0.9, ..PAINT };
+        self.ball(placed_yaw(v3(0.0, 2.2, 0.16), 0.0), v3(0.09, 0.09, 0.09), 9, amber)
+    }
+
+    /// The network's patch panel on the wall: rows of green lamps and loose cables down to the floor.
+    pub fn network_panel(&mut self, _: u64) {
+        self.soft(HERE, v3(0.9, 0.9, 0.14), v3(0.0, 1.45, 0.07), 0.02, PLASTIC_DARK);
+        let lamp = Look { tint: v3(0.1, 1.0, 0.35), glow: WHITE, energy: 0.8, ..PAINT };
+        for row in 0..4 {
+            let y = 1.16 + 0.19 * row as f32;
+            self.box_of(HERE, v3(0.8, 0.09, 0.02), v3(0.0, y, 0.15), METAL);
+            for i in 0..10 {
+                let x = -0.34 + 0.075 * i as f32;
+                if (row * 3 + i) % 4 != 0 {
+                    self.box_of(HERE, v3(0.028, 0.02, 0.012), v3(x, y + 0.02, 0.165), lamp)
+                }
+                if (row + i * 7) % 5 == 0 {
+                    let tint = stuff(T_PLASTIC, [v3(0.2, 0.3, 0.9), v3(0.9, 0.7, 0.1), v3(0.8, 0.15, 0.1)][i % 3], 1.0);
+                    self.wire(HERE, &[(x, y - 0.02, 0.165), (x + 0.04, y - 0.4, 0.24), (x * 0.5, 0.03, 0.2)], 0.008, 4, tint)
+                }
+            }
+        }
+    }
+
+    /// The clock where the hours are punched: a box with its screen, the keys, the reader and the rack of
+    /// cards beside it.
+    pub fn time_clock(&mut self, _: u64) {
+        self.soft(HERE, v3(0.42, 0.56, 0.12), v3(0.0, 1.38, 0.06), 0.03, PLASTIC_LIGHT);
+        self.box_of(HERE, v3(0.34, 0.17, 0.01), v3(0.0, 1.52, 0.122), PLASTIC_DARK);
+        self.keys(at_z(v3(-0.05, 1.28, 0.123)), (0.2, 0.18), (3, 4), stuff(T_KEYS, grey(2.0), 1.0));
+        let lamp = Look { tint: v3(0.2, 1.0, 0.4), glow: WHITE, energy: 0.9, ..PAINT };
+        self.box_of(HERE, v3(0.06, 0.13, 0.02), v3(0.13, 1.28, 0.125), PLASTIC_DARK);
+        self.box_of(HERE, v3(0.03, 0.015, 0.012), v3(0.13, 1.36, 0.135), lamp);
+        // The cards of who works there.
+        self.box_of(HERE, v3(0.34, 0.6, 0.03), v3(0.5, 1.36, 0.015), DRAWERS);
+        for row in 0..4 {
+            for column in 0..2 {
+                let at = v3(0.42 + 0.16 * column as f32, 1.14 + 0.14 * row as f32, 0.045);
+                self.box_of(HERE, v3(0.12, 0.09, 0.008), at, SHEET);
+                self.box_of(HERE, v3(0.13, 0.05, 0.03), at.add(v3(0.0, -0.035, 0.0)), PLASTIC_DARK)
+            }
+        }
+    }
 }

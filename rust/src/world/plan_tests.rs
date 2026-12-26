@@ -77,7 +77,12 @@ fn map_the_desks_the_doors_and_the_marks_are_where_they_were_drawn() {
         let holds = |i: &Island| {
             let column = (d.area.x - i.x) / DESK_SPAN;
             let row = (d.area.z - i.z) / 1.5;
-            column >= 0.0 && column < i.desks as f32 && column.fract() == 0.0 && row >= 0.0 && row < i.rows as f32 && row.fract() == 0.0
+            column >= 0.0
+                && column < i.desks as f32
+                && column.fract() == 0.0
+                && row >= 0.0
+                && row < i.rows as f32
+                && row.fract() == 0.0
         };
         assert!(ISLANDS.iter().any(holds), "mesa em {}, {}", d.area.x, d.area.z);
     }
@@ -106,12 +111,9 @@ fn map_the_desks_the_doors_and_the_marks_are_where_they_were_drawn() {
             "arma" => near(GUN_CASE.at, 1.5),
             "item" => near(POWER_BOARD.at, 0.5),
             "fogo" => near(FIRE_ORIGIN, 0.5),
-            "esconderijo" => assert!(
-                p.places.iter().any(|h| flat_distance(h.at, at) <= 1.3),
-                "esconderijo em {}, {}",
-                at.x,
-                at.z
-            ),
+            "esconderijo" => {
+                assert!(p.places.iter().any(|h| flat_distance(h.at, at) <= 1.3), "esconderijo em {}, {}", at.x, at.z)
+            }
             other => panic!("marcador {other}"),
         }
     }
@@ -149,18 +151,24 @@ fn map_what_was_drawn_as_glass_is_glass_and_the_closed_rooms_are_walled() {
     };
     let all = approved();
     for d in all.iter().filter(|d| d.kind == "vidro") {
+        // The blinds of the RH are shut: it stops a body and the eyes, as a wall.
+        if d.area.x == ZONES[Z_HR].area.x && d.area.z == ZONES[Z_HR].area.z {
+            assert!(through(d, ON_WORLD) <= 5);
+            continue;
+        }
         // Only the door is missing from the glass.
         assert!(through(d, ON_GLASS) <= 5, "{} {}", d.area.x, d.area.z);
-        // But for the blinds of the RH, which are shut.
-        let is_blind = d.area.x == ZONES[Z_HR].area.x && d.area.z == ZONES[Z_HR].area.z;
-        assert_eq!(through(d, ON_WORLD) > 10, !is_blind, "{} {}", d.area.x, d.area.z);
+        assert!(through(d, ON_WORLD) > 10, "{} {}", d.area.x, d.area.z);
     }
+    // Each meeting room is glass to its corridor: looked through at two metres from the middle, clear of
+    // the doors.
     for z in &ZONES[Z_HALL_1..] {
         let a = z.area;
-        let middle = v3(a.x + a.width * 0.5, 2.3, a.z + a.depth * 0.5);
-        let out = v3(0.0, 0.0, a.depth * 0.5 + 0.4);
-        assert!(!line_clear(&p.solids, middle, middle.add(out), ON_GLASS));
-        assert!(line_clear(&p.solids, middle, middle.add(out), ON_WORLD));
+        let middle = v3(a.x + a.width * 0.5, 2.3, a.z + a.depth * 0.5 + 2.5);
+        let toward = if a.width < 10.0 && a.x < -5.0 { -1.0 } else { 1.0 };
+        let out = v3(toward * (a.width * 0.5 + 0.4), 0.0, 0.0);
+        assert!(!line_clear(&p.solids, middle, middle.add(out), ON_GLASS), "{}", z.name);
+        assert!(line_clear(&p.solids, middle, middle.add(out), ON_WORLD), "{}", z.name);
     }
 }
 
@@ -241,4 +249,19 @@ fn the_floor_each_chunk_fits_in_16_bit_indices() {
         total += c.mesh.vertex_count();
     }
     assert!(total > 20000);
+}
+
+/// The signs with the names of desks and sectors left the floor, and so did the labels of the equipment.
+#[test]
+fn map_no_sector_desk_or_equipment_is_named_on_the_scenery() {
+    let written = &empty_plan().written;
+    assert!(written.len() > 8);
+    let labels = ["QUADRO GERAL", "REDE", "PONTO", "DISJUNTOR", "MERCADINHO", "ATENDIMENTO"];
+    for text in written {
+        // Line breaks are only how it fits on the wall.
+        let text = text.to_uppercase().replace('\n', " ");
+        for name in ZONES.iter().map(|z| z.name).chain(labels) {
+            assert!(!text.split(|c: char| !c.is_alphanumeric() && c != ' ').any(|part| part.trim() == name), "{name} em {text}");
+        }
+    }
 }

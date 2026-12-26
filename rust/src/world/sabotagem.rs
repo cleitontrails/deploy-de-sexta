@@ -17,17 +17,19 @@ pub enum Job {
 }
 
 pub const JOBS: [Job; 4] = [Job::Power, Job::Network, Job::Mail, Job::Screen];
-/// Quantas destravam o estojo.
+/// Quantas destravam o estojo; o quadro geral tem de ser uma delas.
 pub const JOBS_TO_ARM: usize = 3;
 /// Até onde se ouve o telão apagando.
 const SWITCH_NOISE: f32 = 9.0;
 
-pub const POWER_BOARD: Stand = Stand { at: Vec3 { x: 8.89, y: 0.0, z: -102.0 }, yaw: -90.0 };
-pub const NETWORK_RACK: Stand = Stand { at: Vec3 { x: -14.89, y: 0.0, z: -61.5 }, yaw: 90.0 };
-/// A mesa do RH; a frente é o lado da cadeira.
-pub const MAIL_DESK: Stand = Stand { at: Vec3 { x: 12.2, y: 0.0, z: -26.4 }, yaw: 180.0 };
+/// Na parede oeste da copa, no fim do andar.
+pub const POWER_BOARD: Stand = Stand { at: Vec3 { x: -71.49, y: 0.0, z: -144.0 }, yaw: 90.0 };
+/// Na parede oeste da sala dos servidores.
+pub const NETWORK_RACK: Stand = Stand { at: Vec3 { x: -11.89, y: 0.0, z: -82.6 }, yaw: 90.0 };
+/// O relógio de ponto, na face sul do bloco do elevador, virado para a recepção.
+pub const MAIL_DESK: Stand = Stand { at: Vec3 { x: -10.2, y: 0.0, z: -73.89 }, yaw: 0.0 };
 /// Para onde vai a atenção dele quando a rede cai: o meio do andar, esteja quem estiver onde estiver.
-const MIDDLE: Vec3 = Vec3 { x: -7.5, y: 0.0, z: -52.5 };
+const MIDDLE: Vec3 = Vec3 { x: -7.5, y: 0.0, z: -72.0 };
 
 pub struct SabotageTuning {
     pub power_seconds: f32,
@@ -91,10 +93,10 @@ impl Job {
     /// O nome e o lugar, nos objetivos.
     pub fn place(self) -> &'static str {
         match self {
-            Job::Power => "quadro geral (cozinha)",
+            Job::Power => "quadro geral (copa)",
             Job::Network => "rede (servidores)",
-            Job::Mail => "ponto (RH)",
-            Job::Screen => "telão (reunião grande)",
+            Job::Mail => "ponto (recepção)",
+            Job::Screen => "telão (auditório)",
         }
     }
 }
@@ -132,6 +134,16 @@ impl Sabotage {
 
     pub fn count(&self) -> usize {
         self.done.iter().filter(|done| **done).count()
+    }
+
+    /// Se o que foi feito abre o estojo.
+    pub fn opens_case(&self) -> bool {
+        self.is_done(Job::Power) && self.count() >= JOBS_TO_ARM
+    }
+
+    /// Quantas ainda faltam para isso.
+    pub fn still_needed(&self) -> usize {
+        JOBS_TO_ARM.saturating_sub(self.count()).max(usize::from(!self.is_done(Job::Power)))
     }
 }
 
@@ -178,7 +190,7 @@ impl Office {
         self.apply_sabotage();
         self.loud_noise(job.stand().at);
         self.after(EscalationTuning::default().vent_delay, Later::Vent);
-        if self.sabotage.count() >= JOBS_TO_ARM && self.mission.open_case() {
+        if self.sabotage.opens_case() && self.mission.open_case() {
             self.notice("A caixa vermelha do corredor principal abriu.")
         }
         self.keep_checkpoint()
@@ -245,7 +257,7 @@ impl Office {
         o.with_daniel = with_daniel;
         o.sabotage = Sabotage { done: point.done, progress: point.progress, switches: point.switches, checkpoint: Some(point) };
         o.apply_sabotage();
-        if o.sabotage.count() >= JOBS_TO_ARM {
+        if o.sabotage.opens_case() {
             o.mission.open_case();
         }
         (o.player.at, o.player.yaw, o.player.battery) = (point.at, point.yaw, point.battery);
@@ -269,7 +281,9 @@ impl Office {
         match self.mission.step() {
             Goal::Sabotage => {
                 let left: Vec<&str> = JOBS.into_iter().filter(|job| !self.sabotage.is_done(*job)).map(Job::place).collect();
-                format!("Sabote o {} (faltam {}): {}.", names().manager, JOBS_TO_ARM - self.sabotage.count(), left.join(", "))
+                // O quadro geral vem primeiro na lista, enquanto falta.
+                let must = if self.sabotage.is_done(Job::Power) { "" } else { "o quadro geral é obrigatório; " };
+                format!("Sabote o {} ({must}faltam {}): {}.", names().manager, self.sabotage.still_needed(), left.join(", "))
             }
             Goal::Fight if self.showdown.is_on() => format!("Derrube {}. Há munição pelo chão.", names().manager),
             Goal::Fight => line(0),
