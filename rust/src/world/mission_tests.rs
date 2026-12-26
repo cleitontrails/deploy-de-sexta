@@ -86,8 +86,8 @@ fn servers_the_racks_drown_the_warning_of_the_heartbeat() {
 #[test]
 fn capture_a_real_one_stops_everything() {
     let mut o = new_office(6);
-    o.player.at = v3(7.4, 0.0, -29.5);
-    o.summon(v3(7.4, 0.0, -31.8), PI);
+    o.player.at = v3(7.4, 0.0, -25.5);
+    o.summon(v3(7.4, 0.0, -27.8), PI);
     assert!(wait_for(&mut o, 20.0, |x| !x.running));
     assert!(caught_by(&o).is_some());
     let (clock, at) = (o.elapsed, o.daniel.at);

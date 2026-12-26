@@ -187,7 +187,7 @@ fn the_floor_every_patrol_point_and_every_hiding_place_can_be_reached_from_the_e
         assert!(is_reached(place.entrance), "esconderijo em {}, {}", place.at.x, place.at.z);
     }
     assert!(is_reached(START_AT) && is_reached(STAIRS_AT));
-    assert!(p.places.len() >= 24 && p.doors.len() == 25 && p.items.len() == 10);
+    assert!(p.places.len() >= 24 && p.doors.len() == 30 && p.items.len() == 10);
 }
 
 /// With the doors of the approved plan and the gaps between open areas.
@@ -264,4 +264,29 @@ fn map_no_sector_desk_or_equipment_is_named_on_the_scenery() {
             assert!(!text.split(|c: char| !c.is_alphanumeric() && c != ' ').any(|part| part.trim() == name), "{name} em {text}");
         }
     }
+}
+
+/// The fire doors are shut at the start, never locked, and with them shut no eye goes through.
+#[test]
+fn map_the_fire_doors_cut_the_long_corridors() {
+    let o = Office::new(empty_plan(), 1);
+    for (i, door) in o.doors.iter().enumerate().skip(FIRE_DOORS) {
+        assert!(!door.is_open && !door.needs_key && !door.spot.is_glass, "porta {i}");
+        let near = |z: f32, x: f32| door.spot.at.add(v3(x, 1.5, z));
+        for x in [-1.3_f32, 0.0, 1.3] {
+            assert!(!line_clear(&o.solids, near(-2.0, x), near(2.0, x), BLOCKS_SIGHT), "porta {i}");
+        }
+    }
+    // The longest stretch of the main corridor left to the eye.
+    let eye = |z: f32| v3(7.5, 1.58, z);
+    let mut longest: f32 = 0.0;
+    let mut from = 0.0_f32;
+    for step in 1..1330 {
+        let z = -0.1 * step as f32;
+        if !line_clear(&o.solids, eye(z + 0.1), eye(z), BLOCKS_SIGHT) {
+            from = z;
+        }
+        longest = longest.max(from - z);
+    }
+    assert!(longest < 40.0, "{longest}");
 }
