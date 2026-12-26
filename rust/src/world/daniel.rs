@@ -165,7 +165,7 @@ impl Office {
             self.daniel.animate(delta, stance);
             return;
         }
-        self.check_sight(delta);
+        let looked = self.check_sight(delta);
         let senses = self.sense();
         self.daniel.brain.tick(delta, senses);
         // Sure of who is under the desk, he goes and pulls them out.
@@ -177,6 +177,7 @@ impl Office {
         {
             self.daniel.brain.player_hid(self.hideouts[i].place.entrance)
         }
+        self.tick_habits(looked);
         self.tidy_up();
         self.follow_brain();
         self.walk_daniel(delta);
@@ -203,11 +204,12 @@ impl Office {
     }
 
     /// Follows the lines of sight, a few times per second: there are hundreds of things in the way.
-    pub fn check_sight(&mut self, delta: f32) {
+    /// True when he looked again in this step.
+    pub fn check_sight(&mut self, delta: f32) -> bool {
         self.daniel.sight.left -= delta;
         // Half a step of tolerance, so that rounding does not put it off to the next one.
         if self.daniel.sight.left > delta * 0.5 {
-            return;
+            return false;
         }
         let eye = self.daniel.eye();
         let clear = |to: Vec3, mask: u32| line_clear(&self.solids, eye, to, mask);
@@ -219,6 +221,7 @@ impl Office {
             eyes: clear(player, BLOCKS_SIGHT),
             waist: clear(self.player_waist(), BLOCKS_SIGHT),
         };
+        true
     }
 
     fn player_waist(&self) -> Vec3 {

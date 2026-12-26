@@ -476,3 +476,23 @@ impl Default for LifeTuning {
         }
     }
 }
+
+/// What the sabotages teach him, and the hiss of the phone.
+#[derive(Clone, Copy)]
+pub struct StageTuning {
+    /// Passing this near a hiding place he remembers, he goes and looks.
+    pub revisit_radius: f32,
+    /// This much farther before the next pass counts.
+    pub rearm_margin: f32,
+    /// A second thing thrown within this long does not fool him.
+    pub trick_window: f32,
+    /// The phone starts to hiss at this distance, in a straight line, and is loudest at the other.
+    pub static_begins: f32,
+    pub static_full: f32,
+}
+
+impl Default for StageTuning {
+    fn default() -> StageTuning {
+        StageTuning { revisit_radius: 6.0, rearm_margin: 2.0, trick_window: 60.0, static_begins: 15.0, static_full: 4.0 }
+    }
+}

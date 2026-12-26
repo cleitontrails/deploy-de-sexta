@@ -28,6 +28,9 @@ mod forms;
 mod furniture;
 #[cfg(test)]
 mod grab_tests;
+mod habits;
+#[cfg(test)]
+mod habits_tests;
 mod hands;
 mod handset;
 #[cfg(test)]
@@ -104,6 +107,7 @@ pub use fixtures::*;
 pub use floor::*;
 pub use forms::*;
 pub use furniture::*;
+pub use habits::*;
 pub use hands::*;
 pub use handset::*;
 pub use hiding::*;

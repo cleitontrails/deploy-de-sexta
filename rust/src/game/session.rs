@@ -182,7 +182,7 @@ impl Session {
 
     /// After a capture: back to the last checkpoint, or a whole new match without one.
     pub fn try_again(&mut self) {
-        let Some(point) = self.office.sabotage.checkpoint else {
+        let Some(point) = self.office.sabotage.checkpoint.clone() else {
             self.start_attempt();
             return;
         };

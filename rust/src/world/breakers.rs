@@ -98,7 +98,8 @@ impl Office {
         let rest_left = if b.is_powered { t.fused_breaker_rest } else { t.breaker_rest };
         self.breakers[i] = Breaker { dark_left: t.breaker_seconds, rest_left, ..b };
         self.sound(S_SWITCH, at, 4.0);
-        self.make_noise(s.breaker.at, t.breaker_noise)
+        self.make_noise(s.breaker.at, t.breaker_noise);
+        self.on_blackout(i)
     }
 
     pub fn tick_breakers(&mut self, delta: f32) {

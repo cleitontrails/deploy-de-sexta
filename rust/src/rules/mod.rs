@@ -9,6 +9,9 @@ mod director;
 #[cfg(test)]
 mod director_tests;
 mod endings;
+mod estagios;
+#[cfg(test)]
+mod estagios_tests;
 mod jobs;
 mod life;
 #[cfg(test)]
@@ -32,6 +35,7 @@ pub use brain::*;
 pub use detection::*;
 pub use director::*;
 pub use endings::*;
+pub use estagios::*;
 pub use jobs::*;
 pub use life::*;
 pub use mission::*;

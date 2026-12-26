@@ -73,6 +73,8 @@ pub enum Later {
     /// Only if nobody else is speaking by then.
     Say(Speaker, Pool, usize),
     Vent,
+    /// What he says and sends when a stage begins.
+    Lesson(usize),
 }
 
 pub struct Lamp {
@@ -188,6 +190,9 @@ pub struct Office {
     pub visited: [bool; ZONES.len()],
     pub sabotage: Sabotage,
     pub speech: Speech,
+    /// What Daniel remembers for what the sabotages teach him.
+    pub memory: Memory,
+    pub chore: Option<Chore>,
     pub balloons: Vec<Balloons>,
     pub later: Vec<(f32, Later)>,
     pub with_daniel: bool,
@@ -294,6 +299,8 @@ impl Office {
             player: Player::new(START_AT),
             daniel: Daniel::new(seed, plan.places.iter().map(|place| place.entrance).collect::<Vec<_>>()),
             speech: Speech::new(seed),
+            memory: Memory::default(),
+            chore: None,
             balloons: plan.balloons.clone(),
             rng: Rng::seeded((seed + 17).try_into().unwrap()),
             arrival_time: tuning.arrival_delay,
@@ -501,6 +508,7 @@ impl Office {
                 Later::Say(who, pool, i) if self.speech.is_quiet() => self.chat(who, pool, i),
                 Later::Say(..) => {}
                 Later::Vent => self.vent(),
+                Later::Lesson(stage) => self.teach(stage),
             }
         }
     }
@@ -561,6 +569,7 @@ impl Office {
         }
         self.doors[i].close_left = 3.0;
         if !self.doors[i].is_open {
+            self.memory.knows_door(i, true);
             self.swing_door(i, true)
         }
     }
