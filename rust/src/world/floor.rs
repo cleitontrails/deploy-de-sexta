@@ -419,27 +419,32 @@ pub enum Kind {
     Glass,
     /// Glass with the blinds shut: it hides as a wall does.
     Blind,
+    /// Frosted glass: it hides as a wall does, and the room behind it is gone into through the dark.
+    Frosted,
     /// Of bare concrete, across a corridor, around a fire door.
     Fire,
 }
 
 /// Whether it runs along Z, on which line, from where to where and what it is made of.
-pub const WALLS: [(bool, f32, f32, f32, Kind); 76] = [
+pub const WALLS: [(bool, f32, f32, f32, Kind); 87] = [
     (true, -71.5, -153.0, -133.0, Kind::Window),
     (false, -153.0, -71.5, -5.0, Kind::Window),
     (false, -153.0, -5.0, 9.0, Kind::Wall),
     (true, 9.0, -153.0, -133.0, Kind::Wall),
     (false, -133.0, -71.5, -30.0, Kind::Wall),
     (false, -133.0, -30.0, -16.0, Kind::Glass),
-    (false, -133.0, -12.0, 6.0, Kind::Glass),
+    (false, -133.0, -12.0, -3.0, Kind::Glass),
+    (false, -133.0, -3.0, 6.0, Kind::Frosted),
     (true, -51.0, -133.0, -124.0, Kind::Wall),
     (false, -124.0, -51.0, -30.0, Kind::Wall),
     (true, -30.0, -133.0, -124.0, Kind::Wall),
     (true, -30.0, -124.0, -94.0, Kind::Window),
     (false, -94.0, -30.0, -16.0, Kind::Wall),
-    (false, -120.0, -30.0, -16.0, Kind::Glass),
-    (false, -107.0, -30.0, -16.0, Kind::Glass),
-    (true, -16.0, -133.0, -94.0, Kind::Glass),
+    (false, -120.0, -30.0, -16.0, Kind::Frosted),
+    (false, -107.0, -30.0, -16.0, Kind::Frosted),
+    (true, -16.0, -133.0, -120.0, Kind::Glass),
+    (true, -16.0, -120.0, -107.0, Kind::Frosted),
+    (true, -16.0, -107.0, -94.0, Kind::Glass),
     (true, -15.0, -94.0, -68.0, Kind::Wall),
     (false, -78.0, -19.0, -15.0, Kind::Wall),
     (false, -71.0, -19.0, -15.0, Kind::Wall),
@@ -450,23 +455,31 @@ pub const WALLS: [(bool, f32, f32, f32, Kind); 76] = [
     (false, -9.5, -30.0, -15.0, Kind::Glass),
     (true, -15.0, -20.0, 0.0, Kind::Glass),
     (false, 0.0, -30.0, 16.0, Kind::Wall),
-    (true, -12.0, -133.0, -97.0, Kind::Glass),
+    (true, -12.0, -133.0, -124.0, Kind::Glass),
+    (true, -12.0, -124.0, -115.0, Kind::Frosted),
+    (true, -12.0, -115.0, -106.0, Kind::Glass),
+    (true, -12.0, -106.0, -97.0, Kind::Frosted),
     (false, -94.0, -16.0, -15.0, Kind::Wall),
     (true, -12.0, -85.0, -80.5, Kind::Wall),
     (true, -12.0, -78.0, -74.0, Kind::Wall),
-    (true, 6.0, -133.0, -97.0, Kind::Glass),
-    (true, 6.0, -94.0, -85.0, Kind::Glass),
+    (true, 6.0, -133.0, -124.0, Kind::Frosted),
+    (true, 6.0, -124.0, -115.0, Kind::Glass),
+    (true, 6.0, -115.0, -106.0, Kind::Frosted),
+    (true, 6.0, -106.0, -97.0, Kind::Glass),
+    (true, 6.0, -94.0, -85.0, Kind::Frosted),
     (true, 6.0, -80.5, -73.5, Kind::Wall),
-    (true, -3.0, -133.0, -97.0, Kind::Glass),
-    (true, -4.5, -94.0, -85.0, Kind::Glass),
-    (false, -124.0, -12.0, 6.0, Kind::Glass),
-    (false, -115.0, -12.0, 6.0, Kind::Glass),
-    (false, -106.0, -12.0, 6.0, Kind::Glass),
-    (false, -97.0, -12.0, 6.0, Kind::Glass),
-    (false, -94.0, -15.0, 6.0, Kind::Glass),
+    (true, -3.0, -133.0, -97.0, Kind::Frosted),
+    (true, -4.5, -94.0, -85.0, Kind::Frosted),
+    (false, -124.0, -12.0, 6.0, Kind::Frosted),
+    (false, -115.0, -12.0, 6.0, Kind::Frosted),
+    (false, -106.0, -12.0, 6.0, Kind::Frosted),
+    (false, -97.0, -12.0, -3.0, Kind::Frosted),
+    (false, -97.0, -3.0, 6.0, Kind::Glass),
+    (false, -94.0, -15.0, -4.5, Kind::Glass),
+    (false, -94.0, -4.5, 6.0, Kind::Frosted),
     (false, -85.0, -15.0, -12.0, Kind::Glass),
     (false, -85.0, -12.0, -2.5, Kind::Wall),
-    (false, -85.0, -2.5, 6.0, Kind::Glass),
+    (false, -85.0, -2.5, 6.0, Kind::Frosted),
     (false, -85.0, 9.0, 27.0, Kind::Wall),
     (false, -80.5, -12.0, -2.5, Kind::Wall),
     (true, -2.5, -85.0, -80.5, Kind::Wall),
@@ -631,6 +644,7 @@ impl Plan {
                     Kind::Window if sides.contains(&None) => NIGHT_WINDOW,
                     Kind::Blind => BLINDS,
                     Kind::Fire => CONCRETE,
+                    Kind::Frosted => FROSTED,
                     _ => ZONES[zone].wall,
                 };
                 if sides[side].is_none() {
@@ -639,6 +653,13 @@ impl Plan {
                 self.pierced(vertical, line + off, from, to, &inside, look, layers_of(zone))
             }
             self.hide(vertical, middle_line, from, to, inside.clone());
+            if kind == Kind::Frosted {
+                let mut cursor = from;
+                for (start, end) in inside.iter().map(|g| (g.from, g.to)).chain([(to, to)]) {
+                    self.profiles(vertical, line, cursor, start, lit);
+                    cursor = end;
+                }
+            }
             // The threshold covers the thickness of both leaves.
             for g in inside {
                 let sill = if vertical {
@@ -648,6 +669,17 @@ impl Plan {
                 };
                 self.slab(sill, 0.004, WOOD_DARK, lit | L_OPEN, false)
             }
+        }
+    }
+
+    /// The profiles of a run of frosted glass, in the pieces in which its wall was built.
+    fn profiles(&mut self, vertical: bool, line: f32, from: f32, to: f32, layers: u32) {
+        let pieces = ((to - from) / CHUNK).ceil().max(1.0);
+        let length = (to - from) / pieces;
+        for i in 0..pieces as usize {
+            let along = from + length * (i as f32 + 0.5);
+            let center = if vertical { v3(line, HEIGHT * 0.5, along) } else { v3(along, HEIGHT * 0.5, line) };
+            self.glass_frame(center, length, HEIGHT, vertical, layers, 2.0 * WALL + 0.04)
         }
     }
 

@@ -9,8 +9,6 @@ pub const TALL: f32 = 3.0;
 const SCREEN_THICK: f32 = 0.12;
 /// Of a row of cabinets, back to back.
 const FILES_THICK: f32 = 0.6;
-/// The longest piece of a screen.
-const PART: f32 = 4.8;
 /// Of each half of a zigzag across a street, which is 3.5 m from desk to desk.
 const ZIG: f32 = 1.9;
 
@@ -69,8 +67,8 @@ pub fn dividers() -> Vec<(Tall, Area)> {
     }
     // The aisle between the two columns of the west desks, in the line of each screen.
     for z in WEST_SCREENS {
-        files(-24.05, z - FILES_THICK * 0.5, 1.8, FILES_THICK);
-        files(-22.75, z + 1.5, 1.8, FILES_THICK)
+        files(-24.05, z - FILES_THICK * 0.5, ZIG, FILES_THICK);
+        files(-22.85, z + 1.5, ZIG, FILES_THICK)
     }
     all
 }
@@ -85,46 +83,46 @@ pub(super) fn crowds(tall: &[(Tall, Area)], at: Vec3) -> bool {
 
 impl Plan {
     pub(super) fn close_the_work_areas(&mut self) {
-        for (kind, a) in dividers() {
+        for (i, (kind, a)) in dividers().into_iter().enumerate() {
             let along_x = a.width > a.depth;
-            let long = a.width.max(a.depth);
             let middle = v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5);
             self.solid(middle.add(v3(0.0, TALL * 0.5, 0.0)), v3(a.width, TALL, a.depth));
-            // In parts of one size or nearly, so that few models do for all of them.
-            let parts = (long / PART).ceil().max(1.0);
-            let part = long / parts;
-            let along = if along_x { Vec3::X } else { Vec3::Z };
-            let length = (part * 10.0).round() as u64;
-            for i in 0..parts as usize {
-                let at = middle.add(along.scale((i as f32 + 0.5) * part - long * 0.5));
-                let place = placed_yaw(at, if along_x { 0.0 } else { 90.0 });
-                match kind {
-                    Tall::Screen => self.thing("biombo alto", length, place, L_OPEN, Mesh::tall_screen),
-                    Tall::Files => self.thing("arquivo alto", length, place, L_OPEN, Mesh::tall_files),
+            match kind {
+                Tall::Screen => {
+                    let cloth = if i % 2 == 0 { WEAVE } else { FABRIC_DARK };
+                    self.tall_screen(middle, a.width.max(a.depth), along_x, cloth)
+                }
+                Tall::Files => {
+                    let place = placed_yaw(middle, if along_x { 0.0 } else { 90.0 });
+                    let length = (a.width.max(a.depth) * 10.0).round() as u64;
+                    self.thing("arquivo alto", length, place, L_OPEN, Mesh::tall_files)
                 }
             }
+        }
+    }
+
+    /// A cloth screen on iron posts. It is built as the walls are, in pieces that the lights can take.
+    fn tall_screen(&mut self, middle: Vec3, long: f32, along_x: bool, cloth: Look) {
+        let along = if along_x { Vec3::X } else { Vec3::Z };
+        let size = |length: f32, high: f32, thick: f32| {
+            if along_x { v3(length, high, thick) } else { v3(thick, high, length) }
+        };
+        let parts = (long / 1.6).ceil().max(1.0);
+        let part = long / parts;
+        for i in 0..parts as usize {
+            let at = middle.add(along.scale((i as f32 + 0.5) * part - long * 0.5));
+            self.case(size(part - 0.04, TALL - 0.2, 0.08), at.add(v3(0.0, TALL * 0.5 + 0.06, 0.0)), cloth, L_OPEN);
+            self.case(size(part, 0.05, 0.11), at.add(v3(0.0, TALL - 0.025, 0.0)), IRON, L_OPEN)
+        }
+        for i in 0..=parts as usize {
+            let off = (i as f32 * part - long * 0.5).clamp(0.025 - long * 0.5, long * 0.5 - 0.025);
+            let at = middle.add(along.scale(off)).add(v3(0.0, TALL * 0.5, 0.0));
+            self.case(size(0.05, TALL, SCREEN_THICK), at, IRON, L_OPEN)
         }
     }
 }
 
 impl Mesh {
-    /// A cloth screen on iron posts, along X; `variant` is the length in decimetres.
-    pub fn tall_screen(&mut self, variant: u64) {
-        let length = variant as f32 * 0.1;
-        let cloth = if variant % 2 == 0 { WEAVE } else { FABRIC_DARK };
-        let parts = (length / 1.6).ceil().max(1.0) as usize;
-        let part = length / parts as f32;
-        for i in 0..parts {
-            let x = (i as f32 + 0.5) * part - length * 0.5;
-            self.box_of(HERE, v3(part - 0.04, TALL - 0.2, 0.08), v3(x, TALL * 0.5 + 0.06, 0.0), cloth);
-        }
-        for i in 0..=parts {
-            let x = (i as f32 * part - length * 0.5).clamp(0.025 - length * 0.5, length * 0.5 - 0.025);
-            self.box_of(HERE, v3(0.05, TALL, 0.12), v3(x, TALL * 0.5, 0.0), IRON)
-        }
-        self.box_of(HERE, v3(length, 0.05, 0.11), v3(0.0, TALL - 0.025, 0.0), IRON)
-    }
-
     /// Steel filing cabinets piled two high, with drawers on both faces and boxes on top, along X.
     pub fn tall_files(&mut self, variant: u64) {
         let length = variant as f32 * 0.1;

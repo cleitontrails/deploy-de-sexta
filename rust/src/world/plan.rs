@@ -462,15 +462,21 @@ impl Plan {
         let place = placed_yaw(center, if vertical { 90.0 } else { 0.0 });
         let pane = self.chunk(layers | L_OPEN, center, Reach::Glass);
         self.chunks[pane].mesh.box_of(place, v3(length, height, 0.02), Vec3::ZERO, GLASS);
+        self.glass_frame(center, length, height, vertical, layers, 0.07)
+    }
+
+    /// The dark metal around and across a pane, `deep` enough to show on both faces of what it holds.
+    pub fn glass_frame(&mut self, center: Vec3, length: f32, height: f32, vertical: bool, layers: u32, deep: f32) {
+        let place = placed_yaw(center, if vertical { 90.0 } else { 0.0 });
         let frame = self.chunk(layers | L_OPEN, center, Reach::Always);
         let frame = &mut self.chunks[frame].mesh;
         for side in [-1.0_f32, 1.0] {
-            frame.box_of(place, v3(length, 0.06, 0.07), v3(0.0, side * (height * 0.5 - 0.03), 0.0), IRON)
+            frame.box_of(place, v3(length, 0.06, deep), v3(0.0, side * (height * 0.5 - 0.03), 0.0), IRON)
         }
         let posts = (length / 1.7).round().max(1.0) as usize;
         for i in 0..=posts {
             let x = -length * 0.5 + 0.025 + (length - 0.05) * (i as f32) / (posts as f32);
-            frame.box_of(place, v3(0.05, height, 0.07), v3(x, 0.0, 0.0), IRON)
+            frame.box_of(place, v3(0.05, height, deep), v3(x, 0.0, 0.0), IRON)
         }
     }
 }

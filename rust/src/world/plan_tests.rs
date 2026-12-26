@@ -162,13 +162,20 @@ fn map_what_was_drawn_as_glass_is_glass_and_the_closed_rooms_are_walled() {
     }
     // Each meeting room is glass to its corridor: looked through at two metres from the middle, clear of
     // the doors.
-    for z in &ZONES[Z_HALL_1..] {
+    for z in &ZONES[Z_HALL_1..Z_NORTH_WEST_CORRIDOR] {
         let a = z.area;
         let middle = v3(a.x + a.width * 0.5, 2.3, a.z + a.depth * 0.5 + 2.5);
         let toward = if a.width < 10.0 && a.x < -5.0 { -1.0 } else { 1.0 };
-        let out = v3(toward * (a.width * 0.5 + 0.4), 0.0, 0.0);
-        assert!(!line_clear(&p.solids, middle, middle.add(out), ON_GLASS), "{}", z.name);
-        assert!(line_clear(&p.solids, middle, middle.add(out), ON_WORLD), "{}", z.name);
+        let mut out = v3(toward * (a.width * 0.5 + 0.4), 0.0, 0.0);
+        let mut middle = middle;
+        // The first one has a solid wall to the west: its corridor is the one to the north.
+        if z.name == "SALA 1" {
+            middle = v3(a.x + a.width * 0.5 - 2.6, 2.3, a.z + a.depth * 0.5);
+            out = v3(0.0, 0.0, -(a.depth * 0.5 + 0.4));
+        }
+        let (stops, passes) = if FROSTED_ROOMS.contains(&z.name) { (ON_WORLD, ON_GLASS) } else { (ON_GLASS, ON_WORLD) };
+        assert!(!line_clear(&p.solids, middle, middle.add(out), stops), "{}", z.name);
+        assert!(line_clear(&p.solids, middle, middle.add(out), passes), "{}", z.name);
     }
 }
 
@@ -343,4 +350,30 @@ fn map_the_work_areas_do_not_let_the_eye_run() {
     let mean = longest.iter().map(|x| x.1).sum::<f32>() / count;
     eprintln!("vista nas mesas: média {mean:.1} m, mais longa em média {mean_far:.1} m, além de 20 m em {:.0}%", beyond * 100.0);
     assert!(mean < 10.0, "{mean}");
+}
+
+/// The rooms behind frosted glass, in turns, so that from a corridor no whole row of rooms shows.
+const FROSTED_ROOMS: [&str; 6] = ["SALA 2", "SALA 3", "SALA 6", "SALA 7", "SALA 10", "SALA GRANDE 2"];
+
+#[test]
+fn map_no_eye_gets_into_a_frosted_room_and_the_others_still_show() {
+    let p = empty_plan();
+    for (i, z) in ZONES.iter().enumerate().skip(Z_HALL_1).take(13) {
+        let a = z.area;
+        let middle = v3(a.x + a.width * 0.5, 1.58, a.z + a.depth * 0.5);
+        // From just outside of each side, between the posts and clear of the doors.
+        let mut shows = 0;
+        for (side, half) in [(Vec3::X, a.width * 0.5), (Vec3::Z, a.depth * 0.5)] {
+            for way in [1.0_f32, -1.0] {
+                let along = if side == Vec3::X { Vec3::Z } else { Vec3::X };
+                let from = middle.add(side.scale(way * (half + 0.4))).add(along.scale(2.6));
+                let to = middle.add(side.scale(way * (half - 0.6))).add(along.scale(2.6));
+                shows += usize::from(line_clear(&p.solids, from, to, BLOCKS_SIGHT));
+            }
+        }
+        let frosted = FROSTED_ROOMS.contains(&z.name);
+        assert!(shows > 0 || frosted, "{}", z.name);
+        assert!(shows == 0 || !frosted, "{}", z.name);
+        assert!(has_glass(i) != frosted, "{}", z.name);
+    }
 }
