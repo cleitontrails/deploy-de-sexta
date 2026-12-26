@@ -97,6 +97,18 @@ fn settings_path() -> Option<PathBuf> {
     Some(official.parent()?.with_file_name("deploy-de-sexta-bevy").join(official.file_name()?))
 }
 
+/// `DEPLOY_GRAFICOS=leve`, `baixa`, `media` ou `alta` escolhe a imagem das fotos e das medições;
+/// `troca` passa por todas, uma por segundo.
+fn asked_graphics(settings: &mut jogo::Settings) {
+    let Ok(name) = std::env::var("DEPLOY_GRAFICOS") else { return };
+    match jogo::Quality::from_key(&name) {
+        Some(quality) => (settings.graphics, settings.quality) = (jogo::Graphics::High, quality),
+        None if name == "leve" => settings.graphics = jogo::Graphics::Light,
+        None if name == "troca" => {}
+        None => eprintln!("deploy: não conheço os gráficos \"{name}\""),
+    }
+}
+
 /// Outro escritório a cada vez que o jogo abre.
 fn clock_seed() -> usize {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
@@ -148,6 +160,7 @@ impl Palco for Stage {
         let plan = Plan::build(interface::game_font());
         let mut own = Session::new(&plan, 7);
         std::mem::swap(&mut own, session);
+        asked_graphics(&mut own.settings);
         own.settings.fullscreen = std::env::var_os("DEPLOY_JANELA").is_none();
         let mut app = in_window(plan, own, PresentMode::AutoNoVsync, false);
         // SAFETY: o `App` acaba nesta função, e o piloto é emprestado por mais tempo do que ela.
@@ -171,6 +184,7 @@ fn unseen(still: bool, what: impl FnOnce(&mut Game) -> bool) -> ExitCode {
     let again = Plan::build(interface::game_font());
     let studio = fotos::Studio::open(build(plan, session, None), size.unwrap_or(UVec2::new(1280, 720)), still);
     let mut game = Game::new(&again, 7, Box::new(studio));
+    asked_graphics(&mut game.session.settings);
     if what(&mut game) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 

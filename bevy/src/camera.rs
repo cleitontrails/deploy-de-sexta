@@ -7,6 +7,7 @@ use bevy::asset::embedded_asset;
 use bevy::camera::{Exposure, Hdr, PerspectiveProjection, RenderTarget, ShadowLodOrigin};
 use bevy::core_pipeline::Core3dSystems;
 use bevy::core_pipeline::fullscreen_material::{FullscreenMaterial, FullscreenMaterialPlugin};
+use bevy::core_pipeline::prepass::{DeferredPrepass, DepthPrepass};
 use bevy::core_pipeline::tonemapping::{Tonemapping, tonemapping};
 use bevy::ecs::schedule::ScheduleConfigs;
 use bevy::ecs::system::BoxedSystem;
@@ -51,7 +52,7 @@ pub struct Grade(pub Option<Quality>);
 impl Grade {
     /// Quantas lâmpadas, além da lanterna, fazem sombra ao mesmo tempo.
     pub fn casters(self) -> usize {
-        self.0.map_or(2, |quality| [4, 8, 10][quality as usize])
+        self.0.map_or(2, |quality| [4, 8, 9][quality as usize])
     }
 
     /// Quantas delas aparecem no ar como um facho.
@@ -128,6 +129,10 @@ pub fn raise(mut commands: Commands, mut images: ResMut<Assets<Image>>, onto: Re
     if !is_off("taa") {
         eyes.insert(TemporalAntiAliasing::default());
     }
+    // Os materiais são todos do modo adiado, com ou sem os reflexos, que também pedem isto.
+    if !is_off("adiado") {
+        eyes.insert((DepthPrepass, DeferredPrepass));
+    }
     if !is_off("final") {
         eyes.insert((
             Bloom { intensity: 0.12, ..Bloom::NATURAL },
@@ -158,8 +163,14 @@ pub fn regrade(
     eyes: Single<Entity, With<Eyes>>,
     mut grade: ResMut<Grade>,
     mut is_set: Local<bool>,
+    mut turns: Local<Option<bool>>,
 ) {
-    let wanted = Grade(now.session.settings.look(now.session.has_card));
+    let wanted = if *turns.get_or_insert_with(|| std::env::var("DEPLOY_GRAFICOS").is_ok_and(|name| name == "troca")) {
+        let all = [None, Some(Quality::Low), Some(Quality::Medium), Some(Quality::High)];
+        Grade(all[now.time() as usize % all.len()])
+    } else {
+        Grade(now.session.settings.look(now.session.has_card))
+    };
     if *is_set && *grade == wanted {
         return;
     }
@@ -172,15 +183,14 @@ pub fn regrade(
     if !is_off("ssao") {
         let level = match quality {
             Quality::Low => ScreenSpaceAmbientOcclusionQualityLevel::Low,
-            Quality::Medium => ScreenSpaceAmbientOcclusionQualityLevel::High,
-            Quality::High => ScreenSpaceAmbientOcclusionQualityLevel::Ultra,
+            Quality::Medium | Quality::High => ScreenSpaceAmbientOcclusionQualityLevel::High,
         };
         eyes.insert(ScreenSpaceAmbientOcclusion { quality_level: level, ..default() });
     }
     if !is_off("ssr") && !is_off("adiado") && quality > Quality::Low {
         eyes.insert(ScreenSpaceReflections {
             max_perceptual_roughness: 0.62..0.75,
-            linear_steps: of([0, 24, 48]),
+            linear_steps: of([0, 24, 32]),
             edge_fadeout: 0.0..0.12,
             ..default()
         });
@@ -189,7 +199,7 @@ pub fn regrade(
         eyes.insert(ContactShadows::default());
     }
     if !is_off("nevoa") {
-        eyes.insert(VolumetricFog { ambient_intensity: 0.0, step_count: of([20, 48, 80]), jitter: 0.25, ..default() });
+        eyes.insert(VolumetricFog { ambient_intensity: 0.0, step_count: of([20, 48, 64]), jitter: 0.25, ..default() });
     }
 }
 
