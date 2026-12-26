@@ -89,8 +89,8 @@ impl Litter {
             }
             Litter::Can => {
                 let (r, y) = (half.x, half.y);
-                let red = Look { tint: v3(0.75, 0.13, 0.1), ..METAL };
-                m.turned(here, &[(r * 0.8, -y), (r, -y + 0.01), (r, y - 0.012), (r * 0.8, y)], 14, red);
+                let faded = Look { tint: v3(0.3, 0.36, 0.38), ..METAL };
+                m.turned(here, &[(r * 0.8, -y), (r, -y + 0.01), (r, y - 0.012), (r * 0.8, y)], 14, faded);
                 for side in [-y, y] {
                     m.turned(here, &[(0.0, side * 0.985), (r * 0.82, side * 0.985), (r * 0.82, side)], 14, METAL)
                 }

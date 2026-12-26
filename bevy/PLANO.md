@@ -40,7 +40,7 @@ O ECS só existe aqui. Cada plugin lê a partida e mostra; nenhum decide regra.
 
 - **Vários andares:** as entidades fixas são filhas de `Andar { id }`, com o lugar dele no mundo. Trocar ou empilhar andares é criar outra raiz; nenhum sistema procura "o" andar.
 - **Vários inimigos:** a borda lê uma lista de `Vulto { id, quem, pose }`. Hoje as regras devolvem um Daniel; o segundo inimigo entra nas regras, e a borda já desenha quantos vierem.
-- **Física:** o movimento do jogador e do Daniel continua nas regras, que são testadas. O `avian3d` 0.8, feito para o Bevy 0.20, cuida só do que é solto e não muda regra. Os sólidos do andar viram colisores a partir da mesma lista das regras.
+- **Física:** o movimento do jogador e do Daniel continua nas regras, que são testadas. O `avian3d` 0.8, feito para o Bevy 0.20, cuida só do que é solto e não muda regra. Os sólidos do andar viram colisores a partir da mesma lista das regras, e o tempo da física é o do jogo.
 - **Personagens:** um arquivo `modelos/<nome>.glb` ao lado do programa troca o corpo feito por código, sem recompilar. Os nomes das animações ficam em uma tabela só.
 
 ### Tela inteira
@@ -73,6 +73,6 @@ O que não cumprir os quatro aparece como falta em `artifacts/bevy/migracao.md`.
 
 ## Riscos
 
-- **Outros trabalhos em curso:** a `rust-ps2` move `sample/` para `high/` e mexe na interface. As ligações por `#[path]` ficam só em `bevy/nucleo/src`, para o ajuste ser em um lugar.
+- **Outros trabalhos em curso:** a `rust-ps2` muda regras e interface. As ligações por `#[path]` ficam só em `bevy/nucleo/src`, para o ajuste ser em um lugar.
 - **Luz atravessando parede:** o Bevy não limita uma luz a certos objetos. Lâmpada sem sombra só acende se estiver no mesmo ambiente de quem olha.
 - **Windows e PC sem placa de vídeo:** não há como testar aqui; ficam registrados.

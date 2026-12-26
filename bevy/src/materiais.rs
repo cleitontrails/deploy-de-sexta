@@ -290,7 +290,9 @@ impl Paint {
         let dark =
             StandardMaterial { base_color: Color::BLACK, emissive, perceptual_roughness: 1.0, reflectance: 0.0, ..default() };
         match look.finish() {
+            // Quase sem cor própria: a sujeira clara, com a lanterna de frente, taparia a sala atrás.
             1 => StandardMaterial {
+                base_color: Color::linear_rgb(0.12, 0.12, 0.12),
                 base_color_texture: own(Way::Glass),
                 alpha_mode: AlphaMode::Blend,
                 perceptual_roughness: 0.12,
@@ -313,7 +315,9 @@ impl Paint {
                 alpha_mode: AlphaMode::Mask(0.5),
                 ..dark
             },
+            // Várias labaredas se somam no mesmo lugar: cada uma traz só a parte dela.
             4 => StandardMaterial {
+                emissive: emissive * 0.4,
                 emissive_texture: own(Way::Colour),
                 alpha_mode: AlphaMode::Add,
                 cull_mode: None,
@@ -322,7 +326,12 @@ impl Paint {
             },
             _ => {
                 let worn = own(Way::Worn);
-                let strong = if look.shaded { BESIDE_TORCH } else { 1.0 };
+                let strong = match (look.shaded, tile) {
+                    (false, _) => 1.0,
+                    // O metal da pistola é escuro, e mesmo assim devolve quase toda a luz.
+                    (true, jogo::T_METAL) => BESIDE_TORCH * 0.3,
+                    (true, _) => BESIDE_TORCH,
+                };
                 StandardMaterial {
                     base_color: Color::linear_rgb(strong, strong, strong),
                     base_color_texture: own(Way::Colour),
@@ -330,7 +339,7 @@ impl Paint {
                     perceptual_roughness: if worn.is_some() { 1.0 } else { 0.95 - gloss * 0.9 },
                     metallic_roughness_texture: worn,
                     metallic: 0.0,
-                    reflectance: (0.35 + gloss * 0.55) * if look.shaded { 0.4 } else { 1.0 },
+                    reflectance: (0.35 + gloss * 0.55) * if look.shaded { 0.25 } else { 1.0 },
                     emissive,
                     emissive_texture: if r + g + b > 0.0 { own(Way::Colour) } else { None },
                     ..default()
