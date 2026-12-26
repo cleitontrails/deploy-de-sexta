@@ -43,8 +43,23 @@ def convert(name,fbx):
     s,e=map(int,src.animation_data.action.frame_range); data=[]
     for f in range(s,e+1):
         S.frame_set(f)
-        data.append({k:(W@src.pose.bones[name_of[v]].matrix).to_quaternion() for k,v in MAP.items() if v in name_of}|{'_hips':W@src.pose.bones[name_of['Hips']].head})
+        data.append({k:(W@src.pose.bones[name_of[v]].matrix).to_quaternion() for k,v in MAP.items() if v in name_of}|{'_hips':W@src.pose.bones[name_of['Hips']].head,'_line':W@src.pose.bones[name_of['LeftUpLeg']].head-W@src.pose.bones[name_of['RightUpLeg']].head})
     rest={k:(W@src.data.bones[name_of[v]].matrix_local) for k,v in MAP.items() if v in name_of}
+    if name=='agachado':
+        # A origem fica de costas (encostado numa cobertura): vira o quadril para a frente.
+        line=sum((d['_line'] for d in data),V()); goal=A@(arm.data.bones['thigh_l'].head_local-arm.data.bones['thigh_r'].head_local)
+        turn=Q((0,0,1),math.atan2(goal.y,goal.x)-math.atan2(line.y,line.x))
+        base=data[0]['_hips'].copy()
+        for d in data:
+            for k in list(d):
+                if not k.startswith('_'): d[k]=turn@d[k]
+            d['_hips']=base+turn@(d['_hips']-base)
+        print('GIRO',round(math.degrees(turn.angle),1))
+    # Agachado o pescoço da origem torce demais: aproxima da posição de repouso, olhando à frente.
+    keep={'agachado':0.0,'agachado_andando':0.35}.get(name)
+    if keep is not None:
+        for d in data:
+            for k in ('neck_01','head'): d[k]=rest[k].to_quaternion().slerp(d[k],keep)
     C={}
     for k in order:
         c=CHILD.get(k)
