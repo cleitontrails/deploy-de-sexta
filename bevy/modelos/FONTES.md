@@ -56,20 +56,16 @@ gerador/construir.sh   # grava daniel.glb, monstro.glb e michel.glb aqui
   (<https://sketchfab.com/3d-models/heather-mason-db579b4213ad4d05a348462da7937b31>), CC BY 4.0; a personagem
   é da Konami. Nenhuma malha ou textura dela está nos modelos; só aparece renderizada em `artifacts/ps2/`.
 
-## Leo atual (substitui o descrito acima)
+## Leo (vale este; os trechos anteriores sobre o Leo são história)
 
-- Malha e textura: Tripo H3.1 (via Atlas Cloud), a partir de uma imagem de referência
-  gerada da foto do próprio usuário. Foto e imagem não estão no repositório.
-- Encaixe no esqueleto: `gerador/encaixar.py`.
-- Animações: Mixamo (Adobe), aplicadas por `gerador/mixamo.py`. Os FBX originais
-  não podem ser redistribuídos e não estão no repositório.
-
-## Leo estilo PS1 (vale este; substitui o Tripo acima)
-
-- Malha (1044 triângulos), textura de 256 px, rosto e roupa: tudo gerado por `gerador/ps1.py`, sem asset
-  de terceiros e sem a foto do usuário.
-- Do arquivo anterior ficaram o esqueleto e os clips `parado`, `andando` e `correndo` (Mixamo).
-- `agachar` (descer; de trás para a frente, levantar), `agachado` e `agachado_andando` (1,30 m por volta)
-  são calculados por `ps1.py`, por cinemática inversa.
-- Refazer: `blender -b --factory-startup -P gerador/ps1.py -- leo.glb leo.glb`. O `construir.sh` não monta
-  mais o leo por padrão, para não sobrescrever este.
+- Malha (1456 triângulos) e textura: gerados no Atlas Cloud/Tripo a partir de uma imagem de referência feita
+  da foto do próprio usuário. **A foto não está no repositório**; o GLB gerado está, em
+  `origem/leo-tripo.glb`.
+- Esqueleto e clips `parado`, `andando` e `correndo` (Mixamo, Adobe; os FBX não são redistribuídos):
+  `origem/leo-movimentos.glb`.
+- Conversão: `gerador/leo.py` ajusta escala (1,86 m) e comprimento dos ossos, calcula os pesos, desfaz a pose
+  de A, reduz a textura de 2048 para 256 px sem suavização, endurece a coluna em `andando`/`correndo` e
+  calcula `agachar`, `agachado` e `agachado_andando` (1,30 m por volta) por cinemática inversa.
+- Refazer: `blender -b --factory-startup -P gerador/leo.py`. Conferir:
+  `blender -b --factory-startup -P gerador/renders.py -- pasta`.
+- O `construir.sh` não monta o leo, para não sobrescrever este.
