@@ -55,9 +55,6 @@ pub const EXPENSE_SLOT: Slot = slot(19, 1, 1);
 /// In front of the machine of the market.
 pub const RECEIPT_AT: Vec3 = Vec3 { x: -7.3, y: 0.0, z: -96.8 };
 
-/// Doors of the glass room that Ben Hur's expired contract keeps locked, by index in `DOORS`.
-pub const GLASS_DOORS: [usize; 1] = [10];
-
 /// The doors that Ben Hur can hold: the first ones of `DOORS`.
 pub const HOLDABLE_DOORS: usize = 10;
 
@@ -97,18 +94,6 @@ pub fn seat(slot: Slot, turn: f32) -> Stand {
     Stand { at: slot_place(slot).transform_point3(v3(-0.06, 0.0, 0.72)), yaw: yaw + turn }
 }
 
-/// In the aisle behind the chair of the refused expense.
-#[cfg(test)]
-pub fn expense_aisle() -> Vec3 {
-    slot_place(EXPENSE_SLOT).transform_point3(v3(0.0, 0.0, 1.75))
-}
-
-/// In the aisle behind the first one's chair.
-#[cfg(test)]
-pub fn loop_aisle() -> Vec3 {
-    slot_place(LOOP_SLOT).transform_point3(v3(0.0, 0.0, 1.75))
-}
-
 pub fn seat_turn(slot: Slot) -> Option<f32> {
     if slot == EXPENSE_SLOT {
         return Some(0.0);
@@ -142,6 +127,28 @@ impl Plan {
         for phone in PHONES {
             self.thing("telefone", 0, phone.place(), L_OPEN, Mesh::phone)
         }
-        self.items.push(ItemSpot { item: Item::Receipt, at: RECEIPT_AT, yaw: 25.0 })
+        // As sabotagens.
+        self.thing("disjuntor", 0, POWER_BOARD.place(), L_OPEN, Mesh::breaker_box);
+        self.thing("interruptores", 0, NETWORK_RACK.place(), L_SERVERS, Mesh::switch_box);
+        self.panel(0.55, 0.32, MAIL_DESK.point(v3(0.0, 1.07, -0.112)), SCREEN_BLANK, MAIL_DESK.yaw, L_HR);
+        self.light(MAIL_DESK.point(v3(0.0, 1.2, 0.4)), v3(0.5, 1.0, 0.7), 1.1, 3.2, L_HR);
+        for (stand, text, y, layers) in [
+            (POWER_BOARD, "QUADRO GERAL", 1.86, L_OPEN),
+            (NETWORK_RACK, "REDE", 1.82, L_SERVERS),
+            (MAIL_DESK, "PONTO E E-MAIL", 1.34, L_HR),
+        ] {
+            self.write(
+                text,
+                Lettering {
+                    at: stand.point(v3(0.0, y, 0.05)),
+                    yaw: stand.yaw,
+                    pixel: 0.01,
+                    color: v3(1.0, 0.8, 0.25),
+                    centered: true,
+                    limit: 0.0,
+                    layers,
+                },
+            )
+        }
     }
 }

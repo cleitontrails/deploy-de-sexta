@@ -107,8 +107,6 @@ pub const HALL: Area = inside(10);
 pub const WOMEN: Area = inside(11);
 pub const MEN: Area = inside(12);
 pub const SERVERS: Area = inside(13);
-/// Where the light comes back with the systems.
-pub const KITCHEN: Area = ZONES[16].area;
 pub const STAIRS: Area = Area { x: -18.2, z: -54.9, width: 3.0, depth: 2.8 };
 pub const CABIN: Area = Area { x: 16.2, z: -21.0, width: 2.0, depth: 2.0 };
 

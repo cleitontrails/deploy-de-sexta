@@ -35,10 +35,13 @@ fn names_none_is_missing_from_the_file_of_the_program() {
 fn all_texts() -> String {
     let mut o = joined_office(3, false);
     let mut all = format!("{}|{}|{}", board_texts(&o), subtitles(&o), o.objective());
-    for who in OTHERS {
-        all += &format!("|{}|{}", o.status(who), ending_line(who));
-        finish(&mut o, who);
-        all += &format!("|{}|{}|{}", o.status(who), ending_line(who), board_texts(&o));
+    for job in JOBS {
+        all += &format!("|{}", o.job_status(job));
+        o.finish_job(job);
+        all += &format!("|{}|{}", o.job_status(job), board_texts(&o));
+    }
+    for who in EVERYBODY {
+        all += &format!("|{}", ending_line(who));
     }
     all += &format!("|{}|{}|{}", o.objective(), ending_line(Who::Deploy), victory_summary());
     for pool in every_pool() {

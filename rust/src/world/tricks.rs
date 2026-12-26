@@ -221,11 +221,11 @@ impl Office {
     /// furniture, on top of a tall one or in the thickness of a wall.
     pub fn within_reach(&self, at: Vec3) -> Vec3 {
         let (row, column) = (self.grid.row_of(at.z), self.grid.column_of(at.x));
-        // Beside a colleague, E would always be for them; the same for a closed desk and for the totem.
+        // Beside a colleague, E would always be for them; the same for a closed desk.
         let taken = |p: Vec3| {
             let people = self.coworkers.iter().filter(|c| c.is_here).map(|c| c.who.body_box(0.75, 0.75, 0));
             let closed = (0..self.closed_hideouts).map(|i| self.closed_hideout_box(i));
-            people.chain(closed).chain([totem_box()]).any(|b| p.x > b.lo.x && p.x < b.hi.x && p.z > b.lo.z && p.z < b.hi.z)
+            people.chain(closed).any(|b| p.x > b.lo.x && p.x < b.hi.x && p.z > b.lo.z && p.z < b.hi.z)
         };
         let is_taken = taken(at);
         // Two metres around, in cells.

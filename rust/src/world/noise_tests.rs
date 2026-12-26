@@ -87,43 +87,6 @@ fn noise_the_doors_are_heard() {
     }
 }
 
-/// The first two clicks carry across a room, the last one across most of the floor.
-#[test]
-fn noise_each_switch_of_the_meeting_is_heard_and_the_last_one_from_far_away() {
-    for far in [false, true] {
-        let mut o = joined_office(6, false);
-        let gap: f32 = if far { 25.0 } else { 5.0 };
-        o.summon(PANEL.at.add(v3(0.0, 0.0, -gap)), PI);
-        for i in 0..3 {
-            o.daniel.noise = None;
-            o.use_switch(i);
-            assert!(has_heard(&mut o) == (!far || i == 2));
-        }
-        assert!(o.colleagues.meeting.is_over());
-    }
-}
-
-#[test]
-fn noise_the_totem_reads_each_of_the_three_signed_steps_aloud() {
-    for gap in [10.0_f32, 20.0] {
-        let mut o = joined_office(6, false);
-        o.summon(TOTEM.at.add(v3(0.0, 0.0, gap)), PI);
-        for step in 1..4 {
-            o.daniel.noise = None;
-            o.hold_totem(1.0);
-            assert!(!has_heard(&mut o));
-            for _ in 0..600 {
-                if o.colleagues.renewal.signed_steps() >= step || o.colleagues.renewal.is_done() {
-                    break;
-                }
-                o.hold_totem(STEP)
-            }
-            assert!(has_heard(&mut o) == (gap < 12.0));
-        }
-        assert!(o.colleagues.renewal.is_done());
-    }
-}
-
 /// From the brain to the phone: still while he does not know, and once when he loses the player.
 #[test]
 fn omens_the_phone_vibrates_when_he_starts_to_search_and_only_then() {

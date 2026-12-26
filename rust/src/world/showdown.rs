@@ -65,7 +65,7 @@ pub struct Rest {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Stage {
-    /// Nobody took the gun; it only shows with everybody saved.
+    /// Nobody took the gun; it only shows after three sabotages.
     Peace,
     Fight,
     /// He is down, for so many seconds.
@@ -176,6 +176,7 @@ impl Office {
     }
 
     pub fn take_gun(&mut self) {
+        self.keep_checkpoint();
         let t = self.showdown.tuning;
         self.showdown.stage = Stage::Fight;
         self.showdown.rounds = t.magazine;

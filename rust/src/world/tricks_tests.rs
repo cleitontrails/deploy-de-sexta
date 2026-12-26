@@ -349,37 +349,6 @@ fn slammed_with_him_on_the_same_side_it_is_not_offered_and_keeps_the_latch() {
     assert!(!o.doors[i].is_open && !o.doors[i].is_held() && o.doors[i].latch_left == 0.0);
 }
 
-/// Ben Hur can be talked to, and there is a door beside him.
-#[test]
-fn screen_the_hint_of_the_door_stays_under_the_whole_prompt() {
-    let font = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
-    let mut o = quiet_office(3);
-    let who = coworker_stand(Who::Contract).at;
-    let mut both = 0;
-    for i in 0..o.doors.len() {
-        o.doors[i].locked = false;
-        o.set_door(i, true);
-    }
-    for k in 0..48 {
-        let gap = 0.8 + 0.4 * (k / 16) as f32;
-        let near = o.grid.nearest_point(who.add(turn_y(v3(0.0, 0.0, gap), k as f32 * TAU / 16.0)));
-        put(&mut o, near);
-        o.tick(STEP, Bot::look_at(&o, who.add(v3(0.0, 1.3, 0.0))));
-        let Some(i) = o.door_to_slam() else { continue };
-        let across = o.doors[i].spot.at.scale(2.0).sub(o.player.at);
-        o.summon(across, 0.0);
-        let prompt = o.prompt();
-        if o.can_slam_now() && !prompt.is_empty() {
-            both += 1;
-            let bottom = slam_hint_top(&font, "", 280.0) - LINE_HEIGHT + font.layout(&prompt, 280.0, true).height;
-            assert!(slam_hint_top(&font, &prompt, 280.0) >= bottom);
-        }
-        o.without_daniel();
-    }
-    assert!(both > 0);
-    assert!(slam_hint_top(&font, "a\nb", 280.0) == slam_hint_top(&font, "a", 280.0) + LINE_HEIGHT);
-}
-
 #[test]
 fn thrown_onto_a_table_he_puts_the_stapler_away_and_leaves_the_others() {
     // On a desk, and in the middle of the table of the big meeting room.

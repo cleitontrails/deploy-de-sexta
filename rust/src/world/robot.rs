@@ -11,8 +11,8 @@ pub const EARLY: f32 = 11.0;
 
 pub struct Robot {
     pub careless: bool,
-    pub use_helps: bool,
-    pub order: Vec<Who>,
+    /// The three or four it does, in this order.
+    pub order: Vec<Job>,
     /// Keys kept down.
     pub keys: Controls,
     /// From where it was, with the corners in order.
@@ -21,7 +21,6 @@ pub struct Robot {
     pub door_rest: usize,
     pub was_chased: bool,
     pub unseen: f32,
-    pub saved_before: usize,
     pub hides: usize,
     pub chases: usize,
     /// The longest time without any sign of Daniel, once he is on the floor.
@@ -35,15 +34,13 @@ impl Default for Robot {
     fn default() -> Robot {
         Robot {
             careless: false,
-            use_helps: true,
-            order: vec![Who::Expenses, Who::Meeting, Who::Contract],
+            order: order_for(0),
             keys: Controls::default(),
             way: Vec::new(),
             cursor: 0,
             door_rest: 0,
             was_chased: false,
             unseen: 0.0,
-            saved_before: 0,
             hides: 0,
             chases: 0,
             quietest: 0.0,
@@ -53,35 +50,19 @@ impl Default for Robot {
     }
 }
 
-/// One of the six orders, chosen by the seed.
-pub fn order_for(seed: usize) -> Vec<Who> {
-    let first = seed % 3;
-    let mut left: Vec<Who> = Vec::new();
-    for i in 0..3 {
-        if i != first {
-            left.push(OTHERS[i])
-        }
-    }
-    let second = seed / 3 % 2;
-    vec![OTHERS[first], left[second], left[1 - second]]
+/// Three of the four, chosen and ordered by the seed.
+pub fn order_for(seed: usize) -> Vec<Job> {
+    let step = if seed / 4 % 2 == 0 { 1 } else { 3 };
+    (0..JOBS_TO_ARM).map(|i| JOBS[(seed + i * step) % 4]).collect()
 }
 
 impl Robot {
     /// Plays until the end, a capture or the time limit.
     pub fn play(&mut self, o: &mut Office, seconds: f32) {
         let limit = o.elapsed + seconds;
-        self.saved_before = o.colleagues.roster.count();
         while o.running && o.elapsed < limit {
             let before = o.elapsed;
             self.pursue(o);
-            // Without helps: whatever is left behind is thrown away.
-            if !self.use_helps && o.colleagues.roster.count() != self.saved_before {
-                self.saved_before = o.colleagues.roster.count();
-                for who in OTHERS {
-                    o.colleagues.roster.use_help(who);
-                }
-                o.player.spare_light = 0.0;
-            }
             // Only when nothing was done: a step with every key up would make it stand while it flees.
             if o.elapsed == before {
                 self.step(o)
@@ -104,15 +85,6 @@ pub const STEP_SECONDS: f32 = 0.016666668;
 impl Robot {
     pub fn release(&mut self) {
         self.keys = Controls::default();
-    }
-
-    pub fn wait(&mut self, o: &mut Office, seconds: f32) {
-        for _ in 0..((seconds * 60.0) as usize) {
-            if !o.running {
-                return;
-            }
-            self.step(o)
-        }
     }
 
     pub fn look(&mut self, o: &Office, point: Vec3) {
@@ -146,13 +118,7 @@ impl Robot {
     // --- What to do
     pub fn pursue(&mut self, o: &mut Office) {
         match o.mission.step() {
-            Goal::Find => {
-                if self.travel(o, loop_aisle(), 0.5) {
-                    self.use_it(o, Errand::Shake.aim(o))
-                }
-            }
-            Goal::Rollback => self.roll_back(o),
-            Goal::Rescue => self.rescue(o),
+            Goal::Sabotage => self.sabotage(o),
             Goal::Fight => self.fight(o),
             Goal::Badge => {
                 if self.travel(o, Errand::Badge.stand(o), 0.35) {
@@ -164,27 +130,35 @@ impl Robot {
         }
     }
 
-    pub fn rescue(&mut self, o: &mut Office) {
-        let next = self.order.iter().find(|who| !o.colleagues.roster.is_saved(**who));
-        match next {
-            Some(Who::Expenses) => self.rescue_expenses(o),
-            Some(Who::Meeting) => self.end_meeting(o),
-            Some(Who::Contract) => {
-                if self.travel(o, Errand::Renew.stand(o), 0.35) {
-                    self.hold_until(o, Errand::Renew)
-                }
+    pub fn sabotage(&mut self, o: &mut Office) {
+        let Some(job) = self.order.iter().copied().find(|job| !o.sabotage.is_done(*job)) else {
+            return;
+        };
+        if job == Job::Screen {
+            self.screen_off(o)
+        } else if self.travel(o, Errand::Task(job).stand(o), 0.35) {
+            self.hold_until(o, Errand::Task(job))
+        }
+        // That was heard on the whole floor: away from there.
+        if o.running && !self.careless && o.daniel.active && o.sabotage.is_done(job) {
+            self.avoid(o)
+        }
+    }
+
+    fn screen_off(&mut self, o: &mut Office) {
+        if !self.travel(o, PANEL.point(v3(0.0, 0.0, 1.1)), 0.35) {
+            return;
+        }
+        for i in 0..3 {
+            if o.running && !o.sabotage.switches.off[i] {
+                self.use_it(o, Errand::Switch(i).aim(o))
             }
-            Some(Who::Deploy) | None => {}
         }
     }
 
     /// Gets to the gun, calling him away from the door first, and shoots until somebody falls.
     pub fn fight(&mut self, o: &mut Office) {
         if o.is_gun_offered() {
-            if self.use_helps && o.is_exit_guarded() && o.colleagues.roster.help(Who::Meeting) == Help::Ready {
-                self.call_for_distraction(o);
-                return;
-            }
             if self.travel(o, Errand::Gun.stand(o), 0.4) {
                 self.use_it(o, Errand::Gun.aim(o))
             }
@@ -198,54 +172,6 @@ impl Robot {
         }
     }
 
-    pub fn roll_back(&mut self, o: &mut Office) {
-        if !self.travel(o, Errand::Rollback.stand(o), 0.35) {
-            return;
-        }
-        self.look(o, Errand::Rollback.aim(o));
-        self.step(o);
-        if !o.login.unlocked && !self.type_password(o) {
-            return;
-        }
-        self.look(o, Errand::Rollback.aim(o));
-        self.step(o);
-        self.keys.use_pressed = true;
-        self.keys.use_held = true;
-        while o.running && !o.mission.rolled_back && !self.is_in_danger(o) {
-            self.step(o)
-        }
-        self.keys.use_held = false;
-        if !o.running || self.careless || !(o.mission.rolled_back || self.is_in_danger(o)) {
-            return;
-        }
-        let near = nearest_hideout(o, o.player.at);
-        self.hide_in(o, near);
-        // The noise brings him: waits for the visit before leaving.
-        if o.mission.rolled_back {
-            self.wait(o, 4.0)
-        }
-        self.stay_hidden(o)
-    }
-
-    /// Reads the notes and types, unless he comes.
-    fn type_password(&mut self, o: &mut Office) -> bool {
-        assert!(!o.known_pieces().contains(&None), "nobody told a piece");
-        self.keys.use_pressed = true;
-        self.step(o);
-        self.wait(o, 2.0);
-        while o.running && o.login.is_open {
-            if self.is_in_danger(o) {
-                o.close_login();
-                return false;
-            }
-            self.keys = o.next_key();
-            self.step(o);
-            self.release();
-            self.wait(o, 0.25)
-        }
-        o.login.unlocked
-    }
-
     pub fn leave(&mut self, o: &mut Office) {
         if o.exit.lock == Lock::Open {
             let _ = self.travel(o, STAIRS_AT, 0.4);
@@ -257,49 +183,7 @@ impl Robot {
         }
     }
 
-    pub fn rescue_expenses(&mut self, o: &mut Office) {
-        if !o.colleagues.report.has_receipt {
-            if self.travel(o, Errand::Receipt.stand(o), 0.4) {
-                self.use_it(o, RECEIPT_AT.add(v3(0.0, 0.05, 0.0)))
-            }
-            return;
-        }
-        if self.travel(o, expense_aisle(), 0.4) {
-            self.hold_until(o, Errand::Attach)
-        }
-    }
-
-    pub fn end_meeting(&mut self, o: &mut Office) {
-        if !self.travel(o, PANEL.point(v3(0.0, 0.0, 1.1)), 0.35) {
-            return;
-        }
-        for i in 0..3 {
-            if o.running && !o.colleagues.meeting.off[i] {
-                self.use_it(o, Errand::Switch(i).aim(o))
-            }
-        }
-        // That was heard on the whole floor: away from there.
-        if o.running && !self.careless && o.daniel.active {
-            self.avoid(o)
-        }
-    }
-
-    pub fn call_for_distraction(&mut self, o: &mut Office) {
-        let mut best: usize = 0;
-        let mut shortest: f32 = 100000.0;
-        for i in 0..PHONES.len() {
-            let length = length_of(&forward_way(o, o.player.at, PHONES[i].at));
-            if length < shortest {
-                shortest = length;
-                best = i;
-            }
-        }
-        if self.travel(o, PHONES[best].point(v3(0.0, 0.0, 0.9)), 0.35) {
-            self.use_it(o, Errand::Call(best).aim(o))
-        }
-    }
-
-    /// Crouches (and the first coworker with it) when he is heard, lets go when he comes near.
+    /// Crouches when he is heard, lets go when he comes near.
     pub fn hold_until(&mut self, o: &mut Office, e: Errand) {
         // Standing still: any approach is towards here.
         self.cursor = self.way.len();

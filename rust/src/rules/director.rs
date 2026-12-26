@@ -89,11 +89,6 @@ impl TensionDirector {
         self.tuning = tuning;
     }
 
-    /// The rest is over: he has a reason to come.
-    pub fn end_relief(&mut self) {
-        self.enter(Phase::Build)
-    }
-
     pub fn pull(&self) -> Pull {
         if self.phase == Phase::Relief {
             return Pull::Away;

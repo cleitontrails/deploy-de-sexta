@@ -6,16 +6,12 @@ mod balloons;
 mod bot;
 mod breakers;
 mod colleagues;
-#[cfg(test)]
-mod colleagues_floor_tests;
 mod collision;
 #[cfg(test)]
 mod collision_tests;
 mod crew;
 mod daniel;
 mod encounters;
-#[cfg(test)]
-mod encounters_tests;
 mod errands;
 #[cfg(test)]
 mod escape_tests;
@@ -32,8 +28,6 @@ mod hands;
 mod handset;
 #[cfg(test)]
 mod handset_tests;
-#[cfg(test)]
-mod helps_tests;
 mod hiding;
 #[cfg(test)]
 mod hiding_tests;
@@ -41,8 +35,6 @@ mod light;
 #[cfg(test)]
 mod light_tests;
 mod login;
-#[cfg(test)]
-mod login_tests;
 mod look;
 #[cfg(test)]
 mod masking_tests;
@@ -77,6 +69,9 @@ mod reach_tests;
 mod robot;
 #[cfg(test)]
 mod robot_tests;
+mod sabotagem;
+#[cfg(test)]
+mod sabotagem_tests;
 mod scenery;
 #[cfg(test)]
 mod scenery_tests;
@@ -123,6 +118,7 @@ pub use people::*;
 pub use pieces::*;
 pub use plan::*;
 pub use player::*;
+pub use sabotagem::*;
 pub use scenery::*;
 pub use script::*;
 pub use showdown::*;
@@ -134,6 +130,6 @@ pub use walls::*;
 /// The tests share their helpers.
 #[cfg(test)]
 pub use {
-    colleagues_floor_tests::*, mesh_tests::*, mission_tests::*, office_tests::*, plan_tests::*, reach_tests::*, robot::*,
+    mesh_tests::*, mission_tests::*, office_tests::*, plan_tests::*, reach_tests::*, robot::*,
     scenery_tests::*, showdown_tests::*, speech_tests::*, tricks_tests::*,
 };

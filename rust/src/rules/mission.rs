@@ -1,13 +1,10 @@
-//! The night, as facts. The order is suggested, not forced: whoever does the rollback before finding
-//! the coworker loses nothing. Nobody leaves the building while Daniel stands.
+//! The night, as facts. Three sabotages open the gun case, and nobody leaves the building while
+//! Daniel stands.
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Goal {
-    Find,
-    /// The three who are stuck somewhere else.
-    Rescue,
-    Rollback,
-    /// Everybody is out: the gun, and then Daniel.
+    Sabotage,
+    /// The case is open: the gun, and then Daniel.
     Fight,
     /// In the pocket of the body.
     Badge,
@@ -17,11 +14,8 @@ pub enum Goal {
 
 #[derive(Clone, Copy, Default)]
 pub struct Mission {
-    pub found: bool,
-    pub rolled_back: bool,
-    /// The three others: in any order, before or after the rollback.
-    pub others_saved: bool,
-    pub everybody_saved: bool,
+    /// The gun case.
+    pub case_open: bool,
     pub daniel_fell: bool,
     pub has_badge: bool,
     /// Out of the door.
@@ -41,37 +35,20 @@ impl Mission {
             Goal::Exit
         } else if self.daniel_fell {
             Goal::Badge
-        } else if self.everybody_saved {
+        } else if self.case_open {
             Goal::Fight
-        } else if !self.found {
-            Goal::Find
-        } else if !self.others_saved {
-            Goal::Rescue
         } else {
-            Goal::Rollback
+            Goal::Sabotage
         }
     }
 
     // Each returns true only the first time.
-    pub fn find_coworker(&mut self) -> bool {
-        note(&mut self.found)
-    }
-
-    pub fn roll_back(&mut self) -> bool {
-        self.found = true;
-        note(&mut self.rolled_back)
-    }
-
-    pub fn save_others(&mut self) -> bool {
-        note(&mut self.others_saved)
-    }
-
-    pub fn save_everybody(&mut self) -> bool {
-        self.rolled_back && self.others_saved && note(&mut self.everybody_saved)
+    pub fn open_case(&mut self) -> bool {
+        note(&mut self.case_open)
     }
 
     pub fn fell_daniel(&mut self) -> bool {
-        self.everybody_saved && note(&mut self.daniel_fell)
+        self.case_open && note(&mut self.daniel_fell)
     }
 
     pub fn take_badge(&mut self) -> bool {

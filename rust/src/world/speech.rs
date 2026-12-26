@@ -246,9 +246,6 @@ impl Office {
         self.speech.met[who.index()] = true;
         self.speech.waiting.retain(|w| w.who != Speaker::Leo);
         self.speech.meeting = Some((who, 0));
-        if who == Who::Deploy {
-            self.find_partner()
-        }
     }
 
     /// Whatever was left to say about the password comes by the phone.
@@ -259,8 +256,6 @@ impl Office {
         }
         if who == Who::Deploy {
             self.partner_gets_up()
-        } else if !self.colleagues.roster.is_saved(who) {
-            self.notice(&self.status(who))
         }
     }
 
@@ -336,8 +331,8 @@ impl Office {
         match about {
             About::Anything => false,
             // Nobody asks for an agent once the gun is in the hand.
-            About::News => self.mission.everybody_saved,
-            About::Outage => self.mission.rolled_back,
+            About::News => self.mission.case_open,
+            About::Outage => self.sabotage.is_done(Job::Network),
             About::MeetingRoom => self.colleagues.roster.is_saved(Who::Meeting),
             About::Help(who) => self.colleagues.roster.help(who) == Help::Used,
         }
@@ -380,6 +375,11 @@ impl Office {
         self.speech.inbox = inbox
     }
 
+    /// What already arrived before a checkpoint.
+    pub fn skip_news(&mut self) {
+        self.speech.sent = NEWS.len()
+    }
+
     pub fn forget_messages(&mut self) {
         self.speech.inbox.clear();
         self.speech.message_left = 0.0
@@ -387,6 +387,17 @@ impl Office {
 
     pub fn send(&mut self, sender: &str, text: &str) {
         self.post(Mail::new(sender, text, About::Anything))
+    }
+
+    /// Before everything that waits: the call has to come before whoever it announces.
+    pub fn break_in(&mut self, mail: Mail) {
+        if self.speech.message_left > self.tuning.message_seconds * 0.5
+            && let Some(cut) = self.speech.reading.take()
+        {
+            self.speech.inbox.push_front(cut)
+        }
+        self.speech.message_left = 0.0;
+        self.speech.inbox.push_front(mail)
     }
 
     pub fn post(&mut self, mail: Mail) {
@@ -462,6 +473,7 @@ impl Office {
             _ => {}
         }
         if !self.speech.warned
+            && self.coworkers[Who::Meeting.index()].is_here
             && flat_distance(self.player.at, coworker_stand(Who::Meeting).at) < 18.0
             && !self.colleagues.roster.is_saved(Who::Meeting)
         {

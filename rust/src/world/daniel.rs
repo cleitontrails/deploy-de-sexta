@@ -320,7 +320,7 @@ impl Office {
         }
         let (pool, lines): (Pool, &[usize]) = match mood {
             // About the rollback only while there is one to stop.
-            Mood::Chase if self.mission.rolled_back => (HE_CHASES, &[0, 1]),
+            Mood::Chase if self.sabotage.is_done(Job::Network) => (HE_CHASES, &[0, 1]),
             Mood::Chase => (HE_CHASES, spoken(HE_CHASES)),
             Mood::Patrol => (HE_ROAMS, &[1, 3]),
             Mood::Investigate | Mood::Search | Mood::Inspect => (HE_SEARCHES, spoken(HE_SEARCHES)),
@@ -352,7 +352,7 @@ impl Office {
         self.give_sign(self.director.tuning.voice_sign_distance)
     }
 
-    /// Complains about the last rescue, for the whole floor to hear.
+    /// Complains about the last sabotage, for the whole floor to hear.
     pub fn vent(&mut self) {
         if !self.daniel.active || self.daniel.anger == 0 || self.daniel.brain.mood == Mood::Chase {
             return;

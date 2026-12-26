@@ -78,7 +78,6 @@ pub enum Later {
     /// Only if nobody else is speaking by then.
     Say(Speaker, Pool, usize),
     Vent,
-    ToExit,
 }
 
 pub struct Lamp {
@@ -133,11 +132,9 @@ pub enum Target {
     Place(usize),
     Item(usize),
     Reader,
-    Terminal,
-    Monitor,
-    Totem,
+    /// A sabotage that is done with the key.
+    Task(Job),
     Switch(usize),
-    Phone(usize),
     Coworker(Who),
     Loose(usize),
     Breaker(usize),
@@ -185,6 +182,7 @@ pub struct Office {
     /// The zones the player has been in, for the map.
     pub visited: [bool; ZONES.len()],
     pub colleagues: Colleagues,
+    pub sabotage: Sabotage,
     pub evacuees: Vec<Evacuee>,
     pub speech: Speech,
     pub encounters: Encounters,
@@ -192,12 +190,8 @@ pub struct Office {
     pub coworkers: Vec<Coworker>,
     pub later: Vec<(f32, Later)>,
     pub with_daniel: bool,
-    /// The rollback, heard by Daniel as soon as he arrives.
+    /// A sabotage, heard by Daniel as soon as he arrives.
     pub pending_noise: Option<Vec3>,
-    /// Everybody saved: he keeps to the exit, except while something called him away.
-    pub last_stretch: bool,
-    pub opening_left: f32,
-    pub was_guarding: bool,
     pub rng: Rng,
     pub cues: Vec<Cue>,
     pub elapsed: f32,
@@ -257,8 +251,9 @@ impl Office {
         }
         let mut coworkers: Vec<Coworker> = Vec::new();
         for who in EVERYBODY {
-            coworkers.push(Coworker { who, solid: solids.len(), is_here: true });
-            solids.push(who.body_box(0.5, 0.44, ON_WORLD))
+            // Só o Leo e o gerente estão no prédio.
+            coworkers.push(Coworker { who, solid: solids.len(), is_here: false });
+            solids.push(who.body_box(0.5, 0.44, 0))
         }
         let tuning = SliceTuning::default();
         let grid = plan.navigation();
@@ -311,12 +306,10 @@ impl Office {
             mission: Mission::default(),
             visited: [false; ZONES.len()],
             colleagues: Colleagues::default(),
+            sabotage: Sabotage::default(),
             later: Vec::new(),
             with_daniel: true,
             pending_noise: None,
-            last_stretch: false,
-            opening_left: 0.0,
-            was_guarding: false,
             cues: Vec::new(),
             elapsed: 0.0,
             tension: 0.0,
@@ -327,7 +320,6 @@ impl Office {
             lamp_clock: 0.0,
         };
         o.place_elevator();
-        o.close_glass_rooms();
         o.lock_rooms(seed);
         o
     }
@@ -385,7 +377,6 @@ impl Office {
             self.tick_daniel(delta)
         }
         self.tick_tension(delta);
-        self.tick_last_stretch(delta);
         if self.running {
             self.tick_speech(delta)
         }
@@ -421,8 +412,7 @@ impl Office {
                 "Sem energia no andar: use a lanterna (F). Saída só com crachá. O seu está no bolso do {}.",
                 names().manager
             );
-            self.post(Mail::new("Portaria", &text, About::Anything).urgent());
-            self.after(self.tuning.message_seconds + 5.0, Later::Say(Speaker::Leo, LEO_START, 3))
+            self.post(Mail::new("Portaria", &text, About::Anything).urgent())
         }
     }
 
@@ -434,7 +424,7 @@ impl Office {
             self.announced = true;
             self.arrival_time = self.elapsed + self.tuning.elevator_lead;
             let text = format!("{} convocou você. Agora.", names().manager);
-            self.post(Mail::new(&names().meetings, &text, About::Anything).urgent());
+            self.break_in(Mail::new(&names().meetings, &text, About::Anything).urgent());
             self.sound(S_ELEVATOR, ELEVATOR_AT.add(v3(0.0, 1.5, 0.0)), 4.0)
         } else {
             self.elevator.hold_left = 7.1;
@@ -451,11 +441,23 @@ impl Office {
         self.announced = true;
         self.arrived = true;
         self.daniel.appear(at, yaw);
-        self.daniel.region_center = self.director.region_of(self.player.at);
+        self.daniel.region_center = self.his_region();
         self.on_daniel_step();
         if let Some(noise) = self.pending_noise {
             self.make_noise(noise, self.tuning.rollback_noise_radius * 2.0);
             self.pending_noise = None;
+        }
+    }
+
+    /// If he is not here yet, the noise brings him.
+    pub fn loud_noise(&mut self, at: Vec3) {
+        if self.daniel.active {
+            self.make_noise(at, self.tuning.rollback_noise_radius)
+        } else if self.with_daniel {
+            self.pending_noise = Some(at);
+            if !self.announced {
+                self.arrival_time = self.arrival_time.min(self.elapsed + 1.0);
+            }
         }
     }
 
@@ -475,7 +477,6 @@ impl Office {
                 Later::Say(who, pool, i) if self.speech.is_quiet() => self.chat(who, pool, i),
                 Later::Say(..) => {}
                 Later::Vent => self.vent(),
-                Later::ToExit => self.send_to_exit(),
             }
         }
     }
@@ -537,15 +538,6 @@ impl Office {
         self.doors[i].close_left = 3.0;
         if !self.doors[i].is_open {
             self.swing_door(i, true)
-        }
-    }
-
-    /// Closes as soon as nobody is in the way. `inside` is any point of the locked room.
-    pub fn lock_door(&mut self, i: usize, inside: Vec3) {
-        self.doors[i].locked = true;
-        self.doors[i].inside = self.doors[i].side_of(inside);
-        if self.doors[i].is_open {
-            self.doors[i].close_left = 0.1;
         }
     }
 
@@ -765,8 +757,8 @@ impl Office {
         if self.director.phase != phase {
             self.director_changed()
         }
-        self.daniel.region_center = self.director.region_of(self.player.at);
-        let pull = self.director.pull();
+        self.daniel.region_center = self.his_region();
+        let pull = self.his_pull();
         if pull != self.daniel.pull {
             self.daniel.pull = pull;
             if pull != Pull::Free {
@@ -777,7 +769,7 @@ impl Office {
 
     /// Another phase counts at once.
     pub fn director_changed(&mut self) {
-        self.daniel.pull = self.director.pull();
+        self.daniel.pull = self.his_pull();
         if self.daniel.active {
             self.daniel.replan()
         }
@@ -797,8 +789,7 @@ impl Office {
 
     /// Only once the systems are back: before that, its lamp is failing like all the others.
     pub fn tick_bright_room(&mut self) {
-        let kitchen = self.colleagues.roster.is_online() && KITCHEN.holds(self.player.at);
-        self.player.lit = (kitchen || self.is_powered_at(self.player.at)) && self.player.spot.is_none() && !self.player.dark;
+        self.player.lit = self.is_powered_at(self.player.at) && self.player.spot.is_none() && !self.player.dark;
     }
 
     /// A sign for the player, if it reaches them.
