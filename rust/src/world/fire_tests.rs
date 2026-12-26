@@ -101,7 +101,7 @@ fn fire_whoever_runs_into_the_closed_way_still_has_time_to_go_around() {
     assert!(met > 25, "{met}");
 }
 
-/// Running with the breath of a new match, by the way that was the shortest: it is closed for real.
+/// Running by the way that was the shortest: it is closed for real.
 #[test]
 fn fire_nobody_runs_through_what_closes_the_way() {
     // From one side to the other of a piece there are at least 3 m.

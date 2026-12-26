@@ -202,9 +202,7 @@ impl Office {
         if let Some(Some(held)) = self.pack.hand.map(|slot| &mut self.pack.slots[slot]) {
             held.thing = Thing::Mug
         }
-        let s = &mut self.player.stamina;
-        s.amount = s.tuning.stamina_seconds;
-        s.exhausted = false
+        self.player.coffee_left = self.player.tuning.coffee_seconds
     }
 
     fn tick_spray(&mut self, delta: f32, sprays: bool) {

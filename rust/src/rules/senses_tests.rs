@@ -1,41 +1,8 @@
-//! Stamina, battery and detection. Same checks as `tests/verify_logic.gd`.
+//! Battery, detection and the balance of the chase. Same checks as `tests/verify_logic.gd`.
 
 use crate::prelude::*;
 
 pub const STEP: f32 = 0.016666668;
-
-#[test]
-fn stamina_drains_while_running_and_exhausts_at_the_end() {
-    let tuning = PlayerTuning::default();
-    let mut s = Stamina::new(tuning);
-    assert!(s.ratio() == 1.0 && s.can_run());
-    assert!(!s.tick(1.0, false) && s.ratio() == 1.0);
-    assert!(s.tick(1.0, true) && s.ratio() < 1.0);
-    let _ = s.tick(tuning.stamina_seconds, true);
-    assert!(s.ratio() == 0.0 && s.exhausted);
-    assert!(!s.tick(STEP, true));
-}
-
-#[test]
-fn stamina_waits_before_recovering_and_never_exceeds_the_maximum() {
-    let tuning = PlayerTuning::default();
-    let mut s = Stamina::new(tuning);
-    let _ = s.tick(tuning.stamina_seconds, true);
-    let _ = s.tick(STEP, true);
-    let before = s.ratio();
-    let _ = s.tick(tuning.stamina_regen_delay * 0.5, false);
-    assert!(s.ratio() == before);
-    let _ = s.tick(tuning.stamina_regen_delay, false);
-    assert!(s.ratio() > before && s.exhausted);
-    for _ in 0..600 {
-        let _ = s.tick(STEP, false);
-    }
-    assert!(!s.exhausted && s.can_run());
-    for _ in 0..6000 {
-        let _ = s.tick(STEP, false);
-    }
-    assert!(s.ratio() <= 1.0);
-}
 
 pub fn near(a: f32, b: f32) -> bool {
     (a - b).abs() < 0.0001
@@ -121,4 +88,6 @@ fn balance_running_is_louder_than_walking_and_escapes_where_walking_does_not() {
     let manager = ManagerTuning::default();
     assert!(player.run_noise > player.walk_noise && player.walk_noise > player.crouch_noise);
     assert!(player.run_speed > manager.chase_speed && manager.chase_speed > player.walk_speed);
+    // Running has no end, so he has to be nearly as fast, and faster than anybody who only walks.
+    assert!(player.run_speed - manager.chase_speed < 1.0 && player.coffee_pace > 1.0);
 }

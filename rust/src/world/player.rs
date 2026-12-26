@@ -76,7 +76,8 @@ pub struct Player {
     pub crouch_latched: bool,
     pub aiming: bool,
     pub running: bool,
-    pub stamina: Stamina,
+    /// Seconds the last coffee still hurries the legs.
+    pub coffee_left: f32,
     pub battery: Battery,
     /// Standing in the one bright room.
     pub lit: bool,
@@ -96,7 +97,6 @@ pub struct Player {
     pub flicker_left: f32,
     pub step_left: f32,
     pub bob: f32,
-    pub breath_left: f32,
 }
 
 impl Player {
@@ -104,7 +104,7 @@ impl Player {
         let tuning = PlayerTuning::default();
         Player {
             at,
-            stamina: Stamina::new(tuning),
+            coffee_left: 0.0,
             battery: Battery::new(tuning),
             tuning: PlayerTuning::default(),
             yaw: 0.0,
@@ -126,7 +126,6 @@ impl Player {
             flicker_left: 0.0,
             step_left: 1.35,
             bob: 0.0,
-            breath_left: 0.0,
         }
     }
 
@@ -212,7 +211,6 @@ impl Office {
             self.hold_target(delta)
         }
         if self.player.spot.is_some() || self.player.passage.is_some() {
-            let _ = self.player.stamina.tick(delta, false);
             if c.fire_pressed && self.showdown.is_on() {
                 self.notice("Saia para atirar.")
             }
@@ -231,11 +229,7 @@ impl Office {
             }
             self.move_player(delta, c)
         }
-        self.player.breath_left -= delta;
-        if (self.player.stamina.exhausted || self.player.stamina.ratio() < 0.3) && self.player.breath_left <= 0.0 {
-            self.player.breath_left = 2.4;
-            self.sting(S_BREATH, -6.0)
-        }
+        self.player.coffee_left = (self.player.coffee_left - delta).max(0.0);
         self.player.flicker_left -= delta;
         if self.player.flicker_left <= 0.0 {
             self.player.flicker_left = self.rng.range_f32(0.04, 0.14);
@@ -269,7 +263,7 @@ impl Office {
         let is_low = self.player.height < tuning.stand_height - 0.05 && !self.has_headroom();
         let crouch = c.crouch || is_low;
         self.player.crouching = crouch;
-        self.player.running = self.player.stamina.tick(delta, c.run && !crouch && c.ahead > 0.0);
+        self.player.running = c.run && !crouch && c.ahead > 0.0;
         let speed = if crouch {
             tuning.crouch_speed
         } else if self.player.aiming {
@@ -278,7 +272,8 @@ impl Office {
             tuning.run_speed
         } else {
             tuning.walk_speed
-        } * self.player.handset.pace();
+        } * self.player.handset.pace()
+            * if self.player.coffee_left > 0.0 && !crouch { tuning.coffee_pace } else { 1.0 };
         let ahead = forward_of(self.player.yaw);
         let mut wish = ahead.scale(c.ahead).add(v3(-ahead.z, 0.0, ahead.x).scale(c.right));
         if wish.length() > 1.0 {

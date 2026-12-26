@@ -480,8 +480,6 @@ impl Office {
                 self.showdown.boxes[i] = t.box_rest;
                 self.showdown.rounds = t.magazine;
                 self.sting(S_PICKUP, 0.0);
-                // With a coffee: out of breath there is no fight, only a capture.
-                self.player.stamina = Stamina::new(self.player.tuning)
             }
         }
     }
