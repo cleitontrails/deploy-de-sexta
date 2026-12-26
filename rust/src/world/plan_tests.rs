@@ -108,7 +108,7 @@ fn map_what_was_drawn_as_glass_is_glass_and_the_closed_rooms_are_walled() {
         assert!(through(d, ON_GLASS) <= 5, "{} {}", d.area.x, d.area.z);
         assert!(through(d, ON_WORLD) > 10, "{} {}", d.area.x, d.area.z);
     }
-    for z in &ZONES[17..] {
+    for z in &ZONES[Z_TRAINING..] {
         let a = z.area;
         let middle = v3(a.x + a.width * 0.5, 2.3, a.z + a.depth * 0.5);
         let out = v3(0.0, 0.0, a.depth * 0.5 + 0.4);

@@ -15,45 +15,87 @@ pub const L_MEN: u32 = 1 << 11;
 pub struct Zone {
     pub name: &'static str,
     pub area: Area,
+    pub ground: Look,
+    /// Which lights fall on it.
+    pub layers: u32,
+    /// Walls all around, and doors to get in.
+    pub is_room: bool,
 }
 
-const fn zone(name: &'static str, x: f32, z: f32, width: f32, depth: f32) -> Zone {
-    Zone { name, area: Area { x, z, width, depth } }
+#[allow(clippy::too_many_arguments)]
+const fn zone(
+    name: &'static str,
+    x: f32,
+    z: f32,
+    width: f32,
+    depth: f32,
+    ground: Look,
+    layers: u32,
+    is_room: bool,
+) -> Zone {
+    Zone { name, area: Area { x, z, width, depth }, ground, layers, is_room }
 }
 
 /// Each name is only here once: it is how the game tells the player where something is. The approved
 /// plan only says "Corredor", "Área de trabalho" and "Sala de vidro" for several of them.
 /// The servers come before the reception, which goes around them.
 pub const ZONES: [Zone; 25] = [
-    zone("MESAS LESTE", -12.0, -48.0, 18.0, 48.0),
-    zone("MESAS OESTE", -33.0, -48.0, 18.0, 24.5),
-    zone("CORREDOR PRINCIPAL", 6.0, -95.0, 3.0, 95.0),
-    zone("CORREDOR DAS MESAS", -15.0, -48.0, 3.0, 48.0),
-    zone("CORREDOR DO MEIO", -32.0, -68.0, 38.0, 3.0),
-    zone("CORREDOR DAS SALAS", -17.0, -95.0, 3.0, 27.0),
-    zone("SALA DA TI", -33.0, -23.5, 18.0, 14.0),
-    zone("JURÍDICO", -33.0, -9.5, 18.0, 9.0),
-    zone("DEPÓSITO", 9.0, -41.0, 7.0, 7.5),
-    zone("RH", 9.0, -33.5, 7.0, 9.0),
-    zone("HALL DO ELEVADOR", 9.0, -24.5, 7.0, 8.5),
-    zone("BANHEIRO FEMININO", 9.0, -16.0, 7.0, 8.0),
-    zone("BANHEIRO MASCULINO", 9.0, -8.0, 7.0, 8.0),
-    zone("SERVIDORES", -15.0, -65.0, 12.5, 6.5),
-    zone("RECEPÇÃO", -15.0, -65.0, 21.0, 17.0),
-    zone("COPA", -32.0, -110.5, 34.5, 15.5),
-    zone("COZINHA", 2.5, -110.5, 6.5, 15.5),
-    zone("TREINAMENTO", -32.0, -95.0, 15.0, 13.5),
-    zone("REUNIÃO GRANDE", -32.0, -81.5, 15.0, 13.5),
-    zone("SALA 1", -14.0, -95.0, 10.0, 9.0),
-    zone("SALA 2", -4.0, -95.0, 10.0, 9.0),
-    zone("SALA 3", -14.0, -86.0, 10.0, 9.0),
-    zone("SALA 4", -4.0, -86.0, 10.0, 9.0),
-    zone("SALA 5", -14.0, -77.0, 10.0, 9.0),
-    zone("SALA 6", -4.0, -77.0, 10.0, 9.0),
+    zone("MESAS LESTE", -12.0, -48.0, 18.0, 48.0, CARPET, L_OPEN, false),
+    zone("MESAS OESTE", -33.0, -48.0, 18.0, 24.5, CARPET, L_OPEN, false),
+    zone("CORREDOR PRINCIPAL", 6.0, -95.0, 3.0, 95.0, PLANKS, L_OPEN, false),
+    zone("CORREDOR DAS MESAS", -15.0, -48.0, 3.0, 48.0, PLANKS, L_OPEN, false),
+    zone("CORREDOR DO MEIO", -32.0, -68.0, 38.0, 3.0, PLANKS, L_OPEN, false),
+    zone("CORREDOR DAS SALAS", -17.0, -95.0, 3.0, 27.0, PLANKS, L_OPEN, false),
+    zone("SALA DA TI", -33.0, -23.5, 18.0, 14.0, CARPET, L_IT, false),
+    zone("JURÍDICO", -33.0, -9.5, 18.0, 9.0, DARK_PARQUET, L_LEGAL, true),
+    zone("DEPÓSITO", 9.0, -41.0, 7.0, 7.5, CONCRETE, L_STORAGE, true),
+    zone("RH", 9.0, -33.5, 7.0, 9.0, CARPET, L_HR, true),
+    zone("HALL DO ELEVADOR", 9.0, -24.5, 7.0, 8.5, PLANKS, L_HALL, true),
+    zone("BANHEIRO FEMININO", 9.0, -16.0, 7.0, 8.0, TILES, L_WOMEN, true),
+    zone("BANHEIRO MASCULINO", 9.0, -8.0, 7.0, 8.0, TILES, L_MEN, true),
+    zone("SERVIDORES", -15.0, -65.0, 12.5, 6.5, TILES, L_SERVERS, true),
+    zone("RECEPÇÃO", -15.0, -65.0, 21.0, 17.0, PARQUET, L_OPEN, false),
+    zone("COPA", -32.0, -110.5, 34.5, 15.5, TILES, L_OPEN, false),
+    zone("COZINHA", 2.5, -110.5, 6.5, 15.5, TILES, L_OPEN, false),
+    zone("TREINAMENTO", -32.0, -95.0, 15.0, 13.5, CARPET, L_OPEN, true),
+    zone("REUNIÃO GRANDE", -32.0, -81.5, 15.0, 13.5, CARPET, L_OPEN, true),
+    zone("SALA 1", -14.0, -95.0, 10.0, 9.0, CARPET, L_OPEN, true),
+    zone("SALA 2", -4.0, -95.0, 10.0, 9.0, CARPET, L_OPEN, true),
+    zone("SALA 3", -14.0, -86.0, 10.0, 9.0, CARPET, L_OPEN, true),
+    zone("SALA 4", -4.0, -86.0, 10.0, 9.0, CARPET, L_OPEN, true),
+    zone("SALA 5", -14.0, -77.0, 10.0, 9.0, CARPET, L_OPEN, true),
+    zone("SALA 6", -4.0, -77.0, 10.0, 9.0, CARPET, L_OPEN, true),
 ];
 
+// The places of `ZONES` that the code calls by name.
+pub const Z_EAST_DESKS: usize = 0;
+pub const Z_WEST_DESKS: usize = 1;
+pub const Z_MAIN_CORRIDOR: usize = 2;
+pub const Z_DESKS_CORRIDOR: usize = 3;
+pub const Z_MIDDLE_CORRIDOR: usize = 4;
+pub const Z_ROOMS_CORRIDOR: usize = 5;
+pub const Z_IT: usize = 6;
+pub const Z_LEGAL: usize = 7;
+pub const Z_STORAGE: usize = 8;
+pub const Z_HR: usize = 9;
+pub const Z_HALL: usize = 10;
+pub const Z_WOMEN: usize = 11;
+pub const Z_MEN: usize = 12;
+pub const Z_SERVERS: usize = 13;
+pub const Z_RECEPTION: usize = 14;
+pub const Z_CANTEEN: usize = 15;
+pub const Z_KITCHEN: usize = 16;
+pub const Z_TRAINING: usize = 17;
+pub const Z_MEETING: usize = 18;
+pub const Z_ROOM_1: usize = 19;
+pub const Z_ROOM_2: usize = 20;
+pub const Z_ROOM_3: usize = 21;
+pub const Z_ROOM_4: usize = 22;
+pub const Z_ROOM_5: usize = 23;
+pub const Z_ROOM_6: usize = 24;
+
 /// Of `ZONES`: the small glass rooms are from this one on.
-pub const SMALL_ROOMS: usize = 19;
+pub const SMALL_ROOMS: usize = Z_ROOM_1;
 
 pub fn zone_of(at: Vec3) -> Option<usize> {
     ZONES.iter().position(|z| z.area.holds(at))
@@ -61,17 +103,7 @@ pub fn zone_of(at: Vec3) -> Option<usize> {
 
 /// Which lights fall on a zone.
 pub fn layers_of(zone: usize) -> u32 {
-    match zone {
-        6 => L_IT,
-        7 => L_LEGAL,
-        8 => L_STORAGE,
-        9 => L_HR,
-        10 => L_HALL,
-        11 => L_WOMEN,
-        12 => L_MEN,
-        13 => L_SERVERS,
-        _ => L_OPEN,
-    }
+    ZONES[zone].layers
 }
 
 const SHORT_WORDS: [&str; 5] = ["DA", "DAS", "DE", "DO", "E"];
@@ -101,12 +133,12 @@ const fn inside(zone: usize) -> Area {
 }
 
 // What is left of the rooms inside their walls.
-pub const STORAGE: Area = inside(8);
-pub const HR: Area = inside(9);
-pub const HALL: Area = inside(10);
-pub const WOMEN: Area = inside(11);
-pub const MEN: Area = inside(12);
-pub const SERVERS: Area = inside(13);
+pub const STORAGE: Area = inside(Z_STORAGE);
+pub const HR: Area = inside(Z_HR);
+pub const HALL: Area = inside(Z_HALL);
+pub const WOMEN: Area = inside(Z_WOMEN);
+pub const MEN: Area = inside(Z_MEN);
+pub const SERVERS: Area = inside(Z_SERVERS);
 pub const STAIRS: Area = Area { x: -18.2, z: -54.9, width: 3.0, depth: 2.8 };
 pub const CABIN: Area = Area { x: 16.2, z: -21.0, width: 2.0, depth: 2.0 };
 
@@ -199,6 +231,26 @@ pub fn slot_place(s: Slot) -> Transform {
 }
 
 // --- Doors
+// Of `DOORS`.
+pub const D_STORAGE: usize = 0;
+pub const D_STORAGE_HR: usize = 1;
+pub const D_HR: usize = 2;
+pub const D_HR_HALL: usize = 3;
+pub const D_HALL: usize = 4;
+pub const D_RECEPTION: usize = 5;
+pub const D_LEGAL: usize = 6;
+pub const D_SERVERS: usize = 7;
+pub const D_WOMEN: usize = 8;
+pub const D_MEN: usize = 9;
+pub const D_ROOM_6: usize = 10;
+pub const D_ROOM_4: usize = 11;
+pub const D_ROOM_2: usize = 12;
+pub const D_ROOM_5: usize = 13;
+pub const D_ROOM_3: usize = 14;
+pub const D_ROOM_1: usize = 15;
+pub const D_MEETING: usize = 16;
+pub const D_TRAINING: usize = 17;
+
 /// Where it is, whether its wall runs along Z, the side to which it opens and whether it starts open.
 pub const DOORS: [(f32, f32, bool, f32, bool); 18] = [
     (9.0, -37.5, true, 1.0, false),
@@ -240,34 +292,15 @@ fn doors_in(vertical: bool, line: f32, from: f32, to: f32) -> Vec<Gap> {
 impl Plan {
     /// Floors, ceilings, walls and glass.
     pub fn shell(&mut self) {
-        let grounds: [(usize, Look); 14] = [
-            (0, CARPET),
-            (1, CARPET),
-            (2, PLANKS),
-            (3, PLANKS),
-            (4, PLANKS),
-            (5, PLANKS),
-            (14, PARQUET),
-            (15, TILES),
-            (16, TILES),
-            (17, CARPET),
-            (18, CARPET),
-            (6, CARPET),
-            (7, DARK_PARQUET),
-            (13, TILES),
-        ];
-        for (i, ground) in grounds {
-            let layers = layers_of(i);
+        for (i, z) in ZONES.iter().enumerate() {
             // The reception without the servers.
-            if i == 14 {
-                self.floor(Area { x: -15.0, z: -58.5, width: 21.0, depth: 10.5 }, ground, layers);
-                self.floor(Area { x: -2.5, z: -65.0, width: 8.5, depth: 6.5 }, ground, layers)
-            } else {
-                self.floor(ZONES[i].area, ground, layers)
+            if i == Z_RECEPTION {
+                self.floor(Area { x: -15.0, z: -58.5, width: 21.0, depth: 10.5 }, z.ground, z.layers);
+                self.floor(Area { x: -2.5, z: -65.0, width: 8.5, depth: 6.5 }, z.ground, z.layers)
+            } else if i != Z_STORAGE && i != Z_HR && i != Z_HALL && i != Z_WOMEN && i != Z_MEN {
+                // The rooms with walls of their own lay their floors with them.
+                self.floor(z.area, z.ground, z.layers)
             }
-        }
-        for z in &ZONES[SMALL_ROOMS..] {
-            self.floor(z.area, CARPET, L_OPEN)
         }
         self.outer_walls();
         self.inner_walls();
@@ -277,12 +310,12 @@ impl Plan {
             let along = if DOORS[i].2 { DOORS[i].1 } else { DOORS[i].0 };
             Hole { side, middle: along, width: DOOR_WIDTH }
         };
-        self.room(STORAGE, L_STORAGE, CONCRETE, CONCRETE, &[gap_of(Side::West, 0), gap_of(Side::South, 1)]);
-        self.room(HR, L_HR, WALL_OFFICE, CARPET, &[gap_of(Side::West, 2), gap_of(Side::North, 1), gap_of(Side::South, 3)]);
+        self.room(STORAGE, L_STORAGE, CONCRETE, CONCRETE, &[gap_of(Side::West, D_STORAGE), gap_of(Side::South, D_STORAGE_HR)]);
+        self.room(HR, L_HR, WALL_OFFICE, CARPET, &[gap_of(Side::West, D_HR), gap_of(Side::North, D_STORAGE_HR), gap_of(Side::South, D_HR_HALL)]);
         let elevator = Hole { side: Side::East, middle: ELEVATOR_AT.z, width: 1.4 };
-        self.room(HALL, L_HALL, WALL_WHITE, PLANKS, &[gap_of(Side::West, 4), gap_of(Side::North, 3), elevator]);
-        self.room(WOMEN, L_WOMEN, TILE_WALL, TILES, &[gap_of(Side::West, 8)]);
-        self.room(MEN, L_MEN, TILE_WALL, TILES, &[gap_of(Side::West, 9)]);
+        self.room(HALL, L_HALL, WALL_WHITE, PLANKS, &[gap_of(Side::West, D_HALL), gap_of(Side::North, D_HR_HALL), elevator]);
+        self.room(WOMEN, L_WOMEN, TILE_WALL, TILES, &[gap_of(Side::West, D_WOMEN)]);
+        self.room(MEN, L_MEN, TILE_WALL, TILES, &[gap_of(Side::West, D_MEN)]);
         let out = Hole { side: Side::East, middle: EXIT_AT.z, width: DOOR_WIDTH };
         self.room(STAIRS, L_STAIRS, CONCRETE, CONCRETE, &[out]);
         self.room(CABIN, L_CABIN, METAL, METAL, &[Hole { side: Side::West, ..elevator }]);
@@ -350,7 +383,7 @@ impl Plan {
         let east = doors_in(true, 9.0, -48.0, 0.0);
         self.pierced(true, 8.95, -95.0, 0.0, &east, WALL_WHITE, L_OPEN);
         self.hide(true, 9.0, -110.5, 0.0, east);
-        for i in [1, 3] {
+        for i in [D_STORAGE_HR, D_HR_HALL] {
             let (x, z) = (DOORS[i].0, DOORS[i].1);
             self.hide(false, z, 9.0, 16.0, vec![door(x, i)])
         }

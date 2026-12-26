@@ -95,7 +95,7 @@ impl Interface {
             if o.visited[zone] {
                 self.area(at, ZONES[zone].area, 0.0, (0.62, 0.64, 0.6));
                 self.area(at, ZONES[zone].area, 1.0, color_of(zone))
-            } else if zone == 13 && o.visited[14] {
+            } else if zone == Z_SERVERS && o.visited[Z_RECEPTION] {
                 self.area(at, ZONES[zone].area, 1.0, (0.04, 0.04, 0.04))
             }
         }
@@ -116,7 +116,7 @@ impl Interface {
                 self.fill(x - 1.0, y - 1.0, 2.0, 2.0, ink(0.85, 0.5, 0.2, 1.0))
             }
         }
-        if o.visited[14] {
+        if o.visited[Z_RECEPTION] {
             let (x, y) = on_map(EXIT_AT, at);
             self.fill(x - 4.0, y - 2.0, 5.0, 5.0, ink(0.2, 0.9, 0.4, 1.0))
         }
@@ -124,7 +124,7 @@ impl Interface {
             // Of a zone never visited there is only the piece on fire.
             let a = closed_piece(o).filter(|_| !o.visited[zone]).map_or(ZONES[zone].area, |p| p.area);
             // The middle of the reception is behind the servers' door.
-            let middle = if zone == 14 && o.visited[zone] {
+            let middle = if zone == Z_RECEPTION && o.visited[zone] {
                 v3(-4.0, 0.0, -53.0)
             } else {
                 v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5)

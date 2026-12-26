@@ -316,7 +316,7 @@ impl Office {
             self.chat(leo, LEO_IN_THE_DARK, 1)
         }
         match zone_of(self.player.at) {
-            Some(15 | 16) => self.chat(leo, LEO_EXPLORES, 1),
+            Some(Z_CANTEEN | Z_KITCHEN) => self.chat(leo, LEO_EXPLORES, 1),
             Some(zone) if zone >= SMALL_ROOMS => self.chat(leo, LEO_EXPLORES, 3),
             _ => {}
         }

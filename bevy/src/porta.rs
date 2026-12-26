@@ -21,12 +21,10 @@ const DOOR_HALF: f32 = 0.75;
 /// Quanto a lente fica longe das paredes da sala.
 const WALL_GAP: f32 = 0.3;
 
-/// As partes do andar fechadas por paredes e porta, pelas posições em `ZONES`. A TI não tem porta.
-const ROOMS: [usize; 15] = [7, 8, 9, 10, 11, 12, 13, 17, 18, 19, 20, 21, 22, 23, 24];
 
 /// A sala fechada em que o ponto está.
 pub fn room_of(at: jogo::Vec3) -> Option<usize> {
-    jogo::zone_of(at).filter(|zone| ROOMS.contains(zone))
+    jogo::zone_of(at).filter(|zone| jogo::ZONES[*zone].is_room)
 }
 
 /// Do referencial da porta para o do andar: `x` ao longo dela, `z` através.
@@ -86,8 +84,8 @@ pub fn same_side(head: jogo::Vec3, eye: jogo::Vec3) -> f32 {
             if way.abs() < 1e-4 { free } else { free.min(((wall - from[i]) / way).max(0.0)) }
         });
     }
-    ROOMS.iter().fold(1.0_f32, |free, room| {
-        let (low, high) = bounds(*room);
+    (0..jogo::ZONES.len()).filter(|zone| jogo::ZONES[*zone].is_room).fold(1.0_f32, |free, room| {
+        let (low, high) = bounds(room);
         let (mut enter, mut leave) = (0.0_f32, 1.0_f32);
         for i in 0..2 {
             let way = to[i] - from[i];

@@ -19,7 +19,7 @@ const PUFFS: usize = 28;
 
 /// The rooms that ask for the key: the ladies' room and room 1. Nothing of the mission
 /// is in them. By their places in `DOORS` and in `ZONES`.
-pub const KEY_DOORS: [(usize, usize); 2] = [(8, 11), (15, 19)];
+pub const KEY_DOORS: [(usize, usize); 2] = [(D_WOMEN, Z_WOMEN), (D_ROOM_1, Z_ROOM_1)];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Carried {

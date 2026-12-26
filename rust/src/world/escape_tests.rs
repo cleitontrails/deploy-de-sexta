@@ -318,9 +318,9 @@ fn measure(balance: Balance, what: Conduct) -> Score {
 
 fn room_of(at: Vec3) -> &'static str {
     match zone_of(at) {
-        Some(0 | 1) => "mesas",
-        Some(2..=5) => "corredor",
-        Some(14..=16) => "aberto",
+        Some(Z_EAST_DESKS | Z_WEST_DESKS) => "mesas",
+        Some(Z_MAIN_CORRIDOR..=Z_ROOMS_CORRIDOR) => "corredor",
+        Some(Z_RECEPTION..=Z_KITCHEN) => "aberto",
         _ => "sala",
     }
 }

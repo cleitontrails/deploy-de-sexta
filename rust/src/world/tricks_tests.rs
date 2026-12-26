@@ -237,7 +237,7 @@ fn an_open_desk(o: &Office) -> usize {
     (o.closed_hideouts..o.hideouts.len())
         .find(|&i| {
             let at = o.hideouts[i].place.at;
-            ZONES[1].area.holds(at) && flat_distance(at, o.hideouts[i].place.entrance) < 1.6
+            ZONES[Z_WEST_DESKS].area.holds(at) && flat_distance(at, o.hideouts[i].place.entrance) < 1.6
         })
         .unwrap()
 }
