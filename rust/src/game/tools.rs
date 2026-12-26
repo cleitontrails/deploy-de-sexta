@@ -86,14 +86,15 @@ impl Shots<'_> {
         self.save("03-saida");
         self.pose(v3(-3.6, 0.0, -20.5), v3(2.6, 1.0, -18.0), true);
         self.save("04-mesas-lanterna");
-        self.pose(WALL_SCREEN.point(v3(0.0, 0.0, 9.0)), WALL_SCREEN.point(v3(0.0, 1.4, 0.0)), false);
+        self.pose(WALL_SCREEN.point(v3(0.0, 0.0, 5.0)), WALL_SCREEN.point(v3(0.0, 1.4, 0.0)), false);
         self.save("05-telao");
         self.pose(v3(1.0, 0.0, -72.5), TREE_AT.add(v3(0.0, 1.1, 0.0)), false);
         self.save("07-arvore");
         self.pose(v3(-12.0, 0.0, -137.0), v3(-22.0, 1.0, -146.0), false);
         self.save("08-copa");
         // The sign from the side, where the letters used to sink into the wall.
-        self.pose(v3(8.6, 0.0, -70.0), v3(6.1, 1.9, -77.5), false);
+        self.pose(v3(8.8, 0.0, -73.0), v3(6.1, 1.6, -77.5), false);
+        self.session().hud = Hud::default();
         self.save("13-letreiro");
         for (name, stand) in [("14-quadro", POWER_BOARD), ("14-rede", NETWORK_RACK), ("14-ponto", MAIL_DESK)] {
             self.pose(stand.point(v3(0.3, 0.0, 2.2)), stand.point(v3(0.0, 1.4, 0.0)), true);
@@ -197,7 +198,7 @@ impl Shots<'_> {
             ("juridico", v3(-16.0, 0.0, -2.6), v3(-25.0, 1.0, -3.0)),
             ("deposito", v3(9.8, 0.0, -28.5), v3(15.0, 1.0, -28.3)),
             ("rh", v3(9.8, 0.0, -20.5), v3(14.0, 1.0, -19.0)),
-            ("armarios", v3(9.6, 0.0, -14.0), v3(15.0, 1.2, -14.0)),
+            ("armarios", v3(11.4, 0.0, -13.4), v3(14.5, 1.2, -14.7)),
             ("banheiro-feminino", v3(10.5, 0.0, -12.0), v3(15.0, 1.0, -9.5)),
             ("banheiro-masculino", v3(10.5, 0.0, -3.0), v3(15.0, 0.9, -6.0)),
             ("auditorio", v3(10.5, 0.0, -69.0), v3(19.0, 1.2, -83.0)),
@@ -206,7 +207,7 @@ impl Shots<'_> {
             ("area-aberta", v3(10.5, 0.0, -86.0), v3(10.5, 1.2, -101.0)),
             ("sala-de-vidro", v3(4.9, 0.0, -88.2), v3(-2.0, 1.1, -91.0)),
             ("reuniao-grande", v3(-16.0, 0.0, -91.0), v3(-27.0, 1.0, -99.0)),
-            ("copa-jogos", v3(-53.0, 0.0, -143.0), v3(-65.0, 0.8, -145.0)),
+            ("copa-jogos", v3(-55.5, 0.0, -143.0), v3(-65.0, 0.8, -145.0)),
             ("copa-balcoes", v3(-33.0, 0.0, -137.0), v3(-46.0, 1.0, -138.0)),
             ("copa-mesas", v3(-7.0, 0.0, -135.0), v3(-20.0, 0.8, -147.0)),
             ("cozinha", v3(-2.0, 0.0, -136.0), v3(6.0, 1.0, -145.0)),

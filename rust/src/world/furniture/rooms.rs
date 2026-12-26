@@ -471,7 +471,7 @@ impl Plan {
             self.thing("puff", i as u64 % 2, placed_yaw(v3(x, 0.0, z), 30.0 * i as f32), L_OPEN, Mesh::beanbag);
             self.solid(v3(x, 0.3, z), v3(1.2, 0.6, 1.2))
         }
-        self.light(v3(-61.0, 2.6, -143.0), v3(1.0, 0.55, 0.25), 1.3, 9.0, L_OPEN);
+        self.light(v3(-61.0, 2.6, -143.0), v3(1.0, 0.55, 0.25), 2.4, 10.0, L_OPEN);
         // The counters.
         for (size, at) in [(v3(15.6, 0.96, 0.9), v3(-42.9, 0.0, -139.5)), (v3(12.9, 0.96, 0.8), v3(-45.05, 0.0, -133.55))] {
             self.bulk(size, at, Bulk::Counter, L_OPEN)
@@ -482,7 +482,7 @@ impl Plan {
             self.thing("micro-ondas", 0, placed_yaw(v3(x, 0.96, -133.6), 180.0), L_OPEN, Mesh::microwave)
         }
         self.thing("talheres", 0, placed_yaw(v3(-40.0, 0.96, -139.5), 90.0), L_OPEN, Mesh::cutlery);
-        self.light(v3(-42.0, 2.6, -141.0), v3(0.5, 1.0, 0.8), 1.1, 9.0, L_OPEN);
+        self.light(v3(-42.0, 2.6, -141.0), v3(0.5, 1.0, 0.8), 2.1, 10.0, L_OPEN);
         // The tables.
         let mut i = 0;
         for x in [-26.0_f32, -20.0, -14.0, -8.0] {
@@ -495,7 +495,7 @@ impl Plan {
                 i += 1
             }
         }
-        self.light(v3(-18.0, 2.6, -144.0), v3(1.0, 0.82, 0.45), 1.2, 9.0, L_OPEN);
+        self.light(v3(-18.0, 2.6, -144.0), v3(1.0, 0.82, 0.45), 2.2, 10.0, L_OPEN);
         self.plant(-70.9, -152.4, 1.3, L_OPEN);
         self.plant(-52.0, -133.7, 1.0, L_OPEN)
     }
