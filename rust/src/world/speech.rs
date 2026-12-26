@@ -155,7 +155,7 @@ impl Office {
     }
 
     fn utter(&mut self, who: Speaker, text: String) {
-        let seconds = reading_seconds(&text);
+        let seconds = line_seconds(who, &text);
         self.speech.busy = seconds + PAUSE;
         self.cues.push(Cue::Line { who, text, seconds, subtitle: true })
     }
