@@ -1,4 +1,4 @@
-//! A passagem por uma porta de sala fechada, como nos terrores de sobrevivência do PS1: escurece, ouve-se a
+//! A passagem por uma porta de sala de paredes opacas, como nos terrores de sobrevivência do PS1: escurece, ouve-se a
 //! porta, e a imagem volta já do outro lado, com a câmera do mesmo lado de quem joga. Enquanto dura, o jogo
 //! para; depois há um respiro em que o gerente não pega ninguém. Aqui estão as regras; quem as aplica é
 //! `partida.rs`, e a câmera é a de `terceira.rs`.
@@ -31,7 +31,13 @@ fn beside(door: &jogo::Door, x: f32, z: f32) -> jogo::Vec3 {
     door.spot.at.add(jogo::turn_y(jogo::v3(x, 0.0, z), jogo::radians(door.spot.yaw)))
 }
 
-/// A porta que quem joga está atravessando, se ela dá para uma sala fechada.
+/// Se entrar e sair daqui passa pelo escuro: só as salas de paredes opacas. Onde há parede de vidro já se vê
+/// o que há dentro, e o corte não faria sentido.
+pub fn has_passage(zone: usize) -> bool {
+    jogo::ZONES[zone].is_room && !jogo::has_glass(zone)
+}
+
+/// A porta que quem joga está atravessando, se ela dá para uma sala de paredes opacas.
 pub fn crossing(o: &jogo::Office) -> Option<usize> {
     let p = &o.player;
     if p.spot.is_some() || p.passage.is_some() {
@@ -44,7 +50,7 @@ pub fn crossing(o: &jogo::Office) -> Option<usize> {
             && here.x.abs() < DOOR_HALF
             && here.z.abs() < NEAR_DOOR
             && toward < -0.3
-            && [-0.8, 0.8].iter().any(|z| room_of(beside(door, 0.0, *z)).is_some())
+            && [-0.8, 0.8].iter().any(|z| room_of(beside(door, 0.0, *z)).is_some_and(has_passage))
     })
 }
 
@@ -181,6 +187,12 @@ mod tests {
         all.filter(|(i, side)| room_of(beside(&o.doors[*i], 0.0, side * 0.8)).is_some()).collect()
     }
 
+    /// Das portas de sala, as que passam pelo escuro.
+    fn dark_doors(o: &jogo::Office) -> Vec<(usize, f32)> {
+        let cut = |(i, side): &(usize, f32)| room_of(beside(&o.doors[*i], 0.0, side * 0.8)).is_some_and(has_passage);
+        room_doors(o).into_iter().filter(cut).collect()
+    }
+
     /// Encostado na porta aberta, do lado `side`, andando para ela.
     fn walk_at(o: &mut jogo::Office, door: usize, side: f32) {
         o.doors[door].is_open = true;
@@ -191,8 +203,8 @@ mod tests {
     #[test]
     fn going_in_and_out_of_every_room_lands_on_the_other_side() {
         let mut o = office();
-        let doors = room_doors(&o);
-        assert!(doors.len() >= 14, "{doors:?}");
+        let doors = dark_doors(&o);
+        assert!(doors.len() >= 8, "{doors:?}");
         for (door, room_side) in doors {
             for side in [room_side, -room_side] {
                 walk_at(&mut o, door, side);
@@ -206,9 +218,26 @@ mod tests {
     }
 
     #[test]
+    fn only_rooms_of_opaque_walls_go_through_the_dark() {
+        let of = |wanted: bool| {
+            let rooms = (0..jogo::ZONES.len()).filter(|i| jogo::ZONES[*i].is_room);
+            rooms.filter(|i| has_passage(*i) == wanted).map(|i| jogo::ZONES[i].name).collect::<Vec<_>>()
+        };
+        eprintln!("com transição: {:?}\nsem transição: {:?}", of(true), of(false));
+        assert!(of(true).contains(&"RH") && of(true).contains(&"SERVIDORES"));
+        assert!(of(false).contains(&"SALA 1") && of(false).contains(&"SALA GRANDE 1"));
+        let mut o = office();
+        for (door, side) in room_doors(&o) {
+            let glass = [-0.8, 0.8].iter().all(|z| !room_of(beside(&o.doors[door], 0.0, *z)).is_some_and(has_passage));
+            walk_at(&mut o, door, side);
+            assert_eq!(crossing(&o).is_none(), glass, "porta {door}")
+        }
+    }
+
+    #[test]
     fn a_shut_door_or_walking_away_does_not_start_it() {
         let mut o = office();
-        let (door, side) = room_doors(&o)[0];
+        let (door, side) = dark_doors(&o)[0];
         walk_at(&mut o, door, side);
         o.doors[door].is_open = false;
         assert_eq!(crossing(&o), None);

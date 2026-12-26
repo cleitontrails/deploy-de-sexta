@@ -484,6 +484,18 @@ pub const WALLS: [(bool, f32, f32, f32, Kind); 71] = [
     (false, -2.0, 9.0, 16.0, Kind::Wall),
 ];
 
+/// Whether some side of the place is a wall of glass: from outside one already sees what is in it. The
+/// shut blinds of the RH do not count.
+#[allow(dead_code)] // Read by the Bevy version, for the transition of the doors.
+pub fn has_glass(zone: usize) -> bool {
+    let a = ZONES[zone].area;
+    WALLS.iter().any(|&(vertical, line, from, to, kind)| {
+        let (sides, low, high) =
+            if vertical { ([a.x, a.x + a.width], a.z, a.z + a.depth) } else { ([a.z, a.z + a.depth], a.x, a.x + a.width) };
+        matches!(kind, Kind::Glass) && sides.iter().any(|side| (side - line).abs() < 0.01) && to.min(high) - from.max(low) > 0.1
+    })
+}
+
 /// The line cut where the zones beside it change.
 fn cuts(vertical: bool, line: f32, from: f32, to: f32) -> Vec<f32> {
     let mut all = vec![from, to];
