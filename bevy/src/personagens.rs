@@ -9,6 +9,7 @@ use crate::andar::{Floor, Piece, part_of};
 use crate::estoque::Body;
 use crate::materiais::{Paint, placed, tangents, vec, with_mips};
 use crate::partida::Match;
+use crate::passos::POSES;
 use bevy::animation::RepeatAnimation;
 use bevy::animation::graph::{AnimationGraph, AnimationGraphHandle, AnimationNodeIndex};
 use bevy::animation::transition::AnimationTransitions;
@@ -65,6 +66,11 @@ fn phase_of(clip: &str, stride: f32) -> Option<f32> {
         FALL => Some(stride.clamp(0.0, 0.999)),
         _ => None,
     }
+}
+
+/// O segundo da animação que segue o relógio, em degraus de `POSES`. Parado não se mexe: sem respiração.
+fn clock_of(clip: &str, since: f32, seconds: f32) -> f32 {
+    if clip == IDLE { 0.0 } else { ((since * POSES).floor() / POSES).rem_euclid(seconds) }
 }
 
 /// Um modelo com esqueleto que já foi lido.
@@ -140,6 +146,10 @@ pub struct Actor {
     playing: String,
     stride: f32,
     gait: crate::passos::Gait,
+    /// Há quantos segundos começou a animação que toca.
+    since: f32,
+    /// A última pose mostrada, contada em `POSES` por segundo.
+    tick: Option<u64>,
 }
 
 /// O que um corpo com esqueleto tem de fazer agora.
@@ -151,7 +161,8 @@ struct Cue {
     stride: f32,
 }
 
-const BLEND: Duration = Duration::from_millis(250);
+/// A troca de animação é seca.
+const BLEND: Duration = Duration::ZERO;
 
 fn cues(o: &jogo::Office) -> Vec<Cue> {
     let foes = jogo::foes(o).into_iter().map(|foe| {
@@ -197,6 +208,7 @@ pub fn direct(
         cues.push(player_cue(now.office()));
     }
     cues.retain(|cue| cast.ready.contains_key(&cue.role));
+    let tick = (time.elapsed_secs_f64() * f64::from(POSES)) as u64;
     for (entity, mut actor, mut at) in &mut actors {
         let Some(i) = cues.iter().position(|cue| cue.role == actor.role && cue.id == actor.id) else {
             commands.entity(entity).despawn();
@@ -216,6 +228,9 @@ pub fn direct(
             actor.stride += if gap.abs() > 2.0 { gap } else { gap * (1.0 - (-time.delta_secs() * 16.0).exp()) };
         }
         let Some((mut player, mut transitions)) = actor.player.and_then(|p| players.get_mut(p).ok()) else { continue };
+        actor.since += time.delta_secs();
+        // Entre uma pose e outra o esqueleto fica parado; o corpo continua deslizando pelo mundo.
+        let is_new_pose = actor.tick != Some(tick);
         if actor.role == Role::Player {
             // Com a câmera encostada numa parede, o corpo taparia a tela inteira.
             let close = chase.eye.distance(crate::materiais::vec(now.camera.eye)) < 0.9;
@@ -227,16 +242,24 @@ pub fn direct(
             let mut gait = actor.gait;
             gait.step(mix, walked, time.delta_secs());
             actor.gait = gait;
+            if !is_new_pose {
+                continue;
+            }
+            actor.tick = Some(tick);
             for (i, name) in crate::passos::CLIPS.into_iter().enumerate() {
                 let Some((node, seconds)) = rig.clips.get(name).copied() else { continue };
                 let animation = player.play(node);
                 animation.set_repeat(RepeatAnimation::Forever).set_weight(gait.weights[i]);
-                if crate::passos::Gait::is_step(i) {
-                    animation.pause().seek_to(gait.phase * seconds);
+                // Parado e agachado ficam numa pose só: sem respiração.
+                let at = if crate::passos::Gait::is_step(i) {
+                    gait.held_phase(speed)
                 } else if i == crate::passos::LOWERING {
                     // No fim exato ela voltaria ao começo.
-                    animation.pause().seek_to(gait.crouch.min(0.999) * seconds);
-                }
+                    gait.crouch.min(0.999)
+                } else {
+                    0.0
+                };
+                animation.pause().seek_to(at * seconds);
             }
             continue;
         }
@@ -248,18 +271,33 @@ pub fn direct(
             },
         };
         let (node, seconds) = *clip;
-        if actor.playing != name {
+        let changed = actor.playing != name;
+        if changed {
             actor.playing = name.to_string();
-            transitions.play(&mut player, node, BLEND).set_repeat(RepeatAnimation::Forever);
+            actor.since = 0.0;
+            transitions.play(&mut player, node, BLEND).set_repeat(RepeatAnimation::Forever).pause();
         }
-        if let (Some(phase), Some(animation)) = (phase_of(name, actor.stride), player.animation_mut(node)) {
-            animation.pause().seek_to(phase * seconds);
+        if !changed && !is_new_pose {
+            continue;
+        }
+        actor.tick = Some(tick);
+        if let Some(animation) = player.animation_mut(node) {
+            let at = phase_of(name, actor.stride).map_or_else(|| clock_of(name, actor.since, seconds), |p| p * seconds);
+            animation.pause().seek_to(at);
         }
     }
     for cue in cues {
         let rig = &cast.ready[&cue.role];
-        let actor =
-            Actor { role: cue.role, id: cue.id, player: None, playing: String::new(), stride: cue.stride, gait: default() };
+        let actor = Actor {
+            role: cue.role,
+            id: cue.id,
+            player: None,
+            playing: String::new(),
+            stride: cue.stride,
+            gait: default(),
+            since: 0.0,
+            tick: None,
+        };
         let actor = commands.spawn((actor, cue.root, Visibility::default(), ChildOf(*floor))).id();
         // Os arquivos olham para -Z, como tudo no jogo.
         commands.spawn((WorldAssetRoot(rig.scene.clone()), ChildOf(actor))).observe(find_player);
@@ -453,5 +491,12 @@ mod tests {
         assert_eq!(phase_of("andando", 4.5), Some(0.25));
         assert!(phase_of(FALL, 1.0).is_some_and(|p| p < 1.0));
         assert_eq!(phase_of("parado", 3.0), None)
+    }
+
+    #[test]
+    fn the_clock_goes_in_steps_and_standing_does_not_breathe() {
+        assert_eq!(clock_of(IDLE, 7.3, 10.0), 0.0);
+        assert_eq!(clock_of("agarrando", 0.08, 1.0), 0.0);
+        assert_eq!(clock_of("agarrando", 1.55, 1.0), 0.5)
     }
 }
