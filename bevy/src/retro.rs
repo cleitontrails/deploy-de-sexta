@@ -237,7 +237,7 @@ fn paint(
     mood.0 = mood.0.lerp(wanted, step);
     faded.0 += (fade_of(now.office().life.ratio()) - faded.0) * step;
     let [r, g, b] = mood.0.to_array();
-    *ambient = GlobalAmbientLight { color: Color::linear_rgb(r, g, b), brightness: 0.07, ..default() };
+    *ambient = GlobalAmbientLight { color: Color::linear_rgb(r, g, b), brightness: 0.062, ..default() };
     for quad in &quads {
         if let Some(mut enlarge) = materials.get_mut(&quad.0) {
             enlarge.tint = mood.0.extend(0.12);

@@ -14,7 +14,10 @@ pub struct ManagerTuning {
     pub chase_vision_range: f32,
     pub vision_angle: f32,
     pub chase_vision_angle: f32,
+    /// Light that gets farther is seen from farther: the beam of the torch.
     pub flashlight_range_factor: f32,
+    /// With no battery left, the weak light of the phone.
+    pub phone_range_factor: f32,
     pub crouch_range_factor: f32,
     pub lit_range_factor: f32,
     /// Where a breaker put the lights out.
@@ -90,7 +93,8 @@ impl Default for ManagerTuning {
             chase_vision_range: 10.0,
             vision_angle: 100.0,
             chase_vision_angle: 200.0,
-            flashlight_range_factor: 1.4,
+            flashlight_range_factor: 2.1,
+            phone_range_factor: 1.4,
             crouch_range_factor: 0.5,
             lit_range_factor: 1.35,
             dark_range_factor: 0.5,
