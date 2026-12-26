@@ -56,16 +56,20 @@ gerador/construir.sh   # grava daniel.glb, monstro.glb e michel.glb aqui
   (<https://sketchfab.com/3d-models/heather-mason-db579b4213ad4d05a348462da7937b31>), CC BY 4.0; a personagem
   é da Konami. Nenhuma malha ou textura dela está nos modelos; só aparece renderizada em `artifacts/ps2/`.
 
-## Leo (vale este; os trechos anteriores sobre o Leo são história)
+## Leo e Daniel (valem estes; os trechos anteriores sobre o Leo e o `monstro.glb` são história)
 
-- Malha (1456 triângulos) e textura: gerados no Atlas Cloud/Tripo a partir de uma imagem de referência feita
-  da foto do próprio usuário. **A foto não está no repositório**; o GLB gerado está, em
-  `origem/leo-tripo.glb`.
-- Esqueleto e clips `parado`, `andando` e `correndo` (Mixamo, Adobe; os FBX não são redistribuídos):
-  `origem/leo-movimentos.glb`.
-- Conversão: `gerador/leo.py` ajusta escala (1,86 m) e comprimento dos ossos, calcula os pesos, desfaz a pose
-  de A, reduz a textura de 2048 para 256 px sem suavização, endurece a coluna em `andando`/`correndo` e
-  calcula `agachar`, `agachado` e `agachado_andando` (1,30 m por volta) por cinemática inversa.
-- Refazer: `blender -b --factory-startup -P gerador/leo.py`. Conferir:
-  `blender -b --factory-startup -P gerador/renders.py -- pasta`.
-- O `construir.sh` não monta o leo, para não sobrescrever este.
+- Malhas (cerca de 1000 triângulos) e texturas (256 px, 48 cores): geradas no Atlas Cloud/Tripo a partir de
+  imagens de referência feitas de fotos, a do Leo do próprio usuário e a do Daniel usada com o consentimento
+  informado pelo usuário. **As fotos não estão no repositório**; os GLB gerados estão, em
+  `origem/leo-tripo.glb` e `origem/daniel-tripo.glb`.
+- Esqueleto e clips: `origem/leo-movimentos.glb` (`parado`, `andando`, `correndo`; Mixamo, Adobe; os FBX não
+  são redistribuídos) e `origem/daniel-movimentos.glb` (o esqueleto e os clips `parado`, `andando`,
+  `correndo` e `agarrando` do `monstro.glb` anterior, sem a malha).
+- Conversão: `gerador/leo.py` ajusta escala (Leo 1,86 m; Daniel 2,10 m) e comprimento dos ossos, calcula os
+  pesos, separa o que solda a manga ao paletó, desfaz a pose de A, mantém a textura sem suavização e endurece
+  a coluna em `andando`/`correndo`. No Daniel abre os braços 7° (barriga); no Leo calcula `agachar`,
+  `agachado` e `agachado_andando` (1,30 m por volta) por cinemática inversa.
+- Refazer: `blender -b --factory-startup -P gerador/leo.py -- leo` (grava `leo.glb`) ou `-- daniel` (grava
+  `monstro.glb`, o arquivo do gerente no jogo). Conferir:
+  `blender -b --factory-startup -P gerador/renders.py -- pasta [leo|monstro]`.
+- O `construir.sh` não monta o leo nem o monstro, para não sobrescrever estes.

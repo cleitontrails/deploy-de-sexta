@@ -1,8 +1,8 @@
-# O Leo: a malha de poucos polígonos do Tripo presa ao esqueleto do jogo, com a textura reduzida a 256 px sem
-# suavização, os passos com a coluna mais dura e os movimentos de agachar por cinemática inversa.
-#   blender -b --factory-startup --python-exit-code 1 -P leo.py
-# Lê ../origem/leo-movimentos.glb (esqueleto e clips parado, andando e correndo) e ../origem/leo-tripo.glb,
-# e grava ../leo.glb.
+# O Leo e o Daniel: a malha de poucos polígonos do Tripo presa ao esqueleto do jogo, com a textura sem
+# suavização, os passos com a coluna mais dura e, no Leo, os movimentos de agachar por cinemática inversa.
+#   blender -b --factory-startup --python-exit-code 1 -P leo.py -- [leo|daniel]
+# Lê ../origem/<nome>-movimentos.glb (esqueleto e clips) e ../origem/<nome>-tripo.glb, e grava ../leo.glb ou
+# ../monstro.glb, que é o arquivo com que o jogo desenha o gerente.
 import math
 import os
 import sys
@@ -11,10 +11,28 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector as V
 
+# As medidas são em metros, na pose da malha, do lado +X (o outro é o espelho). `vao` é onde acaba o tronco e
+# começa o braço, em cada altura. `abre` são os graus a mais que os braços se afastam do corpo nos clips.
+WHO = {
+    'leo': dict(
+        height=1.86, target='../leo.glb', abre=0,
+        joints={'upperarm': (.180, 1.455), 'lowerarm': (.275, 1.215), 'hand': (.350, .960),
+                'thigh': (.105, .960), 'calf': (.120, .500), 'foot': (.140, .100)},
+        trunk={'pelvis': .985, 'neck_01': 1.550, 'head': 1.650},
+        vao=[(.70, .285), (.95, .255), (1.18, .225), (1.33, .195)]),
+    'daniel': dict(
+        height=2.10, target='../monstro.glb', abre=7,
+        joints={'upperarm': (.250, 1.610), 'lowerarm': (.355, 1.340), 'hand': (.455, 1.050),
+                'thigh': (.110, 1.000), 'calf': (.130, .540), 'foot': (.155, .120)},
+        trunk={'pelvis': 1.030, 'neck_01': 1.735, 'head': 1.820},
+        vao=[(.80, .405), (1.03, .385), (1.20, .320), (1.35, .275), (1.50, .255)]),
+}
+name_of = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else 'leo'
+who = WHO[name_of]
 here = os.path.dirname(os.path.abspath(__file__))
-source = os.path.join(here, '../origem/leo-movimentos.glb')
-model = os.path.join(here, '../origem/leo-tripo.glb')
-target = os.path.join(here, '../leo.glb')
+source = os.path.join(here, f'../origem/{name_of}-movimentos.glb')
+model = os.path.join(here, f'../origem/{name_of}-tripo.glb')
+target = os.path.join(here, who['target'])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.render.fps = 30
@@ -46,13 +64,15 @@ bmesh.ops.remove_doubles(soup, verts=soup.verts, dist=1e-4)
 soup.to_mesh(mesh)
 soup.free()
 heights = [v.co.z for v in mesh.vertices]
-mesh.transform(Matrix.Scale(1.86 / (max(heights) - min(heights)), 4) @ Matrix.Translation((0, 0, -min(heights))))
+mesh.transform(Matrix.Scale(who['height'] / (max(heights) - min(heights)), 4) @ Matrix.Translation((0, 0, -min(heights))))
 
-# As juntas medidas na malha (pose de A), do lado +X; o outro é o espelho. Os ossos `_l` ficam em -X.
-JOINTS = {
-    'upperarm': (.190, -.020, 1.455), 'lowerarm': (.305, -.028, 1.220), 'hand': (.425, -.022, .985),
-    'thigh': (.110, -.005, 1.000), 'calf': (.130, -.005, .540), 'foot': (.148, -.015, .095),
-}
+def depth(x, z):
+    """O meio da malha, de frente para trás, perto de um ponto visto de frente."""
+    near = [v.co.y for v in mesh.vertices if abs(abs(v.co.x) - x) < .07 and abs(v.co.z - z) < .07]
+    return (min(near) + max(near)) / 2 if near else 0.0
+
+
+JOINTS = {n: (x, depth(x, z), z) for n, (x, z) in who['joints'].items()}
 SIDES = ('l', 'r')
 old = {b.name: b.head_local.copy() for b in arm.data.bones}
 at, new = {}, {}
@@ -72,8 +92,8 @@ for s in SIDES:
     for n in ('thigh', 'calf', 'foot'):
         new[f'{n}_{s}'].z += lift
     new[f'ball_{s}'] = new[f'foot_{s}'] + old[f'ball_{s}'] - old[f'foot_{s}']
-for n, p in (('pelvis', (0, .000, 1.010)), ('neck_01', (0, -.015, 1.560)), ('head', (0, .005, 1.655))):
-    at[n] = V(p)
+for n, z in who['trunk'].items():
+    at[n] = V((0, depth(0, z), z))
     new[n] = at[n] + V((0, 0, lift))
 
 bpy.context.view_layer.objects.active = arm
@@ -112,6 +132,14 @@ def mix(*parts):
     return total
 
 
+def ruler(p):
+    """O ponto na régua em que os limites abaixo foram medidos: um corpo de 1,86 m e ombros a 0,19 m do meio."""
+    j, t = who['joints'], who['trunk']
+    mine = [0, j['foot'][1], j['calf'][1], t['pelvis'], j['upperarm'][1], t['neck_01'], t['head'], who['height']]
+    z = float(np.interp(p.z, mine, [0, .095, .540, 1.010, 1.455, 1.560, 1.655, 1.86]))
+    return V((p.x * .19 / j['upperarm'][0], p.y, z))
+
+
 def torso(p):
     w = {'pelvis': 1}
     for name, start, end in (('spine_01', 1.04, 1.12), ('spine_02', 1.12, 1.22), ('spine_03', 1.20, 1.32)):
@@ -148,28 +176,81 @@ def leg_weights(p, s):
 
 def weigh(p):
     s = 'l' if p.x < 0 else 'r'
-    x = abs(p.x)
+    q = ruler(p)
+    x = abs(q.x)
     # O vão entre a manga e o tronco: abaixo da axila, o que está fora desta linha é braço.
-    if .70 < p.z < 1.33 and x > max(.205, .205 + (1.28 - p.z) * .45):
+    if .70 < q.z < 1.33 and abs(p.x) > np.interp(p.z, *zip(*who['vao'])):
         return arm_weights(p, s)
-    if p.z >= 1.33 and x > .12:
+    if q.z >= 1.33 and x > .12:
         # ombro: passa aos poucos do tronco para o braço
-        t = ramp(x + .25 * (1.45 - p.z), .155, .265)
-        yoke = mix((.55, torso(p)), (.45, {f'clavicle_{s}': 1}))
+        t = ramp(x + .25 * (1.45 - q.z), .155, .265)
+        yoke = mix((.55, torso(q)), (.45, {f'clavicle_{s}': 1}))
         near = ramp(x, .12, .19)
-        return mix((1 - t, mix((1 - near, torso(p)), (near, yoke))), (t, arm_weights(p, s)))
-    if p.z < 1.0:
-        down = 1 - ramp(p.z, .84, 1.00)
+        return mix((1 - t, mix((1 - near, torso(q)), (near, yoke))), (t, arm_weights(p, s)))
+    if q.z < 1.0:
+        down = 1 - ramp(q.z, .84, 1.00)
         # no meio, entre as pernas, os dois lados dividem
         other = 'r' if s == 'l' else 'l'
-        own = .5 + .5 * ramp(x, .0, .05) if p.z > .6 else 1
-        legs = mix((own, leg_weights(p, s)), (1 - own, leg_weights(p, other)))
-        return mix((1 - down, torso(p)), (down, legs))
-    return torso(p)
+        own = .5 + .5 * ramp(x, .0, .05) if q.z > .6 else 1
+        legs = mix((own, leg_weights(q, s)), (1 - own, leg_weights(q, other)))
+        return mix((1 - down, torso(q)), (down, legs))
+    return torso(q)
 
 
 weights = [{k: w for k, w in weigh(v.co).items() if w > .001} for v in mesh.vertices]
 weights = [dict(sorted(w.items(), key=lambda i: -i[1])[:4]) for w in weights]
+
+# A malha às vezes solda a manga ao paletó abaixo do ombro, e o braço erguido levaria uma membrana junto:
+# essas faces saem, e cada lado é fechado por si.
+def side_of(i):
+    arm_part = sum(w for k, w in weights[i].items() if k.startswith(('upperarm', 'lowerarm', 'hand')))
+    total = sum(weights[i].values())
+    return 1 if arm_part > .8 * total else -1 if arm_part < .2 * total else 0
+
+
+soup = bmesh.new()
+soup.from_mesh(mesh)
+soup.verts.ensure_lookup_table()
+uv = soup.loops.layers.uv.active
+spot = {l.vert: l[uv].uv.copy() for f in soup.faces for l in f.loops}
+armpit = who['joints']['upperarm'][1] - .10
+bridges = [f for f in soup.faces
+           if {1, -1} <= {side_of(v.index) for v in f.verts} and min(v.co.z for v in f.verts) < armpit]
+rim = {e for f in bridges for e in f.edges}
+bmesh.ops.delete(soup, geom=bridges, context='FACES_ONLY')
+bmesh.ops.delete(soup, geom=[e for e in rim if e.is_valid and not e.link_faces], context='EDGES_FACES')
+# Um leque para cada lado de cada metade do corpo: nenhum liga o braço ao tronco.
+loops = {}
+for e in rim:
+    if e.is_valid and e.is_boundary:
+        a, b = e.verts
+        if side_of(a.index) == side_of(b.index) != 0:
+            loop = e.link_loops[0]
+            loops.setdefault((side_of(a.index), a.co.x < 0), []).append((loop.link_loop_next.vert, loop.vert))
+soup.verts.index_update()
+for edges in loops.values():
+    # O contorno fica aberto na axila: a ponta liga de volta ao começo.
+    starts = [a for a, _ in edges]
+    ends = [b for _, b in edges]
+    loose_starts = [v for v in starts if v not in ends]
+    edges += [(end, start) for end, start in zip([v for v in ends if v not in starts], loose_starts)]
+    around = list({v for pair in edges for v in pair})
+    centre = soup.verts.new(sum((v.co for v in around), V()) / len(around))
+    blend = mix(*((1 / len(around), weights[v.index]) for v in around))
+    weights.append(dict(sorted(blend.items(), key=lambda i: -i[1])[:4]))
+    spot[centre] = sum((spot[v] for v in around), V((0, 0))) / len(around)
+    for a, b in edges:
+        if soup.faces.get((a, b, centre)):
+            continue
+        face = soup.faces.new((a, b, centre))
+        face.smooth = True
+        for loop in face.loops:
+            loop[uv].uv = spot[loop.vert]
+print('MEMBRANAS', len(bridges))
+soup.verts.index_update()
+assert len(soup.verts) == len(weights)
+soup.to_mesh(mesh)
+soup.free()
 
 # Desfaz a pose de A: cada ponto vai para onde o esqueleto em repouso o levaria de volta a ela.
 skin = {}
@@ -209,17 +290,16 @@ for i, w in enumerate(weights):
 body.parent = arm
 body.modifiers.new('a', 'ARMATURE').object = arm
 
-# A textura de 2048 reduzida a 256 pegando um ponto de cada 8, sem média.
+# A textura já vem em 256 px e 48 cores: entra como está.
 tree = mesh.materials[0].node_tree
 full = next(n for n in tree.nodes if n.type == 'TEX_IMAGE').image
-side_, small = full.size[0], 256
-pixels = np.array(full.pixels[:], dtype=np.float32).reshape(side_, side_, 4)
-step = side_ // small
-image = bpy.data.images.new('leo', small, small, alpha=True)
-image.pixels = pixels[step // 2::step, step // 2::step].ravel()
+side_ = full.size[0]
+assert side_ == 256, side_
+image = bpy.data.images.new(name_of, side_, side_, alpha=True)
+image.pixels = np.array(full.pixels[:], dtype=np.float32)
 image.pack()
 
-material = bpy.data.materials.new('leo')
+material = bpy.data.materials.new(name_of)
 material.use_nodes = True
 nodes = material.node_tree.nodes
 bsdf = nodes.get('Principled BSDF')
@@ -290,261 +370,285 @@ for name in ('andando', 'correndo'):
             pb.keyframe_insert('rotation_quaternion', frame=f)
 
 
-def sample(name, frame):
-    """A pose de um clip: giro de cada osso a partir do repouso e posição das juntas."""
-    use(bpy.data.actions[name])
-    scene.frame_set(frame)
-    turns = {k: (arm.pose.bones[k].matrix.to_quaternion()
-                 @ arm.data.bones[k].matrix_local.to_quaternion().inverted()) for k in order}
-    return turns, {k: arm.pose.bones[k].head.copy() for k in order}
+# Os braços um pouco mais abertos, para não entrarem na barriga.
+if who['abre']:
+    for action in list(bpy.data.actions):
+        use(action)
+        first, last = (int(round(f)) for f in action.frame_range)
+        for s, sign in (('l', 1), ('r', -1)):
+            pb = arm.pose.bones[f'upperarm_{s}']
+            rest = arm.data.bones[pb.name].matrix_local.to_quaternion()
+            off = rest.inverted() @ Quaternion((0, 1, 0), math.radians(sign * who['abre'])) @ rest
+            turns = []
+            for f in range(first, last + 1):
+                scene.frame_set(f)
+                turns.append(off @ pb.rotation_quaternion)
+            for f, q in zip(range(first, last + 1), turns):
+                pb.rotation_quaternion = q
+                pb.keyframe_insert('rotation_quaternion', frame=f)
 
 
-standing, standing_at = sample('parado', 1)
-
-# Em que ponto da volta de `andando` o pé esquerdo está mais à frente.
-s0, e0 = bpy.data.actions['andando'].frame_range
-use(bpy.data.actions['andando'])
-lead = []
-for i in range(40):
-    f = s0 + (e0 - s0) * i / 40
-    scene.frame_set(int(f), subframe=f % 1)
-    lead.append(arm.pose.bones['foot_l'].head.y - arm.pose.bones['foot_r'].head.y)
-LEAD = lead.index(max(lead)) / 40
+def crouching_clips():
+    def sample(name, frame):
+        """A pose de um clip: giro de cada osso a partir do repouso e posição das juntas."""
+        use(bpy.data.actions[name])
+        scene.frame_set(frame)
+        turns = {k: (arm.pose.bones[k].matrix.to_quaternion()
+                     @ arm.data.bones[k].matrix_local.to_quaternion().inverted()) for k in order}
+        return turns, {k: arm.pose.bones[k].head.copy() for k in order}
 
 
-def pitch(deg):
-    """Positivo inclina para a frente (o que está em cima vai para +Y)."""
-    return Quaternion((1, 0, 0), math.radians(-deg))
+    standing, standing_at = sample('parado', 1)
+
+    # Em que ponto da volta de `andando` o pé esquerdo está mais à frente.
+    s0, e0 = bpy.data.actions['andando'].frame_range
+    use(bpy.data.actions['andando'])
+    lead = []
+    for i in range(40):
+        f = s0 + (e0 - s0) * i / 40
+        scene.frame_set(int(f), subframe=f % 1)
+        lead.append(arm.pose.bones['foot_l'].head.y - arm.pose.bones['foot_r'].head.y)
+    LEAD = lead.index(max(lead)) / 40
 
 
-def yaw(deg):
-    return Quaternion((0, 0, 1), math.radians(deg))
+    def pitch(deg):
+        """Positivo inclina para a frente (o que está em cima vai para +Y)."""
+        return Quaternion((1, 0, 0), math.radians(-deg))
 
 
-def roll(deg):
-    return Quaternion((0, 1, 0), math.radians(deg))
+    def yaw(deg):
+        return Quaternion((0, 0, 1), math.radians(deg))
 
 
-def frame_of(direction, pole):
-    d = direction.normalized()
-    p = (pole - d * pole.dot(d)).normalized()
-    return Matrix((d, p, d.cross(p))).transposed()
+    def roll(deg):
+        return Quaternion((0, 1, 0), math.radians(deg))
 
 
-def aimed(bone, child, direction, pole, rest_pole=V((0, 1, 0))):
-    """O giro que leva o osso do repouso para `direction`, com o joelho ou cotovelo virado para `pole`."""
-    rest = REST[child] - REST[bone]
-    return (frame_of(direction, pole) @ frame_of(rest, rest_pole).transposed()).to_quaternion()
+    def frame_of(direction, pole):
+        d = direction.normalized()
+        p = (pole - d * pole.dot(d)).normalized()
+        return Matrix((d, p, d.cross(p))).transposed()
 
 
-def leg(hip, ankle, side_name, out):
-    a = (REST[f'calf_{side_name}'] - REST[f'thigh_{side_name}']).length
-    b = (REST[f'foot_{side_name}'] - REST[f'calf_{side_name}']).length
-    reach = ankle - hip
-    d = min(reach.length, (a + b) * .999)
-    along = reach.normalized()
-    pole = V((out, 1, 0))
-    pole = (pole - along * pole.dot(along)).normalized()
-    x = (a * a - b * b + d * d) / (2 * d)
-    knee = hip + along * x + pole * math.sqrt(max(a * a - x * x, 0))
-    return (aimed(f'thigh_{side_name}', f'calf_{side_name}', knee - hip, pole),
-            aimed(f'calf_{side_name}', f'foot_{side_name}', ankle - knee, pole))
+    def aimed(bone, child, direction, pole, rest_pole=V((0, 1, 0))):
+        """O giro que leva o osso do repouso para `direction`, com o joelho ou cotovelo virado para `pole`."""
+        rest = REST[child] - REST[bone]
+        return (frame_of(direction, pole) @ frame_of(rest, rest_pole).transposed()).to_quaternion()
 
 
-FOOT_REST = {s: REST[f'foot_{s}'] for s in SIDES}
-BALL_FROM_ANKLE = {s: REST[f'ball_{s}'] - REST[f'foot_{s}'] for s in SIDES}
-ANKLE_HEIGHT = FOOT_REST['l'].z
+    def leg(hip, ankle, side_name, out):
+        a = (REST[f'calf_{side_name}'] - REST[f'thigh_{side_name}']).length
+        b = (REST[f'foot_{side_name}'] - REST[f'calf_{side_name}']).length
+        reach = ankle - hip
+        d = min(reach.length, (a + b) * .999)
+        along = reach.normalized()
+        pole = V((out, 1, 0))
+        pole = (pole - along * pole.dot(along)).normalized()
+        x = (a * a - b * b + d * d) / (2 * d)
+        knee = hip + along * x + pole * math.sqrt(max(a * a - x * x, 0))
+        return (aimed(f'thigh_{side_name}', f'calf_{side_name}', knee - hip, pole),
+                aimed(f'calf_{side_name}', f'foot_{side_name}', ankle - knee, pole))
 
 
-def planted(x, y, heel, side_name, lift=0.0):
-    """Pé com a planta em `y` (posição do tornozelo com o pé chato) e o calcanhar levantado `heel` graus,
-    girando na ponta: a ponta não sai do lugar."""
-    turn = pitch(heel)
-    ball = V((x, y + BALL_FROM_ANKLE[side_name].y, ANKLE_HEIGHT + BALL_FROM_ANKLE[side_name].z + lift))
-    return ball - turn @ BALL_FROM_ANKLE[side_name], turn
+    FOOT_REST = {s: REST[f'foot_{s}'] for s in SIDES}
+    BALL_FROM_ANKLE = {s: REST[f'ball_{s}'] - REST[f'foot_{s}'] for s in SIDES}
+    ANKLE_HEIGHT = FOOT_REST['l'].z
 
 
-def body_pose(pelvis, lean, twist, sway, look, arms):
-    """Tronco inclinado `lean` graus, com o pescoço e a cabeça desfazendo quase tudo para olhar à frente."""
-    turns = {}
-    base = yaw(twist) @ roll(sway)
-    turns['pelvis'] = base @ pitch(lean * .40)
-    turns['spine_01'] = base @ pitch(lean * .62)
-    turns['spine_02'] = yaw(-twist * .3) @ pitch(lean * .84)
-    turns['spine_03'] = yaw(-twist) @ pitch(lean)
-    turns['neck_01'] = pitch(lean * .55 + look * .5)
-    turns['head'] = pitch(lean * .12 + look)
-    for s, sign in (('l', -1), ('r', 1)):
-        upper, fore = arms[s]
-        turns[f'clavicle_{s}'] = turns['spine_03']
-        u = aimed(f'upperarm_{s}', f'lowerarm_{s}', V((sign * upper[0], upper[1], upper[2])), V((0, 1, .3)))
-        f = aimed(f'lowerarm_{s}', f'hand_{s}', V((sign * fore[0], fore[1], fore[2])), V((0, .3, 1)))
-        turns[f'upperarm_{s}'], turns[f'lowerarm_{s}'], turns[f'hand_{s}'] = u, f, f
-    return pelvis, turns
+    def planted(x, y, heel, side_name, lift=0.0):
+        """Pé com a planta em `y` (posição do tornozelo com o pé chato) e o calcanhar levantado `heel` graus,
+        girando na ponta: a ponta não sai do lugar."""
+        turn = pitch(heel)
+        ball = V((x, y + BALL_FROM_ANKLE[side_name].y, ANKLE_HEIGHT + BALL_FROM_ANKLE[side_name].z + lift))
+        return ball - turn @ BALL_FROM_ANKLE[side_name], turn
 
 
-def with_legs(pose, feet, out=.22):
-    pelvis, turns = pose
-    for s, sign in (('l', -1), ('r', 1)):
-        hip = pelvis + turns['pelvis'] @ (REST[f'thigh_{s}'] - REST['pelvis'])
-        ankle, foot = feet[s]
-        turns[f'thigh_{s}'], turns[f'calf_{s}'] = leg(hip, ankle, s, sign * out)
-        turns[f'foot_{s}'] = foot
-        # A ponta do pé continua no chão quando o calcanhar sobe.
-        turns[f'ball_{s}'] = Quaternion() if ankle.z > ANKLE_HEIGHT and ankle.z - ANKLE_HEIGHT < .2 else foot
-    return pelvis, turns
+    def body_pose(pelvis, lean, twist, sway, look, arms):
+        """Tronco inclinado `lean` graus, com o pescoço e a cabeça desfazendo quase tudo para olhar à frente."""
+        turns = {}
+        base = yaw(twist) @ roll(sway)
+        turns['pelvis'] = base @ pitch(lean * .40)
+        turns['spine_01'] = base @ pitch(lean * .62)
+        turns['spine_02'] = yaw(-twist * .3) @ pitch(lean * .84)
+        turns['spine_03'] = yaw(-twist) @ pitch(lean)
+        turns['neck_01'] = pitch(lean * .55 + look * .5)
+        turns['head'] = pitch(lean * .12 + look)
+        for s, sign in (('l', -1), ('r', 1)):
+            upper, fore = arms[s]
+            turns[f'clavicle_{s}'] = turns['spine_03']
+            u = aimed(f'upperarm_{s}', f'lowerarm_{s}', V((sign * upper[0], upper[1], upper[2])), V((0, 1, .3)))
+            f = aimed(f'lowerarm_{s}', f'hand_{s}', V((sign * fore[0], fore[1], fore[2])), V((0, .3, 1)))
+            turns[f'upperarm_{s}'], turns[f'lowerarm_{s}'], turns[f'hand_{s}'] = u, f, f
+        return pelvis, turns
 
 
-def crouched(phase):
-    """Parado, agachado: pé esquerdo chato à frente, direito atrás na ponta. `phase` é a respiração."""
-    breath = math.sin(math.tau * phase)
-    arms = {'l': ((.22, .42, -1), (-.02, 1, -.25)), 'r': ((.26, .10, -1), (.02, .85, -.55))}
-    pose = body_pose(V((0, -.09, .655 + .008 * breath)), 30 + 1.2 * breath, 4, 0, -4, arms)
-    feet = {'l': planted(-.17, .17, 0, 'l'), 'r': planted(.19, -.27, 38, 'r')}
-    return with_legs(pose, feet)
+    def with_legs(pose, feet, out=.22):
+        pelvis, turns = pose
+        for s, sign in (('l', -1), ('r', 1)):
+            hip = pelvis + turns['pelvis'] @ (REST[f'thigh_{s}'] - REST['pelvis'])
+            ankle, foot = feet[s]
+            turns[f'thigh_{s}'], turns[f'calf_{s}'] = leg(hip, ankle, s, sign * out)
+            turns[f'foot_{s}'] = foot
+            # A ponta do pé continua no chão quando o calcanhar sobe.
+            turns[f'ball_{s}'] = Quaternion() if ankle.z > ANKLE_HEIGHT and ankle.z - ANKLE_HEIGHT < .2 else foot
+        return pelvis, turns
 
 
-# Metros por volta: a planta recua a velocidade constante, e o jogo anda a volta pelo chão percorrido.
-METRES, STANCE, FRAMES = 1.30, .62, 36
+    def crouched(phase):
+        """Parado, agachado: pé esquerdo chato à frente, direito atrás na ponta. `phase` é a respiração."""
+        breath = math.sin(math.tau * phase)
+        arms = {'l': ((.22, .42, -1), (-.02, 1, -.25)), 'r': ((.26, .10, -1), (.02, .85, -.55))}
+        pose = body_pose(V((0, -.09, .655 + .008 * breath)), 30 + 1.2 * breath, 4, 0, -4, arms)
+        feet = {'l': planted(-.17, .17, 0, 'l'), 'r': planted(.19, -.27, 38, 'r')}
+        return with_legs(pose, feet)
 
 
-def sneaking(phase):
-    """Andando agachado. O pé esquerdo está à frente quando `andando` também está."""
-    travel = METRES * STANCE
-    feet, forward = {}, {}
-    for s, sign, offset in (('l', -1, 0), ('r', 1, .5)):
-        p = (phase - LEAD + offset) % 1
-        x = sign * .15
-        if p < STANCE:
-            t = p / STANCE
-            y = travel * (.5 - t)
-            heel = 38 * max(0, (t - .6) / .4) ** 2
-            feet[s] = planted(x, y - .02, heel, s)
-        else:
-            t = (p - STANCE) / (1 - STANCE)
-            # Sai e chega com a velocidade do apoio, para não dar tranco.
-            v = -METRES * (1 - STANCE)
-            y0, y1 = -travel / 2, travel / 2
-            y = ((2 * t ** 3 - 3 * t ** 2 + 1) * y0 + (t ** 3 - 2 * t ** 2 + t) * v
-                 + (-2 * t ** 3 + 3 * t ** 2) * y1 + (t ** 3 - t ** 2) * v)
-            ease = t * t * (3 - 2 * t)
-            feet[s] = planted(x, y - .02, 38 * (1 - ease), s, lift=.11 * math.sin(math.pi * t) ** 2)
-        forward[s] = feet[s][0].y
-    swing = (forward['l'] - forward['r']) / travel
-    arms = {'l': ((.22, .18 - .30 * swing, -1), (-.02, 1, -.45 - .15 * swing)),
-            'r': ((.22, .18 + .30 * swing, -1), (-.02, 1, -.45 + .15 * swing))}
-    cycle = math.tau * (phase - LEAD)
-    bob = -.022 * math.cos(2 * cycle - math.tau * STANCE)
-    stance_side = -math.sin(cycle + math.tau * (.25 - STANCE / 2))
-    pose = body_pose(V((-.030 * stance_side, -.06, .690 + bob)), 34 + 1.5 * math.cos(2 * cycle), 7 * swing,
-                     2.0 * stance_side, -3, arms)
-    return with_legs(pose, feet)
+    # Metros por volta: a planta recua a velocidade constante, e o jogo anda a volta pelo chão percorrido.
+    METRES, STANCE, FRAMES = 1.30, .62, 36
 
 
-def smooth(t):
-    return t * t * (3 - 2 * t)
+    def sneaking(phase):
+        """Andando agachado. O pé esquerdo está à frente quando `andando` também está."""
+        travel = METRES * STANCE
+        feet, forward = {}, {}
+        for s, sign, offset in (('l', -1, 0), ('r', 1, .5)):
+            p = (phase - LEAD + offset) % 1
+            x = sign * .15
+            if p < STANCE:
+                t = p / STANCE
+                y = travel * (.5 - t)
+                heel = 38 * max(0, (t - .6) / .4) ** 2
+                feet[s] = planted(x, y - .02, heel, s)
+            else:
+                t = (p - STANCE) / (1 - STANCE)
+                # Sai e chega com a velocidade do apoio, para não dar tranco.
+                v = -METRES * (1 - STANCE)
+                y0, y1 = -travel / 2, travel / 2
+                y = ((2 * t ** 3 - 3 * t ** 2 + 1) * y0 + (t ** 3 - 2 * t ** 2 + t) * v
+                     + (-2 * t ** 3 + 3 * t ** 2) * y1 + (t ** 3 - t ** 2) * v)
+                ease = t * t * (3 - 2 * t)
+                feet[s] = planted(x, y - .02, 38 * (1 - ease), s, lift=.11 * math.sin(math.pi * t) ** 2)
+            forward[s] = feet[s][0].y
+        swing = (forward['l'] - forward['r']) / travel
+        arms = {'l': ((.22, .18 - .30 * swing, -1), (-.02, 1, -.45 - .15 * swing)),
+                'r': ((.22, .18 + .30 * swing, -1), (-.02, 1, -.45 + .15 * swing))}
+        cycle = math.tau * (phase - LEAD)
+        bob = -.022 * math.cos(2 * cycle - math.tau * STANCE)
+        stance_side = -math.sin(cycle + math.tau * (.25 - STANCE / 2))
+        pose = body_pose(V((-.030 * stance_side, -.06, .690 + bob)), 34 + 1.5 * math.cos(2 * cycle), 7 * swing,
+                         2.0 * stance_side, -3, arms)
+        return with_legs(pose, feet)
 
 
-def from_standing():
-    pelvis = standing_at['pelvis'].copy()
-    turns = dict(standing)
-    feet = {s: (standing_at[f'foot_{s}'].copy(), standing[f'foot_{s}']) for s in SIDES}
-    return pelvis, turns, feet
+    def smooth(t):
+        return t * t * (3 - 2 * t)
 
 
-def lowering(k):
-    """De pé (0, igual ao primeiro quadro de `parado`) até agachado (1). O pé esquerdo não sai do lugar até
-    o fim do caminho que ele faz no ar; o direito dá um passo atrás."""
-    start, turns0, feet0 = from_standing()
-    low, turns1 = crouched(0)
-    s = smooth(k)
-    pelvis = start.lerp(low, s)
-    turns = {n: turns0[n].slerp(turns1[n], s) for n in turns1}
-    feet, moves = {}, {}
-    for side_name, begin, end in (('l', .0, .55), ('r', .25, 1.0)):
-        t = smooth(min(max((k - begin) / (end - begin), 0), 1))
-        goal = planted(-.17, .17, 0, 'l') if side_name == 'l' else planted(.19, -.27, 38, 'r')
-        ankle = feet0[side_name][0].lerp(goal[0], t)
-        step = (goal[0] - feet0[side_name][0]).to_2d().length
-        ankle.z += min(.07, step * .6) * math.sin(math.pi * t)
-        feet[side_name] = (ankle, feet0[side_name][1].slerp(goal[1], t))
-    _, solved = with_legs((pelvis, dict(turns)), feet, .22 * s)
-    # A cinemática inversa não sabe a torção das pernas de `parado`: a diferença some aos poucos.
-    _, first = with_legs((start, dict(turns0)), feet0, 0)
-    for n in [f'{b}_{x}' for b in ('thigh', 'calf') for x in SIDES]:
-        off = turns0[n] @ first[n].inverted()
-        turns[n] = off.slerp(Quaternion(), s) @ solved[n]
-    for n in [f'{b}_{x}' for b in ('foot', 'ball') for x in SIDES]:
-        turns[n] = turns0[n].slerp(solved[n], smooth(min(k * 2, 1)))
-    return pelvis, turns
+    def from_standing():
+        pelvis = standing_at['pelvis'].copy()
+        turns = dict(standing)
+        feet = {s: (standing_at[f'foot_{s}'].copy(), standing[f'foot_{s}']) for s in SIDES}
+        return pelvis, turns, feet
 
 
-def key(pose, frame, previous):
-    pelvis, turns = pose
-    world = {}
-    for k in order:
-        b, pb = arm.data.bones[k], arm.pose.bones[k]
-        rest = b.matrix_local.to_quaternion()
-        base = world[b.parent.name] @ b.parent.matrix_local.to_quaternion().inverted() @ rest if b.parent else rest
-        world[k] = turns[k] @ rest if k in turns else base
-        q = base.inverted() @ world[k]
-        if k in previous and previous[k].dot(q) < 0:
-            q.negate()
-        previous[k] = q
-        pb.rotation_mode = 'QUATERNION'
-        pb.rotation_quaternion = q
-        pb.keyframe_insert('rotation_quaternion', frame=frame)
-        if k == 'pelvis':
-            pb.location = rest.inverted() @ (pelvis - b.head_local)
-            pb.keyframe_insert('location', frame=frame)
+    def lowering(k):
+        """De pé (0, igual ao primeiro quadro de `parado`) até agachado (1). O pé esquerdo não sai do lugar até
+        o fim do caminho que ele faz no ar; o direito dá um passo atrás."""
+        start, turns0, feet0 = from_standing()
+        low, turns1 = crouched(0)
+        s = smooth(k)
+        pelvis = start.lerp(low, s)
+        turns = {n: turns0[n].slerp(turns1[n], s) for n in turns1}
+        feet, moves = {}, {}
+        for side_name, begin, end in (('l', .0, .55), ('r', .25, 1.0)):
+            t = smooth(min(max((k - begin) / (end - begin), 0), 1))
+            goal = planted(-.17, .17, 0, 'l') if side_name == 'l' else planted(.19, -.27, 38, 'r')
+            ankle = feet0[side_name][0].lerp(goal[0], t)
+            step = (goal[0] - feet0[side_name][0]).to_2d().length
+            ankle.z += min(.07, step * .6) * math.sin(math.pi * t)
+            feet[side_name] = (ankle, feet0[side_name][1].slerp(goal[1], t))
+        _, solved = with_legs((pelvis, dict(turns)), feet, .22 * s)
+        # A cinemática inversa não sabe a torção das pernas de `parado`: a diferença some aos poucos.
+        _, first = with_legs((start, dict(turns0)), feet0, 0)
+        for n in [f'{b}_{x}' for b in ('thigh', 'calf') for x in SIDES]:
+            off = turns0[n] @ first[n].inverted()
+            turns[n] = off.slerp(Quaternion(), s) @ solved[n]
+        for n in [f'{b}_{x}' for b in ('foot', 'ball') for x in SIDES]:
+            turns[n] = turns0[n].slerp(solved[n], smooth(min(k * 2, 1)))
+        return pelvis, turns
 
 
-def make(name, poses, metres=None):
-    animation.action = None
-    for pb in arm.pose.bones:
-        pb.matrix_basis = Matrix.Identity(4)
-    action = bpy.data.actions.new(name)
-    animation.action = action
-    # Os dedos ficam como em `parado`, meio fechados.
-    previous = {}
-    for i, (pelvis, turns) in enumerate(poses):
-        full = dict(turns)
+    def key(pose, frame, previous):
+        pelvis, turns = pose
+        world = {}
         for k in order:
-            if k not in full:
-                parent = arm.data.bones[k].parent.name
-                full[k] = full[parent] @ standing[parent].inverted() @ standing[k]
-        key((pelvis, full), i + 1, previous)
-    if metres:
-        action['metros'] = metres
-    animation.action = None
-    track = animation.nla_tracks.new()
-    track.name = name
-    track.strips.new(name, 1, action)
-    track.mute = True
+            b, pb = arm.data.bones[k], arm.pose.bones[k]
+            rest = b.matrix_local.to_quaternion()
+            base = world[b.parent.name] @ b.parent.matrix_local.to_quaternion().inverted() @ rest if b.parent else rest
+            world[k] = turns[k] @ rest if k in turns else base
+            q = base.inverted() @ world[k]
+            if k in previous and previous[k].dot(q) < 0:
+                q.negate()
+            previous[k] = q
+            pb.rotation_mode = 'QUATERNION'
+            pb.rotation_quaternion = q
+            pb.keyframe_insert('rotation_quaternion', frame=frame)
+            if k == 'pelvis':
+                pb.location = rest.inverted() @ (pelvis - b.head_local)
+                pb.keyframe_insert('location', frame=frame)
 
 
-make('agachar', [lowering(i / 20) for i in range(21)])
-make('agachado', [crouched(i / 90) for i in range(91)])
-make('agachado_andando', [sneaking(i / FRAMES) for i in range(FRAMES + 1)], METRES)
+    def make(name, poses, metres=None):
+        animation.action = None
+        for pb in arm.pose.bones:
+            pb.matrix_basis = Matrix.Identity(4)
+        action = bpy.data.actions.new(name)
+        animation.action = action
+        # Os dedos ficam como em `parado`, meio fechados.
+        previous = {}
+        for i, (pelvis, turns) in enumerate(poses):
+            full = dict(turns)
+            for k in order:
+                if k not in full:
+                    parent = arm.data.bones[k].parent.name
+                    full[k] = full[parent] @ standing[parent].inverted() @ standing[k]
+            key((pelvis, full), i + 1, previous)
+        if metres:
+            action['metros'] = metres
+        animation.action = None
+        track = animation.nla_tracks.new()
+        track.name = name
+        track.strips.new(name, 1, action)
+        track.mute = True
 
-# Confere o pé de apoio: no mundo, com o corpo avançando METRES por volta, ele não pode sair do lugar.
-use(bpy.data.actions['agachado_andando'])
-worst = 0.0
-for s, offset in (('l', 0), ('r', .5)):
-    held = []
-    for i in range(FRAMES):
-        scene.frame_set(i + 1)
-        p = (i / FRAMES - LEAD + offset) % 1
-        if p < STANCE:
-            ball = arm.pose.bones[f'ball_{s}'].head
-            held.append((p, ball.x, ball.y + METRES * p, ball.z))
-    for axis in (1, 2, 3):
-        worst = max(worst, max(h[axis] for h in held) - min(h[axis] for h in held))
-print('PE_DESLIZA_MM', round(worst * 1000, 2))
-assert worst < .005
+
+    make('agachar', [lowering(i / 20) for i in range(21)])
+    make('agachado', [crouched(i / 90) for i in range(91)])
+    make('agachado_andando', [sneaking(i / FRAMES) for i in range(FRAMES + 1)], METRES)
+
+    # Confere o pé de apoio: no mundo, com o corpo avançando METRES por volta, ele não pode sair do lugar.
+    use(bpy.data.actions['agachado_andando'])
+    worst = 0.0
+    for s, offset in (('l', 0), ('r', .5)):
+        held = []
+        for i in range(FRAMES):
+            scene.frame_set(i + 1)
+            p = (i / FRAMES - LEAD + offset) % 1
+            if p < STANCE:
+                ball = arm.pose.bones[f'ball_{s}'].head
+                held.append((p, ball.x, ball.y + METRES * p, ball.z))
+        for axis in (1, 2, 3):
+            worst = max(worst, max(h[axis] for h in held) - min(h[axis] for h in held))
+    print('PE_DESLIZA_MM', round(worst * 1000, 2))
+    assert worst < .005
+
+
+
+if name_of == 'leo':
+    crouching_clips()
 
 # A sola nos clips de pé: o ponto mais baixo da malha em cada um.
-for name in ('parado', 'andando', 'correndo', 'agachado', 'agachado_andando'):
+for name in sorted(a.name for a in bpy.data.actions if a.name != 'agachar'):
     use(bpy.data.actions[name])
     first, last = (int(round(f)) for f in bpy.data.actions[name].frame_range)
     low = []

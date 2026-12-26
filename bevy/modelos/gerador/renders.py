@@ -1,5 +1,5 @@
-# Fotos do Leo para conferir a malha e os pesos: frente, lado, costas e as voltas em degraus de 12 poses por
-# segundo, como no jogo.  blender -b --factory-startup -P renders.py -- pasta_de_saida
+# Fotos de um personagem para conferir a malha e os pesos: frente, lado, costas e as voltas em degraus de 12
+# poses por segundo, como no jogo.  blender -b --factory-startup -P renders.py -- pasta_de_saida [leo|monstro]
 import math
 import os
 import sys
@@ -9,10 +9,11 @@ from mathutils import Vector as V
 
 out = os.path.abspath(sys.argv[sys.argv.index('--') + 1])
 os.makedirs(out, exist_ok=True)
+name_of = (sys.argv[sys.argv.index('--') + 2:] or ['leo'])[0]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.render.fps = 30
-bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), '../leo.glb'))
+bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), f'../{name_of}.glb'))
 arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
 body = next(o for o in bpy.data.objects if o.type == 'MESH' and o.vertex_groups)
 for o in bpy.data.objects:
@@ -24,7 +25,7 @@ shading.light, shading.color_type = 'STUDIO', 'TEXTURE'
 scene.display.render_aa = 'OFF'
 shading.show_specular_highlight = False
 camera = bpy.data.cameras.new('c')
-camera.type, camera.ortho_scale = 'ORTHO', 2.1
+camera.type, camera.ortho_scale = 'ORTHO', 2.4 if name_of == 'monstro' else 2.1
 eye = bpy.data.objects.new('c', camera)
 scene.collection.objects.link(eye)
 scene.camera = eye
@@ -42,7 +43,7 @@ scene.collection.objects.link(bpy.data.objects.new('chao', floor))
 def look(degrees):
     """0 é de frente; 90, o lado esquerdo dele."""
     a = math.radians(degrees)
-    eye.location = V((-5 * math.sin(a), 5 * math.cos(a), .95))
+    eye.location = V((-5 * math.sin(a), 5 * math.cos(a), 1.07 if name_of == 'monstro' else .95))
     eye.rotation_euler = (math.pi / 2, 0, math.pi + a)
 
 
@@ -96,9 +97,11 @@ def loop(clip, angle):
 
 
 # o modelo de pé, no primeiro quadro de `parado`
-strip('modelo', [('parado', 0, a) for a in (0, 90, 180)])
-for clip in ('andando', 'correndo', 'agachado_andando'):
-    strip(clip, loop(clip, 90))
-    strip(clip + '_frente', loop(clip, 30)[::2])
-strip('agachar', [('agachar', i / 12, a) for a in (90, 30) for i in range(9)][:18])
-strip('agachado', [('agachado', 0, a) for a in (0, 90, 180)])
+strip('modelo', [('parado', 0, a) for a in (0, 30, 90, 180)])
+for clip in sorted(a.name for a in bpy.data.actions):
+    if clip in ('andando', 'correndo', 'agachado_andando', 'agarrando'):
+        strip(clip, loop(clip, 90))
+        strip(clip + '_frente', loop(clip, 30)[::2])
+if 'agachar' in bpy.data.actions:
+    strip('agachar', [('agachar', i / 12, a) for a in (90, 30) for i in range(9)][:18])
+    strip('agachado', [('agachado', 0, a) for a in (0, 90, 180)])
