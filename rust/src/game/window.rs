@@ -411,7 +411,10 @@ impl Game {
             Screen::Won if !s.in_options => ui.cover(ink(0.05, 0.0, 0.0, 0.72)),
             _ => {}
         }
-        ui.in_middle(|| self.draw_menu())
+        ui.in_middle(|| self.draw_menu());
+        if s.screen == Screen::Title {
+            ui.draw_version("")
+        }
     }
 
     /// In the block of 320 by 240, as the mouse counts.

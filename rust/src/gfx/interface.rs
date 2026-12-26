@@ -36,6 +36,14 @@ const PROMPT_WIDTH: f32 = 280.0;
 
 pub const SUBTITLE_WIDTH: f32 = 300.0;
 
+/// From Cargo.toml, never written by hand.
+pub const VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
+
+/// The top left corner of a tag so wide, in the bottom right corner of the picture.
+pub fn version_place(frame: Frame, width: f32) -> (f32, f32) {
+    (frame.width - width - 4.0, frame.height - LINE_HEIGHT - 2.0)
+}
+
 /// Where the last line of a subtitle ends: over whatever is told at the bottom of the screen.
 pub fn subtitle_bottom(fights: bool) -> f32 {
     if fights { AMMO_TOP - 1.0 } else { 194.0 }
@@ -179,6 +187,13 @@ impl Interface {
             }
         }
         layout.height * scale
+    }
+
+    /// The version, discreet, in the corner of the title. `edition` tells one build from another.
+    pub fn draw_version(&self, edition: &str) {
+        let tag = format!("{VERSION}{edition}");
+        let (x, y) = version_place(self.frame, self.width_of(&tag));
+        self.text(&tag, x, y, 0.0, Anchor::Left, 1.0, ink(0.6, 0.6, 0.56, 1.0));
     }
 
     pub fn width_of(&self, text: &str) -> f32 {
