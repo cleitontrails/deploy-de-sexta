@@ -377,3 +377,37 @@ fn map_no_eye_gets_into_a_frosted_room_and_the_others_still_show() {
         assert!(has_glass(i) != frosted, "{}", z.name);
     }
 }
+
+/// Across each point of the corridors with something left in it, one still gets through, and there is a
+/// place to hide near.
+#[test]
+fn map_the_chokes_narrow_the_corridor_without_closing_it() {
+    let all = approved();
+    let p = empty_plan();
+    let grid = p.navigation();
+    for (kind, a) in CHOKES {
+        let name = match kind {
+            Choke::Cart => "Carrinho",
+            Choke::Cartons => "Caixas",
+            Choke::Desk => "Mesa tombada",
+        };
+        let drawn = |d: &Drawn| d.name == name && (d.area.x - a.x).abs() < 0.01 && (d.area.z - a.z).abs() < 0.01;
+        assert!(all.iter().any(drawn), "{name} em {}, {}", a.x, a.z);
+        let middle = v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5);
+        let corridor = &ZONES[zone_of(middle).unwrap()];
+        assert!(corridor.name.starts_with("CORREDOR"), "{}", corridor.name);
+        // Beside it, between it and the other wall, two metres before and two after.
+        let c = corridor.area;
+        let (from, to) = if a.width > a.depth {
+            let free = if a.x > c.x + 0.5 { (c.x + a.x) * 0.5 } else { (a.x + a.width + c.x + c.width) * 0.5 };
+            (v3(free, 0.0, a.z - 1.0), v3(free, 0.0, a.z + a.depth + 1.0))
+        } else {
+            let free = (a.z + a.depth + c.z + c.depth) * 0.5;
+            (v3(a.x - 1.0, 0.0, free), v3(a.x + a.width + 1.0, 0.0, free))
+        };
+        let way = grid.path(from, to);
+        let length: f32 = way.windows(2).map(|w| flat_distance(w[0], w[1])).sum();
+        assert!(!way.is_empty() && flat_distance(way[0], to) < 0.3 && length < flat_distance(from, to) + 2.0, "{name} {way:?}");
+        assert!(p.places.iter().any(|h| flat_distance(h.entrance, middle) < 25.0), "{name} sem esconderijo");
+    }
+}

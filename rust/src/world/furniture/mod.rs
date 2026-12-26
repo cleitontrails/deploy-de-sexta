@@ -4,10 +4,13 @@
 use crate::prelude::*;
 use meshes::MIRROR;
 
+mod chokes;
 mod closed;
 mod meshes;
 mod rooms;
 
+#[cfg(test)]
+pub use chokes::{CHOKES, Choke};
 #[cfg(test)]
 pub use closed::{TALL, Tall, dividers};
 
@@ -49,6 +52,7 @@ impl Plan {
     pub fn furniture(&mut self) {
         self.desk_islands();
         self.close_the_work_areas();
+        self.choke_the_corridors();
         self.lamps_and_signs();
         self.open_floor_props();
         self.reception_props();
