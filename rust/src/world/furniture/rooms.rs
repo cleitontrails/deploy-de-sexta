@@ -27,8 +27,8 @@ impl Plan {
             (-13.5, -46.0, Dead, 0.8),
             (-13.5, -62.0, Dead, 0.4),
             (-13.5, -80.0, Steady, 0.35),
-            (-13.5, -100.0, Dead, 0.6),
-            (-13.5, -118.0, Faulty, 0.6),
+            (-14.0, -100.0, Dead, 0.6),
+            (-14.0, -118.0, Faulty, 0.6),
             (-7.0, -95.5, Dead, 0.8),
             (2.0, -95.5, Faulty, 0.5),
             (-12.0, -66.0, Dead, 0.8),
@@ -62,9 +62,9 @@ impl Plan {
             (18.0, -88.0, Dead, 0.8),
             (18.0, -95.0, Faulty, 0.5),
             (18.0, -100.5, Dead, 0.8),
-            (-22.0, -95.5, Dead, 0.8),
-            (-22.0, -110.5, Faulty, 0.6),
-            (-22.0, -125.5, Dead, 0.6),
+            (-23.0, -100.5, Dead, 0.8),
+            (-23.0, -113.5, Faulty, 0.6),
+            (-23.0, -126.5, Dead, 0.6),
             (-7.5, -89.5, Dead, 0.5),
             (1.5, -101.5, Dead, 0.8),
             (-7.5, -119.5, Faulty, 0.5),
@@ -109,12 +109,12 @@ impl Plan {
             (-13.5, -20.0),
             (-13.5, -40.0),
             (-13.5, -58.0),
-            (-13.5, -90.0),
-            (-13.5, -112.0),
+            (-14.0, -96.0),
+            (-14.0, -112.0),
         ] {
             self.exit_sign(v3(x, HEIGHT - 0.4, z), 0.0)
         }
-        for (x, z) in [(-8.0, -95.5), (2.0, -95.5), (-12.0, -74.5), (-30.0, -143.0), (-51.0, -151.0), (20.0, -83.0)] {
+        for (x, z) in [(-8.0, -95.5), (2.0, -95.5), (-12.0, -74.5), (-5.0, -145.0), (20.0, -83.0)] {
             self.exit_sign(v3(x, HEIGHT - 0.4, z), 90.0)
         }
     }
@@ -137,7 +137,7 @@ impl Plan {
             (-15.6, -0.6, 1.0),
             (5.4, -131.0, 1.0),
             (11.4, -102.3, 1.3),
-            (-11.5, -68.8, 1.0),
+            (-14.4, -68.7, 1.0),
         ] {
             self.plant(x, z, tall, L_OPEN)
         }
@@ -416,7 +416,7 @@ impl Plan {
         for i in 0..10 {
             let a = ZONES[Z_ROOM_1 + i].area;
             let west = a.x < -5.0;
-            let (x, z) = (a.x + 4.5, a.z + 4.5);
+            let (x, z) = (a.x + if a.width > 10.0 { 5.0 } else { 4.5 }, a.z + 4.5);
             let kind = if i % 3 == 0 { Bulk::Table } else { Bulk::DarkTable };
             self.bulk(v3(2.0, 0.76, 4.4), v3(x, 0.0, z), kind, L_OPEN);
             for (k, along) in [-1.4_f32, 0.0, 1.4].into_iter().enumerate() {
@@ -426,13 +426,15 @@ impl Plan {
             }
             if i % 2 == 0 {
                 let side = if west { -1.0 } else { 1.0 };
-                self.thing("televisão", 0, placed_yaw(v3(-3.0 + side * 0.09, 1.5, z), side * 90.0), L_OPEN, Mesh::television);
-                self.panel(1.6, 0.9, v3(-3.0 + side * 0.13, 1.5, z), SCREEN_BLANK, side * 90.0, L_OPEN)
+                // The wall between the two rooms of the row.
+                let between = ZONES[Z_ROOM_1 + i + 1].area.x;
+                self.thing("televisão", 0, placed_yaw(v3(between + side * 0.09, 1.5, z), side * 90.0), L_OPEN, Mesh::television);
+                self.panel(1.6, 0.9, v3(between + side * 0.13, 1.5, z), SCREEN_BLANK, side * 90.0, L_OPEN)
             }
         }
         for i in 0..3 {
             let a = ZONES[Z_HALL_1 + i].area;
-            let (x, z) = (a.x + 7.5, a.z + 7.5);
+            let (x, z) = (a.x + 7.0, a.z + 6.5);
             // Two long tables and the aisle between them: nothing left in the middle is out of an arm's reach.
             for side in [-1.0_f32, 1.0] {
                 self.bulk(v3(1.6, 0.76, 5.6), v3(x + side * 1.4, 0.0, z), Bulk::DarkTable, L_OPEN);
@@ -454,10 +456,9 @@ impl Plan {
     /// Three parts, each with its own light and colour: games and sofas to the west, the counters in the
     /// middle and the tables to the east. Planters as dividers hide whoever crouches.
     pub(super) fn canteen_props(&mut self) {
-        for (x, z, long) in [(-51.0_f32, -141.5, 15.0_f32), (-30.0, -145.0, 16.0)] {
-            self.thing("divisória", (long * 10.0) as u64, placed_yaw(v3(x, 0.0, z), 90.0), L_OPEN, Mesh::planter_wall);
-            self.solid(v3(x, 0.7, z), v3(0.34, 1.4, long))
-        }
+        // The only divider, between the canteen and the kitchen.
+        self.thing("divisória", 160, placed_yaw(v3(-5.0, 0.0, -145.0), 90.0), L_OPEN, Mesh::planter_wall);
+        self.solid(v3(-5.0, 0.7, -145.0), v3(0.34, 1.4, 16.0));
         // Games and sofas.
         for (z, yaw) in [(-150.25_f32, 0.0), (-136.25, 180.0)] {
             self.sofa(v3(-66.0, 0.0, z), yaw, 5.6, Bulk::BlackSofa, L_OPEN);
@@ -473,7 +474,7 @@ impl Plan {
         }
         self.light(v3(-61.0, 2.6, -143.0), v3(1.0, 0.55, 0.25), 2.4, 10.0, L_OPEN);
         // The counters.
-        for (size, at) in [(v3(15.6, 0.96, 0.9), v3(-42.9, 0.0, -139.5)), (v3(12.9, 0.96, 0.8), v3(-45.05, 0.0, -133.55))] {
+        for (size, at) in [(v3(15.6, 0.96, 0.9), v3(-42.9, 0.0, -139.5)), (v3(12.5, 0.96, 0.9), v3(-44.75, 0.0, -133.6))] {
             self.bulk(size, at, Bulk::Counter, L_OPEN)
         }
         self.bulk(v3(3.4, 0.96, 0.8), v3(-36.75, 0.0, -134.0), Bulk::Counter, L_OPEN);
@@ -564,8 +565,8 @@ impl Plan {
             (-3.0, -83.0, -90.0),
             (26.1, -69.7, -90.0),
             (16.5, -98.4, 180.0),
-            (-29.6, -120.0, 90.0),
-            (-29.6, -90.0, 90.0),
+            (-29.6, -122.0, 90.0),
+            (-29.6, -96.0, 90.0),
             (-11.0, -126.0, 90.0),
             (5.1, -108.0, -90.0),
             (-28.5, -134.0, 180.0),
@@ -587,7 +588,7 @@ impl Plan {
             (-24.4, 1.29, -0.5),
             (-44.0, 0.97, -139.5),
             (-7.5, 0.77, -88.0),
-            (-23.9, 0.77, -96.5),
+            (-23.9, 0.77, -99.0),
             (14.0, 0.77, -75.6),
             (16.2, 0.87, -86.0),
             (-7.5, 0.77, -127.0),
@@ -608,6 +609,7 @@ impl Plan {
             Z_MAIN_CORRIDOR,
             Z_WEST_CORRIDOR,
             Z_MIDDLE_CORRIDOR,
+            Z_NORTH_WEST_CORRIDOR,
             Z_IT,
             Z_LEGAL,
             Z_HR,
@@ -644,7 +646,7 @@ impl Plan {
             (-18.6, -36.6),
             (-24.6, -57.2),
             (15.8, -52.2),
-            (-13.3, -91.4),
+            (-13.3, -80.0),
             (-7.8, -72.6),
             (-20.4, -137.0),
             (-58.2, -141.0),

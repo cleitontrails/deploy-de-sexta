@@ -89,7 +89,7 @@ impl Plan {
                 charge: 1.0,
             })
         }
-        let tables: [(Thing, f32, f32, f32); 33] = [
+        let tables: [(Thing, f32, f32, f32); 34] = [
             (Thing::Mug, 1.5, 0.77, -128.5),
             (Thing::Mug, 2.0, 1.15, -77.0),
             (Thing::Stapler, 0.9, 0.97, -81.2),
@@ -97,12 +97,12 @@ impl Plan {
             (Thing::Mug, 12.4, 0.77, -23.3),
             (Thing::Mug, 9.4, 0.87, -10.0),
             (Thing::Stapler, 9.4, 0.87, -5.0),
-            (Thing::Mug, -7.5, 0.77, -91.0),
-            (Thing::Mug, 1.5, 0.77, -89.0),
+            (Thing::Mug, -10.0, 0.77, -91.0),
+            (Thing::Mug, 0.5, 0.77, -89.0),
             (Thing::Stapler, -7.5, 0.77, -110.0),
             (Thing::Mug, 1.5, 0.77, -119.5),
-            (Thing::Mug, -23.9, 0.77, -95.5),
-            (Thing::Mug, -23.9, 0.77, -111.0),
+            (Thing::Mug, -23.9, 0.77, -100.5),
+            (Thing::Mug, -23.9, 0.77, -113.5),
             (Thing::Stapler, -23.9, 0.77, -126.0),
             (Thing::Mug, -20.0, 0.77, -143.0),
             (Thing::Mug, -14.0, 0.77, -146.5),
@@ -119,6 +119,8 @@ impl Plan {
             (Thing::Mug, -2.0, 0.77, -151.0),
             (Thing::Mug, -46.0, 0.02, -126.0),
             (Thing::Mug, -6.0, 0.02, -95.0),
+            // By the wall of the north west corridor.
+            (Thing::Mug, -15.6, 0.02, -109.0),
             (Thing::Mug, -12.6, 0.02, -60.0),
             (Thing::Mug, 12.0, 0.02, -1.0),
             (Thing::Mug, 12.0, 0.02, -14.0),

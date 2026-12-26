@@ -42,12 +42,12 @@ const fn zone(
 /// in the objectives. None of them is written anywhere on the floor.
 /// The ones inside another come before it: the servers and the elevator before the reception, the stage
 /// before the auditorium.
-pub const ZONES: [Zone; 40] = [
+pub const ZONES: [Zone; 41] = [
     zone("MESAS DO CENTRO", (-12.0, -68.0, 18.0, 68.0), CARPET, L_OPEN, WALL_WHITE, false),
     zone("MESAS OESTE", (-30.0, -68.0, 15.0, 45.0), CARPET, L_OPEN, WALL_WHITE, false),
     zone("MESAS LESTE", (9.0, -68.0, 18.0, 37.5), CARPET, L_OPEN, WALL_WHITE, false),
     zone("CORREDOR PRINCIPAL", (6.0, -133.0, 3.0, 133.0), PLANKS, L_OPEN, WALL_WHITE, false),
-    zone("CORREDOR OESTE", (-15.0, -133.0, 3.0, 133.0), PLANKS, L_OPEN, WALL_WHITE, false),
+    zone("CORREDOR OESTE", (-15.0, -68.0, 3.0, 68.0), PLANKS, L_OPEN, WALL_WHITE, false),
     zone("CORREDOR DO MEIO", (-12.0, -97.0, 18.0, 3.0), PLANKS, L_OPEN, WALL_WHITE, false),
     zone("SALA DA TI", (-30.0, -23.0, 15.0, 13.5), CARPET, L_IT, WALL_MEETING, false),
     zone("JURÍDICO", (-30.0, -9.5, 15.0, 9.5), DARK_PARQUET, L_LEGAL, PANELLING, true),
@@ -59,7 +59,7 @@ pub const ZONES: [Zone; 40] = [
     zone("ARMÁRIOS DO SUL", (9.0, -2.0, 7.0, 2.0), CONCRETE, L_OPEN, WALL_WHITE, false),
     zone("SERVIDORES", (-12.0, -85.0, 9.5, 4.5), TILES, L_SERVERS, CONCRETE, true),
     zone("ELEVADOR", (-12.0, -78.0, 3.5, 4.0), METAL, L_CABIN, METAL, false),
-    zone("RECEPÇÃO", (-12.0, -85.0, 18.0, 17.0), PARQUET, L_OPEN, WALL_WHITE, false),
+    zone("RECEPÇÃO", (-15.0, -85.0, 21.0, 17.0), PARQUET, L_OPEN, WALL_WHITE, false),
     zone("ESCADA", (-19.0, -78.0, 4.0, 7.0), CONCRETE, L_STAIRS, CONCRETE, false),
     zone("PALANQUE", (12.0, -84.0, 12.0, 3.5), DARK_PARQUET, L_AUDITORIUM, WALL_MEETING, false),
     zone("AUDITÓRIO", (9.0, -85.0, 18.0, 17.0), CARPET, L_AUDITORIUM, WALL_MEETING, true),
@@ -70,11 +70,11 @@ pub const ZONES: [Zone; 40] = [
     zone("COPA", (-71.5, -153.0, 66.5, 20.0), TILES, L_OPEN, WALL_WHITE, false),
     zone("COZINHA", (-5.0, -153.0, 14.0, 20.0), TILES, L_OPEN, TILE_WALL, false),
     zone("DESPENSA", (-51.0, -133.0, 21.0, 9.0), CONCRETE, L_STORAGE, CONCRETE, true),
-    zone("SALA GRANDE 1", (-30.0, -103.0, 15.0, 15.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA GRANDE 2", (-30.0, -118.0, 15.0, 15.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA GRANDE 3", (-30.0, -133.0, 15.0, 15.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA 1", (-12.0, -94.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA 2", (-3.0, -94.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA GRANDE 1", (-30.0, -107.0, 14.0, 13.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA GRANDE 2", (-30.0, -120.0, 14.0, 13.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA GRANDE 3", (-30.0, -133.0, 14.0, 13.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 1", (-15.0, -94.0, 10.5, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 2", (-4.5, -94.0, 10.5, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
     zone("SALA 3", (-12.0, -106.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
     zone("SALA 4", (-3.0, -106.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
     zone("SALA 5", (-12.0, -115.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
@@ -83,6 +83,7 @@ pub const ZONES: [Zone; 40] = [
     zone("SALA 8", (-3.0, -124.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
     zone("SALA 9", (-12.0, -133.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
     zone("SALA 10", (-3.0, -133.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("CORREDOR NOROESTE", (-16.0, -133.0, 4.0, 39.0), PLANKS, L_OPEN, WALL_WHITE, false),
 ];
 
 // The places of `ZONES` that the code calls by name.
@@ -92,6 +93,8 @@ pub const Z_EAST_DESKS: usize = 2;
 pub const Z_MAIN_CORRIDOR: usize = 3;
 pub const Z_WEST_CORRIDOR: usize = 4;
 pub const Z_MIDDLE_CORRIDOR: usize = 5;
+/// The west corridor north of the glass rooms, wider than the one to the south.
+pub const Z_NORTH_WEST_CORRIDOR: usize = 40;
 pub const Z_IT: usize = 6;
 pub const Z_LEGAL: usize = 7;
 #[allow(dead_code)]
@@ -392,9 +395,9 @@ pub const DOORS: [(f32, f32, bool, f32, bool); 25] = [
     (6.0, -119.5, true, -1.0, false),
     (-12.0, -128.5, true, 1.0, false),
     (6.0, -128.5, true, -1.0, false),
-    (-15.0, -95.5, true, -1.0, false),
-    (-15.0, -110.5, true, -1.0, false),
-    (-15.0, -125.5, true, -1.0, false),
+    (-16.0, -100.5, true, -1.0, false),
+    (-16.0, -113.5, true, -1.0, false),
+    (-16.0, -126.5, true, -1.0, false),
     (-32.5, -133.0, false, 1.0, true),
 ];
 
@@ -416,17 +419,17 @@ pub const WALLS: [(bool, f32, f32, f32, Kind); 71] = [
     (false, -153.0, -5.0, 9.0, Kind::Wall),
     (true, 9.0, -153.0, -133.0, Kind::Wall),
     (false, -133.0, -71.5, -30.0, Kind::Wall),
-    (false, -133.0, -30.0, -15.0, Kind::Glass),
+    (false, -133.0, -30.0, -16.0, Kind::Glass),
     (false, -133.0, -12.0, 6.0, Kind::Glass),
     (true, -51.0, -133.0, -124.0, Kind::Wall),
     (false, -124.0, -51.0, -30.0, Kind::Wall),
     (true, -30.0, -133.0, -124.0, Kind::Wall),
-    (true, -30.0, -124.0, -88.0, Kind::Window),
-    (false, -88.0, -30.0, -15.0, Kind::Wall),
-    (false, -118.0, -30.0, -15.0, Kind::Glass),
-    (false, -103.0, -30.0, -15.0, Kind::Glass),
-    (true, -15.0, -133.0, -88.0, Kind::Glass),
-    (true, -15.0, -88.0, -68.0, Kind::Wall),
+    (true, -30.0, -124.0, -94.0, Kind::Window),
+    (false, -94.0, -30.0, -16.0, Kind::Wall),
+    (false, -120.0, -30.0, -16.0, Kind::Glass),
+    (false, -107.0, -30.0, -16.0, Kind::Glass),
+    (true, -16.0, -133.0, -94.0, Kind::Glass),
+    (true, -15.0, -94.0, -68.0, Kind::Wall),
     (false, -78.0, -19.0, -15.0, Kind::Wall),
     (false, -71.0, -19.0, -15.0, Kind::Wall),
     (true, -19.0, -78.0, -71.0, Kind::Wall),
@@ -437,19 +440,20 @@ pub const WALLS: [(bool, f32, f32, f32, Kind); 71] = [
     (true, -15.0, -20.0, 0.0, Kind::Glass),
     (false, 0.0, -30.0, 16.0, Kind::Wall),
     (true, -12.0, -133.0, -97.0, Kind::Glass),
-    (true, -12.0, -94.0, -85.0, Kind::Glass),
+    (false, -94.0, -16.0, -15.0, Kind::Wall),
     (true, -12.0, -85.0, -80.5, Kind::Wall),
     (true, -12.0, -78.0, -74.0, Kind::Wall),
     (true, 6.0, -133.0, -97.0, Kind::Glass),
     (true, 6.0, -94.0, -85.0, Kind::Glass),
     (true, 6.0, -80.5, -73.5, Kind::Wall),
     (true, -3.0, -133.0, -97.0, Kind::Glass),
-    (true, -3.0, -94.0, -85.0, Kind::Glass),
+    (true, -4.5, -94.0, -85.0, Kind::Glass),
     (false, -124.0, -12.0, 6.0, Kind::Glass),
     (false, -115.0, -12.0, 6.0, Kind::Glass),
     (false, -106.0, -12.0, 6.0, Kind::Glass),
     (false, -97.0, -12.0, 6.0, Kind::Glass),
-    (false, -94.0, -12.0, 6.0, Kind::Glass),
+    (false, -94.0, -15.0, 6.0, Kind::Glass),
+    (false, -85.0, -15.0, -12.0, Kind::Glass),
     (false, -85.0, -12.0, -2.5, Kind::Wall),
     (false, -85.0, -2.5, 6.0, Kind::Glass),
     (false, -85.0, 9.0, 27.0, Kind::Wall),
@@ -458,8 +462,7 @@ pub const WALLS: [(bool, f32, f32, f32, Kind); 71] = [
     (false, -78.0, -12.0, -8.5, Kind::Wall),
     (false, -74.0, -12.0, -8.5, Kind::Wall),
     (true, -8.5, -78.0, -74.0, Kind::Wall),
-    (false, -82.0, -2.5, 6.0, Kind::Glass),
-    (false, -68.0, -12.0, 6.0, Kind::Glass),
+    (false, -68.0, -15.0, 6.0, Kind::Glass),
     (true, 9.0, -133.0, -103.0, Kind::Wall),
     (true, 9.0, -103.0, -87.0, Kind::Wall),
     (true, 9.0, -85.0, -68.0, Kind::Glass),
@@ -636,6 +639,7 @@ fn ground_of(zone: usize) -> Vec<Area> {
         // Without the servers and the elevator.
         Z_RECEPTION => {
             vec![
+                part(-15.0, -85.0, 3.0, 17.0),
                 part(-2.5, -85.0, 8.5, 4.5),
                 part(-12.0, -80.5, 18.0, 2.5),
                 part(-8.5, -78.0, 14.5, 4.0),

@@ -326,7 +326,7 @@ fn measure(balance: Balance, what: Conduct) -> Score {
 fn room_of(at: Vec3) -> &'static str {
     match zone_of(at) {
         Some(Z_CENTRE_DESKS | Z_WEST_DESKS | Z_EAST_DESKS) => "mesas",
-        Some(Z_MAIN_CORRIDOR..=Z_MIDDLE_CORRIDOR) => "corredor",
+        Some(Z_MAIN_CORRIDOR..=Z_MIDDLE_CORRIDOR | Z_NORTH_WEST_CORRIDOR) => "corredor",
         Some(Z_RECEPTION | Z_CANTEEN | Z_KITCHEN) => "aberto",
         _ => "sala",
     }
@@ -403,7 +403,8 @@ fn escape_with_a_coffee_is_easier() {
 /// Why he got faster: at the speed he had, running without end got away almost every time.
 #[test]
 fn escape_at_the_old_speed_running_would_be_too_much() {
-    assert!(told("antes", old_balance(), Conduct::OnlyRuns).escapes() > 0.8);
+    let before = told("antes", old_balance(), Conduct::OnlyRuns).escapes();
+    assert!(before > told("agora", new_balance(), Conduct::OnlyRuns).escapes() + 0.1, "{before}");
 }
 
 #[test]

@@ -59,24 +59,24 @@ fn slice_standing_in_front_of_him_he_sees_chases_and_catches() {
 #[test]
 fn slice_hiding_in_his_sight_does_not_work_hiding_unseen_does() {
     let mut seen = new_office(5);
-    seen.player.at = v3(-28.7, 0.0, -120.0);
-    seen.summon(v3(-23.5, 0.0, -120.0), PI * 0.5);
+    seen.player.at = v3(-28.7, 0.0, -122.0);
+    seen.summon(v3(-23.5, 0.0, -122.0), PI * 0.5);
     for _ in 0..300 {
         if seen.daniel.brain.mood == Mood::Chase {
             break;
         }
         seen.tick(STEP, Controls::default())
     }
-    use_at(&mut seen, v3(-29.6, 1.4, -120.0));
+    use_at(&mut seen, v3(-29.6, 1.4, -122.0));
     finish_passage(&mut seen);
     assert!(seen.player.spot.is_some());
     stay(&mut seen, 15.0);
     assert!(caught_by(&seen) == Some(Reason::Hiding));
     let mut unseen = new_office(5);
-    unseen.player.at = v3(-28.7, 0.0, -120.0);
-    use_at(&mut unseen, v3(-29.6, 1.4, -120.0));
+    unseen.player.at = v3(-28.7, 0.0, -122.0);
+    use_at(&mut unseen, v3(-29.6, 1.4, -122.0));
     finish_passage(&mut unseen);
-    unseen.summon(v3(-23.5, 0.0, -120.0), PI * 0.5);
+    unseen.summon(v3(-23.5, 0.0, -122.0), PI * 0.5);
     stay(&mut unseen, 60.0);
     assert!(caught_by(&unseen).is_none());
 }

@@ -17,7 +17,7 @@ pub const NAMED: usize = 3;
 /// The zones by their numbers. The small rooms come first, so that room 6 is number 6.
 const ORDER: [usize; ZONES.len()] = [
     30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 27, 28, 29, 6, 7, 8, 9, 14, 16, 17, 15, 19, 18, 20, 21, 22, 23, 24, 25, 26, 0, 1, 2,
-    3, 4, 5, 10, 11, 12, 13,
+    3, 4, 5, 10, 11, 12, 13, 40,
 ];
 
 /// The line of the floor at the top of the strip.
@@ -86,7 +86,7 @@ pub fn name_on_map(zone: usize) -> String {
 fn color_of(zone: usize) -> (f32, f32, f32) {
     match zone {
         Z_CENTRE_DESKS..=Z_EAST_DESKS => (0.24, 0.28, 0.26),
-        Z_MAIN_CORRIDOR..=Z_MIDDLE_CORRIDOR | Z_FOYER => (0.38, 0.38, 0.35),
+        Z_MAIN_CORRIDOR..=Z_MIDDLE_CORRIDOR | Z_NORTH_WEST_CORRIDOR | Z_FOYER => (0.38, 0.38, 0.35),
         Z_RECEPTION | Z_CANTEEN | Z_KITCHEN => (0.36, 0.29, 0.2),
         Z_HALL_1.. => (0.17, 0.32, 0.38),
         _ => (0.3, 0.25, 0.36),

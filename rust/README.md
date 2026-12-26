@@ -159,7 +159,7 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 
 ## O andar
 
-A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte para cima: recepção, auditório, dez salas de vidro, três salas grandes, copa, cozinha e despensa, além das mesas, da TI, do jurídico, do RH e dos banheiros. Testes comparam o andar construído com o desenho e conferem que se chega a pé a todos os lugares. Nenhuma mesa nem setor tem nome escrito no cenário. O mapa do celular mostra só as áreas já visitadas, com os nomes, onde você está e para onde olha, e rola quando o andar não cabe nele; no incêndio, também o trecho que fecha o caminho.
+A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte para cima: recepção, auditório, dez salas de vidro, três salas grandes, copa, cozinha e despensa (desenho v2, ajustado depois de jogar), além das mesas, da TI, do jurídico, do RH e dos banheiros. Testes comparam o andar construído com o desenho e conferem que se chega a pé a todos os lugares. Nenhuma mesa nem setor tem nome escrito no cenário. O mapa do celular mostra só as áreas já visitadas, com os nomes, onde você está e para onde olha, e rola quando o andar não cabe nele; no incêndio, também o trecho que fecha o caminho.
 
 ## A missão
 
@@ -238,7 +238,7 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 - **Captura:** não há ponto de controle. Ser pego recomeça a partida do zero: missão, itens, portas, ajudas e o tempo da tela final.
 - **Missão e final:** só se sai depois de derrubar o Daniel e fugir do incêndio.
 - **Fuga:** correr não cansa. Na perseguição, o Daniel para 0,4 s antes de correr, corre a 3,8 m/s (o jogador, a 4,6), enxerga até 10 m e desiste 2,5 s depois de perder você de vista. Nos testes, quem reage, sai da vista e se esconde escapa em cerca de metade das vezes; correr em linha reta quase nunca salva, e ficar parado ou andar dá sempre captura. O café acelera 18% por 10 s.
-- **Andar:** é outro, feito a partir de uma planta aprovada, com 40 áreas em 98,5 m por 153 m.
+- **Andar:** é outro, feito a partir de uma planta aprovada, com 41 áreas em 98,5 m por 153 m.
 - **Celular e mochila:** só existem aqui.
 - **Despistar:** arremesso, porta batida, disjuntores e qualquer mesa como esconderijo só existem aqui.
 - **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,5 m em vez de 7,5; a tela não diz a distância. A bateria dura 300 s (eram 170).
