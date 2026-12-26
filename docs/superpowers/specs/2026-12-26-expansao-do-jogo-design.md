@@ -89,9 +89,11 @@ Cada sabotagem soma um comportamento, e nenhum some.
 | Depois de | Ele passa a |
 |---|---|
 | nada | patrulhar e perseguir como hoje; dá a volta nas portas trancadas |
-| primeira sabotagem | trancar portas atrás de si (o crachá destranca, em alguns segundos) e revistar mais esconderijos |
-| segunda | religar disjuntores de setor desligados e conferir o último lugar onde houve barulho de puzzle |
+| primeira sabotagem | lembrar esconderijos onde já achou o Leo e conferir portas que achou abertas; com as trancas da parte 1, também trancar portas atrás de si (o crachá destranca, em alguns segundos) |
+| segunda | ir ao disjuntor quando um setor apaga e não cair duas vezes seguidas num arremesso; com os puzzles da parte 2, também conferir o último lugar onde houve barulho de puzzle |
 | terceira | parar de patrulhar: no outro mundo ele só aparece em momentos marcados |
+
+O detalhe está na [spec da parte 4b](2026-12-26-daniel-estagios-e-celular-design.md).
 
 ## Celular que chia
 
