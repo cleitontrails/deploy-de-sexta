@@ -177,7 +177,7 @@ Ele muda a cada sabotagem (o telão, que é a opcional, não conta) e nenhum cos
 
 | Depois de | Ele passa a |
 | --- | --- |
-| primeira | lembrar todo esconderijo onde achou o Leo, ou de onde o viu entrar ou sair, e revistar ao passar a 6 m; conferir a porta que viu fechada e achou aberta, entrando na sala e fechando ao sair |
+| primeira | lembrar todo esconderijo onde achou o Leo, ou de onde o viu entrar ou sair, e revistar ao passar a 6 m (a lembrança expira em 3 minutos, contados da última vez que achou o Leo ali); conferir a porta que viu fechada e achou aberta, entrando na sala e fechando ao sair |
 | segunda | ir ao disjuntor do setor que o jogador apagou, e religar se chegar a tempo; no segundo arremesso ouvido em menos de 60 s, ir ao lugar de onde ele saiu |
 
 Nada disso vale numa perseguição nem no confronto. Voltar ao ponto de controle devolve o que ele sabia naquele momento.
@@ -269,7 +269,7 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 - **Andar:** é outro, feito a partir de uma planta aprovada, com 41 áreas em 98,5 m por 153 m.
 - **Celular e mochila:** só existem aqui.
 - **Despistar:** arremesso, porta batida, disjuntores e qualquer mesa como esconderijo só existem aqui.
-- **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,5 m em vez de 7,5; a tela não diz a distância. A bateria dura 300 s (eram 170).
+- **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 15,75 m em vez de 7,5 (10,5 m sem pilha); a tela não diz a distância. A bateria dura 300 s (eram 170).
 - **Som:** a caneca, o grampeador e os sons do confronto e do fogo são gerados por `sounds/generate.py`. Zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.
 - **Perseguição:** o Daniel passa um pouco mais perto dos móveis e alcança todo lugar onde o jogador cabe. No Godot, o fundo do nicho entre os racks dos servidores às vezes escapa.
 - **Visual:** no Alto, o jeito dos jogos do PlayStation 2; no Leve, o do primeiro PlayStation, com poucos polígonos e vértices que tremem. O do Godot é de blocos.

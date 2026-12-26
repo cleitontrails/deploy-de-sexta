@@ -28,6 +28,8 @@ struct Mark {
     spot: usize,
     /// He was away since the last time, so the next pass counts.
     armed: bool,
+    /// When he last found the player there, or saw them going in or out.
+    seen: f32,
 }
 
 /// Kept from the start of the night, whether or not he already acts on it.
@@ -42,19 +44,22 @@ pub struct Memory {
 }
 
 impl Memory {
-    pub fn mark(&mut self, spot: usize, he_is_near: bool) {
-        if !self.is_marked(spot) {
-            self.marks.push(Mark { spot, armed: !he_is_near })
+    pub fn mark(&mut self, spot: usize, he_is_near: bool, now: f32) {
+        match self.marks.iter_mut().find(|m| m.spot == spot) {
+            Some(mark) => mark.seen = now,
+            None => self.marks.push(Mark { spot, armed: !he_is_near, seen: now }),
         }
     }
 
+    #[cfg(test)]
     pub fn is_marked(&self, spot: usize) -> bool {
         self.marks.iter().any(|m| m.spot == spot)
     }
 
     /// The marked place he is passing by, if he is free to look. `gap` tells how far each one is.
-    pub fn pass_by(&mut self, gap: impl Fn(usize) -> f32, free: bool) -> Option<usize> {
+    pub fn pass_by(&mut self, now: f32, gap: impl Fn(usize) -> f32, free: bool) -> Option<usize> {
         let t = self.tuning;
+        self.marks.retain(|m| now - m.seen < t.mark_seconds);
         let mut found = None;
         for mark in &mut self.marks {
             let gap = gap(mark.spot);

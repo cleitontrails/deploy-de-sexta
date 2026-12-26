@@ -61,6 +61,16 @@ fn vision_has_a_range_that_light_posture_and_a_chase_change() {
     assert!(!sees(reach * 0.5, true, SOUTH, Exposure::default()));
 }
 
+/// The beam shows from 1.5 times as far as before; the phone, as the torch used to.
+#[test]
+fn the_longer_beam_is_seen_from_farther_and_the_phone_is_not() {
+    let reach = ManagerTuning::default().vision_range;
+    let torch = Exposure { flashlight_on: true, ..Default::default() };
+    assert!(sees(reach * 2.0, true, NORTH, torch) && !sees(reach * 2.2, true, NORTH, torch));
+    let phone = Exposure { phone_only: true, ..torch };
+    assert!(sees(reach * 1.3, true, NORTH, phone) && !sees(reach * 1.5, true, NORTH, phone));
+}
+
 #[test]
 fn proximity_works_from_behind_but_not_through_walls_nor_glass() {
     let tuning = ManagerTuning::default();
