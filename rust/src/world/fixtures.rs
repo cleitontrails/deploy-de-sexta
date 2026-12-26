@@ -11,10 +11,10 @@ pub struct Stand {
     pub yaw: f32,
 }
 
-/// The user's own computer, where the rollback is done: the desk at the south-east corner of the IT room.
-pub const OWN_SLOT: Slot = slot(29, 3, 1);
+/// The user's own computer, where the rollback is done: the desk drawn with Leonardo's name.
+pub const OWN_SLOT: Slot = slot(37, 0, 1);
 /// The place of that slot.
-pub const TERMINAL: Stand = Stand { at: Vec3 { x: -17.1, y: 0.0, z: -12.625 }, yaw: 0.0 };
+pub const TERMINAL: Stand = Stand { at: Vec3 { x: -27.25, y: 0.0, z: -17.625 }, yaw: 0.0 };
 /// The big screen of the endless meeting, on the west wall of the large glass room to the south.
 pub const WALL_SCREEN: Stand = Stand { at: Vec3 { x: -32.0, y: 0.0, z: -74.8 }, yaw: 90.0 };
 pub const PANEL: Stand = Stand { at: Vec3 { x: -32.0, y: 0.0, z: -79.8 }, yaw: 90.0 };
@@ -34,7 +34,7 @@ pub const PHONES: [Stand; 11] = [
 ];
 
 #[cfg(test)]
-pub const STAIRS_AT: Vec3 = Vec3 { x: -17.2, y: 0.0, z: -53.5 };
+pub const STAIRS_AT: Vec3 = Vec3 { x: -17.0, y: 0.0, z: -74.5 };
 
 impl Stand {
     pub fn place(&self) -> Transform {

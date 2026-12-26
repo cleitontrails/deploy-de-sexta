@@ -5,8 +5,9 @@ use crate::prelude::*;
 
 /// Pixels of each metre.
 const SCALE: f32 = 2.0;
-const NORTH_WEST: (f32, f32) = (-33.0, -110.5);
+const NORTH_WEST: (f32, f32) = (-71.5, -153.0);
 const SOUTH: f32 = 3.5;
+const EAST: f32 = 29.0;
 /// The strip of the screen of the phone where the plan is: it follows the player north and south.
 pub const MAP_TOP: f32 = 36.0;
 pub const MAP_BOTTOM: f32 = 150.0;
@@ -15,8 +16,7 @@ const NAME_HEIGHT: f32 = 12.0;
 pub const NAMED: usize = 3;
 /// The zones by their numbers. The small rooms come first, so that room 6 is number 6.
 const ORDER: [usize; ZONES.len()] = [
-    19, 20, 21, 22, 23, 24, 6, 7, 8, 9, 13, 14, 15, 16, 17, //
-    0, 1, 2, 3, 4, 5, 10, 11, 12, 18,
+    30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 27, 28, 29, 6, 7, 8, 9, 14, 16, 17, 15, 19, 18, 20, 21, 22, 23, 24, 25, 26, 0, 1, 2, 3, 4, 5, 10, 11, 12, 13,
 ];
 
 /// The line of the floor at the top of the strip.
@@ -25,9 +25,15 @@ fn north_edge(player: Vec3) -> f32 {
     (player.z - tall * 0.5).clamp(NORTH_WEST.1, SOUTH - tall)
 }
 
+/// The line of the floor at the left of the screen: the floor is wider than it too.
+fn west_edge(player: Vec3) -> f32 {
+    let wide = PHONE_SCREEN.0 / SCALE;
+    (player.x - wide * 0.5).clamp(NORTH_WEST.0, EAST - wide)
+}
+
 /// In the screen of the phone, with the player where they are.
 pub fn on_map(at: Vec3, player: Vec3) -> (f32, f32) {
-    ((at.x - NORTH_WEST.0) * SCALE, ((at.z - north_edge(player)) * SCALE).round() + MAP_TOP)
+    (((at.x - west_edge(player)) * SCALE).round(), ((at.z - north_edge(player)) * SCALE).round() + MAP_TOP)
 }
 
 /// The number of each zone.
@@ -70,10 +76,10 @@ pub fn name_on_map(zone: usize) -> String {
 
 fn color_of(zone: usize) -> (f32, f32, f32) {
     match zone {
-        0 | 1 => (0.24, 0.28, 0.26),
-        2..=5 => (0.38, 0.38, 0.35),
-        14..=16 => (0.36, 0.29, 0.2),
-        17.. => (0.17, 0.32, 0.38),
+        Z_CENTRE_DESKS..=Z_EAST_DESKS => (0.24, 0.28, 0.26),
+        Z_MAIN_CORRIDOR..=Z_MIDDLE_CORRIDOR | Z_FOYER => (0.38, 0.38, 0.35),
+        Z_RECEPTION | Z_CANTEEN | Z_KITCHEN => (0.36, 0.29, 0.2),
+        Z_HALL_1.. => (0.17, 0.32, 0.38),
         _ => (0.3, 0.25, 0.36),
     }
 }
@@ -123,9 +129,9 @@ impl Interface {
         for zone in known.iter().copied() {
             // Of a zone never visited there is only the piece on fire.
             let a = closed_piece(o).filter(|_| !o.visited[zone]).map_or(ZONES[zone].area, |p| p.area);
-            // The middle of the reception is behind the servers' door.
+            // The middle of the reception is beside the elevator.
             let middle = if zone == Z_RECEPTION && o.visited[zone] {
-                v3(-4.0, 0.0, -53.0)
+                v3(-2.0, 0.0, -74.0)
             } else {
                 v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5)
             };

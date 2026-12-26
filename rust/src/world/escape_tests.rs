@@ -55,7 +55,7 @@ fn meetings(o: &Office) -> Vec<Meeting> {
 }
 
 fn is_dead_end(at: Vec3) -> bool {
-    [SERVERS, WOMEN, MEN, HALL].iter().any(|room| room.holds(at))
+    [SERVERS, WOMEN, MEN].iter().any(|room| room.holds(at))
 }
 
 struct Runaway {
@@ -318,9 +318,9 @@ fn measure(balance: Balance, what: Conduct) -> Score {
 
 fn room_of(at: Vec3) -> &'static str {
     match zone_of(at) {
-        Some(Z_EAST_DESKS | Z_WEST_DESKS) => "mesas",
-        Some(Z_MAIN_CORRIDOR..=Z_ROOMS_CORRIDOR) => "corredor",
-        Some(Z_RECEPTION..=Z_KITCHEN) => "aberto",
+        Some(Z_CENTRE_DESKS | Z_WEST_DESKS | Z_EAST_DESKS) => "mesas",
+        Some(Z_MAIN_CORRIDOR..=Z_MIDDLE_CORRIDOR) => "corredor",
+        Some(Z_RECEPTION | Z_CANTEEN | Z_KITCHEN) => "aberto",
         _ => "sala",
     }
 }

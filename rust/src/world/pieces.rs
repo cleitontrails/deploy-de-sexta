@@ -244,15 +244,26 @@ impl Mesh {
         self.dry_plant(v3(0.0, 0.37, 0.0), variant as f32 * 0.1, &mut Rng::seeded(variant + 31))
     }
 
-    /// At the end of a bank of desks, as deep as two of them.
-    pub fn planter(&mut self, variant: u64) {
-        let size = v3(BANK_LENGTH - DESK_WIDTH * DESKS_PER_SIDE as f32 - 0.06, DESK_HEIGHT - 0.04, DESK_DEPTH * 2.0 - 0.06);
-        self.soft(HERE, size, v3(0.0, size.y * 0.5, 0.0), 0.04, PLASTIC_LIGHT);
-        self.box_of(HERE, v3(size.x - 0.1, 0.03, size.z - 0.1), v3(0.0, size.y, 0.0), EARTH);
-        let mut rng = Rng::seeded(variant * 31 + 7);
-        for z in [-0.42, 0.02, 0.45] {
-            self.dry_plant(v3(0.0, size.y, z), 0.75, &mut rng)
+    /// Between two desks of an island: a chest of drawers for each row and the divider on top of the line
+    /// where they meet. `variant` is the number of rows, and the tens choose what was left on it.
+    pub fn divider(&mut self, variant: u64) {
+        let rows = variant % 10;
+        let z: &[f32] = if rows == 2 { &[DESK_DEPTH * 0.5, -DESK_DEPTH * 0.5] } else { &[0.0] };
+        for (i, z) in z.iter().enumerate() {
+            let turn = if i == 0 { 0.0 } else { 180.0 };
+            let place = placed_yaw(v3(0.0, 0.0, *z), turn);
+            self.soft(place, v3(0.44, 0.66, 0.56), v3(0.0, 0.33, -0.04), 0.015, DRAWERS);
+            for y in [0.12, 0.34, 0.55] {
+                self.box_of(place, v3(0.38, 0.18, 0.02), v3(0.0, y, 0.25), Look { tint: grey(1.1), ..DRAWERS });
+                self.box_of(place, v3(0.12, 0.018, 0.02), v3(0.0, y + 0.04, 0.265), IRON)
+            }
+            if (variant / 10 + i as u64) % 2 == 0 {
+                self.box_of(place, v3(0.24, 0.05, 0.3), v3(0.02, 0.69, -0.02), SHEET)
+            }
         }
+        let back = if rows == 2 { 0.0 } else { -DESK_DEPTH * 0.5 };
+        self.box_of(HERE, v3(1.04, 0.42, 0.04), v3(0.0, 0.96, back), FABRIC_DARK);
+        self.box_of(HERE, v3(1.06, 0.03, 0.06), v3(0.0, 1.18, back), IRON)
     }
 
     /// Poinsettia: it was red.

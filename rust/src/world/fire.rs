@@ -5,6 +5,9 @@ use crate::prelude::*;
 
 /// No piece of the floor is longer than this.
 const PIECE: f32 = 8.6;
+/// Where it starts, and how far from there the player must be for it to burn from the first moment.
+pub const FIRE_ORIGIN: Vec3 = Vec3 { x: 2.0, y: 0.0, z: -144.0 };
+const ORIGIN_CLEARANCE: f32 = 14.0;
 /// How long before a piece burns its first flames show.
 pub const KINDLING: f32 = 3.0;
 /// The smoke on the ceiling is over the whole floor by then.
@@ -44,7 +47,8 @@ pub struct Fire {
 /// All the zones, cut in pieces.
 pub fn floor_pieces() -> Vec<(usize, Area)> {
     let mut all = Vec::new();
-    for (zone, z) in ZONES.iter().enumerate() {
+    // The way out and the cabin never burn.
+    for (zone, z) in ZONES.iter().enumerate().filter(|(i, _)| ![Z_STAIRS, Z_ELEVATOR].contains(i)) {
         let a = z.area;
         let (across, along) = ((a.width / PIECE).ceil(), (a.depth / PIECE).ceil());
         let (width, depth) = (a.width / across, a.depth / along);
@@ -227,8 +231,13 @@ impl FirePlan {
             // Whoever goes there to see it has time to come back.
             head_start += gap * 2.0 / tuning.look_speed;
         }
+        // It began in the kitchen, unless whoever must get out is right there.
+        let is_origin = |i: usize| {
+            let (_, a) = self.pieces[i];
+            a.holds(FIRE_ORIGIN) && flat_distance(self.from, FIRE_ORIGIN) > ORIGIN_CLEARANCE
+        };
         let mut time_of = |i: usize| {
-            if blocked == Some(i) {
+            if blocked == Some(i) || is_origin(i) {
                 return 0.0;
             }
             if near[i] > way && self.first[i] > shortest {

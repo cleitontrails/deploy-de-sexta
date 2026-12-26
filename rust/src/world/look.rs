@@ -74,6 +74,8 @@ pub const CONCRETE: Look = walls(T_CONCRETE, WHITE);
 pub const WALL_WHITE: Look = walls(T_WALL, WHITE);
 pub const WALL_MEETING: Look = walls(T_WALL, v3(0.82, 0.9, 0.95));
 pub const WALL_OFFICE: Look = walls(T_WALL, v3(1.05, 0.78, 0.66));
+/// Shut blinds behind the glass.
+pub const BLINDS: Look = stuff(T_METAL, v3(0.82, 0.82, 0.76), 1.2);
 pub const PANELLING: Look = walls(T_PANELLING, WHITE);
 pub const TILE_WALL: Look = walls(T_TILE_WALL, WHITE);
 pub const NIGHT_WINDOW: Look = Look { tile: T_NIGHT_WINDOW, scale: Vec2 { x: 0.5, y: 0.37 }, glow: WHITE, energy: 0.9, ..PAINT };
