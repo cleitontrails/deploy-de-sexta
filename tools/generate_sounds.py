@@ -97,7 +97,16 @@ def seamless(s, seconds):
     return out
 
 
+# Falas do Gerente: vêm de tools/generate_manager_voice.sh. A síntese abaixo ainda roda
+# para gastar o mesmo rng, mas não grava por cima.
+MANAGER_VOICE = {"voice_" + n for n in (
+    "minutinho alinhamento online achei rapidinho cade sistema despesas convocacao "
+    "sei quem onde saida").split()}
+
+
 def save(name, s, peak, loop=False):
+    if name in MANAGER_VOICE:
+        return
     top = max(1e-9, max(abs(v) for v in s))
     data = b"".join(struct.pack("<h", int(v / top * peak * 32767)) for v in s)
     chunks = b"fmt " + struct.pack("<IHHIIHH", 16, 1, 1, RATE, RATE * 2, 2, 16)

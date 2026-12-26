@@ -9,7 +9,7 @@ Texturas, fonte e os sons abaixo são gerados pelos scripts do repositório, só
 | `assets/sounds/*.wav` | `tools/generate_sounds.py` |
 | `rust/sounds/*.wav` | `rust/sounds/generate.py` |
 
-As falas do Gerente e dos colegas são síntese por formantes feita no mesmo script de sons, sem gravação de voz. Elas são genéricas ("é sobre o sistema"): trocar um nome em `resources/names.tres` muda a legenda, mas não o áudio.
+As falas do Gerente são em inglês, geradas pelo [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0, voz `am_fenrir`) e tratadas por `tools/generate_manager_voice.sh`; as legendas continuam em português. As dos colegas são síntese por formantes feita no script de sons. Não há gravação de voz. Elas são genéricas ("é sobre o sistema"): trocar um nome em `resources/names.tres` muda a legenda, mas não o áudio.
 
 ## Sons de terceiros (versões em Rust e Bevy)
 
