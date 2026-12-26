@@ -31,14 +31,23 @@ impl Default for Pose {
     }
 }
 
+/// How high the top of the head of the body is, from the floor: standing, crouched (the clips of `leo.glb`) and
+/// with the gun raised.
+const HEAD_STANDING: f32 = 1.82;
+const HEAD_CROUCHED: f32 = 0.74;
+const HEAD_AIMING: f32 = 1.76;
+/// Up to how far from a body a piece of furniture still hides what is lower than it: looking down from his
+/// height, he would see over the top of anything, and crouching behind a desk would be of no use.
+const COVER_REACH: f32 = 1.0;
+
 /// What was between his eyes and the player the last time he checked. Nothing yet: nobody is seen.
 #[derive(Clone, Copy, Default)]
 pub struct Sight {
     /// Until the next check.
     pub left: f32,
-    /// To the player without any glass, to their eyes and to their waist.
+    /// To the player without any glass, to the top of their head and to their waist.
     pub reachable: bool,
-    pub eyes: bool,
+    pub head: bool,
     pub waist: bool,
 }
 
@@ -227,14 +236,35 @@ impl Office {
         let eye = self.daniel.eye();
         let clear = |to: Vec3, mask: u32| line_clear(&self.solids, eye, to, mask);
         let player = self.eye();
+        let head = self.player_head();
         self.daniel.sight = Sight {
             left: self.daniel.tuning.sight_interval,
             // Noticing somebody by proximity is a matter of touch and breath: glass stops it.
             reachable: clear(player, BLOCKS_BODY),
-            eyes: clear(player, BLOCKS_SIGHT),
-            waist: clear(self.player_waist(), BLOCKS_SIGHT),
+            head: self.shows(head),
+            waist: self.shows(self.player_waist()),
         };
         true
+    }
+
+    /// Whether he has a point of the body before his eyes: nothing between them, and no furniture by the body
+    /// higher than the point, on his side of it.
+    fn shows(&self, point: Vec3) -> bool {
+        let eye = self.daniel.eye();
+        let toward = v3(eye.x - point.x, 0.0, eye.z - point.z);
+        let near = point.add(toward.normalize_or_zero().scale(toward.length().min(COVER_REACH)));
+        line_clear(&self.solids, eye, point, BLOCKS_SIGHT) && line_clear(&self.solids, near, point, BLOCKS_SIGHT)
+    }
+
+    /// The top of the head of whoever plays, as high as the body is drawn in the pose it is in: what shows over
+    /// a piece of furniture is seen.
+    pub fn player_head(&self) -> Vec3 {
+        let p = &self.player;
+        let t = p.tuning;
+        let up = ((p.height - t.crouch_height) / (t.stand_height - t.crouch_height)).clamp(0.0, 1.0);
+        // With the gun raised the body stands, crouched or not.
+        let top = if p.aiming { HEAD_AIMING } else { HEAD_CROUCHED.lerp(HEAD_STANDING, up) };
+        p.at.add(v3(0.0, step_at(p.at) + top, 0.0))
     }
 
     fn player_waist(&self) -> Vec3 {
@@ -253,12 +283,12 @@ impl Office {
             lit: self.player.lit,
             dark: self.player.dark,
         };
-        let Sight { reachable, eyes, waist, .. } = self.daniel.sight;
+        let Sight { reachable, head, waist, .. } = self.daniel.sight;
         let distance = eye.distance(player_eye);
         let mut seen = false;
         let is_covered = self.player.passage.is_some_and(|way| way.is_covered());
         if self.player.spot.is_none() && !is_covered {
-            for (point, clear) in [(player_eye, eyes), (self.player_waist(), waist)] {
+            for (point, clear) in [(self.player_head(), head), (self.player_waist(), waist)] {
                 seen = seen || can_see(tuning, eye, forward_of(self.daniel.yaw), point, clear, reachable, how);
             }
         }
