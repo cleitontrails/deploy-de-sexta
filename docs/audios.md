@@ -1,0 +1,72 @@
+# Áudios do jogo
+
+Os sons trocados estão em `assets/sounds_novos/`, gerados por `python3 tools/audios_novos.py <pasta audios>` (corte, emenda dos loops e nível próximo do som anterior). Os arquivos originais dessa pasta não estão no repositório.
+
+Para voltar um som ao antigo, mova o nome dele, em `rust/src/world/sounds.rs` (`sound_file`), da lista `assets/sounds_novos` para a lista `assets/sounds` ou `rust/sounds`. A versão de Godot continua usando `assets/sounds`.
+
+**Antes de publicar:**
+
+- Trocar tudo o que está como **nenhuma** (sem origem, extraído de jogo) ou **não verificável**: não há licença para distribuir.
+- Os **CC BY** exigem crédito ao autor (está em `CREDITS.md`).
+- As licenças foram lidas nas páginas do freesound em 26/12/2026.
+
+Ninguém ouviu as escolhas: a última coluna diz no que cada uma se baseou. Todas pedem confirmação de ouvido.
+
+## Trocados
+
+| Som | No jogo | Arquivo de origem (em `audios/`) | Origem | Licença | Escolhido por |
+| --- | --- | --- | --- | --- | --- |
+| `ambient` | Fundo do andar (loop) | `ambiente/Ambience Scary 320568__doty21__scary-ambience.wav` | [doty21](https://freesound.org/s/320568/) | CC0 | nome e espectro |
+| `chase_loop` | Música de perseguição (loop) | `musica/chase theme 2.wav` | sem origem (extraído do jogo) | **nenhuma** | nome e forma de onda |
+| `server_hum` | Sala dos servidores (loop) | `ambiente/Boiler Room Machinery 496221__subtletransmissions__machinery-whine.wav` | [subtletransmissions](https://freesound.org/s/496221/) | CC BY 3.0 | nome e espectro |
+| `lamp_hum` | Zumbido das lâmpadas e da máquina de venda (loop) | `ambiente/VHS Hum 166178__jacobzeier__vhs-hum.wav` | [jacobzeier](https://freesound.org/s/166178/) | CC0 | nome e espectro |
+| `sting_spotted` | Ele te viu | `musica/Jumpscare 380785__sapisvr__fuzzy-jumpscare.wav` | [sapisvr](https://freesound.org/s/380785/) | **não verificável** (som apagado do freesound) | nome e forma de onda |
+| `sting_caught` | Captura | `musica/Death Music 108619__nikolino__goodsound.wav` | [nikolino](https://freesound.org/s/108619/) | CC BY 3.0 | nome e forma de onda |
+| `victory` | Vitória | `musica/Save Room 263479__orangefreesounds__dreamy-melodic-synth-loop.wav` | [orangefreesounds](https://freesound.org/s/263479/) | CC BY 3.0 | nome apenas |
+| `breath` | Fôlego esgotado / fogo | `sfx/gritos_e_vozes_de_efeito/MaleFleeDying2 275388__metaepitome__horse-breathing.wav` | [metaepitome](https://freesound.org/s/275388/) | CC0 | nome e forma de onda |
+| `lamp_flicker` | Lâmpada falhando | `sfx/objetos_e_interface/Light Failing 2 143915__scotchio__flickeringlight.wav` | [scotchio](https://freesound.org/s/143915/) | CC0 | nome e forma de onda |
+| `step_player_1` | Passo do Leo 1 | `sfx/passos_e_movimento/IndoorMan_B_2.wav` | sem origem (extraído do jogo) | **nenhuma** | nome e forma de onda |
+| `step_player_2` | Passo do Leo 2 | `sfx/passos_e_movimento/IndoorMan_B_3.wav` | sem origem (extraído do jogo) | **nenhuma** | nome e forma de onda |
+| `step_player_3` | Passo do Leo 3 | `sfx/passos_e_movimento/Footstep01.wav` | sem origem (extraído do jogo) | **nenhuma** | nome e forma de onda |
+| `step_manager_1` | Passo do Daniel 1 | `sfx/passos_e_movimento/Simple_Slow_B_Indoor_1 low pass.wav` | sem origem (extraído do jogo) | **nenhuma** | nome e espectro |
+| `step_manager_2` | Passo do Daniel 2 | `sfx/passos_e_movimento/Simple_Slow_B_Indoor_2 low pass.wav` | sem origem (extraído do jogo) | **nenhuma** | nome e espectro |
+| `step_manager_3` | Passo do Daniel 3 | `sfx/passos_e_movimento/Footstep02.wav` | sem origem (extraído do jogo) | **nenhuma** | nome e espectro |
+| `door_open` | Porta abrindo | `sfx/portas_e_moveis/Door Open 431117__inspectorj__door-front-opening-a.wav` | [inspectorj](https://freesound.org/s/431117/) | CC BY 4.0 | nome e duração |
+| `door_close` | Porta fechando | `sfx/portas_e_moveis/Door Close 431118__inspectorj__door-front-closing-a.wav` | [inspectorj](https://freesound.org/s/431118/) | CC BY 4.0 | nome e duração |
+| `door_locked` | Porta trancada | `sfx/portas_e_moveis/Door Locked Jiggle 104531__skyumori__door-locked-03.wav` | [skyumori](https://freesound.org/s/104531/) | CC0 | nome e forma de onda |
+| `door_held` | Porta batida e segurada | `sfx/portas_e_moveis/Door Slam 361167__funwithsound__door-slam (1).wav` | [funwithsound](https://freesound.org/s/361167/) | CC BY 4.0 | nome e duração |
+| `locker` | Armário / esconderijo | `sfx/portas_e_moveis/Stall Close 455956__imagery2__light-metal-door-closing-and-locking.wav` | [imagery2](https://freesound.org/s/455956/) | CC0 | nome e forma de onda |
+| `exit_open` | Saída destrancando | `sfx/portas_e_moveis/Unlock Lock 491111__brickhario__door-unlock-brickhario.wav` | [brickhario](https://freesound.org/s/491111/) | CC0 | nome e forma de onda |
+| `key` | Chave na porta | `sfx/portas_e_moveis/Unlock Door (edit) 249935__hintringer__unlock-and-lock-a-door-with-keys.wav` | [hintringer](https://freesound.org/s/249935/) | CC0 | nome e duração |
+| `flashlight` | Lanterna e teclas do celular | `sfx/objetos_e_interface/Flashlight toggle 366897__marissrar__flashlight-clicking.wav` | [marissrar](https://freesound.org/s/366897/) | CC0 | nome e duração |
+| `pickup` | Pegar objeto | `sfx/objetos_e_interface/Pickup 51160__rutgermuller__picking-something-up-from-a-table.wav` | [rutgermuller](https://freesound.org/s/51160/) | CC0 | nome e duração |
+| `switch_off` | Disjuntor, chave e leitor | `sfx/madeira_vidro_metal/Button Metal Press 254713__greekirish__projector-button-push.wav` | [greekirish](https://freesound.org/s/254713/) | CC0 | nome e duração |
+| `meeting_off` | Reunião derrubada | `sfx/madeira_vidro_metal/Switch Statium Lights 131599__modulationstation__kill-switch-large-breaker-switch.wav` | [modulationstation](https://freesound.org/s/131599/) | CC0 | nome e duração |
+| `mug_break` | Caneca quebrando | `sfx/madeira_vidro_metal/Glass Break 260434__roganderrick__glass-break-medium-jar.wav` | [roganderrick](https://freesound.org/s/260434/) | CC BY 3.0 | nome e duração |
+| `stapler_drop` | Grampeador caindo | `sfx/madeira_vidro_metal/Metal Drop 322477__fartbiscuit1700__metal-being-dropped-on-concrete-surface.wav` | [fartbiscuit1700](https://freesound.org/s/322477/) | CC BY 3.0 | nome apenas |
+| `gun_shot` | Tiro | `sfx/armas/Pistol Shot 9mm.wav` | sem origem (extraído do jogo) | **nenhuma** | nome e forma de onda |
+| `gun_hit` | Tiro acertando | `sfx/sangue_e_violencia/Hit Wall 2 346059__martingunchev__punch-a-wall.wav` | [martingunchev](https://freesound.org/s/346059/) | CC0 | nome apenas |
+| `body_fall` | Corpo caindo | `sfx/sangue_e_violencia/Fall 504617__neospica__body-falling.wav` | [neospica](https://freesound.org/s/504617/) | CC0 | nome e duração |
+
+## Mantidos
+
+Todos gerados pelos scripts do repositório.
+
+| Som | No jogo | Motivo |
+| --- | --- | --- |
+| `elevator` | Elevador | não há som de elevador no material |
+| `heartbeat` | Coração | não há batimento no material |
+| `phone_notify` | Mensagem no celular | não há toque de notificação |
+| `phone_vibrate` | Celular vibrando | não há vibração |
+| `phone_call` | Ligação (sem uso hoje no código) | o material só tem discagem |
+| `reader_denied` | Leitor recusando | não há bipe |
+| `reader_alarm` | Alarme de incêndio (loop) | não há alarme |
+| `rollback_done` | Sabotagem concluída | os bipes de vitória do material destoam |
+| `typing` | Digitação | só há som de lápis |
+| `fire` | Fogo (loop) | não há fogo |
+| `spray` | Extintor | só há borrifador de mão |
+| `gulp` | Gole de café | não há gole |
+| `murmur_0a`, `0b`, `0c` | Resmungos do Daniel | pedido: manter em português |
+| `murmur_1a`, `1b`, `1c` | Resmungos do Leo | pedido: manter em português |
+
+O jogo não tem música de esconderijo; `musica/Hiding Theme 9695__suonho__suonho-scaryscape-01.wav` não foi usado, porque pediria um som novo no código.

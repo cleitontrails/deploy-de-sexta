@@ -1,6 +1,6 @@
 # Créditos
 
-Nenhum asset de terceiros. Texturas, fonte e sons são gerados pelos scripts do repositório, só com a biblioteca padrão do Python:
+Texturas, fonte e os sons abaixo são gerados pelos scripts do repositório, só com a biblioteca padrão do Python:
 
 | Arquivos | Script |
 | --- | --- |
@@ -11,4 +11,19 @@ Nenhum asset de terceiros. Texturas, fonte e sons são gerados pelos scripts do 
 
 As falas do Gerente e dos colegas são síntese por formantes feita no mesmo script de sons, sem gravação de voz. Elas são genéricas ("é sobre o sistema"): trocar um nome em `resources/names.tres` muda a legenda, mas não o áudio.
 
-Se um asset externo for adicionado, só vale CC0 (Kenney.nl ou OpenGameArt), registrado aqui com arquivo, URL e licença.
+## Sons de terceiros (versões em Rust e Bevy)
+
+`assets/sounds_novos/` vem de fora. A lista completa, com a licença de cada arquivo, está em `docs/audios.md`. **Parte não tem origem nem licença e precisa ser trocada antes de publicar.**
+
+Crédito exigido (CC BY), sons cortados e com volume ajustado:
+
+- subtletransmissions, https://freesound.org/s/496221/ (CC BY 3.0): `server_hum`
+- nikolino, https://freesound.org/s/108619/ (CC BY 3.0): `sting_caught`
+- orangefreesounds, https://freesound.org/s/263479/ (CC BY 3.0): `victory`
+- inspectorj, https://freesound.org/s/431117/ (CC BY 4.0): `door_open`
+- inspectorj, https://freesound.org/s/431118/ (CC BY 4.0): `door_close`
+- funwithsound, https://freesound.org/s/361167/ (CC BY 4.0): `door_held`
+- roganderrick, https://freesound.org/s/260434/ (CC BY 3.0): `mug_break`
+- fartbiscuit1700, https://freesound.org/s/322477/ (CC BY 3.0): `stapler_drop`
+
+Asset externo novo só vale CC0 ou CC BY, registrado com arquivo, URL e licença.

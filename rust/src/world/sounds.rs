@@ -160,65 +160,73 @@ pub fn free_crackle(busy: [Option<Vec3>; 3], at: Vec3) -> Option<usize> {
     free
 }
 
-/// The recordings, inside the program.
+/// The recordings, inside the program. Those taken from other places are in `assets/sounds_novos`
+/// (made by `tools/audios_novos.py`, listed in `docs/audios.md`); the old file of each one is still
+/// in `assets/sounds` or `rust/sounds`, and moving its name to that list brings it back.
 pub fn sound_file(name: &str) -> Option<&'static [u8]> {
     macro_rules! sounds {
-        ($($name:literal),* $(,)?) => {
+        ($($folder:literal: [$($name:literal),* $(,)?])*) => {
             match name {
-                $($name => Some(include_bytes!(concat!("../../../assets/sounds/", $name, ".wav")).as_slice()),)*
-                "mug_break" => Some(include_bytes!("../../sounds/mug_break.wav")),
-                "stapler_drop" => Some(include_bytes!("../../sounds/stapler_drop.wav")),
-                "gun_shot" => Some(include_bytes!("../../sounds/gun_shot.wav")),
-                "gun_hit" => Some(include_bytes!("../../sounds/gun_hit.wav")),
-                "body_fall" => Some(include_bytes!("../../sounds/body_fall.wav")),
-                "victory" => Some(include_bytes!("../../sounds/victory.wav")),
-                "murmur_0a" => Some(include_bytes!("../../sounds/murmur_0a.wav")),
-                "murmur_0b" => Some(include_bytes!("../../sounds/murmur_0b.wav")),
-                "murmur_0c" => Some(include_bytes!("../../sounds/murmur_0c.wav")),
-                "murmur_1a" => Some(include_bytes!("../../sounds/murmur_1a.wav")),
-                "murmur_1b" => Some(include_bytes!("../../sounds/murmur_1b.wav")),
-                "murmur_1c" => Some(include_bytes!("../../sounds/murmur_1c.wav")),
-                "fire" => Some(include_bytes!("../../sounds/fire.wav")),
-                "spray" => Some(include_bytes!("../../sounds/spray.wav")),
-                "gulp" => Some(include_bytes!("../../sounds/gulp.wav")),
-                "key" => Some(include_bytes!("../../sounds/key.wav")),
+                $($($name => Some(include_bytes!(concat!($folder, $name, ".wav")).as_slice()),)*)*
                 _ => None,
             }
         };
     }
-    sounds![
-        "ambient",
-        "breath",
-        "chase_loop",
-        "door_close",
-        "door_held",
-        "door_locked",
-        "door_open",
-        "elevator",
-        "exit_open",
-        "flashlight",
-        "heartbeat",
-        "lamp_flicker",
-        "lamp_hum",
-        "locker",
-        "meeting_off",
-        "phone_call",
-        "phone_notify",
-        "phone_vibrate",
-        "pickup",
-        "reader_alarm",
-        "reader_denied",
-        "rollback_done",
-        "server_hum",
-        "step_manager_1",
-        "step_manager_2",
-        "step_manager_3",
-        "step_player_1",
-        "step_player_2",
-        "step_player_3",
-        "sting_caught",
-        "sting_spotted",
-        "switch_off",
-        "typing",
-    ]
+    sounds! {
+        "../../../assets/sounds_novos/": [
+            "ambient",
+            "breath",
+            "chase_loop",
+            "door_close",
+            "door_held",
+            "door_locked",
+            "door_open",
+            "exit_open",
+            "flashlight",
+            "lamp_flicker",
+            "lamp_hum",
+            "locker",
+            "meeting_off",
+            "pickup",
+            "server_hum",
+            "step_manager_1",
+            "step_manager_2",
+            "step_manager_3",
+            "step_player_1",
+            "step_player_2",
+            "step_player_3",
+            "sting_caught",
+            "sting_spotted",
+            "switch_off",
+            "body_fall",
+            "gun_hit",
+            "gun_shot",
+            "key",
+            "mug_break",
+            "stapler_drop",
+            "victory",
+        ]
+        "../../../assets/sounds/": [
+            "elevator",
+            "heartbeat",
+            "phone_call",
+            "phone_notify",
+            "phone_vibrate",
+            "reader_alarm",
+            "reader_denied",
+            "rollback_done",
+            "typing",
+        ]
+        "../../sounds/": [
+            "murmur_0a",
+            "murmur_0b",
+            "murmur_0c",
+            "murmur_1a",
+            "murmur_1b",
+            "murmur_1c",
+            "fire",
+            "spray",
+            "gulp",
+        ]
+    }
 }
