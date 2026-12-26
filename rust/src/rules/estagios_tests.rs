@@ -17,31 +17,31 @@ fn stages_add_habits_and_never_take_one_away() {
 fn stages_a_marked_hideout_is_searched_when_he_passes_and_only_once_a_pass() {
     let mut m = Memory::default();
     let t = StageTuning::default();
-    m.mark(7, false);
-    m.mark(7, false);
+    m.mark(7, false, 0.0);
+    m.mark(7, false, 0.0);
     let at = |gap: f32| move |_: usize| gap;
-    assert_eq!(m.pass_by(at(20.0), true), None);
-    assert_eq!(m.pass_by(at(t.revisit_radius + 0.1), true), None);
+    assert_eq!(m.pass_by(0.0, at(20.0), true), None);
+    assert_eq!(m.pass_by(0.0, at(t.revisit_radius + 0.1), true), None);
     // Chasing, it waits for him to be free.
-    assert_eq!(m.pass_by(at(3.0), false), None);
-    assert_eq!(m.pass_by(at(3.0), true), Some(7));
-    assert_eq!(m.pass_by(at(3.0), true), None);
+    assert_eq!(m.pass_by(0.0, at(3.0), false), None);
+    assert_eq!(m.pass_by(0.0, at(3.0), true), Some(7));
+    assert_eq!(m.pass_by(0.0, at(3.0), true), None);
     // At the edge it is still the same pass.
-    assert_eq!(m.pass_by(at(t.revisit_radius + 1.0), true), None);
-    assert_eq!(m.pass_by(at(3.0), true), None);
+    assert_eq!(m.pass_by(0.0, at(t.revisit_radius + 1.0), true), None);
+    assert_eq!(m.pass_by(0.0, at(3.0), true), None);
     // Gone and back.
-    assert_eq!(m.pass_by(at(t.revisit_radius + t.rearm_margin + 0.1), true), None);
-    assert_eq!(m.pass_by(at(3.0), true), Some(7));
+    assert_eq!(m.pass_by(0.0, at(t.revisit_radius + t.rearm_margin + 0.1), true), None);
+    assert_eq!(m.pass_by(0.0, at(3.0), true), Some(7));
 }
 
 #[test]
 fn stages_a_hideout_marked_at_arm_s_length_waits_for_the_next_pass() {
     let mut m = Memory::default();
-    m.mark(2, true);
+    m.mark(2, true, 0.0);
     assert!(m.is_marked(2) && !m.is_marked(3));
-    assert_eq!(m.pass_by(|_| 1.0, true), None);
-    assert_eq!(m.pass_by(|_| 30.0, true), None);
-    assert_eq!(m.pass_by(|_| 1.0, true), Some(2));
+    assert_eq!(m.pass_by(0.0, |_| 1.0, true), None);
+    assert_eq!(m.pass_by(0.0, |_| 30.0, true), None);
+    assert_eq!(m.pass_by(0.0, |_| 1.0, true), Some(2));
 }
 
 #[test]
@@ -78,4 +78,20 @@ fn stages_the_phone_hisses_from_fifteen_metres_and_is_loudest_at_four() {
     assert!((loud(10.0) - 5.0 / 11.0).abs() < 0.001);
     assert_eq!(loud(4.0), 1.0);
     assert_eq!(loud(0.5), 1.0);
+}
+
+#[test]
+fn stages_a_hideout_is_forgotten_after_a_while_unless_found_there_again() {
+    let life = StageTuning::default().mark_seconds;
+    let mut m = Memory::default();
+    m.mark(7, false, 10.0);
+    m.mark(8, false, 10.0);
+    // Found there again: the time starts over.
+    m.mark(8, false, 100.0);
+    assert_eq!(m.pass_by(10.0 + life - 1.0, |_| 30.0, true), None);
+    assert!(m.is_marked(7) && m.is_marked(8));
+    assert_eq!(m.pass_by(10.0 + life, |_| 1.0, true), Some(8));
+    assert!(!m.is_marked(7) && m.is_marked(8));
+    m.pass_by(100.0 + life, |_| 30.0, true);
+    assert!(!m.is_marked(8));
 }

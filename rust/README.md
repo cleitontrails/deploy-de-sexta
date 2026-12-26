@@ -177,7 +177,7 @@ Ele muda a cada sabotagem (o telão, que é a opcional, não conta) e nenhum cos
 
 | Depois de | Ele passa a |
 | --- | --- |
-| primeira | lembrar todo esconderijo onde achou o Leo, ou de onde o viu entrar ou sair, e revistar ao passar a 6 m; conferir a porta que viu fechada e achou aberta, entrando na sala e fechando ao sair |
+| primeira | lembrar todo esconderijo onde achou o Leo, ou de onde o viu entrar ou sair, e revistar ao passar a 6 m (a lembrança expira em 3 minutos, contados da última vez que achou o Leo ali); conferir a porta que viu fechada e achou aberta, entrando na sala e fechando ao sair |
 | segunda | ir ao disjuntor do setor que o jogador apagou, e religar se chegar a tempo; no segundo arremesso ouvido em menos de 60 s, ir ao lugar de onde ele saiu |
 
 Nada disso vale numa perseguição nem no confronto. Voltar ao ponto de controle devolve o que ele sabia naquele momento.
