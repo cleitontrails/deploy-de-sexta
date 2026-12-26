@@ -52,7 +52,10 @@ impl Screens {
             Screen::Title if s.in_options => ui.cover(ink(0.0, 0.0, 0.0, 0.5)),
             _ => {}
         }
-        ui.in_middle(|| self.draw_menu(s))
+        ui.in_middle(|| self.draw_menu(s));
+        if s.screen == Screen::Title {
+            ui.draw_version(" Bevy")
+        }
     }
 
     /// Enquanto o jogo se prepara; `part` vai de 0 a 1.

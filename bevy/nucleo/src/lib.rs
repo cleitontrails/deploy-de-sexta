@@ -36,3 +36,12 @@ pub mod prelude {
     pub use std::collections::BinaryHeap;
     pub use std::ops::{Add, Mul, Sub};
 }
+
+/// A versão no canto do título é a deste pacote: a do jogo em `../rust` tem de ser a mesma.
+#[cfg(test)]
+#[test]
+fn the_version_is_the_one_of_the_game() {
+    let version = format!("\nversion = \"{}\"\n", env!("CARGO_PKG_VERSION"));
+    assert!(include_str!("../../../rust/Cargo.toml").contains(&version), "{version}");
+    assert!(include_str!("../../Cargo.toml").contains(&version), "{version}");
+}
