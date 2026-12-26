@@ -7,7 +7,7 @@ use crate::prelude::*;
 const HURT_BREATH_SECONDS: f32 = 2.4;
 /// The push that gets the player loose: in the last part of the struggle, away from him.
 const SHOVE_SECONDS: f32 = 0.5;
-const SHOVE_SPEED: f32 = 2.6;
+const SHOVE_SPEED: f32 = 1.2;
 
 pub enum Cue {
     Sound {

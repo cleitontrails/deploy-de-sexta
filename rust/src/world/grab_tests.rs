@@ -121,6 +121,6 @@ fn grab_getting_loose_throws_the_player_back_and_says_what_it_cost() {
     let gap = flat_distance(o.player.at, o.daniel.at);
     let seconds = o.life.tuning.grab_seconds + 0.1;
     stay(&mut o, seconds);
-    assert!(flat_distance(o.player.at, o.daniel.at) > gap + 0.8);
+    assert!(flat_distance(o.player.at, o.daniel.at) > gap + 0.4);
     assert!(o.cues.iter().any(|c| matches!(c, Cue::Notice(text) if text.contains("café"))))
 }
