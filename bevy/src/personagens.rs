@@ -176,19 +176,19 @@ fn cues(o: &jogo::Office) -> Vec<Cue> {
 
 fn player_cue(o: &jogo::Office) -> Cue {
     let p = &o.player;
-    let speed = jogo::v3(p.velocity.x, 0.0, p.velocity.z).length();
-    let under_a_desk = p.spot.is_some_and(|i| o.hideouts[i].place.low);
+    let figure = o.figure();
+    let speed = figure.speed;
+    let crouching = figure.crouched || p.crouching && p.passage.is_none() && p.spot.is_none();
     let clip = match () {
-        () if under_a_desk => "agachado",
-        () if p.crouching && speed < 0.15 => "agachado",
-        () if p.crouching => "agachado_andando",
+        () if crouching && speed < 0.15 => "agachado",
+        () if crouching => "agachado_andando",
         () if speed < 0.15 => IDLE,
         () if p.running => "correndo",
         () => "andando",
     };
-    let at = Vec3::new(p.at.x, p.at.y, p.at.z);
+    let at = vec(figure.at);
     // O jogo olha para -Z com o giro zero, e os arquivos também.
-    let ahead = jogo::forward_of(p.yaw);
+    let ahead = jogo::forward_of(figure.yaw);
     let root = Transform::from_translation(at).looking_to(Vec3::new(ahead.x, 0.0, ahead.z), Vec3::Y);
     Cue { role: Role::Player, id: 0, root, clip, stride: 0.0 }
 }
@@ -236,8 +236,11 @@ pub fn direct(
             let close = chase.eye.distance(crate::materiais::vec(now.camera.eye)) < 0.9;
             commands.entity(entity).insert(if close { Visibility::Hidden } else { Visibility::Inherited });
             let p = &now.office().player;
-            let speed = jogo::v3(p.velocity.x, 0.0, p.velocity.z).length();
-            let low = p.crouching || p.spot.is_some_and(|i| now.office().hideouts[i].place.low);
+            let figure = now.office().figure();
+            let speed = figure.speed;
+            // Só o esconderijo de mesa é baixo: no armário entra-se de pé.
+            let hidden = p.passage.is_some() || p.spot.is_some();
+            let low = figure.crouched || p.crouching && !hidden;
             let mix = crate::passos::wanted(speed, p.tuning.walk_speed, p.tuning.run_speed, low);
             let mut gait = actor.gait;
             gait.step(mix, walked, time.delta_secs());

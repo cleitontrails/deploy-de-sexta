@@ -12,7 +12,7 @@ fn throw(o: &mut Office, towards: Vec3) {
 }
 
 fn crouch_for(o: &mut Office, seconds: f32) {
-    for _ in 0..(seconds / STEP) as usize {
+    for _ in 0..(seconds / STEP).ceil() as usize + 1 {
         o.tick(STEP, Controls { crouch: true, ..Controls::default() })
     }
 }

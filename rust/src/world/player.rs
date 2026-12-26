@@ -75,6 +75,8 @@ pub struct Player {
     pub spot: Option<usize>,
     /// On the way in or out of one.
     pub passage: Option<Passage>,
+    /// Where the body looked when it went to hide.
+    pub came_yaw: f32,
     pub handset: Handset,
     /// 0..1: the flashlight fails when Daniel is near.
     pub interference: f32,
@@ -103,6 +105,7 @@ impl Player {
             dark: false,
             spot: None,
             passage: None,
+            came_yaw: 0.0,
             handset: Handset::default(),
             interference: 0.0,
             flicker: 1.0,

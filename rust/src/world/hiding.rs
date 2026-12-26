@@ -3,7 +3,7 @@
 
 use crate::prelude::*;
 
-pub const HIDE_SECONDS: f32 = 1.2;
+pub const HIDE_SECONDS: f32 = 1.0;
 pub const LEAVE_SECONDS: f32 = 0.8;
 
 /// On the way in or out of a hiding place.
@@ -18,6 +18,30 @@ pub struct Passage {
     from_pitch: f32,
     /// Where the feet were.
     feet: Vec3,
+}
+
+/// How far in front of the locker it is waited for the door, out of the arc it makes.
+const DOOR_ROOM: f32 = 0.2;
+/// How far the body goes down to fit under the top of a desk.
+const DESK_SINK: f32 = 0.5;
+
+/// The body as somebody outside sees it. The rules go on by `player.at`; this is only what is drawn.
+#[derive(Clone, Copy)]
+pub struct Figure {
+    pub at: Vec3,
+    pub yaw: f32,
+    pub speed: f32,
+    /// Low, for a desk.
+    pub crouched: bool,
+}
+
+/// The part of the way from `begin` to `end` that is done at `t`, at a steady pace.
+fn span(t: f32, begin: f32, end: f32) -> f32 {
+    ((t - begin) / (end - begin)).clamp(0.0, 1.0)
+}
+
+fn turned(from: f32, to: f32, part: f32) -> f32 {
+    from + angle_difference(from, to) * part
 }
 
 /// Slow, fast and slow again.
@@ -60,6 +84,52 @@ impl Office {
         }
     }
 
+    /// Walks in facing the locker or the desk and turns round inside; comes out the same way, and in the
+    /// third person ends up looking where it looked when it went in.
+    pub fn figure(&self) -> Figure {
+        let p = &self.player;
+        let index = p.spot.or_else(|| p.passage.map(|way| way.place));
+        let Some(place) = index.map(|i| self.hideouts[i].place) else {
+            let speed = v3(p.velocity.x, 0.0, p.velocity.z).length();
+            return Figure { at: p.at, yaw: p.yaw, speed, crouched: false };
+        };
+        let inside = v3(place.view.x, 0.0, place.view.z);
+        let front = v3(place.entrance.x - inside.x, 0.0, place.entrance.z - inside.z).normalize_or_zero();
+        let stand = if place.low { place.entrance } else { place.entrance.add(front.scale(DOOR_ROOM)) };
+        let (inward, outward) = (radians(place.yaw), radians(place.yaw + 180.0));
+        let sunk = if place.low { DESK_SINK } else { 0.0 };
+        let mut all = Figure { at: inside, yaw: outward, speed: 0.0, crouched: place.low };
+        let Some(way) = p.passage else {
+            all.at.y -= sunk;
+            return all;
+        };
+        let t = way.done;
+        let walk = |from: Vec3, to: Vec3, begin: f32, end: f32, seconds: f32| {
+            let is_moving = t > begin && t < end;
+            let speed = if is_moving { flat_distance(from, to) / ((end - begin) * seconds) } else { 0.0 };
+            (from.lerp(to, span(t, begin, end)), speed.min(p.tuning.walk_speed))
+        };
+        if way.is_entering {
+            let (reach, go, gone) = if place.low { (0.35, 0.45, 0.8) } else { (0.3, 0.45, 0.72) };
+            if t < go {
+                (all.at, all.speed) = walk(way.feet, stand, 0.0, reach, HIDE_SECONDS);
+                let step = stand.sub(way.feet);
+                let heading = if flat_distance(way.feet, stand) > 0.2 { yaw_of(step) } else { inward };
+                all.yaw = turned(turned(way.from_yaw, heading, span(t, 0.0, 0.1)), inward, span(t, reach - 0.05, go));
+            } else {
+                (all.at, all.speed) = walk(stand, inside, go, gone, HIDE_SECONDS);
+                all.yaw = turned(inward, outward, span(t, gone, gone + 0.12));
+                all.at.y -= sunk * span(t, go, gone);
+            }
+        } else {
+            let (go, gone) = if place.low { (0.0, 0.6) } else { (0.3, 0.65) };
+            (all.at, all.speed) = walk(inside, stand, go, gone, LEAVE_SECONDS);
+            all.yaw = turned(outward, if self.assisted { p.came_yaw } else { outward }, span(t, gone, gone + 0.25));
+            all.at.y -= sunk * (1.0 - span(t, go, gone));
+        }
+        all
+    }
+
     fn passage(&self, place: usize, is_entering: bool) -> Passage {
         let p = &self.player;
         Passage { place, is_entering, done: 0.0, from: self.eye(), from_yaw: p.yaw, from_pitch: p.pitch, feet: p.at }
@@ -69,15 +139,13 @@ impl Office {
     pub fn start_hiding(&mut self, i: usize) {
         let place = self.hideouts[i].place;
         self.player.passage = Some(self.passage(i, true));
+        self.player.came_yaw = self.player.yaw;
         self.put_phone_away();
         self.player.velocity = Vec3::ZERO;
         self.player.running = false;
         // Whoever came crouched gets in crouched.
         self.player.crouching |= place.low;
         self.sound(if place.low { S_STEP_PLAYER } else { S_LOCKER }, place.view, -3.0);
-        if !place.low {
-            self.hideouts[i].open_left = HIDE_SECONDS * 0.55;
-        }
         self.make_noise(place.entrance, self.player.tuning.hide_noise);
         if self.daniel.active {
             self.daniel.brain.player_hid(place.entrance)
@@ -114,7 +182,7 @@ impl Office {
         if place.low {
             self.player.height = self.player.tuning.crouch_height;
         } else {
-            self.hideouts[i].open_left = 0.55;
+            self.hideouts[i].open_left = LEAVE_SECONDS * 0.65;
         }
     }
 
@@ -143,6 +211,10 @@ impl Office {
         let place = self.hideouts[p.place].place;
         p.done = (p.done + delta / if p.is_entering { HIDE_SECONDS } else { LEAVE_SECONDS }).min(1.0);
         self.player.bob *= 0.9;
+        // The door only opens when whoever goes in is already in front of it, and shuts behind them.
+        if p.is_entering && !place.low && (0.25..0.75).contains(&p.done) {
+            self.hideouts[p.place].open_left = (0.75 - p.done) * HIDE_SECONDS;
+        }
         if p.is_entering {
             // It shows the way in, and then would only give the player away.
             if p.done >= 0.6 && self.player.battery.is_on {
@@ -165,6 +237,16 @@ impl Office {
             self.player.passage = None;
             if p.is_entering {
                 self.settle_in(p.place)
+            } else if self.assisted {
+                // The camera never turned round: the body goes back to looking with it.
+                self.player.yaw = self.player.came_yaw;
+                self.player.pitch = 0.0;
+                if !place.low {
+                    let out = v3(place.entrance.x - place.view.x, 0.0, place.entrance.z - place.view.z);
+                    let step = out.normalize_or_zero().scale(DOOR_ROOM);
+                    let p = &self.player;
+                    self.player.at = slide(&self.solids, p.at, step, p.tuning.radius, p.height, BLOCKS_BODY);
+                }
             }
         }
     }

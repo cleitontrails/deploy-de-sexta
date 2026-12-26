@@ -561,7 +561,7 @@ impl Office {
     pub fn tick_hideouts(&mut self, delta: f32) {
         for h in &mut self.hideouts {
             h.open_left = (h.open_left - delta).max(0.0);
-            h.front = move_toward(h.front, if h.open_left > 0.0 { -112.0 } else { 0.0 }, delta * 224.0);
+            h.front = move_toward(h.front, if h.open_left > 0.0 { -112.0 } else { 0.0 }, delta * 500.0);
         }
     }
 
