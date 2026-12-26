@@ -19,11 +19,6 @@ impl Battery {
         self.charge / self.tuning.battery_seconds
     }
 
-    #[cfg(test)]
-    pub fn restore(&mut self, ratio: f32) {
-        self.charge = ratio.clamp(0.0, 1.0) * self.tuning.battery_seconds;
-    }
-
     pub fn toggle(&mut self) {
         self.is_on = !self.is_on;
     }

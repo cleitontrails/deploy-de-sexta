@@ -62,15 +62,14 @@ fn light_things_in_the_dark_are_found_only_with_the_flashlight() {
 #[test]
 fn light_what_shines_by_itself_answers_without_the_flashlight() {
     let mut o = dark_office(3);
-    for e in [Errand::Reader, Errand::Rollback] {
+    for e in [Errand::Reader, Errand::Task(Job::Network)] {
         let at = e.stand(&o);
         put(&mut o, at);
         let aim = e.aim(&o);
         look(&mut o, aim);
         assert!(!o.prompt().is_empty(), "{e:?}");
     }
-    o.save_the_four();
-    o.colleagues.roster.use_help(Who::Expenses);
+    sabotage_three(&mut o);
     let at = Errand::Gun.stand(&o);
     put(&mut o, at);
     look(&mut o, GUN_CASE.point(v3(0.0, 1.35, 0.12)));
@@ -135,7 +134,7 @@ fn light_the_fire_lights_what_is_around_it() {
     let mut o = dark_office(3);
     before_a_door(&mut o);
     assert!(o.prompt().is_empty());
-    o.save_the_four();
+    sabotage_three(&mut o);
     fell_him(&mut o);
     o.take_badge();
     before_a_door(&mut o);

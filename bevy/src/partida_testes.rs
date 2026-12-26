@@ -10,7 +10,7 @@ use bevy::platform::collections::HashSet;
 use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
 use nucleo::prelude as jogo;
-use nucleo::prelude::{Bot, Controls, Errand, Office, Plan, PlayerTuning, Screen, Session};
+use nucleo::prelude::{Bot, Controls, Errand, Job, Office, Plan, PlayerTuning, Screen, Session};
 use std::ops::Add;
 use std::time::Duration;
 
@@ -137,14 +137,11 @@ fn the_whole_night_is_played_with_the_keyboard_and_the_mouse() {
     assert!(desk.session().screen == Screen::Playing, "Enter não abriu a partida");
     desk.office().without_daniel();
     for errand in [
-        Errand::Shake,
-        Errand::Receipt,
-        Errand::Attach,
+        Errand::Task(Job::Network),
+        Errand::Task(Job::Mail),
         Errand::Switch(0),
         Errand::Switch(1),
         Errand::Switch(2),
-        Errand::Renew,
-        Errand::Rollback,
         Errand::Gun,
     ] {
         desk.do_it(errand, 120.0)

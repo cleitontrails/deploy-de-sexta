@@ -15,7 +15,7 @@ pub fn defeat_heading(reason: Reason, attempt: usize) -> &'static str {
 }
 
 pub fn victory_summary() -> String {
-    format!("Os quatro soltos, {} no chão e você na rua.", names().manager)
+    format!("Tudo sabotado, {} no chão e você na rua.", names().manager)
 }
 
 /// One for each colleague, always in the same order.

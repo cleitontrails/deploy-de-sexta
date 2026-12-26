@@ -194,24 +194,6 @@ impl Office {
         self.evacuees[who.index()] = e;
     }
 
-    /// Walks out of the building, without waiting for anybody.
-    pub fn release_evacuee(&mut self, who: Who) {
-        if self.evacuees[who.index()].state == Leaving::Stuck {
-            self.stand_up(who, Leaving::Walking)
-        }
-        self.evacuees[who.index()].state = Leaving::Walking;
-        self.evacuees[who.index()].body.head_out(&self.grid);
-        if who == Who::Deploy {
-            self.chat_any(Speaker::Crew(who), PARTNER_LEAVES)
-        } else {
-            self.chat_any(Speaker::Crew(who), who.pool(FREED))
-        }
-        // The goodbye comes after the conversation, however long that is.
-        if self.speech.meeting.is_none_or(|(with, _)| with == who) {
-            self.speech.keep_last()
-        }
-    }
-
     // --- The partner
     pub fn is_partner_along(&self) -> bool {
         matches!(self.evacuees[Who::Deploy.index()].state, Leaving::Following | Leaving::Waiting)

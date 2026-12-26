@@ -1,5 +1,4 @@
-//! The rescue on the floor. Ported from `tests/verify_mission.gd`; the masking is in
-//! `masking_tests.blood` and the vibration of the phone in `noise_tests.blood`.
+//! The whole night on foot, and what the other tests share.
 
 use crate::prelude::*;
 
@@ -44,33 +43,6 @@ pub fn messages(o: &Office) -> String {
     all
 }
 
-#[test]
-fn mission_played_alone_from_the_desk_to_the_stairs() {
-    let mut o = quiet_office(3);
-    for e in [
-        Errand::Shake,
-        Errand::Receipt,
-        Errand::Attach,
-        Errand::Switch(0),
-        Errand::Switch(1),
-        Errand::Switch(2),
-        Errand::Renew,
-        Errand::Rollback,
-    ] {
-        assert!(do_it(&mut o, e, 120.0), "{e:?}");
-    }
-    assert!(o.colleagues.roster.is_complete() && o.last_stretch && o.mission.step() == Goal::Fight);
-    assert!(do_it(&mut o, Errand::Gun, 120.0));
-    // Out of the elevator, where it ends.
-    o.daniel.at = v3(7.4, 0.0, -36.0);
-    o.daniel.pose.at = o.daniel.at;
-    fell_him(&mut o);
-    for e in [Errand::Badge, Errand::Reader, Errand::Leave] {
-        assert!(do_it(&mut o, e, 120.0), "{e:?}");
-    }
-    assert!(has_won(&o));
-}
-
 /// Stands somewhere at once.
 pub fn put(o: &mut Office, at: Vec3) {
     o.player.at = at;
@@ -85,46 +57,6 @@ pub fn finish_passage(o: &mut Office) {
     }
 }
 
-/// Looks at the thing and keeps the key down for so long.
-pub fn hold(o: &mut Office, aim: Vec3, seconds: f32) {
-    o.tick(STEP, Bot::look_at(o, aim));
-    o.tick(STEP, Controls { use_pressed: true, use_held: true, ..Default::default() });
-    for _ in 0..((seconds / STEP) as usize) {
-        o.tick(STEP, Controls { use_held: true, ..Default::default() })
-    }
-}
-
-/// Freed, and on his way out.
-pub fn free_first(o: &mut Office) {
-    o.finish_rollback();
-    o.cues.clear()
-}
-
-pub fn finish(o: &mut Office, who: Who) {
-    match who {
-        Who::Expenses => {
-            o.colleagues.report.take_receipt();
-            for i in 0..o.pickups.len() {
-                if o.pickups[i].spot.item == Item::Receipt {
-                    o.pickups[i].taken = true;
-                }
-            }
-            o.hold_monitor(999.0)
-        }
-        Who::Meeting => {
-            for i in 0..3 {
-                o.use_switch(i)
-            }
-        }
-        Who::Contract => {
-            for _ in 0..3 {
-                o.hold_totem(999.0)
-            }
-        }
-        Who::Deploy => o.finish_rollback(),
-    }
-}
-
 pub fn wait_for(o: &mut Office, seconds: f32, done: impl Fn(&Office) -> bool) -> bool {
     for _ in 0..((seconds / STEP) as usize) {
         if done(o) {
@@ -133,59 +65,6 @@ pub fn wait_for(o: &mut Office, seconds: f32, done: impl Fn(&Office) -> bool) ->
         o.tick(STEP, Controls::default())
     }
     done(o)
-}
-
-pub const TERMINAL_AIM: Vec3 = Vec3 { x: -17.1, y: 1.07, z: -12.72 };
-
-#[test]
-fn rollback_reached_on_foot_and_done_without_any_badge() {
-    let mut o = quiet_office(6);
-    assert!(do_it(&mut o, Errand::Rollback, 120.0));
-    assert!(!o.mission.has_badge && o.mission.rolled_back);
-    assert!(notices(&o).is_empty());
-}
-
-#[test]
-fn rollback_half_the_time_is_half_the_way_letting_go_keeps_it_and_then_he_is_on_his_way_out() {
-    let mut o = quiet_office(6);
-    let at = Errand::Rollback.stand(&o);
-    put(&mut o, at);
-    o.login.unlocked = true;
-    let half_time = o.tuning.rollback_seconds * 0.5;
-    hold(&mut o, TERMINAL_AIM, half_time);
-    let half = o.colleagues.rollback;
-    assert!(half > 0.45 && half < 0.55);
-    stay(&mut o, 2.0);
-    assert!(o.colleagues.rollback == half);
-    assert!(o.evacuees[3].state == Leaving::Stuck && o.coworkers[3].is_here);
-    hold(&mut o, TERMINAL_AIM, half_time + 1.0);
-    assert!(o.mission.rolled_back && o.evacuees[3].state == Leaving::Walking && !o.coworkers[3].is_here);
-    assert!(flat_distance(o.evacuees[3].body.at, coworker_stand(Who::Deploy).at) < 4.0);
-}
-
-#[test]
-fn rollback_from_the_other_side_of_the_floor_daniel_comes_and_hidden_there_it_can_be_survived() {
-    let mut o = new_office(6);
-    // Not by the desk where the first one gets up: he would stop there to look.
-    o.summon(v3(7.4, 0.0, -45.6), 0.0);
-    o.enter_hiding(21);
-    stay(&mut o, 0.05);
-    o.finish_rollback();
-    stay(&mut o, 0.05);
-    assert!(o.daniel.brain.mood == Mood::Investigate);
-    assert!(wait_for(&mut o, 60.0, |x| zone_of(x.daniel.at) == Some(6)));
-    stay(&mut o, 20.0);
-    assert!(o.running);
-}
-
-#[test]
-fn rollback_finished_before_he_arrives_the_noise_brings_him() {
-    let mut o = new_office(6);
-    o.enter_hiding(6);
-    o.finish_rollback();
-    assert!(wait_for(&mut o, 10.0, |x| x.daniel.active));
-    stay(&mut o, 0.1);
-    assert!(o.daniel.brain.mood == Mood::Investigate);
 }
 
 #[test]
@@ -207,7 +86,6 @@ fn servers_the_racks_drown_the_warning_of_the_heartbeat() {
 #[test]
 fn capture_a_real_one_stops_everything() {
     let mut o = new_office(6);
-    free_first(&mut o);
     o.player.at = v3(7.4, 0.0, -29.5);
     o.summon(v3(7.4, 0.0, -31.8), PI);
     assert!(wait_for(&mut o, 20.0, |x| !x.running));
@@ -273,4 +151,65 @@ fn rhythm_after_a_hunt_he_keeps_away_and_then_he_comes_back() {
         assert!(o.director.phase == Phase::Relief && o.daniel.at.distance(o.player.at) > 11.0);
         assert!(wait_for(&mut o, 50.0, |x| x.daniel.at.distance(x.player.at) < 14.0));
     }
+}
+
+/// The systems back, with the first one on his way out.
+pub fn joined_office(seed: usize, with_daniel: bool) -> Office {
+    let mut o = new_office(seed);
+    if !with_daniel {
+        o.without_daniel()
+    }
+    put(&mut o, v3(1.0, 0.0, -30.9));
+    stay(&mut o, 0.1);
+    o.cues.clear();
+    o
+}
+
+/// Everything that was said near enough to be read.
+pub fn subtitles(o: &Office) -> String {
+    let said = o.cues.iter().filter_map(|cue| match cue {
+        Cue::Line { who, text, subtitle: true, .. } => Some(format!("{}: {text}|", who.name())),
+        Cue::Shout(_) => Some("tem um minutinho?|".to_string()),
+        _ => None,
+    });
+    said.collect()
+}
+
+/// The three that open the case.
+pub fn sabotage_three(o: &mut Office) {
+    for job in [Job::Power, Job::Network, Job::Mail] {
+        o.finish_job(job)
+    }
+}
+
+/// The case open, him down, the badge taken and out of the door.
+pub fn leave_now(o: &mut Office) {
+    sabotage_three(o);
+    if !o.showdown.has_fallen() {
+        fell_him(o)
+    }
+    o.take_badge();
+    let at = Errand::Reader.stand(o);
+    put(o, at);
+    let aim = Errand::Reader.aim(o);
+    use_at(o, aim);
+    stay(o, o.tuning.exit_unlock_seconds + 0.1);
+    put(o, EXIT.point(v3(0.0, 0.0, -1.1)));
+    stay(o, 0.1)
+}
+
+#[test]
+fn mission_three_sabotages_the_shooting_and_the_way_out() {
+    let mut o = quiet_office(3);
+    for e in [Errand::Task(Job::Power), Errand::Task(Job::Network), Errand::Task(Job::Mail), Errand::Gun] {
+        assert!(do_it(&mut o, e, 120.0), "{e:?}");
+    }
+    // Out of the elevator, where it ends.
+    o.daniel.at = v3(7.4, 0.0, -36.0);
+    o.daniel.pose.at = o.daniel.at;
+    fell_him(&mut o);
+    for e in [Errand::Badge, Errand::Reader, Errand::Leave] {
+        assert!(do_it(&mut o, e, 120.0), "{e:?}");
+    }
+    assert!(has_won(&o));
 }

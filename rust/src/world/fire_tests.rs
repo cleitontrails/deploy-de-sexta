@@ -7,7 +7,7 @@ use crate::prelude::*;
 /// Daniel down at this place, the badge just taken there and the fire beginning.
 fn on_fire(seed: usize, at: Vec3) -> Office {
     let mut o = quiet_office(seed);
-    o.save_the_four();
+    sabotage_three(&mut o);
     o.later.clear();
     fell_him(&mut o);
     put(&mut o, at);
@@ -48,7 +48,7 @@ fn fire_begins_with_the_badge_and_says_where_to_go() {
     assert!(messages(&o).is_empty() && notices(&o).contains("Dê a volta") == closed, "{}", notices(&o));
     assert!(o.objective().contains("escada"));
     let mut before = quiet_office(3);
-    before.save_the_four();
+    sabotage_three(&mut before);
     fell_him(&mut before);
     stay(&mut before, 5.0);
     assert!(before.fire.is_none());
@@ -204,7 +204,7 @@ fn fire_whoever_stays_dies_wherever_they_are_and_starts_again_from_nothing() {
     assert!(s.screen == Screen::Caught && s.reason == Reason::Fire && reason_text(s.reason).contains("fogo"));
     s.locked_left = 0.0;
     s.choose(Action::Retry);
-    assert!(s.office.fire.is_none() && s.office.mission.step() == Goal::Find && s.play_time == 0.0);
+    assert!(s.office.fire.is_none() && s.office.mission.step() == Goal::Fight && s.office.sabotage.count() == 3);
 }
 
 /// Neither a locker nor half of a minute lost with something else.

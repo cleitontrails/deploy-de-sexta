@@ -193,7 +193,7 @@ impl Office {
 
     /// The big screen, the projectors and the switches that turn them off.
     fn set_screens(&self, all: &mut Scene) {
-        let off = self.colleagues.meeting.off;
+        let off = self.sabotage.switches.off;
         let screen = WALL_SCREEN.point(v3(0.0, 1.45, 0.065));
         if !off[2] && all.open(screen, 3.1, 40.0) {
             all.put(P_BIG_SCREEN, placed_yaw(screen, WALL_SCREEN.yaw));
@@ -204,7 +204,7 @@ impl Office {
                 all.put(P_LENS, placed_yaw(at, WALL_SCREEN.yaw + 180.0));
             }
         }
-        if !self.colleagues.meeting.is_over() && all.open(PANEL.point(v3(0.0, 1.6, 0.08)), 0.5, 21.0) {
+        if !self.sabotage.switches.is_over() && all.open(PANEL.point(v3(0.0, 1.6, 0.08)), 0.5, 21.0) {
             for i in (0..3).filter(|i| !off[*i]) {
                 all.put(P_SWITCH_LAMP, PANEL.place().mul(placed_yaw(v3(-0.27 + 0.27 * i as f32, 1.62, 0.085), 0.0)));
             }
@@ -260,7 +260,7 @@ impl Office {
     }
 
     fn lights_of_things(&self, all: &mut Vec<Light>) {
-        let left = (self.colleagues.meeting.remaining() as f32) / 3.0;
+        let left = (self.sabotage.switches.remaining() as f32) / 3.0;
         if left > 0.0 {
             all.push(glow_at(WALL_SCREEN.point(v3(0.0, 1.5, 1.8)), v3(0.4, 0.62, 1.0), 1.5 * left, 7.5, L_OPEN))
         }
@@ -309,8 +309,8 @@ impl Office {
             round(LOG_SECONDS),
             round(TV_SECONDS),
             round(INVITE_SECONDS),
-            usize::from(self.colleagues.meeting.off[2]),
-            (self.colleagues.rollback * 100.0) as usize + usize::from(self.mission.rolled_back),
+            usize::from(self.sabotage.switches.off[2]),
+            (self.sabotage.progress(Job::Network) * 100.0) as usize + usize::from(self.sabotage.is_done(Job::Network)),
             self.colleagues.renewal.signed_steps() + usize::from(self.colleagues.renewal.progress > 0.0),
             usize::from(self.colleagues.roster.is_online()),
         ]
@@ -322,7 +322,7 @@ impl Office {
         let red = v3(1.0, 0.42, 0.36);
         let pale = v3(0.75, 0.92, 1.0);
         let t = self.elapsed;
-        let on = !self.colleagues.meeting.off[2];
+        let on = !self.sabotage.switches.off[2];
         let n = names();
         let calling = format!("> avisando {}", n.manager);
         let log = rolling(
@@ -416,10 +416,10 @@ impl Office {
     }
 
     pub fn rollback_status(&self) -> String {
-        if self.mission.rolled_back {
+        if self.sabotage.is_done(Job::Network) {
             return "concluído".to_string();
         }
-        let percent = (self.colleagues.rollback * 100.0) as usize;
+        let percent = (self.sabotage.progress(Job::Network) * 100.0) as usize;
         if percent == 0 { "pronto".to_string() } else { format!("{percent}%") }
     }
 

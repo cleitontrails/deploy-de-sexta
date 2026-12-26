@@ -94,7 +94,7 @@ impl Screens {
             Screen::Playing => {}
             Screen::Paused => {
                 title("PAUSA", 50.0, pale);
-                line(&s.colleagues_text(), 142.0, 312.0, grey);
+                line(&s.jobs_text(), 142.0, 312.0, grey);
                 line(&s.office.objective(), 212.0, 296.0, green);
             }
             Screen::Caught => {

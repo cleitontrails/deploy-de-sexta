@@ -132,8 +132,7 @@ impl Office {
             return true;
         }
         let shines = match target {
-            Target::Terminal | Target::Monitor | Target::Totem | Target::Switch(_) | Target::Breaker(_) => true,
-            Target::Phone(_) => self.colleagues.roster.help(Who::Meeting) == Help::Ready,
+            Target::Task(_) | Target::Switch(_) | Target::Breaker(_) => true,
             Target::Place(i) => self.gap_to_hideout(i) <= BY_HAND,
             _ => false,
         };

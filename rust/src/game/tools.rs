@@ -191,21 +191,21 @@ impl Shots<'_> {
             self.pose(from, stand.at.add(v3(0.0, height, 0.0)), true);
             self.save(["20-despesa", "20-reuniao", "20-contrato", "20-deploy"][who.index()]);
         }
-        let at = Errand::Rollback.stand(self.office());
-        self.pose(at, TERMINAL.point(v3(0.0, 1.05, 0.0)), false);
-        self.office().login.unlocked = true;
-        self.office().colleagues.rollback = 0.43;
-        self.save("21-rollback");
-        let at = Errand::Renew.stand(self.office());
-        self.pose(at, TOTEM.point(v3(0.0, 1.2, 0.0)), true);
-        self.save("22-totem");
+        for (job, name) in [(Job::Network, "21-rede"), (Job::Power, "22-quadro"), (Job::Mail, "22-ponto")] {
+            let at = Errand::Task(job).stand(self.office());
+            let aim = Errand::Task(job).aim(self.office());
+            self.pose(at, aim, true);
+            self.save(name);
+        }
         self.pose(PANEL.point(v3(0.1, 0.0, 1.5)), PANEL.point(v3(0.0, 1.4, 0.0)), true);
         self.save("23-painel");
         // Everybody free, on the way out.
         self.pose(v3(-8.6, 0.0, -53.8), v3(-14.6, 1.2, -53.5), true);
         let o = self.office();
         o.without_daniel();
-        o.save_the_four();
+        for job in JOBS {
+            o.finish_job(job);
+        }
         for (i, who) in EVERYBODY.into_iter().enumerate() {
             let e = &mut o.evacuees[who.index()];
             e.body.at = v3(-10.6 - 0.9 * i as f32, 0.0, -53.9 + 0.5 * (i % 2) as f32);
@@ -420,7 +420,9 @@ impl Shots<'_> {
         self.save("60-caixa-fechada");
         let o = self.office();
         o.without_daniel();
-        o.save_the_four();
+        for job in JOBS {
+            o.finish_job(job);
+        }
         o.evacuees = EVERYBODY.map(|who| Evacuee { state: Leaving::Gone, ..Evacuee::new(who) }).into();
         o.player.at = front;
         self.wait(50);
@@ -515,7 +517,9 @@ impl Shots<'_> {
             s.pose(at, look, torch);
             let o = s.office();
             o.without_daniel();
-            o.save_the_four();
+            for job in JOBS {
+            o.finish_job(job);
+        }
             o.evacuees = EVERYBODY.map(|who| Evacuee { state: Leaving::Gone, ..Evacuee::new(who) }).into();
             o.mission.fell_daniel();
             o.later.clear();
@@ -602,7 +606,7 @@ impl Shots<'_> {
             self.office().player.handset = Handset::held(raise);
             self.save(&format!("82-celular-{i}"));
         }
-        let at = Errand::Rollback.stand(self.office());
+        let at = self.office().grid.nearest_point(TERMINAL.point(v3(0.0, 0.0, 0.85)));
         self.pose(at, TERMINAL.point(v3(0.0, 1.05, 0.0)), false);
         self.office().open_login();
         self.wait(40);

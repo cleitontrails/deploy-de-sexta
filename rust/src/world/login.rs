@@ -151,12 +151,6 @@ impl Office {
         }
     }
 
-    /// At once and from anywhere, for the pictures and the tests.
-    pub fn finish_rollback(&mut self) {
-        self.login.unlocked = true;
-        self.hold_terminal(f32::MAX)
-    }
-
     /// The next key of somebody who knows the password, for the players that play by themselves.
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn next_key(&self) -> Controls {

@@ -150,7 +150,7 @@ impl Session {
             reason: Reason::Unknown,
             locked_left: 0.0,
             pending: Controls::default(),
-            shown_step: Goal::Find,
+            shown_step: Goal::Sabotage,
             shown_saved: 0,
             shown_fight: false,
         }
@@ -163,7 +163,7 @@ impl Session {
         self.go(Screen::Title)
     }
 
-    /// Always a whole new match: a capture leaves nothing behind.
+    /// A whole new match.
     pub fn start_attempt(&mut self) {
         self.seed += 1;
         self.play_time = 0.0;
@@ -172,12 +172,26 @@ impl Session {
             self.office.without_daniel()
         }
         self.office.begin();
+        self.enter_match()
+    }
+
+    /// After a capture: back to the last checkpoint, or a whole new match without one.
+    pub fn try_again(&mut self) {
+        let Some(point) = self.office.sabotage.checkpoint else {
+            self.start_attempt();
+            return;
+        };
+        self.office = Office::resume(&self.plan, self.seed, point, self.with_daniel);
+        self.enter_match()
+    }
+
+    fn enter_match(&mut self) {
         self.attempts += 1;
         self.hud = Hud::default();
         self.left_over = 0.0;
         self.pending = Controls::default();
         self.shown_step = self.office.mission.step();
-        self.shown_saved = self.office.colleagues.roster.count();
+        self.shown_saved = self.office.sabotage.count();
         self.shown_fight = false;
         self.hud.show_objective(&self.office.objective());
         self.go(Screen::Playing)
@@ -271,7 +285,7 @@ impl Session {
         }
         self.locked_left -= delta;
         if self.screen == Screen::Caught && input.use_key && self.locked_left <= 0.0 {
-            self.start_attempt();
+            self.try_again();
             return;
         }
         if input.escape {
@@ -359,7 +373,8 @@ impl Session {
 
     pub fn choose(&mut self, action: Action) {
         match action {
-            Action::Start | Action::Retry => self.start_attempt(),
+            Action::Start => self.start_attempt(),
+            Action::Retry => self.try_again(),
             Action::Resume => self.go(Screen::Playing),
             Action::Options => {
                 self.in_options = true;
@@ -464,7 +479,7 @@ impl Session {
         }
         self.office.cues = cues;
         let step = self.office.mission.step();
-        let saved = self.office.colleagues.roster.count();
+        let saved = self.office.sabotage.count();
         let fights = self.office.showdown.is_on();
         if self.screen != Screen::Playing
             || step == Goal::Done
@@ -478,9 +493,9 @@ impl Session {
         self.hud.show_objective(&self.office.objective())
     }
 
-    /// What is left to do for each one.
-    pub fn colleagues_text(&self) -> String {
-        [Who::Deploy, Who::Expenses, Who::Meeting, Who::Contract].map(|who| self.office.status(who)).join("\n")
+    /// What is left of each sabotage.
+    pub fn jobs_text(&self) -> String {
+        JOBS.map(|job| self.office.job_status(job)).join("\n")
     }
 }
 

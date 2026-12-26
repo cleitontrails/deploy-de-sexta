@@ -220,11 +220,6 @@ impl ManagerBrain {
         self.planner.director = director;
     }
 
-    /// Keeps the patrol to these points; none lifts it.
-    pub fn guard(&mut self, points: Vec<usize>) {
-        self.planner.guarded = points;
-    }
-
     /// Standing on purpose: warning, or with a hand on the hiding place.
     pub fn is_standing(&self) -> bool {
         self.is_suspicious()

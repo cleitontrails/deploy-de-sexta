@@ -59,24 +59,6 @@ fn map_every_area_of_the_approved_plan_is_a_zone_of_the_floor_and_there_is_no_ot
     }
 }
 
-/// The fire, the map and the mission tell places by their names.
-#[test]
-fn map_no_two_zones_have_the_same_name_and_those_of_the_mission_are_there() {
-    let names: Vec<String> = (0..ZONES.len()).map(place_name).collect();
-    for (i, name) in names.iter().enumerate() {
-        assert!(!names[..i].contains(name), "{name}");
-    }
-    let o = quiet_office(3);
-    for (who, name) in [(Who::Contract, "Sala 6"), (Who::Meeting, "Reunião Grande")] {
-        assert!(o.status(who).to_lowercase().contains(&name.to_lowercase()) && names.iter().any(|n| n == name));
-    }
-    // The signs over the doors are those of the rooms behind them.
-    assert!(where_is(v3(5.0, 0.0, -72.5)) == "Sala 6" && where_is(v3(-18.0, 0.0, -74.5)) == "Reunião Grande");
-    assert!(where_is(v3(-18.0, 0.0, -88.5)) == "Treinamento");
-    assert!(where_is(MANAGER_ENTRY) == "Elevador" && where_is(STAIRS_AT) == "Escada");
-    assert!(where_is(v3(16.1, 0.0, ELEVATOR_AT.z)) == "Elevador" && where_is(v3(-15.1, 0.0, EXIT_AT.z)) == "Escada");
-}
-
 #[test]
 fn map_the_desks_the_doors_and_the_marks_are_where_they_were_drawn() {
     let all = approved();
@@ -150,7 +132,7 @@ fn the_floor_every_patrol_point_and_every_hiding_place_can_be_reached_from_the_e
         assert!(is_reached(place.entrance), "esconderijo em {}, {}", place.at.x, place.at.z);
     }
     assert!(is_reached(START_AT) && is_reached(STAIRS_AT));
-    assert!(p.places.len() == 30 && p.doors.len() == 18 && p.items.len() == 7);
+    assert!(p.places.len() == 30 && p.doors.len() == 18 && p.items.len() == 6);
 }
 
 /// With the doors of the approved plan and the gaps between open areas.

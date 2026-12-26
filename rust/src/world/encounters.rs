@@ -100,7 +100,6 @@ impl Office {
         if !self.daniel.active
             || self.daniel.noise.is_some()
             || self.showdown.stage != Stage::Peace
-            || self.last_stretch
             || brain.awareness > 0.0
         {
             return;

@@ -425,16 +425,13 @@ mod tests {
     }
 
     #[test]
-    fn the_four_are_in_their_places_when_the_night_begins() {
+    fn nobody_but_leo_and_him_is_in_the_building() {
         let (_, mut s) = session();
         s.start_attempt();
-        let friends = friends(&s.office);
-        assert!(friends.len() == EVERYBODY.len() && friends.iter().all(|f| f.pose.is_none()));
         let mut scene = Scene::default();
         let all = shown(&s.office, &mut scene, &[]);
-        for who in EVERYBODY {
-            assert!(all.iter().any(|one| one.shape.body_of() == Some(who)), "falta o corpo de {}", who.name())
-        }
+        assert!(friends(&s.office).is_empty());
+        assert!(EVERYBODY.iter().all(|who| all.iter().all(|one| one.shape.body_of() != Some(*who))))
     }
 
     #[test]

@@ -163,24 +163,20 @@ fn focus_losing_it_pauses_the_game_and_nothing_else() {
 #[test]
 fn objective_shown_at_the_start_and_at_each_change_never_for_what_does_not_change_it() {
     let mut s = playing_session();
-    assert!(s.hud.objective.contains(&names().coworkers[3]) && s.hud.objective_left > 0.0);
+    assert!(s.hud.objective.contains("faltam 3") && s.hud.objective_left > 0.0);
     run_for(&mut s, 7.0);
     assert!(s.hud.objective_left <= 0.0);
-    // The receipt taken early.
-    s.office.take(2);
+    s.office.use_switch(0);
     run_for(&mut s, 0.1);
     assert!(s.hud.objective_left <= 0.0);
-    s.office.examine(Who::Deploy);
+    for (i, job) in [Job::Power, Job::Network].into_iter().enumerate() {
+        s.office.finish_job(job);
+        run_for(&mut s, 0.1);
+        assert!(s.hud.objective.contains(&format!("faltam {}", 2 - i)) && s.hud.objective_left > 0.0);
+    }
+    s.office.finish_job(Job::Mail);
     run_for(&mut s, 0.1);
-    assert!(s.hud.objective.ends_with(line_of(OBJECTIVES, 1)) && s.hud.objective_left > 0.0);
-    s.hud.objective_left = 0.0;
-    finish(&mut s.office, Who::Expenses);
-    run_for(&mut s, 0.1);
-    assert!(s.hud.objective_left > 0.0);
-    finish(&mut s.office, Who::Meeting);
-    finish(&mut s.office, Who::Contract);
-    run_for(&mut s, 0.1);
-    assert!(s.hud.objective.ends_with(line_of(OBJECTIVES, 2)) && s.hud.objective.contains(&names().deploy_system));
+    assert!(s.hud.objective.ends_with(line_of(OBJECTIVES, 4)));
 }
 
 pub fn catch_player(s: &mut Session, why: Reason) {
@@ -203,51 +199,21 @@ fn capture_tells_why_holds_the_view_for_a_moment_and_starts_again() {
     assert!(s.screen == Screen::Playing && s.office.elapsed < 0.1 && s.play_time < 0.1);
 }
 
-/// Everything that a match changes, to compare one with another.
-fn state_of(o: &Office) -> String {
-    let c = &o.colleagues;
-    let doors: Vec<_> = o.doors.iter().map(|d| (d.is_open, d.locked, d.angle, o.solids[d.solid].layer)).collect();
-    let people: Vec<_> = o.coworkers.iter().map(|p| (p.is_here, o.solids[p.solid].layer)).collect();
-    let away: Vec<_> = o.evacuees.iter().map(|e| e.state).collect();
-    let items: Vec<_> = o.pickups.iter().map(|i| i.taken).collect();
-    let helps: Vec<_> = EVERYBODY.iter().map(|who| (c.roster.is_saved(*who), c.roster.help(*who))).collect();
-    let p = &o.player;
-    format!(
-        "{:?} {:?} {doors:?} {people:?} {away:?} {items:?} {helps:?} {:?} {:?} {:?} {:?} {:?}",
-        o.mission.step(),
-        (p.at.x, p.at.z, o.mission.has_badge, p.battery.ratio(), p.battery.is_on, p.spare_light, p.stamina.ratio(), p.spot),
-        (c.rollback, c.attachment, c.renewal.progress, c.meeting.remaining(), c.report.has_receipt, c.report.attached),
-        (o.evacuees[3].state, o.daniel.active, o.daniel.anger, o.daniel.tuning.patrol_speed, o.daniel.tuning.inspect_chance),
-        (o.exit.lock, o.exit.lets_out, o.last_stretch, o.elapsed, o.arrival_time, o.intro_sent),
-        (o.announced, o.arrived, o.later.len(), o.pending_noise.is_some()),
-        o.director.tuning.relief_seconds,
-    )
-}
-
 #[test]
-fn capture_loses_the_whole_match_and_the_next_one_begins_from_nothing() {
+fn capture_before_any_sabotage_starts_the_next_match_from_nothing() {
     let mut s = fresh_session();
     s.start_attempt();
-    let first = state_of(&s.office);
-    for saved in 0..=OTHERS.len() {
-        s.office.examine(Who::Deploy);
-        s.office.finish_rollback();
-        for who in &OTHERS[..saved] {
-            finish(&mut s.office, *who);
-        }
-        s.office.use_switch(0);
-        s.office.use_door(0);
-        s.office.player.battery.toggle();
-        run_for(&mut s, 2.0);
-        assert!(state_of(&s.office) != first && s.office.colleagues.roster.count() == saved + 1);
-        catch_player(&mut s, Reason::Sight);
-        run_for(&mut s, 3.0);
-        assert!(s.rows().len() == 1 && s.rows()[0].label == "[E] Tentar de novo");
-        s.advance(TICK, Input { use_key: true, ..Default::default() });
-        assert!(s.screen == Screen::Playing && s.play_time == 0.0);
-        assert_eq!(state_of(&s.office), first);
-        assert!(s.hud.objective.ends_with(&s.office.objective()) && s.colleagues_text().lines().count() == 4);
-    }
+    s.office.hold_job(Job::Power, 1.0);
+    s.office.use_switch(0);
+    run_for(&mut s, 2.0);
+    catch_player(&mut s, Reason::Sight);
+    run_for(&mut s, 3.0);
+    assert!(s.rows().len() == 1 && s.rows()[0].label == "[E] Tentar de novo");
+    s.advance(TICK, Input { use_key: true, ..Default::default() });
+    assert!(s.screen == Screen::Playing && s.play_time == 0.0);
+    let o = &s.office;
+    assert!(o.sabotage.progress(Job::Power) == 0.0 && o.sabotage.switches.remaining() == 3);
+    assert!(s.hud.objective.ends_with(&o.objective()) && s.jobs_text().lines().count() == 4);
 }
 
 #[test]
@@ -279,11 +245,11 @@ fn end_tells_who_left_how_long_it_took_and_goes_back_to_the_title() {
     let mut s = playing_session();
     leave_now(&mut s.office);
     s.advance(TICK, Input::default());
-    assert!(s.screen == Screen::Won && s.office.colleagues.roster.is_complete());
+    assert!(s.screen == Screen::Won && s.office.sabotage.count() == 3);
     check_end_waits_for_the_keys(&mut s);
     assert!(clock_text(65.9) == "1:05" && clock_text(605.0) == "10:05");
     s.advance(TICK, Input { confirm: true, ..Default::default() });
-    assert!(s.screen == Screen::Title && s.play_time == 0.0 && !s.office.mission.rolled_back);
+    assert!(s.screen == Screen::Title && s.play_time == 0.0 && !s.office.mission.case_open);
 }
 
 #[test]
@@ -394,34 +360,6 @@ fn frames_after_a_hitch_the_game_slows_down_instead_of_jumping() {
     let before = s.office.elapsed;
     s.advance(TICK, Input::default());
     assert!(s.office.elapsed - before < TICK * 2.5);
-}
-
-/// How many bodies of him the renderer is told to draw.
-fn bodies(o: &Office, who: Who) -> usize {
-    scene_of(o).clusters().flat_map(|(_, props)| props).filter(|p| p.mesh == piece(who, B_HEAD)).count()
-}
-
-#[test]
-fn people_there_is_only_one_of_each_until_they_leave_the_building() {
-    let mut s = playing_session();
-    let check = |o: &Office, when: &str| {
-        for who in EVERYBODY {
-            let expected = usize::from(o.evacuees[who.index()].state != Leaving::Gone);
-            assert!(bodies(o, who) == expected, "{} aparece {} vezes {when}", who.name(), bodies(o, who));
-        }
-    };
-    check(&s.office, "no início");
-    for who in [Who::Deploy, Who::Expenses, Who::Meeting, Who::Contract] {
-        finish(&mut s.office, who);
-        check(&s.office, "logo depois de um resgate");
-        stay(&mut s.office, 1.0);
-        check(&s.office, "a caminho da saída");
-    }
-    assert!(wait_for(&mut s.office, 180.0, |o| o.evacuees.iter().all(|e| e.state == Leaving::Gone)));
-    check(&s.office, "com os quatro fora");
-    catch_player(&mut s, Reason::Sight);
-    s.choose(Action::Retry);
-    check(&s.office, "depois de tentar de novo");
 }
 
 #[test]

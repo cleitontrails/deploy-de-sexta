@@ -46,10 +46,6 @@ impl Office {
         for (i, s) in SECTORS.iter().enumerate() {
             found.push((Target::Breaker(i), s.breaker.case(v3(0.5, 0.75, 0.25), v3(0.0, 1.45, 0.1))));
         }
-        if self.is_partner_along() {
-            let at = self.evacuees[Who::Deploy.index()].body.at;
-            found.push((Target::Coworker(Who::Deploy), Solid::centered(at.add(v3(0.0, 0.9, 0.0)), v3(0.7, 1.8, 0.7), 0)));
-        }
         found
             .into_iter()
             .filter_map(|(target, b)| self.near(b.lo, b.hi).map(|gap| (target, gap)))
@@ -59,13 +55,8 @@ impl Office {
 
     /// Nome e andamento do trabalho demorado, se ainda há o que fazer nele.
     fn work_of(&self, target: Target) -> Option<(String, f32)> {
-        let c = &self.colleagues;
         match target {
-            Target::Terminal if self.login.unlocked && c.rollback < 1.0 => {
-                Some((format!("rollback do {}", names().deploy_system), c.rollback))
-            }
-            Target::Monitor if c.report.has_receipt && !c.report.attached => Some(("anexar nota fiscal".to_string(), c.attachment)),
-            Target::Totem if !c.renewal.is_done() => Some((format!("renovar {}", names().coworkers[2]), c.renewal.progress)),
+            Target::Task(job) if !self.sabotage.is_done(job) => Some((job.verb().to_string(), self.sabotage.progress(job))),
             _ => None,
         }
     }
@@ -92,10 +83,8 @@ impl Office {
             self.working = None;
             return c;
         }
-        match target {
-            Target::Terminal => self.hold_terminal(delta),
-            Target::Monitor => self.hold_monitor(delta),
-            _ => self.hold_totem(delta),
+        if let Target::Task(job) = target {
+            self.hold_job(job, delta)
         }
         self.player.velocity = Vec3::ZERO;
         Controls { ahead: 0.0, right: 0.0, run: false, ..c }
@@ -139,7 +128,7 @@ mod tests {
     const STEP: f32 = 1.0 / 60.0;
 
     fn office() -> Office {
-        let mut o = Office::new(&empty_plan(), 3);
+        let mut o = Office::new(empty_plan(), 3);
         o.assisted = true;
         o
     }
@@ -148,12 +137,11 @@ mod tests {
         Controls { use_pressed: true, ..Controls::default() }
     }
 
-    fn before_the_totem() -> Office {
+    fn before_the_desk() -> Office {
         let mut o = office();
-        let front = TOTEM.point(v3(0.0, 0.0, 0.9));
-        o.player.at = v3(front.x, 0.0, front.z);
+        o.player.at = Errand::Task(Job::Mail).stand(&o);
         // De costas para ele.
-        o.player.yaw = yaw_of(o.player.at.sub(TOTEM.at));
+        o.player.yaw = yaw_of(o.player.at.sub(MAIL_DESK.at));
         o
     }
 
@@ -171,31 +159,20 @@ mod tests {
 
     #[test]
     fn one_press_starts_the_work_and_holds_the_player_and_another_lets_go() {
-        let mut o = before_the_totem();
+        let mut o = before_the_desk();
         let stood = o.player.at;
         o.tick_player(STEP, press());
         for _ in 0..30 {
             o.tick_player(STEP, Controls { ahead: 1.0, ..Controls::default() });
         }
-        let done = o.colleagues.renewal.progress;
+        let done = o.sabotage.progress(Job::Mail);
         assert!(done > 0.0 && o.player.at.distance(stood) < 0.01);
         o.tick_player(STEP, press());
         for _ in 0..30 {
             o.tick_player(STEP, Controls { ahead: 1.0, ..Controls::default() });
         }
         assert!(o.working.is_none() && o.player.at.distance(stood) > 0.2);
-        assert_eq!(o.colleagues.renewal.progress, done)
-    }
-
-    #[test]
-    fn the_password_screen_waits_for_the_key() {
-        let mut o = office();
-        let front = TERMINAL.point(v3(0.0, 0.0, 0.9));
-        o.player.at = v3(front.x, 0.0, front.z);
-        for _ in 0..30 {
-            o.tick_player(STEP, Controls::default());
-        }
-        assert!(!o.login.is_open)
+        assert_eq!(o.sabotage.progress(Job::Mail), done)
     }
 
     #[test]

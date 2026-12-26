@@ -405,22 +405,12 @@ impl Office {
                 format!("[E] {what}")
             }
             Target::Reader => "[E] Usar leitor".to_string(),
-            Target::Terminal if !self.login.unlocked => "[E] Digitar a senha".to_string(),
-            Target::Terminal => hold_prompt(&format!("rollback do {}", names().deploy_system), self.colleagues.rollback),
-            Target::Monitor => hold_prompt("anexar nota fiscal", self.colleagues.attachment),
-            Target::Totem => hold_prompt(&format!("renovar {}", names().coworkers[2]), self.colleagues.renewal.progress),
+            Target::Task(job) => hold_prompt(job.verb(), self.sabotage.progress(job)),
             Target::Switch(i) => match i {
                 0 => "[E] Desligar projetor 1".to_string(),
                 1 => "[E] Desligar projetor 2".to_string(),
                 _ => "[E] Desligar telão".to_string(),
             },
-            Target::Phone(_) => {
-                if self.colleagues.roster.help(Who::Meeting) == Help::Ready {
-                    format!("[E] Chamar {} pelo ramal", names().coworkers[1])
-                } else {
-                    "Ramal mudo".to_string()
-                }
-            }
             Target::Coworker(who) => self.coworker_line(who),
             Target::Gun => format!("[E] Pegar a arma e enfrentar {}", names().manager),
             Target::Body => "[E] Pegar o crachá no bolso dele".to_string(),
@@ -565,23 +555,20 @@ impl Office {
     /// The boxes of the rescue that answer right now.
     pub fn fixtures_to_use(&self) -> Vec<(Target, Solid)> {
         let mut boxes: Vec<(Target, Solid)> = Vec::new();
-        if self.player.at.distance(TERMINAL.at) < 5.0 && self.colleagues.rollback < 1.0 {
-            boxes.push((Target::Terminal, TERMINAL.case(v3(1.2, 0.9, 0.7), v3(0.0, 1.1, 0.0))))
-        }
-        if self.player.at.distance(TOTEM.at) < 5.0 && !self.colleagues.renewal.is_done() {
-            boxes.push((Target::Totem, totem_box()))
+        for job in [Job::Power, Job::Network, Job::Mail] {
+            let stand = job.stand();
+            if self.player.at.distance(stand.at) < 5.0 && !self.sabotage.is_done(job) {
+                let size = if job == Job::Mail { v3(1.2, 0.6, 0.7) } else { v3(0.9, 0.8, 0.3) };
+                let center = if job == Job::Mail { v3(0.0, 1.0, 0.0) } else { v3(0.0, 1.4, 0.1) };
+                boxes.push((Target::Task(job), stand.case(size, center)))
+            }
         }
         if self.player.at.distance(PANEL.at) < 5.0 {
             for i in 0..3 {
-                if self.colleagues.meeting.off[i] {
+                if self.sabotage.switches.off[i] {
                     continue;
                 }
                 boxes.push((Target::Switch(i), PANEL.case(v3(0.26, 0.6, 0.2), v3(-0.27 + 0.27 * (i as f32), 1.45, 0.1))))
-            }
-        }
-        for i in 0..PHONES.len() {
-            if self.player.at.distance(PHONES[i].at) < 5.0 {
-                boxes.push((Target::Phone(i), PHONES[i].case(v3(0.45, 0.6, 0.3), v3(0.0, 1.4, 0.1))))
             }
         }
         if self.is_gun_offered() {
@@ -590,28 +577,11 @@ impl Office {
         if let Some(at) = self.badge_on_body() {
             boxes.push((Target::Body, Solid::centered(at.sub(v3(0.0, 0.1, 0.0)), v3(1.0, 0.6, 1.0), 0)))
         }
-        // With the receipt in the pocket, Gabriel's monitor covers him too.
-        let offered = self.colleagues.report.has_receipt && !self.colleagues.report.attached;
-        if offered {
-            boxes.push((Target::Monitor, monitor_box()))
-        }
-        for c in &self.coworkers {
-            if c.is_here && !(offered && c.who == Who::Expenses) {
-                boxes.push((Target::Coworker(c.who), c.who.body_box(0.75, 0.75, 0)))
-            }
-        }
         boxes
     }
 }
 
-pub fn totem_box() -> Solid {
-    TOTEM.case(v3(0.8, 1.1, 0.5), v3(0.0, 1.2, 0.05))
-}
 
-pub fn monitor_box() -> Solid {
-    let place = slot_place(EXPENSE_SLOT);
-    Solid::turned(place.translation, if EXPENSE_SLOT.side > 0 { 0.0 } else { PI }, v3(0.0, 0.9, 0.45), v3(1.2, 1.4, 1.7), 0)
-}
 
 impl Office {
     /// With the key kept down.
@@ -619,11 +589,8 @@ impl Office {
         let Some(target) = self.target() else {
             return;
         };
-        match target {
-            Target::Terminal => self.hold_terminal(delta),
-            Target::Monitor => self.hold_monitor(delta),
-            Target::Totem => self.hold_totem(delta),
-            _ => {}
+        if let Target::Task(job) = target {
+            self.hold_job(job, delta)
         }
     }
 
@@ -651,11 +618,9 @@ impl Office {
             Target::Gun => self.take_gun(),
             Target::Body => self.take_badge(),
             Target::Switch(i) => self.use_switch(i),
-            Target::Phone(i) => self.use_phone(i),
             Target::Coworker(who) => self.examine(who),
-            Target::Terminal if !self.login.unlocked => self.open_login(),
-            // The work itself is in `hold_target`; the first press only tells what is missing.
-            Target::Terminal | Target::Totem | Target::Monitor => {}
+            // The work itself is in `hold_target`.
+            Target::Task(_) => {}
         }
     }
 
@@ -666,7 +631,6 @@ impl Office {
             Item::Batteries => self.player.battery.recharge(self.player.tuning.battery_pickup_ratio),
             Item::Receipt => {
                 self.colleagues.report.take_receipt();
-                self.notice(&format!("Anexe a nota no monitor de {}.", names().coworkers[0]))
             }
         }
     }

@@ -12,10 +12,9 @@ fn before_the_gun(seed: usize, daniel: Vec3) -> Office {
     o
 }
 
-/// Everybody saved and gone, with nothing else about to happen.
+/// The case open, with nothing else about to happen.
 pub fn ready(o: &mut Office) {
-    o.save_the_four();
-    o.evacuees = EVERYBODY.map(|who| Evacuee { state: Leaving::Gone, ..Evacuee::new(who) }).into();
+    sabotage_three(o);
     o.pending_noise = None;
     o.later.clear();
     o.cues.clear();
@@ -61,18 +60,9 @@ pub fn has_won(o: &Office) -> bool {
 const FAR: Vec3 = Vec3 { x: 7.4, y: 0.0, z: -36.0 };
 
 #[test]
-fn showdown_the_gun_only_shows_with_everybody_saved_and_the_exit_stays_locked() {
+fn showdown_the_gun_only_shows_with_the_case_open_and_the_exit_stays_locked() {
     let mut o = quiet_office(3);
-    for saved in 0..=4 {
-        assert!(!o.is_gun_offered(), "arma com {saved} salvos");
-        if saved == 4 {
-            break;
-        }
-        finish(&mut o, [Who::Deploy, Who::Meeting, Who::Contract, Who::Expenses][saved]);
-        if saved == 3 {
-            break;
-        }
-    }
+    assert!(!o.is_gun_offered());
     ready(&mut o);
     o.summon(v3(-9.0, 0.0, -14.1), 0.0);
     assert!(o.is_gun_offered() && o.objective().contains("arma"));

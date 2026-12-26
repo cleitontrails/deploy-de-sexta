@@ -147,21 +147,6 @@ fn meeting_begins_by_itself_one_line_at_a_time_and_gives_the_piece_in_any_order(
 }
 
 #[test]
-fn meeting_cut_short_or_skipped_the_piece_comes_by_the_phone() {
-    let mut o = quiet_office(5);
-    beside(&mut o, Who::Meeting);
-    put(&mut o, START_AT);
-    o.cues.clear();
-    stay(&mut o, 30.0);
-    assert!(o.speech.told[1] && messages(&o).contains(&with_pieces(piece_line(Who::Meeting), &o.speech.password)));
-    // Freed from afar, without ever having been seen.
-    let mut o = quiet_office(5);
-    finish(&mut o, Who::Contract);
-    stay(&mut o, 30.0);
-    assert!(o.speech.told[2] && messages(&o).contains(&with_pieces(piece_line(Who::Contract), &o.speech.password)));
-}
-
-#[test]
 fn meeting_the_key_goes_to_the_next_line() {
     let mut o = quiet_office(5);
     beside(&mut o, Who::Expenses);
@@ -274,45 +259,6 @@ fn with_partner() -> Office {
 }
 
 #[test]
-fn partner_gets_up_follows_through_doors_waits_and_comes_again() {
-    let mut o = with_partner();
-    assert!(o.evacuees[3].state == Leaving::Following && !o.coworkers[3].is_here && o.mission.found);
-    let mut bot = Bot::default();
-    let mut farthest: f32 = 0.0;
-    for goal in [v3(7.4, 0.0, -30.0), v3(12.0, 0.0, -28.0), v3(7.4, 0.0, -13.0)] {
-        for _ in 0..3600 {
-            if Bot::is_at(&o, goal) {
-                break;
-            }
-            let c = bot.walk_to(&o, goal, false, STEP);
-            o.tick(STEP, c);
-            farthest = farthest.max(flat_distance(o.player.at, o.evacuees[3].body.at));
-        }
-        assert!(Bot::is_at(&o, goal));
-        stay(&mut o, 3.0);
-        assert!(flat_distance(o.player.at, o.evacuees[3].body.at) < 3.0, "{goal:?}");
-    }
-    assert!(farthest < 9.0, "{farthest}");
-    o.order_partner();
-    let at = o.evacuees[3].body.at;
-    put(&mut o, v3(7.4, 0.0, -30.0));
-    stay(&mut o, 4.0);
-    assert!(o.evacuees[3].state == Leaving::Waiting && flat_distance(at, o.evacuees[3].body.at) < 0.3);
-    o.order_partner();
-    assert!(wait_for(&mut o, 20.0, |o| flat_distance(o.player.at, o.evacuees[3].body.at) < 2.5));
-}
-
-#[test]
-fn partner_leaves_by_the_stairs_with_the_rollback() {
-    let mut o = with_partner();
-    o.cues.clear();
-    o.finish_rollback();
-    stay(&mut o, 8.0);
-    assert!(o.evacuees[3].state == Leaving::Walking && subtitles(&o).contains(line_of(PARTNER_LEAVES, 0)));
-    assert!(wait_for(&mut o, 90.0, |o| o.evacuees[3].state == Leaving::Gone));
-}
-
-#[test]
 fn partner_answers_to_the_key_but_never_covers_what_is_behind() {
     let mut o = with_partner();
     put(&mut o, v3(7.4, 0.0, -30.0));
@@ -378,25 +324,6 @@ fn phone_the_call_always_comes_before_him() {
     }
 }
 
-#[test]
-fn phone_a_message_about_what_is_over_never_comes() {
-    let mut o = quiet_office(5);
-    o.intro_sent = 2;
-    o.post(Mail::new("a", "sala", About::MeetingRoom));
-    o.post(Mail::new("a", "queda", About::Outage));
-    o.post(Mail::new("a", "ajuda", About::Help(Who::Meeting)));
-    o.post(Mail::new("a", "resto", About::Anything));
-    o.speech.busy = 1.0;
-    o.speech.told = [true; 4];
-    o.speech.met = [true; 4];
-    o.colleagues.roster.save(Who::Meeting);
-    o.colleagues.roster.use_help(Who::Meeting);
-    o.mission.rolled_back = true;
-    stay(&mut o, 12.0);
-    let all = messages(&o);
-    assert!(all.contains("resto") && !all.contains("sala") && !all.contains("queda") && !all.contains("ajuda"), "{all}");
-}
-
 /// Hardly begun, it comes again after the urgent one.
 #[test]
 fn phone_what_an_urgent_message_covers_comes_back() {
@@ -408,26 +335,6 @@ fn phone_what_an_urgent_message_covers_comes_back() {
     stay(&mut o, 12.0);
     let all = messages(&o);
     assert!(all.starts_with("a: primeira|b: urgente|a: primeira|"), "{all}");
-}
-
-/// Freed right as the conversation begins: first all of it, and then the goodbye.
-#[test]
-fn meeting_the_goodbye_only_comes_after_the_whole_conversation() {
-    for who in OTHERS {
-        let mut o = quiet_office(5);
-        o.intro_sent = 2;
-        beside(&mut o, who);
-        assert!(o.speech.meeting.is_some());
-        stay(&mut o, 2.0);
-        finish(&mut o, who);
-        let said: Vec<String> = talk(&mut o, 45.0).into_iter().map(|(text, _)| text).collect();
-        let is_bye = |text: &String| lines_of(who.pool(FREED)).iter().any(|line| text.ends_with(line.as_str()));
-        let bye = said.iter().position(is_bye);
-        let turns = (0..).map_while(|i| meeting_turn(who, i)).map(|(_, text, _)| with_pieces(text, &o.speech.password));
-        let last = turns.last().unwrap();
-        let end = said.iter().position(|text| text.ends_with(&last));
-        assert!(end.is_some() && bye == end.map(|end| end + 1), "{who:?}: {said:?}");
-    }
 }
 
 /// Daniel only breaks in where nobody waits for an answer.

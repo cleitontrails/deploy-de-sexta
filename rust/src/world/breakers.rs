@@ -65,9 +65,9 @@ impl Plan {
 }
 
 impl Office {
-    /// Without light because of a breaker, not only because it is night.
+    /// Without light because of a breaker or of the main board, not only because it is night.
     pub fn is_dark_at(&self, at: Vec3) -> bool {
-        sector_of(at).is_some_and(|i| self.breakers[i].dark_left > 0.0)
+        self.sabotage.is_done(Job::Power) || sector_of(at).is_some_and(|i| self.breakers[i].dark_left > 0.0)
     }
 
     /// Whether the light keeps on without the breakers: the servers have batteries, the stairs and the

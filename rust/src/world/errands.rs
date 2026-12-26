@@ -8,13 +8,8 @@ use crate::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Errand {
-    Shake,
-    Rollback,
-    Receipt,
-    Attach,
+    Task(Job),
     Switch(usize),
-    Renew,
-    Call(usize),
     Gun,
     /// In the pocket of the body.
     Badge,
@@ -40,14 +35,9 @@ fn beside_body(o: &Office) -> Vec3 {
 impl Errand {
     pub fn is_done(&self, o: &Office) -> bool {
         match *self {
-            Errand::Shake => o.mission.found,
+            Errand::Task(job) => o.sabotage.is_done(job),
+            Errand::Switch(i) => o.sabotage.switches.off[i],
             Errand::Badge => o.mission.has_badge,
-            Errand::Rollback => o.mission.rolled_back,
-            Errand::Receipt => o.colleagues.report.has_receipt,
-            Errand::Attach => o.colleagues.report.attached,
-            Errand::Switch(i) => o.colleagues.meeting.off[i],
-            Errand::Renew => o.colleagues.renewal.is_done(),
-            Errand::Call(_) => o.colleagues.roster.help(Who::Meeting) == Help::Used,
             Errand::Reader => o.exit.lock != Lock::Locked,
             Errand::Leave => o.mission.won,
             Errand::Gun => o.showdown.stage != Stage::Peace,
@@ -57,15 +47,10 @@ impl Errand {
     /// Where to stand for it.
     pub fn stand(&self, o: &Office) -> Vec3 {
         let at = match *self {
-            Errand::Shake => slot_place(LOOP_SLOT).transform_point3(v3(-0.1, 0.0, 1.75)),
             Errand::Gun => GUN_CASE.point(v3(0.1, 0.0, 1.1)),
             Errand::Badge => return beside_body(o),
-            Errand::Rollback => TERMINAL.point(v3(0.0, 0.0, 0.85)),
-            Errand::Receipt => RECEIPT_AT.add(v3(-0.2, 0.0, -0.9)),
-            Errand::Attach => slot_place(EXPENSE_SLOT).transform_point3(v3(0.0, 0.0, 1.8)),
+            Errand::Task(job) => job.stand().point(v3(0.0, 0.0, if job == Job::Mail { 1.1 } else { 0.9 })),
             Errand::Switch(i) => PANEL.point(v3(-0.27 + 0.27 * (i as f32), 0.0, 0.9)),
-            Errand::Renew => TOTEM.point(v3(0.0, 0.0, 0.95)),
-            Errand::Call(i) => PHONES[i].point(v3(0.0, 0.0, 0.9)),
             Errand::Reader => EXIT.point(v3(0.4, 0.0, 0.9)),
             Errand::Leave => EXIT.point(v3(0.0, 0.0, 0.7)),
         };
@@ -75,16 +60,12 @@ impl Errand {
     /// What to look at while doing it.
     pub fn aim(&self, o: &Office) -> Vec3 {
         match *self {
-            Errand::Shake => coworker_stand(Who::Deploy).at.add(v3(0.0, 1.1, 0.0)),
             Errand::Gun => GUN_CASE.point(v3(0.0, 1.35, 0.12)),
             Errand::Badge => o.badge_on_body().unwrap_or(o.daniel.pose.at),
-            Errand::Rollback => TERMINAL.point(v3(0.0, 1.07, -0.1)),
+            Errand::Task(Job::Mail) => MAIL_DESK.point(v3(0.0, 1.0, 0.0)),
+            Errand::Task(job) => job.stand().point(v3(0.0, 1.4, 0.1)),
             Errand::Leave => EXIT.point(v3(0.0, 1.5, -4.0)),
-            Errand::Receipt => RECEIPT_AT,
-            Errand::Attach => slot_place(EXPENSE_SLOT).transform_point3(v3(0.0, 1.0, 0.0)),
             Errand::Switch(i) => PANEL.point(v3(-0.27 + 0.27 * (i as f32), 1.45, 0.1)),
-            Errand::Renew => TOTEM.point(v3(0.0, 1.26, 0.0)),
-            Errand::Call(i) => PHONES[i].point(v3(0.0, 1.4, 0.1)),
             Errand::Reader => EXIT.point(v3(0.9, 1.2, 0.1)),
         }
     }
