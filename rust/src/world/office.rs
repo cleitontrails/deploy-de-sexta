@@ -160,6 +160,10 @@ pub struct Office {
     pub grabbed_left: f32,
     /// Seconds he still stands there, the struggle included.
     pub stagger_left: f32,
+    /// How the last grab looks. Good while `stagger_left` runs.
+    pub grip: Option<Grip>,
+    /// Draws which one: apart from `rng`, so a seed plays the same night as before.
+    pub grips: Rng,
     /// Until the next heavy breath of whoever is hurt.
     pub breath_left: f32,
     /// How many of them were heard, to take turns among the recordings.
@@ -280,6 +284,8 @@ impl Office {
             life: Life::new(LifeTuning::default()),
             grabbed_left: 0.0,
             stagger_left: 0.0,
+            grip: None,
+            grips: Rng::seeded((seed + 29).try_into().unwrap()),
             breath_left: 0.0,
             breaths: 0,
             brewers: Brewers::default(),
