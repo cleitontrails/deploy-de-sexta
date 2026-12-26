@@ -290,3 +290,57 @@ fn map_the_fire_doors_cut_the_long_corridors() {
     }
     assert!(longest < 40.0, "{longest}");
 }
+
+/// Every row of screens and of cabinets is in the approved plan, where it was built.
+#[test]
+fn map_the_tall_dividers_are_in_the_plan_and_hide_whoever_stands() {
+    let all = approved();
+    let p = empty_plan();
+    for (kind, a) in dividers() {
+        let name = if kind == Tall::Screen { "Biombo" } else { "Arquivo alto" };
+        let near = |d: &Drawn| {
+            let pairs = [(d.area.x, a.x), (d.area.z, a.z), (d.area.width, a.width), (d.area.depth, a.depth)];
+            d.name == name && pairs.iter().all(|(one, other)| (one - other).abs() < 0.011)
+        };
+        assert!(all.iter().any(near), "{name} em {}, {} ({} x {})", a.x, a.z, a.width, a.depth);
+        let middle = v3(a.x + a.width * 0.5, TALL - 0.1, a.z + a.depth * 0.5);
+        let across = if a.width > a.depth { v3(0.0, 0.0, 1.0) } else { v3(1.0, 0.0, 0.0) };
+        assert!(!line_clear(&p.solids, middle.sub(across), middle.add(across), BLOCKS_SIGHT));
+    }
+}
+
+/// How far the eye of whoever stands in the work areas goes, at most, from each place.
+#[test]
+fn map_the_work_areas_do_not_let_the_eye_run() {
+    let p = empty_plan();
+    let grid = p.navigation();
+    let mut longest = Vec::new();
+    for zone in [Z_CENTRE_DESKS, Z_WEST_DESKS, Z_EAST_DESKS] {
+        let a = ZONES[zone].area;
+        let (mut z, mut here) = (a.z + 0.7, Vec::new());
+        while z < a.z + a.depth {
+            let mut x = a.x + 0.7;
+            while x < a.x + a.width {
+                let eye = v3(x, 1.58, z);
+                if grid.open[grid.cell_of(eye)] {
+                    let far = (0..32).map(|i| {
+                        let way = turn_y(v3(0.0, 0.0, -1.0), i as f32 * TAU / 32.0);
+                        let reach = |metres: &f32| line_clear(&p.solids, eye, eye.add(way.scale(*metres)), BLOCKS_SIGHT);
+                        (1..=80).map(|m| m as f32).take_while(reach).count() as f32
+                    });
+                    let all: Vec<f32> = far.collect();
+                    here.push((all.iter().copied().fold(0.0_f32, f32::max), all.iter().sum::<f32>() / all.len() as f32));
+                }
+                x += 1.3;
+            }
+            z += 1.3;
+        }
+        longest.extend(here);
+    }
+    let count = longest.len() as f32;
+    let beyond = longest.iter().filter(|(far, _)| *far > 20.0).count() as f32 / count;
+    let mean_far = longest.iter().map(|x| x.0).sum::<f32>() / count;
+    let mean = longest.iter().map(|x| x.1).sum::<f32>() / count;
+    eprintln!("vista nas mesas: média {mean:.1} m, mais longa em média {mean_far:.1} m, além de 20 m em {:.0}%", beyond * 100.0);
+    assert!(mean < 10.0, "{mean}");
+}
