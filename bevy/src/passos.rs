@@ -1,17 +1,20 @@
-//! O corpo de quem joga: em vez de trocar de animação, mistura todas, cada uma com o seu peso, que muda aos
-//! poucos. As de andar, correr e andar agachado dividem a mesma volta, para os pés não brigarem na mistura.
+//! O corpo de quem joga: em vez de trocar de animação, mistura todas, cada uma com o seu peso, que muda bem
+//! depressa. As de andar, correr e andar agachado dividem a mesma volta, para os pés não brigarem na mistura.
+//! A conta corre a cada quadro, mas o corpo só recebe o resultado `POSES` vezes por segundo, como no PS1.
 
 /// Na ordem dos pesos. `agachar` é o caminho de pé até agachado: não toca sozinha, fica no ponto pedido.
 pub const CLIPS: [&str; 6] = ["parado", "andando", "correndo", "agachado", "agachado_andando", "agachar"];
 pub const LOWERING: usize = 5;
 /// Quantos metros cada volta cobre (`extras.metros` do `leo.glb`); zero para as que não andam.
 const METRES: [f32; 6] = [0.0, 1.79, 3.23, 0.0, 1.30, 0.0];
+/// Quantas poses por segundo, sem meio-termo entre elas. Vale para quem joga e para o gerente.
+pub const POSES: f32 = 12.0;
 /// Abaixo desta velocidade, em m/s, o corpo mistura o passo com o parado.
 const FULL_STEP: f32 = 1.0;
 /// Com que pressa o passo e a corrida chegam ao pedido.
-const BLEND: f32 = 10.0;
+const BLEND: f32 = 30.0;
 /// Segundos para descer, e também para levantar.
-const LOWER: f32 = 0.4;
+const LOWER: f32 = 0.25;
 /// Perto das pontas do caminho, ele se mistura com `parado` ou com `agachado`.
 const EDGE: f32 = 0.12;
 
@@ -25,6 +28,8 @@ pub struct Gait {
     moving: f32,
     running: f32,
     started: bool,
+    /// Voltas por metro da mistura de agora.
+    pace: f32,
 }
 
 /// O que o corpo está fazendo: quanto de passo e de corrida, de 0 a 1, e se quer agachar.
@@ -65,8 +70,15 @@ impl Gait {
         // Um salto não é andar.
         if steps > 0.001 && walked < 0.5 {
             let metres: f32 = (0..CLIPS.len()).map(|i| self.weights[i] * METRES[i]).sum::<f32>() / steps;
+            self.pace = metres.recip();
             self.phase = (self.phase + walked / metres).rem_euclid(1.0)
         }
+    }
+
+    /// A volta a mostrar numa pose que vai ficar parada por 1/`POSES` s enquanto o corpo desliza `speed` m/s:
+    /// adiantada meio intervalo, para o pé escorregar metade para cada lado.
+    pub fn held_phase(&self, speed: f32) -> f32 {
+        (self.phase + speed * self.pace * 0.5 / POSES).rem_euclid(1.0)
     }
 
     pub fn is_step(clip: usize) -> bool {
@@ -107,6 +119,15 @@ mod tests {
     }
 
     #[test]
+    fn a_held_pose_leads_by_half_of_its_time() {
+        let mut gait = Gait::default();
+        gait.step(wanted(2.3, 2.3, 3.8, false), 0.0, 1.0 / 60.0);
+        gait.step(wanted(2.3, 2.3, 3.8, false), 0.179, 1.0 / 60.0); // um décimo da volta
+        let lead = gait.held_phase(2.148) - gait.phase; // 2,148 m/s: 0,179 m em 1/12 s
+        assert!((lead - 0.05).abs() < 0.001, "{lead}")
+    }
+
+    #[test]
     fn going_down_goes_through_the_whole_way() {
         let mut gait = Gait::default();
         gait.step(wanted(0.0, 2.3, 4.6, false), 0.0, 1.0 / 60.0);
@@ -115,7 +136,7 @@ mod tests {
             gait.step(wanted(0.0, 2.3, 4.6, true), 0.0, 1.0 / 60.0);
             assert!(gait.crouch >= last && gait.crouch - last <= 1.0 / 60.0 / LOWER + 0.001);
             assert!((gait.weights.iter().sum::<f32>() - 1.0).abs() < 0.001, "{:?}", gait.weights);
-            if frame == 11 {
+            if frame == 6 {
                 assert!(gait.weights[LOWERING] > 0.999, "{:?}", gait.weights)
             }
             last = gait.crouch
