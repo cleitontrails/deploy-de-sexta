@@ -1,4 +1,4 @@
-# Visual retrô (conceito, aguarda aprovação)
+# Visual retrô
 
 Objetivo: horror 3D retrô / low-poly, sem perder a leitura do Daniel ao longe.
 
@@ -19,10 +19,21 @@ Objetivo: horror 3D retrô / low-poly, sem perder a leitura do Daniel ao longe.
 
 ## Referência
 
-O gênero slasher low-poly de PS1. Só o estilo serve de referência: nenhum código, shader, textura,
-modelo, cenário ou som de jogo de terceiros entra no projeto. O efeito é escrito do zero em WGSL.
+`~/Projects/game-terror` (jogo Unity; o usuário informa que é de código aberto):
+`PixelNostalgia.cs` (janela 256×240, Bayer, bits por canal) e `CRT.cs`. Os shaders não estão na
+pasta; o efeito será escrito em WGSL. Conferir a licença do repositório de origem antes de distribuir.
 
 ## Pronto quando
 
 Fotos antes e depois nos mesmos pontos aprovadas pelo usuário, o Daniel visível no corredor a 15 m
 e os testes passando.
+
+## Revisão aprovada (vídeo `~/Downloads/game-video-editado.mp4`)
+
+Vale sobre a proposta acima onde houver diferença. Decisão: reescrever em Rust, usando o código do
+`game-terror` como referência; sem migrar para Unity.
+
+1. Imagem: 240 linhas, cor reduzida, uma cor forte por ambiente e menos escuridão.
+2. Personagens: Leo e Daniel com cerca de 1.500 triângulos e textura de 128 px, convertidos dos atuais.
+3. Diálogos em caixa, com nome em amarelo e texto digitado; close em quem fala; abertura em cenas.
+4. Câmeras por cômodo, mais altas, mantendo a volta à câmera que segue quando o Daniel se aproxima.
