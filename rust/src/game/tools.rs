@@ -59,12 +59,12 @@ impl Shots<'_> {
     /// Os planos encenados do Bevy (`bevy/src/planos.rs`): dois lugares de cada área.
     fn cameras(&mut self) {
         let places = [
-            ("entrada", v3(-9.0, 0.0, -53.5), v3(-3.0, 0.0, -51.0)),
+            ("entrada", v3(-5.0, 0.0, -72.0), v3(1.0, 0.0, -75.0)),
             ("corredor", v3(7.5, 0.0, -14.0), v3(7.5, 0.0, -21.0)),
-            ("sala-de-vidro", v3(0.0, 0.0, -71.0), v3(3.5, 0.0, -74.5)),
-            ("reuniao", v3(-21.0, 0.0, -71.0), v3(-27.5, 0.0, -78.0)),
-            ("banheiro-feminino", v3(10.2, 0.0, -12.0), v3(13.0, 0.0, -11.0)),
-            ("banheiro-masculino", v3(10.2, 0.0, -4.0), v3(13.0, 0.0, -3.0)),
+            ("sala-de-vidro", v3(-7.5, 0.0, -87.0), v3(-6.0, 0.0, -91.0)),
+            ("reuniao", v3(-19.0, 0.0, -91.0), v3(-26.0, 0.0, -100.0)),
+            ("banheiro-feminino", v3(10.2, 0.0, -11.5), v3(13.0, 0.0, -10.5)),
+            ("banheiro-masculino", v3(10.2, 0.0, -5.5), v3(13.0, 0.0, -3.5)),
         ];
         for (i, (name, first, second)) in places.into_iter().enumerate() {
             for (letter, at) in [("a", first), ("b", second)] {
@@ -82,18 +82,18 @@ impl Shots<'_> {
         self.save("01-titulo");
         self.pose(START_AT, v3(-9.0, 1.1, -37.0), false);
         self.save("02-inicio");
-        self.pose(v3(-4.0, 0.0, -53.5), EXIT.point(v3(0.4, 1.4, 0.0)), true);
+        self.pose(v3(-9.0, 0.0, -73.5), EXIT.point(v3(0.4, 1.4, 0.0)), true);
         self.save("03-saida");
-        self.pose(v3(-3.6, 0.0, -18.8), v3(2.6, 1.0, -21.6), true);
+        self.pose(v3(-3.6, 0.0, -20.5), v3(2.6, 1.0, -18.0), true);
         self.save("04-mesas-lanterna");
-        self.pose(WALL_SCREEN.point(v3(0.0, 0.0, 6.6)), WALL_SCREEN.point(v3(0.0, 1.4, 0.0)), false);
+        self.pose(WALL_SCREEN.point(v3(0.0, 0.0, 9.0)), WALL_SCREEN.point(v3(0.0, 1.4, 0.0)), false);
         self.save("05-telao");
-        self.pose(v3(1.0, 0.0, -45.2), v3(3.9, 1.1, -50.6), false);
-        self.save("07-arvore-pelo-vidro");
-        self.pose(v3(-12.0, 0.0, -100.6), v3(-7.4, 1.0, -95.6), false);
+        self.pose(v3(1.0, 0.0, -72.5), TREE_AT.add(v3(0.0, 1.1, 0.0)), false);
+        self.save("07-arvore");
+        self.pose(v3(-12.0, 0.0, -137.0), v3(-22.0, 1.0, -146.0), false);
         self.save("08-copa");
         // The sign from the side, where the letters used to sink into the wall.
-        self.pose(v3(-14.2, 0.0, -53.0), v3(-9.6, 1.6, -58.3), false);
+        self.pose(v3(8.6, 0.0, -70.0), v3(6.1, 1.9, -77.5), false);
         self.save("13-letreiro");
         for (name, stand) in [("14-quadro", POWER_BOARD), ("14-rede", NETWORK_RACK), ("14-ponto", MAIL_DESK)] {
             self.pose(stand.point(v3(0.3, 0.0, 2.2)), stand.point(v3(0.0, 1.4, 0.0)), true);
@@ -136,10 +136,10 @@ impl Shots<'_> {
         self.office().player.flicker = 1.0;
         self.save("09-daniel");
         // Inside a locker, through the slats.
-        let i = nearest_hideout(self.office(), v3(7.8, 0.0, -44.5));
-        self.pose(v3(7.6, 0.0, -44.5), v3(8.6, 1.4, -44.5), false);
+        let i = nearest_hideout(self.office(), v3(-29.6, 0.0, -120.0));
+        self.pose(v3(-28.6, 0.0, -120.0), v3(-29.6, 1.4, -120.0), false);
         self.office().enter_hiding(i);
-        self.office().summon(v3(6.7, 0.0, -43.9), 0.0);
+        self.office().summon(v3(-26.6, 0.0, -120.6), PI * 0.5);
         self.wait(20);
         self.save("10-armario");
         // Played until he catches, with the phone in the hand.
@@ -182,25 +182,36 @@ impl Shots<'_> {
 
     /// The same places with the flashlight off and on.
     fn lights(&mut self) {
-        let places: [(&str, Vec3, Vec3); 18] = [
-            ("mesas", v3(-3.6, 0.0, -18.8), v3(2.6, 1.0, -21.6)),
-            ("mesas-oeste", v3(-15.8, 0.0, -35.0), v3(-23.0, 1.0, -31.0)),
+        let places: [(&str, Vec3, Vec3); 29] = [
+            ("mesas", v3(-3.6, 0.0, -20.5), v3(2.6, 1.0, -18.0)),
+            ("mesas-oeste", v3(-24.0, 0.0, -30.5), v3(-18.0, 1.0, -36.0)),
+            ("mesas-leste", v3(13.0, 0.0, -36.0), v3(22.0, 1.0, -42.0)),
             ("corredor-principal", v3(7.4, 0.0, -30.0), v3(7.4, 1.4, -48.0)),
-            ("corredor-das-salas", v3(-15.5, 0.0, -69.0), v3(-15.5, 1.4, -84.0)),
-            ("recepcao", v3(-13.4, 0.0, -49.4), v3(-1.0, 1.0, -57.0)),
-            ("servidores", v3(-5.5, 0.0, -59.4), v3(-11.0, 1.2, -62.6)),
-            ("sala-da-ti", v3(-16.0, 0.0, -11.4), v3(-22.0, 0.9, -15.5)),
-            ("juridico", v3(-16.0, 0.0, -2.6), v3(-25.0, 1.0, -3.4)),
-            ("deposito", v3(9.8, 0.0, -36.0), v3(13.6, 1.1, -39.2)),
-            ("rh", v3(9.8, 0.0, -28.6), v3(14.0, 1.0, -31.0)),
-            ("hall-do-elevador", v3(9.8, 0.0, -20.6), v3(16.0, 1.2, -20.0)),
-            ("banheiro-feminino", v3(9.6, 0.0, -11.4), v3(14.4, 1.0, -13.8)),
-            ("banheiro-masculino", v3(9.6, 0.0, -4.6), v3(14.4, 0.9, -2.0)),
+            ("corredor-oeste", v3(-13.5, 0.0, -69.0), v3(-13.5, 1.4, -84.0)),
+            ("corredor-do-meio", v3(4.0, 0.0, -95.5), v3(-10.0, 1.3, -95.5)),
+            ("recepcao", v3(4.0, 0.0, -69.5), v3(-6.0, 1.0, -77.0)),
+            ("cafe", v3(0.0, 0.0, -76.0), v3(0.5, 1.0, -81.5)),
+            ("elevador", v3(-5.0, 0.0, -76.0), v3(-10.5, 1.4, -76.0)),
+            ("servidores", v3(-3.6, 0.0, -83.0), v3(-11.0, 1.2, -83.0)),
+            ("sala-da-ti", v3(-17.0, 0.0, -11.0), v3(-23.0, 0.9, -21.0)),
+            ("juridico", v3(-16.0, 0.0, -2.6), v3(-25.0, 1.0, -3.0)),
+            ("deposito", v3(9.8, 0.0, -28.5), v3(15.0, 1.0, -28.3)),
+            ("rh", v3(9.8, 0.0, -20.5), v3(14.0, 1.0, -19.0)),
+            ("armarios", v3(9.6, 0.0, -14.0), v3(15.0, 1.2, -14.0)),
+            ("banheiro-feminino", v3(10.5, 0.0, -12.0), v3(15.0, 1.0, -9.5)),
+            ("banheiro-masculino", v3(10.5, 0.0, -3.0), v3(15.0, 0.9, -6.0)),
+            ("auditorio", v3(10.5, 0.0, -69.0), v3(19.0, 1.2, -83.0)),
+            ("banheiro-norte", v3(13.0, 0.0, -88.0), v3(22.0, 1.0, -90.5)),
+            ("banheiro-acessivel", v3(13.0, 0.0, -100.5), v3(25.0, 1.0, -101.5)),
+            ("area-aberta", v3(10.5, 0.0, -86.0), v3(10.5, 1.2, -101.0)),
             ("sala-de-vidro", v3(4.9, 0.0, -88.2), v3(-2.0, 1.1, -91.0)),
-            ("reuniao-grande", v3(-18.0, 0.0, -70.4), v3(-30.0, 1.0, -76.0)),
-            ("treinamento", v3(-18.0, 0.0, -84.0), v3(-30.0, 1.1, -89.0)),
-            ("copa", v3(-1.0, 0.0, -97.2), v3(-12.0, 0.8, -106.0)),
-            ("cozinha", v3(5.4, 0.0, -97.4), v3(6.4, 1.0, -108.0)),
+            ("reuniao-grande", v3(-16.0, 0.0, -91.0), v3(-27.0, 1.0, -99.0)),
+            ("copa-jogos", v3(-53.0, 0.0, -143.0), v3(-65.0, 0.8, -145.0)),
+            ("copa-balcoes", v3(-33.0, 0.0, -137.0), v3(-46.0, 1.0, -138.0)),
+            ("copa-mesas", v3(-7.0, 0.0, -135.0), v3(-20.0, 0.8, -147.0)),
+            ("cozinha", v3(-2.0, 0.0, -136.0), v3(6.0, 1.0, -145.0)),
+            ("mercadinho", v3(3.0, 0.0, -149.0), v3(8.0, 1.2, -147.0)),
+            ("despensa", v3(-32.5, 0.0, -131.5), v3(-45.0, 1.0, -126.0)),
         ];
         for (name, at, look) in places {
             for on in [false, true] {
@@ -222,9 +233,9 @@ impl Shots<'_> {
         self.office().summon(v3(-13.5, 0.0, -31.0), PI);
         self.save("50-arremesso");
         // The door of the human resources between the two of them.
-        self.pose(v3(10.0, 0.0, -29.0), v3(9.0, 1.4, -29.0), true);
+        self.pose(v3(10.0, 0.0, -20.5), v3(9.0, 1.4, -20.5), true);
         clear(self);
-        self.office().summon(v3(7.2, 0.0, -29.0), -PI * 0.5);
+        self.office().summon(v3(7.2, 0.0, -20.5), -PI * 0.5);
         self.save("51-porta-aberta");
         self.office().slam_door();
         for _ in 0..12 {
@@ -236,7 +247,7 @@ impl Shots<'_> {
         for (name, off) in [("52-disjuntor-antes", false), ("52-disjuntor-depois", true)] {
             self.pose(SECTORS[0].breaker.point(v3(0.7, 0.0, 1.0)), SECTORS[0].breaker.point(v3(0.0, 1.5, 0.0)), false);
             clear(self);
-            self.office().summon(v3(-9.0, 0.0, -35.0), 0.0);
+            self.office().summon(v3(-9.0, 0.0, -40.5), 0.0);
             if off {
                 self.office().use_breaker(0);
                 self.wait(6);
@@ -396,7 +407,7 @@ impl Shots<'_> {
         self.save("70-fogo-comeca");
         begin(self, v3(7.4, 0.0, -14.0), v3(7.4, 1.2, -40.0), false);
         let fire = self.office().fire.as_mut().unwrap();
-        for piece in fire.pieces.iter_mut().filter(|p| p.zone == 2) {
+        for piece in fire.pieces.iter_mut().filter(|p| p.zone == Z_MAIN_CORRIDOR) {
             piece.starts = if (-31.0..-20.0).contains(&piece.area.z) { 0.0 } else { 60.0 };
         }
         self.wait(420);
@@ -419,7 +430,7 @@ impl Shots<'_> {
         self.wait(600);
         calm(self);
         self.save("72-fogo-nas-mesas");
-        begin(self, v3(-6.0, 0.0, -53.0), EXIT.point(v3(0.4, 1.4, 0.0)), true);
+        begin(self, v3(-2.0, 0.0, -71.0), EXIT.point(v3(0.4, 1.4, 0.0)), true);
         let fire = self.office().fire.as_mut().unwrap();
         fire.age = fire.deadline - 6.0;
         self.wait(20);
@@ -435,7 +446,7 @@ impl Shots<'_> {
 
     /// The plan with a few places known, and with all of them during the fire.
     fn map(&mut self) {
-        self.pose(v3(-4.0, 0.0, -53.5), v3(-14.0, 1.5, -53.5), true);
+        self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
         self.session().hud = Hud::default();
         self.office().player.handset = Handset::held(1.0);
         for zone in [0, 2, 9, 16] {
@@ -457,7 +468,7 @@ impl Shots<'_> {
 
     /// The movements of the hands and of the body, picture by picture.
     fn movements(&mut self) {
-        self.pose(v3(-4.0, 0.0, -53.5), v3(-14.0, 1.5, -53.5), true);
+        self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
         self.office().visited[2] = true;
         self.session().hud = Hud::default();
         for (i, raise) in [0.2, 0.35, 0.5, 0.65, 0.8, 0.92].into_iter().enumerate() {
@@ -465,14 +476,14 @@ impl Shots<'_> {
             self.office().player.handset = Handset::held(raise);
             self.save(&format!("82-celular-{i}"));
         }
-        self.pose(v3(-4.0, 0.0, -53.5), v3(-14.0, 1.5, -53.5), true);
+        self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
         self.office().player.handset = Handset { page: PhonePage::Notes, ..Handset::held(1.0) };
         self.save("89-notas");
         self.receive("Diretoria", line_of(FROM_THE_BOARD, 0));
         self.save("89-notas-e-mensagem");
         self.session().hud = Hud::default();
         self.office().player.handset = Handset::default();
-        self.pose(v3(-4.0, 0.0, -53.5), v3(-14.0, 1.5, -53.5), true);
+        self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
         for thing in THINGS {
             self.office().hold_only(thing);
             self.save(&format!("85-na-mao-{thing:?}").to_lowercase());
@@ -510,7 +521,7 @@ impl Shots<'_> {
             self.save(name);
         }
         let desk = self.office().closed_hideouts + 4;
-        for (name, i) in [("83-armario", nearest_hideout(self.office(), v3(7.8, 0.0, -44.5))), ("84-mesa", desk)] {
+        for (name, i) in [("83-armario", nearest_hideout(self.office(), v3(13.4, 0.0, -14.6))), ("84-mesa", desk)] {
             let place = self.office().hideouts[i].place;
             let start = placed_yaw(place.at, place.yaw).transform_point3(v3(0.35, 0.0, 1.5));
             self.pose(start, place.at.add(v3(0.0, 1.0, 0.0)), true);
@@ -589,11 +600,11 @@ enum Scenario {
     Fire,
 }
 
-const ROUND: [Vec3; 4] = [v3(1.5, 0.0, -45.6), v3(7.4, 0.0, -40.0), v3(7.4, 0.0, -13.0), v3(-6.4, 0.0, -8.6)];
+const ROUND: [Vec3; 4] = [v3(1.5, 0.0, -45.5), v3(7.4, 0.0, -40.0), v3(7.4, 0.0, -13.0), v3(-6.4, 0.0, -10.5)];
 
-/// The same to the north: the glass rooms, the canteen and the reception.
+/// The same to the north: the glass rooms, the canteen and the corridors.
 const NORTH_ROUND: [Vec3; 5] =
-    [v3(-15.5, 0.0, -66.5), v3(-15.5, 0.0, -96.5), v3(0.6, 0.0, -96.6), v3(7.5, 0.0, -84.0), v3(4.2, 0.0, -62.0)];
+    [v3(-13.5, 0.0, -95.0), v3(-13.5, 0.0, -130.0), v3(-3.0, 0.0, -137.0), v3(7.5, 0.0, -120.0), v3(7.5, 0.0, -92.0)];
 
 /// A new attempt with the flashlight on and Daniel already on the floor.
 fn begin_round(s: &mut Session) {
@@ -749,7 +760,7 @@ impl Game {
         }
         if name == "norte" {
             self.session.office.player.at = round[round.len() - 1];
-            self.session.office.summon(v3(-22.0, 0.0, -66.5), PI);
+            self.session.office.summon(v3(-13.5, 0.0, -112.0), PI);
         }
         let mut bot = Bot::default();
         let mut slowest = Duration::ZERO;
