@@ -45,7 +45,8 @@ Leo ganha vida, e o primeiro agarrão vira um susto com custo.
   entrega um café. A moagem faz barulho que o Daniel ouve de longe. Cada máquina descansa alguns
   minutos depois.
 - A tarefa da máquina segue a regra das outras: `E` começa, `E` de novo cancela.
-- Enquanto a corrida sem estamina não for juntada, o café devolve o fôlego e a vida.
+- A implementação começa depois de a corrida sem estamina virar commit no `mapa-impl`; com ela, o
+  café não tem outro efeito além de curar.
 
 ## Ficar sem vida
 
@@ -110,4 +111,5 @@ chia e o salvamento em arquivo.
 - O jogo fica mais fácil, de propósito. Se ficar fácil demais, o primeiro ajuste é a janela de 5 s
   e o segundo, o descanso das máquinas.
 - O clip de empurrar é a única peça que depende de animação nova.
-- A corrida sem estamina está em outra sessão: o papel do café muda quando ela for juntada.
+- A corrida sem estamina mexe nos mesmos arquivos de regras e testes: esta parte só começa depois
+  de ela virar commit.
