@@ -209,18 +209,17 @@ celular.
 
 | # | Parte | Custo | Depende de |
 |---|---|---|---|
-| 1 | Alas e trancas: portas por item, portas de sentido único, atalhos, pé de cabra abrindo armários | baixo a médio | mapa novo juntado |
+| 1 | Alas e trancas: portas por item, portas de sentido único, atalhos, pé de cabra abrindo armários | baixo a médio | mapa novo |
 | 2 | Puzzles: painel em close, papéis e pistas nas notas, sabotagens sorteadas | médio | 1 |
 | 3 | Salvar e salas seguras: estado em arquivo, "Continuar", baú, música | médio | 1 |
-| 4a | Vida do Leo e agarrão que não mata de primeira | médio | nada |
+| 4a | Vida do Leo e agarrão que não mata de primeira | médio | mapa novo |
 | 4b | Daniel por estágios e celular que chia | baixo a médio | 4a |
 | 5 | Outro mundo: segunda pele, tabela de portas por mundo, virada, Daniel em momentos marcados | médio | 1, 2 |
 | 6 | Inimigo fraco e combate: modelo, golpe do pé de cabra, extintor, sinalizador | médio a alto | 5 |
 | 7 | Finais, nota e modo difícil | baixo a médio | 2, 3, 5 |
 
 **Ordem:** 4a, 4b, 1, 2, 3; jogar e ajustar; 5, 6, 7. A 4a vem primeiro porque muda o equilíbrio
-de tudo. A parte 4 pode começar antes de o mapa novo ser
-juntado, menos o comportamento de trancar portas, que depende das trancas e entra com a parte 1.
+de tudo.
 
 ### O que cada parte exige do que já existe
 
@@ -261,7 +260,8 @@ juntado, menos o comportamento de trancar portas, que depende das trancas e entr
 - Ir e voltar em 133 m de corredor pode cansar. Os atalhos e o ritmo do Daniel precisam ser
   jogados antes de fechar os números.
 - O modelo e as animações dos fracos são a parte de custo mais incerto.
-- As partes 1, 2 e 5 mexem em portas e na planta: só começam depois de o `mapa-impl` ser juntado.
+- O mapa novo está pronto na branch `mapa-impl`, em teste pelos robôs. Todas as partes partem
+  dela; o que os robôs ainda mudarem lá (números de fuga, por exemplo) precisa ser trazido.
 - A ordem fixa das alas ajuda as pistas, mas tira variedade de quem joga de novo; só os puzzles
   sorteados compensam.
 - O norte não tem sabotagem própria, só busca. Depende do Daniel para não ficar sem graça.

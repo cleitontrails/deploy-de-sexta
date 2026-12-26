@@ -1,7 +1,8 @@
 # Vida do Leo e agarrão que não mata de primeira
 
 Parte 4a da [expansão do jogo](2026-12-26-expansao-do-jogo-design.md). Vale para a versão Rust +
-Bevy. Não depende do mapa novo.
+Bevy. É feita sobre o mapa novo: a implementação parte da branch `mapa-impl`, que já tem a planta, a
+navegação e os testes adaptados.
 
 ## Objetivo
 
@@ -40,9 +41,9 @@ Leo ganha vida, e o primeiro agarrão vira um susto com custo.
 
 - Cada café devolve dois quartos, em 1,4 s, e vira caneca, como hoje.
 - Quatro cafés soltos no andar. Não voltam.
-- Duas máquinas de café. O lugar vem da planta em uso: no mapa novo, o balcão da recepção e a
-  cozinha; no andar atual, a copa e a cozinha, até o mapa novo ser juntado. Segurar `E` por 8 s entrega um café. A
-  moagem faz barulho que o Daniel ouve de longe. Cada máquina descansa alguns minutos depois.
+- Duas máquinas de café, no balcão da recepção e na cozinha do mapa novo. Segurar `E` por 8 s
+  entrega um café. A moagem faz barulho que o Daniel ouve de longe. Cada máquina descansa alguns
+  minutos depois.
 - A tarefa da máquina segue a regra das outras: `E` começa, `E` de novo cancela.
 - Enquanto a corrida sem estamina não for juntada, o café devolve o fôlego e a vida.
 
@@ -110,4 +111,3 @@ chia e o salvamento em arquivo.
   e o segundo, o descanso das máquinas.
 - O clip de empurrar é a única peça que depende de animação nova.
 - A corrida sem estamina está em outra sessão: o papel do café muda quando ela for juntada.
-- O lugar das máquinas muda quando o mapa novo for juntado; a regra, não.
