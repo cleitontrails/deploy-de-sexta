@@ -61,6 +61,8 @@ pub struct Settings {
     pub quality: Quality,
     /// The automatic choice already saw that not even the lowest quality keeps up here.
     pub is_high_too_heavy: bool,
+    /// The look of an old console: few lines and few colours. Only the Bevy version draws it.
+    pub retro: bool,
 }
 
 impl Default for Settings {
@@ -73,6 +75,7 @@ impl Default for Settings {
             graphics: Graphics::Automatic,
             quality: Quality::Medium,
             is_high_too_heavy: false,
+            retro: true,
         }
     }
 }
@@ -107,6 +110,8 @@ impl Settings {
                 s.quality = Quality::from_key(stored).unwrap_or(s.quality);
             } else if section == "[video]" && key == "high_too_heavy" {
                 s.is_high_too_heavy = stored == "true";
+            } else if section == "[video]" && key == "retro" {
+                s.retro = stored != "false";
             }
         }
         s
@@ -115,14 +120,15 @@ impl Settings {
     pub fn format(&self) -> String {
         format!(
             "[input]\nmouse_sensitivity={}\n[audio]\nvolume={}\n[video]\nscreen={}\nfps={}\n\
-             graphics={}\nquality={}\nhigh_too_heavy={}\n",
+             graphics={}\nquality={}\nhigh_too_heavy={}\nretro={}\n",
             self.mouse_sensitivity,
             self.volume,
             if self.fullscreen { "cheia" } else { "janela" },
             self.frame_limit,
             GRAPHICS.into_iter().find(|(_, graphics)| *graphics == self.graphics).map_or("", |(name, _)| name),
             self.quality.key(),
-            self.is_high_too_heavy
+            self.is_high_too_heavy,
+            self.retro
         )
     }
 

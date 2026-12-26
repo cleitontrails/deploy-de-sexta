@@ -33,6 +33,11 @@ const DUST_BOX: Vec3 = Vec3::new(20.0, 3.0, 20.0);
 pub const COLD: LinearRgba = LinearRgba::rgb(0.0014, 0.0021, 0.0025);
 pub const SMOKY: LinearRgba = LinearRgba::rgb(0.030, 0.011, 0.005);
 
+/// A luz que há em todo lugar, sem o visual retrô.
+pub fn ambient() -> GlobalAmbientLight {
+    GlobalAmbientLight { color: Color::linear_rgb(0.55, 0.75, 1.0), brightness: 0.09, ..default() }
+}
+
 /// A câmera de quem joga.
 #[derive(Component)]
 pub struct Eyes;
@@ -74,6 +79,7 @@ pub struct Film {
     pub time: f32,
     /// Quanto a lanterna clareia as bordas.
     pub lit: f32,
+    pub grain: f32,
 }
 
 impl FullscreenMaterial for Film {
@@ -99,7 +105,7 @@ impl Plugin for EyesPlugin {
     }
 }
 
-/// `DEPLOY_SEM=ssr,ssao,taa,nevoa,contato,final,adiado` desliga partes, para ver o que cada uma faz e custa.
+/// `DEPLOY_SEM=ssr,ssao,taa,nevoa,contato,final,adiado,retro` desliga partes, para ver o que cada uma faz e custa.
 pub fn is_off(part: &str) -> bool {
     std::env::var("DEPLOY_SEM").is_ok_and(|all| all.split(',').any(|name| name == part))
 }
@@ -212,6 +218,8 @@ pub fn look(
     >,
     air: Single<(&mut Transform, &mut FogVolume), Without<Eyes>>,
     chase: Res<crate::terceira::Chase>,
+    retro: Res<crate::retro::Retro>,
+    mood: Res<crate::retro::Mood>,
 ) {
     let (mut at, mut fog, film, taa, camera, mut projection) = eyes.into_inner();
     if let Some(size) = camera.physical_target_size().filter(|size| size.min_element() > 0) {
@@ -234,10 +242,24 @@ pub fn look(
         taa.reset = true
     }
     *at = Transform::from_translation(eye).looking_to(ahead, Vec3::Y);
-    fog.color = COLD.mix(&SMOKY, smoke).into();
-    fog.falloff = FogFalloff::ExponentialSquared { density: 0.105 + 0.08 * smoke };
+    // No retrô, menos escuridão: a névoa é mais rala e tem a cor do cômodo.
+    let (cold, thick) = if retro.0 {
+        let [r, g, b] = (mood.0 * 0.014).to_array();
+        (LinearRgba::rgb(r, g, b), 0.048)
+    } else {
+        (COLD, 0.105)
+    };
+    fog.color = cold.mix(&SMOKY, smoke).into();
+    fog.falloff = FogFalloff::ExponentialSquared { density: thick + 0.08 * smoke };
     if let Some(mut film) = film {
-        *film = Film { danger: now.danger, smoke, time: now.time().rem_euclid(997.0), lit: (now.camera.torch).clamp(0.0, 1.0) }
+        *film = Film {
+            danger: now.danger,
+            smoke,
+            time: now.time().rem_euclid(997.0),
+            lit: (now.camera.torch).clamp(0.0, 1.0),
+            // Com poucas linhas, o grão vira sujeira.
+            grain: if retro.0 { 0.25 } else { 1.0 },
+        }
     }
     let (mut place, mut dust) = air.into_inner();
     // A caixa anda com quem olha; a poeira fica onde estava, fora o vento.

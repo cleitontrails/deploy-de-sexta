@@ -3,7 +3,7 @@
 //! O núcleo anota o que desenhar em pixels de uma tela de uns 240 de altura (`nucleo::gfx::screens`); aqui as
 //! anotações viram malhas, uma para cada trecho seguido com a mesma figura, vistas por uma segunda câmera.
 
-use crate::camera::{Eyes, Onto};
+use crate::camera::{Eyes, Onto, View};
 use crate::estoque::Making;
 use crate::materiais::placed;
 use crate::partida::Match;
@@ -277,9 +277,12 @@ pub fn draw(
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<ColorMaterial>>,
-    eyes: Single<(&Camera, &Projection), With<Eyes>>,
+    eyes: Single<&Projection, With<Eyes>>,
+    // Os textos vão na janela inteira, qualquer que seja o tamanho em que o resto é desenhado.
+    camera: Single<&Camera, With<PageCamera>>,
+    view: Res<View>,
 ) {
-    let (camera, projection) = *eyes;
+    let projection = *eyes;
     let (Some(size), Some(pixels)) = (camera.logical_target_size(), camera.physical_target_size()) else { return };
     if pixels.min_element() == 0 {
         return;
@@ -300,8 +303,9 @@ pub fn draw(
     if opening.done {
         let s = &now.session;
         pages.screens.draw(s);
+        // O celular está no mundo, e é posto pela forma da imagem em que o mundo é desenhado.
         if s.screen != jogo::Screen::Title
-            && let Some((glass, width, height)) = jogo::phone_glass(&s.office, frame)
+            && let Some((glass, width, height)) = jogo::phone_glass(&s.office, view.0)
         {
             let (wide, tall) = jogo::PHONE_SCREEN;
             let page = rl::take_page(pages.screens.phone.id);

@@ -24,11 +24,12 @@ mod interface;
 mod luzes;
 mod materiais;
 mod partida;
-mod passos;
 #[cfg(test)]
 mod partida_testes;
+mod passos;
 mod personagens;
 mod planos;
+mod retro;
 mod som;
 mod terceira;
 mod vitrine;
@@ -189,12 +190,14 @@ fn unseen(still: bool, what: impl FnOnce(&mut Game) -> bool) -> ExitCode {
     let again = Plan::build(interface::game_font());
     let studio = fotos::Studio::open(build(plan, session, None), size.unwrap_or(UVec2::new(1280, 720)), still);
     let mut game = Game::new(&again, 7, Box::new(studio));
+    game.session.offers_retro = true;
     asked_graphics(&mut game.session.settings);
     if what(&mut game) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
 /// O programa todo, menos quem o faz andar.
-fn build(plan: Plan, session: Session, window: Option<Window>) -> App {
+fn build(plan: Plan, mut session: Session, window: Option<Window>) -> App {
+    session.offers_retro = true;
     let mut app = App::new();
     let features = WgpuSettings { features: WgpuFeatures::empty(), ..default() };
     let is_seen = window.is_some();
@@ -211,9 +214,9 @@ fn build(plan: Plan, session: Session, window: Option<Window>) -> App {
         plugins = plugins.disable::<WinitPlugin>().disable::<bevy::render::pipelined_rendering::PipelinedRenderingPlugin>()
     }
     app.add_plugins(plugins)
-        .add_plugins((camera::EyesPlugin, ar::AirPlugin, fisica::FisicaPlugin))
+        .add_plugins((camera::EyesPlugin, ar::AirPlugin, fisica::FisicaPlugin, retro::RetroPlugin))
         .insert_resource(ClearColor(camera::COLD.into()))
-        .insert_resource(GlobalAmbientLight { color: Color::linear_rgb(0.55, 0.75, 1.0), brightness: 0.09, ..default() })
+        .insert_resource(camera::ambient())
         .insert_resource(PointLightShadowMap { size: 1024 })
         .insert_resource(DirectionalLightShadowMap { size: 2048 })
         .insert_resource(Match::new(session))

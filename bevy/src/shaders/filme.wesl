@@ -7,6 +7,7 @@ struct Film {
     smoke: f32,
     time: f32,
     lit: f32,
+    grain: f32,
 }
 
 @group(0) @binding(0) var screen: texture_2d<f32>;
@@ -37,7 +38,7 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     // Grão do tamanho de um pixel de 720 linhas, em qualquer tela.
     let size = vec2<f32>(textureDimensions(screen));
     let cell = floor(in.uv * size * 720.0 / size.y);
-    let grain = hash(vec3(cell, floor(t * 24.0))) - 0.5;
+    let grain = (hash(vec3(cell, floor(t * 24.0))) - 0.5) * film.grain;
     let bright = sqrt(max(grey, 0.0));
     color += color * grain * 0.16 * (1.0 - 0.6 * bright) + grain * 0.0011;
     return vec4(max(color, vec3(0.0)), 1.0);

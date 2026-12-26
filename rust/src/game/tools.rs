@@ -693,6 +693,20 @@ impl Shots<'_> {
         self.session().take_cues();
     }
 
+    /// Daniel down the corridor, far enough to test that he still reads. Last, so that no other number moves.
+    fn far_away(&mut self) {
+        for (name, torch) in [("90-daniel-15m", true), ("90-daniel-15m-sem-lanterna", false)] {
+            self.pose(v3(7.5, 0.0, -13.0), v3(7.5, 1.4, -28.0), torch);
+            self.session().hud = Hud::default();
+            let o = self.office();
+            o.arrived = true;
+            let at = v3(7.5, 0.0, -28.0);
+            o.daniel.pose = Pose { at, yaw: 0.0, stance: Stance::Walk, stride: 0.4, moving: true };
+            self.game.renderer.settle(&mut self.game.session.office);
+            self.save(name);
+        }
+    }
+
     fn menus(&mut self) {
         self.session().screen = Screen::Paused;
         self.save("30-pausa");
@@ -818,6 +832,7 @@ impl Game {
         shots.map();
         shots.movements();
         shots.menus();
+        shots.far_away();
         shots.all_saved
     }
 
