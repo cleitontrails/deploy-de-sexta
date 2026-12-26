@@ -67,5 +67,5 @@ dos planos está em `src/planos.rs`.
 - `DEPLOY_GRAFICOS=leve|baixa|media|alta`: a qualidade nas fotos e medições. `troca` passa por todas.
 - `DEPLOY_TELA=1920x1080`: o tamanho das imagens sem janela.
 - `DEPLOY_JANELA=1`: `janela` não ocupa a tela inteira.
-- `DEPLOY_SEM=ssr,ssao,taa,nevoa,contato,final,adiado`: desliga essas partes.
+- `DEPLOY_SEM=ssr,ssao,taa,nevoa,contato,final,adiado,retro`: desliga essas partes.
 - `DEPLOY_CONTA=1`: o tempo de cada etapa da placa de vídeo.

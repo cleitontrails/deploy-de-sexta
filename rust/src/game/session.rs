@@ -37,6 +37,7 @@ pub enum Action {
     FrameLimit,
     Graphics,
     Quality,
+    Retro,
     Back,
     Retry,
     Again,
@@ -108,6 +109,8 @@ pub struct Session {
     pub settings: Settings,
     /// Whether something besides the processor draws: what the automatic graphics go by.
     pub has_card: bool,
+    /// Whoever draws knows how to do the retro look, and the options show it.
+    pub offers_retro: bool,
     /// Tells `Game` to write the settings to the disk.
     pub must_save: bool,
     pub wants_to_quit: bool,
@@ -141,6 +144,7 @@ impl Session {
             grabbed: false,
             settings: Settings::default(),
             has_card: true,
+            offers_retro: false,
             must_save: false,
             wants_to_quit: false,
             with_daniel: true,
@@ -225,7 +229,7 @@ impl Session {
                 Graphics::High => "Alto",
                 Graphics::Light => "Leve",
             };
-            return vec![
+            let mut rows = vec![
                 row(Action::Volume, format!("Volume: {}%", (set.volume * 100.0).round() as usize), 70.0),
                 row(Action::Sensitivity, format!("Sensibilidade do mouse: {}", one_decimal(set.mouse_sensitivity)), 96.0),
                 row(Action::WindowMode, format!("Tela: {}", if set.fullscreen { "cheia" } else { "janela" }), 122.0),
@@ -234,6 +238,14 @@ impl Session {
                 row(Action::Quality, format!("Qualidade do Alto: {}", set.quality.name()), 164.0),
                 row(Action::Back, "Voltar".to_string(), 182.0),
             ];
+            if self.offers_retro {
+                let on = if set.retro { "ligado" } else { "desligado" };
+                rows.insert(rows.len() - 1, row(Action::Retro, format!("Visual retrô: {on}"), 178.0));
+                if let Some(back) = rows.last_mut() {
+                    back.y = 196.0
+                }
+            }
+            return rows;
         }
         match self.screen {
             Screen::Title => vec![
@@ -391,6 +403,7 @@ impl Session {
                 self.settings.quality = self.settings.quality.next();
                 self.settings.is_high_too_heavy = false
             }
+            Action::Retro => self.settings.retro = !self.settings.retro,
             Action::Back => self.close_options(),
             Action::Again => self.show_title(),
             Action::Quit => {

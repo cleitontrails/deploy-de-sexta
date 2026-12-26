@@ -32,6 +32,9 @@ const TORCH_BACK: f32 = 0.9;
 const BEAM_BACK: f32 = 0.6;
 /// Uma luz sem sombra atravessa a parede: mais longe que isto, a névoa esconde o que ela mostraria.
 const FAR: f32 = 24.0;
+/// No retrô em terceira pessoa, a luz sai à frente do corpo e mais fraca: de trás, as costas estouram em branco.
+const CHASE_BACK: f32 = -0.3;
+const CHASE_GAIN: f32 = 0.4;
 
 #[derive(Component)]
 pub struct Torch;
@@ -114,6 +117,8 @@ fn torch_picture() -> Image {
 #[allow(clippy::type_complexity)]
 pub fn point_torch(
     now: Res<Match>,
+    chase: Res<crate::terceira::Chase>,
+    retro: Res<crate::retro::Retro>,
     mut torch: Single<(&mut SpotLight, &mut Transform), (With<Torch>, Without<Beam>)>,
     mut beam: Single<(&mut SpotLight, &mut Transform), (With<Beam>, Without<Torch>)>,
     mut bounce: Single<(&mut PointLight, &mut Transform), (With<Bounce>, Without<Torch>, Without<Beam>)>,
@@ -123,7 +128,10 @@ pub fn point_torch(
     let hand = eye + right * 0.18 - right.cross(ahead) * 0.16;
     let half = camera.torch_angle.to_radians().clamp(0.05, 1.5);
     // O feixe sai do olho: ao lado dele, a névoa de perto se junta em um canto da imagem.
-    let aims = [(&mut torch, hand, TORCH_GAIN, TORCH_BACK, 0.85)];
+    let third = retro.0 && chase.active;
+    let (gain, back) = if third { (TORCH_GAIN * CHASE_GAIN, CHASE_BACK) } else { (TORCH_GAIN, TORCH_BACK) };
+    torch.0.shadow_map_near_z = back.max(0.05);
+    let aims = [(&mut torch, hand, gain, back, 0.85)];
     for (one, from, gain, back, inner) in aims {
         one.0.intensity = camera.torch * gain;
         one.0.range = camera.torch_reach + back;
@@ -136,8 +144,12 @@ pub fn point_torch(
     beam.0.outer_angle = half;
     beam.0.inner_angle = 0.0;
     *beam.1 = Transform::from_translation(eye - ahead * BEAM_BACK).looking_to(ahead, Vec3::Y);
-    bounce.0.intensity = camera.torch * BOUNCE_GAIN;
-    bounce.1.translation = eye - ahead * 0.8
+    // A ponta do facho junta poeira acesa: em terceira pessoa, ela não pode ficar na nuca.
+    if third {
+        beam.1.translation = eye - ahead * CHASE_BACK
+    }
+    bounce.0.intensity = camera.torch * if third { BOUNCE_GAIN * 0.8 } else { BOUNCE_GAIN };
+    bounce.1.translation = eye - ahead * if third { CHASE_BACK } else { 0.8 }
 }
 
 fn point_light(light: &jogo::Light, casts: bool, is_soft: bool) -> PointLight {
