@@ -247,7 +247,16 @@ for edges in loops.values():
         face.smooth = True
         for loop in face.loops:
             loop[uv].uv = spot[loop.vert]
-print('MEMBRANAS', len(bridges))
+# O que os leques não fecharam ficava como um buraco debaixo do ombro, à vista com o braço erguido.
+rim = [e for e in soup.edges if e.is_boundary]
+patches = bmesh.ops.holes_fill(soup, edges=rim, sides=0)['faces'] if rim else []
+for face in patches:
+    face.smooth = True
+    for loop in face.loops:
+        loop[uv].uv = spot[loop.vert]
+bmesh.ops.recalc_face_normals(soup, faces=patches)
+assert not any(e.is_boundary for e in soup.edges), 'sobrou buraco na malha'
+print('MEMBRANAS', len(bridges), 'REMENDOS', len(patches))
 soup.verts.index_update()
 assert len(soup.verts) == len(weights)
 soup.to_mesh(mesh)
@@ -759,8 +768,57 @@ def crouching_clips():
 if name_of == 'leo':
     crouching_clips()
 
+# ---------------------------------------------------------------- o agarrão em par (agarrao.py)
+
+
+def grab_clips():
+    data = np.load(os.path.join(here, 'movimentos_agarrao.npz'))
+    names = [str(n) for n in data[f'{name_of}|ossos']]
+    for clip in sorted({k.split('|')[1] for k in data.files if k.startswith(name_of + '|') and k.count('|') == 2}):
+        animation.action = None
+        for pb in arm.pose.bones:
+            pb.matrix_basis = Matrix.Identity(4)
+        action = bpy.data.actions.new('agarrao_' + clip)
+        animation.action = action
+        previous = {}
+        for frame, (turns, pelvis) in enumerate(zip(data[f'{name_of}|{clip}|giros'], data[f'{name_of}|{clip}|quadril'])):
+            turn = {n: Quaternion([float(x) for x in q]) for n, q in zip(names, turns)}
+            world = {}
+            for k in order:
+                bone, pb = arm.data.bones[k], arm.pose.bones[k]
+                rest = bone.matrix_local.to_quaternion()
+                world[k] = turn[k] @ rest
+                above = bone.parent
+                base = world[above.name] @ above.matrix_local.to_quaternion().inverted() @ rest if above else rest
+                q = base.inverted() @ world[k]
+                if k in previous and previous[k].dot(q) < 0:
+                    q.negate()
+                previous[k] = q
+                pb.rotation_mode = 'QUATERNION'
+                pb.rotation_quaternion = q
+                # 12 poses por segundo num arquivo de 30 quadros
+                at = 1 + frame * 30 / 12
+                pb.keyframe_insert('rotation_quaternion', frame=at)
+                if k == 'pelvis':
+                    pb.location = rest.inverted() @ (V([float(x) for x in pelvis]) - bone.head_local)
+                    pb.keyframe_insert('location', frame=at)
+        animation.action = None
+        track = animation.nla_tracks.new()
+        track.name = action.name
+        track.strips.new(action.name, 1, action)
+        track.mute = True
+
+
+for track in list(animation.nla_tracks):
+    if track.name.startswith('agarrao_'):
+        animation.nla_tracks.remove(track)
+for action in list(bpy.data.actions):
+    if action.name.startswith('agarrao_'):
+        bpy.data.actions.remove(action)
+grab_clips()
+
 # A sola nos clips de pé: o ponto mais baixo da malha em cada um.
-for name in sorted(a.name for a in bpy.data.actions if a.name != 'agachar'):
+for name in sorted(a.name for a in bpy.data.actions if a.name != 'agachar' and not a.name.startswith('agarrao_')):
     use(bpy.data.actions[name])
     first, last = (int(round(f)) for f in bpy.data.actions[name].frame_range)
     low = []
