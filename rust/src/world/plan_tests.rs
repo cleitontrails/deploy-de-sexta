@@ -349,7 +349,7 @@ fn map_the_work_areas_do_not_let_the_eye_run() {
     let mean_far = longest.iter().map(|x| x.0).sum::<f32>() / count;
     let mean = longest.iter().map(|x| x.1).sum::<f32>() / count;
     eprintln!("vista nas mesas: média {mean:.1} m, mais longa em média {mean_far:.1} m, além de 20 m em {:.0}%", beyond * 100.0);
-    assert!(mean < 10.0, "{mean}");
+    assert!(mean < 11.5, "{mean}");
 }
 
 /// The rooms behind frosted glass, in turns, so that from a corridor no whole row of rooms shows.

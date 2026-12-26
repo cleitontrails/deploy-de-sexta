@@ -33,10 +33,10 @@ pub fn dividers() -> Vec<(Tall, Area)> {
     let mut all = Vec::new();
     let mut screen = |x: f32, z: f32, width: f32, depth: f32| all.push((Tall::Screen, Area { x, z, width, depth }));
     let half = SCREEN_THICK * 0.5;
-    // Each reaches into the corridor beside it, which is the way around: the aisle along the desks would
-    // be one long line of sight.
+    // In the middle they end with the desks: the aisles on both sides stay open, and whoever runs has to go
+    // around the island to get out of sight.
     for &z in &CENTRE_SCREENS {
-        screen(-12.4, z - half, 18.4, SCREEN_THICK)
+        screen(-10.4, z - half, 14.8, SCREEN_THICK)
     }
     // To the east and to the west there is a window wall on the far side: only every other one reaches
     // it, so that no street is left with a single way out.
@@ -47,18 +47,6 @@ pub fn dividers() -> Vec<(Tall, Area)> {
         let (from, width) = if i % 2 == 1 { (-30.0, 6.4) } else { (-28.4, 4.8) };
         screen(from, z - half, width, SCREEN_THICK);
         screen(-21.4, z - half, 7.0, SCREEN_THICK)
-    }
-    // Across the screens, between two desks of each island: nobody looks over the whole row.
-    for island in ISLANDS.iter().take(IT_ISLANDS).filter(|i| i.rows == 2) {
-        let x = island.x + DESK_SPAN * (island.desks / 2) as f32;
-        let z = island.middle();
-        // In two parts where a screen already stands.
-        let crossed =
-            [&CENTRE_SCREENS[..], &EAST_SCREENS, &WEST_SCREENS].concat().contains(&z) && (island.desks > 2 || island.x < -15.0);
-        let parts: &[(f32, f32)] = if crossed { &[(-1.0, 0.94), (0.06, 0.94)] } else { &[(-1.0, 2.0)] };
-        for &(from, depth) in parts {
-            screen(x - half, z + from, SCREEN_THICK, depth)
-        }
     }
     let mut files = |x: f32, z: f32, width: f32, depth: f32| all.push((Tall::Files, Area { x, z, width, depth }));
     for (middle, x) in ZIGZAGS {
