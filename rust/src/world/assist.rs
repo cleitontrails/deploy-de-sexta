@@ -1,11 +1,16 @@
 //! O que muda na terceira pessoa, em que não dá para apontar com o centro da tela: `E` age no que estiver
 //! mais perto, de frente ou de costas; o trabalho demorado começa com um toque e para com outro, com quem
-//! joga parado no lugar; e a arma trava no gerente, de qualquer lado.
+//! joga parado no lugar; e, mirando, a arma trava no
+//! gerente, de qualquer lado.
 
 use crate::prelude::*;
 
 /// Até onde a mão alcança, medido no chão até a caixa do que se usa.
 const NEAR: f32 = 1.1;
+/// Sem mirar, o tiro ainda o pega se ele está a até tantos graus de para onde o corpo está virado.
+const TOLERANCE: f32 = 12.0;
+/// Com que pressa o corpo vira para o alvo.
+const TRACK: f32 = 14.0;
 
 impl Office {
     /// Quanto falta andar no chão até a caixa, se não há parede no meio.
@@ -102,21 +107,52 @@ impl Office {
         Some(if progress <= 0.0 { format!("[E] {what}") } else { format!("[E] {what} {}%", (progress * 100.0) as usize) })
     }
 
-    /// Quem atira travado vira para ele.
+    /// Quem atira vira para o que o tiro vai pegar.
     pub fn face_the_locked(&mut self) {
-        if let Some(chest) = self.locked_aim() {
-            self.player.yaw = yaw_of(v3(chest.x - self.player.at.x, 0.0, chest.z - self.player.at.z))
+        if let Some(chest) = self.shot_at() {
+            self.player.yaw = self.yaw_to(chest)
         }
     }
 
-    /// Para onde sai o tiro travado: o peito dele, se estiver ao alcance e à vista.
-    pub fn locked_aim(&self) -> Option<Vec3> {
-        if !self.assisted || !self.daniel.active {
+    fn yaw_to(&self, at: Vec3) -> f32 {
+        yaw_of(v3(at.x - self.player.at.x, 0.0, at.z - self.player.at.z))
+    }
+
+    /// Mirando, o corpo acompanha o alvo.
+    pub fn track_the_locked(&mut self, delta: f32) {
+        if let Some(chest) = self.locked_aim() {
+            let gap = angle_difference(self.player.yaw, self.yaw_to(chest));
+            self.player.yaw += gap * (1.0 - (-TRACK * delta).exp());
+        }
+    }
+
+    /// O peito dele, se está ao alcance e sem parede no meio. Só inimigos: nunca coisas.
+    fn within_shot(&self) -> Option<Vec3> {
+        if !self.assisted || !self.daniel.active || self.showdown.has_fallen() {
             return None;
         }
         let chest = self.daniel.at.add(v3(0.0, 1.15, 0.0));
-        let to = v3(chest.x - self.player.at.x, 0.0, chest.z - self.player.at.z);
-        (to.length() < self.showdown.tuning.range && line_clear(&self.solids, self.eye(), chest, BLOCKS_BODY)).then_some(chest)
+        let near = flat_distance(self.player.at, chest) < self.showdown.tuning.range;
+        (near && line_clear(&self.solids, self.eye(), chest, BLOCKS_BODY)).then_some(chest)
+    }
+
+    /// Quem a arma trava: além do alcance, é preciso vê-lo. No escuro total não há trava.
+    pub fn lockable(&self) -> Option<Vec3> {
+        self.within_shot().filter(|chest| self.is_lit(*chest))
+    }
+
+    /// O alvo travado, enquanto se mira.
+    pub fn locked_aim(&self) -> Option<Vec3> {
+        self.player.aiming.then(|| self.lockable()).flatten()
+    }
+
+    /// Para onde sai o tiro que não vai reto: o alvo travado ou, sem mirar, ele quase à frente do corpo.
+    pub fn shot_at(&self) -> Option<Vec3> {
+        if self.player.aiming {
+            return self.locked_aim();
+        }
+        let is_ahead = |chest: &Vec3| angle_difference(self.player.yaw, self.yaw_to(*chest)).abs() <= radians(TOLERANCE);
+        self.within_shot().filter(is_ahead)
     }
 }
 
@@ -184,6 +220,10 @@ mod tests {
         // Virado um pouco para o lado e para o chão: sem travar, erraria.
         o.player.yaw = yaw_of(o.daniel.at.sub(o.player.at)) + 0.4;
         o.player.pitch = -0.5;
+        // Sem mirar, esse tanto de lado já erra.
+        assert!(!o.aim().1);
+        o.player.aiming = true;
+        o.sees_in_the_dark = true;
         assert!(o.aim().1);
         o.assisted = false;
         assert!(!o.aim().1);

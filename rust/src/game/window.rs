@@ -501,6 +501,8 @@ pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i
         ahead: axis(KEY_W, KEY_S),
         run: is_down(KEY_LEFT_SHIFT) || is_down(KEY_RIGHT_SHIFT),
         crouch: is_down(KEY_LEFT_CONTROL) || is_down(KEY_RIGHT_CONTROL) || is_down(KEY_C),
+        crouch_pressed: presses.has(&[KEY_LEFT_CONTROL, KEY_RIGHT_CONTROL, KEY_C]),
+        aim: rl::is_button_down(1),
         use_pressed: presses.has(&[KEY_E]),
         use_held: is_down(KEY_E),
         light_pressed: presses.has(&[KEY_F]),

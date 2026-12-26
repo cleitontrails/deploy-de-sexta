@@ -50,6 +50,34 @@ fn hiding_moves_the_camera_smoothly_in_and_out() {
     }
 }
 
+/// What is seen from outside walks all the way: no jump, and in the third person it ends looking where it
+/// looked, so the camera has nothing to turn for.
+#[test]
+fn hiding_the_body_never_jumps_and_comes_out_looking_the_same_way() {
+    let desk = before(0).closed_hideouts + 4;
+    for i in [0, 4, 21, desk] {
+        let mut o = before(i);
+        o.without_daniel();
+        o.assisted = true;
+        o.player.yaw = 1.0;
+        o.start_hiding(i);
+        let mut last = o.figure();
+        let mut walk = |o: &mut Office| {
+            while o.player.passage.is_some() {
+                o.tick(STEP, Controls::default());
+                let now = o.figure();
+                assert!(flat_distance(now.at, last.at) < 0.1, "{i}: {}", flat_distance(now.at, last.at));
+                assert!(angle_difference(last.yaw, now.yaw).abs() < radians(50.0), "{i}");
+                last = now;
+            }
+        };
+        walk(&mut o);
+        o.start_leaving(true);
+        walk(&mut o);
+        assert!(angle_difference(o.player.yaw, 1.0).abs() < 0.001);
+    }
+}
+
 #[test]
 fn hiding_the_locker_opens_for_whoever_gets_in_and_shuts_behind_them() {
     let i = (0..).find(|i| !before(0).hideouts[*i].place.low).unwrap();

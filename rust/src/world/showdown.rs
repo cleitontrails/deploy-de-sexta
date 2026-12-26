@@ -179,6 +179,7 @@ impl Office {
         self.keep_checkpoint();
         let t = self.showdown.tuning;
         self.showdown.stage = Stage::Fight;
+        self.player.crouch_latched = false;
         self.showdown.rounds = t.magazine;
         // He may fall in any room, and the badge with him.
         for (door, _) in KEY_DOORS {
@@ -239,8 +240,8 @@ impl Office {
     /// Where a shot fired now would end, and whether it would be in him.
     pub fn aim(&self) -> (Vec3, bool) {
         let from = self.eye();
-        // Travada, a mira segue ele; o que houver no meio ainda barra o tiro.
-        let way = self.locked_aim().map_or(self.player.gaze(), |chest| chest.sub(from).normalize_or_zero());
+        // Travada, a arma segue ele; o que houver no meio ainda barra o tiro.
+        let way = self.shot_at().map_or(self.player.gaze(), |chest| chest.sub(from).normalize_or_zero());
         let to = from.add(way.scale(self.showdown.tuning.range));
         let mut nearest: f32 = 1.0;
         for s in &self.solids {

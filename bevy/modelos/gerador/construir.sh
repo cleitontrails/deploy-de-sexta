@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")"
 export MODELOS_CACHE="${MODELOS_CACHE:-$HOME/.cache/deploy-de-sexta-modelos}"
 export BLENDER_USER_RESOURCES="$MODELOS_CACHE/blender"
-[ $# -gt 0 ] || set -- daniel monstro
+[ $# -gt 0 ] || set -- daniel
 export RASCUNHO="${RASCUNHO:-4}"
 pids=
 for who in "$@"; do

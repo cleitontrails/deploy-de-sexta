@@ -7,7 +7,7 @@
 
 use crate::andar::{Floor, Piece, part_of};
 use crate::estoque::Body;
-use crate::materiais::{Paint, placed, tangents, vec, with_mips};
+use crate::materiais::{Paint, placed, tangents, vec};
 use crate::partida::Match;
 use crate::passos::POSES;
 use bevy::animation::RepeatAnimation;
@@ -176,19 +176,19 @@ fn cues(o: &jogo::Office) -> Vec<Cue> {
 
 fn player_cue(o: &jogo::Office) -> Cue {
     let p = &o.player;
-    let speed = jogo::v3(p.velocity.x, 0.0, p.velocity.z).length();
-    let under_a_desk = p.spot.is_some_and(|i| o.hideouts[i].place.low);
+    let figure = o.figure();
+    let speed = figure.speed;
+    let crouching = figure.crouched || p.crouching && p.passage.is_none() && p.spot.is_none();
     let clip = match () {
-        () if under_a_desk => "agachado",
-        () if p.crouching && speed < 0.15 => "agachado",
-        () if p.crouching => "agachado_andando",
+        () if crouching && speed < 0.15 => "agachado",
+        () if crouching => "agachado_andando",
         () if speed < 0.15 => IDLE,
         () if p.running => "correndo",
         () => "andando",
     };
-    let at = Vec3::new(p.at.x, p.at.y, p.at.z);
+    let at = vec(figure.at);
     // O jogo olha para -Z com o giro zero, e os arquivos também.
-    let ahead = jogo::forward_of(p.yaw);
+    let ahead = jogo::forward_of(figure.yaw);
     let root = Transform::from_translation(at).looking_to(Vec3::new(ahead.x, 0.0, ahead.z), Vec3::Y);
     Cue { role: Role::Player, id: 0, root, clip, stride: 0.0 }
 }
@@ -236,9 +236,16 @@ pub fn direct(
             let close = chase.eye.distance(crate::materiais::vec(now.camera.eye)) < 0.9;
             commands.entity(entity).insert(if close { Visibility::Hidden } else { Visibility::Inherited });
             let p = &now.office().player;
-            let speed = jogo::v3(p.velocity.x, 0.0, p.velocity.z).length();
-            let low = p.crouching || p.spot.is_some_and(|i| now.office().hideouts[i].place.low);
-            let mix = crate::passos::wanted(speed, p.tuning.walk_speed, p.tuning.run_speed, low);
+            let figure = now.office().figure();
+            let speed = figure.speed;
+            // Só o esconderijo de mesa é baixo: no armário entra-se de pé.
+            let hidden = p.passage.is_some() || p.spot.is_some();
+            let low = figure.crouched || p.crouching && !hidden;
+            let mut mix = crate::passos::wanted(speed, p.tuning.walk_speed, p.tuning.run_speed, low);
+            mix.aim = p.aiming;
+            // De costas, a volta anda ao contrário.
+            let ahead = jogo::forward_of(p.yaw);
+            let walked = if p.aiming && p.velocity.x * ahead.x + p.velocity.z * ahead.z < -0.1 { -walked } else { walked };
             let mut gait = actor.gait;
             gait.step(mix, walked, time.delta_secs());
             actor.gait = gait;
@@ -315,7 +322,6 @@ fn find_player(
     players: Query<(), With<AnimationPlayer>>,
     dressed: Query<&MeshMaterial3d<StandardMaterial>>,
     materials: ResMut<Assets<StandardMaterial>>,
-    mut images: ResMut<Assets<Image>>,
 ) {
     for part in children.iter_descendants(ready.entity) {
         let Ok(material) = dressed.get(part) else { continue };
@@ -335,16 +341,6 @@ fn find_player(
         if matches!(material.alpha_mode, AlphaMode::Blend) {
             commands.entity(part).insert(NotShadowCaster);
         }
-        let pictures = [
-            &material.base_color_texture,
-            &material.normal_map_texture,
-            &material.metallic_roughness_texture,
-            &material.emissive_texture,
-        ];
-        // A figura de quem joga é de 256 px e fica sem suavização, como o arquivo pede.
-        if !is_player {
-            pictures.into_iter().flatten().for_each(|picture| shrink(picture, &mut images))
-        }
     }
     let Ok(parent) = parents.get(ready.entity) else { return };
     let Ok(mut actor) = actors.get_mut(parent.parent()) else { return };
@@ -352,17 +348,6 @@ fn find_player(
     let Some(player) = children.iter_descendants(ready.entity).find(|child| players.contains(*child)) else { return };
     commands.entity(player).insert((AnimationGraphHandle(rig.graph.clone()), AnimationTransitions::new()));
     actor.player = Some(player)
-}
-
-/// As cópias menores de uma figura, que os arquivos não trazem.
-fn shrink(handle: &Handle<Image>, images: &mut Assets<Image>) {
-    let Some(image) = images.get(handle).filter(|image| image.texture_descriptor.mip_level_count == 1) else { return };
-    let (side, format) = (image.width() as usize, image.texture_descriptor.format);
-    let is_square = side == image.height() as usize && side.is_power_of_two();
-    let Some(pixels) = image.data.as_ref().filter(|data| is_square && data.len() == side * side * 4) else { return };
-    let made = with_mips(pixels.as_chunks::<4>().0.to_vec(), side, format);
-    // A figura acabou de ser lida: continua lá.
-    let _ = images.insert(handle, made);
 }
 
 /// O corpo do gerente feito por código, para quando não há arquivo.

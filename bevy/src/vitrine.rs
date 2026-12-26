@@ -26,6 +26,8 @@ pub struct Showcase {
     /// Pelo modelo e pela vez em que ele aparece na lista.
     placed: HashMap<(Shape, usize), Placed>,
     held: HashMap<(Shape, usize), Placed>,
+    /// A pistola na mão de quem joga, na terceira pessoa.
+    armed: HashMap<(Shape, usize), Placed>,
     scene: jogo::Scene,
 }
 
@@ -146,6 +148,7 @@ pub fn show(
     mut showcase: ResMut<Showcase>,
     floor: Single<Entity, With<Floor>>,
     eyes: Single<Entity, With<Eyes>>,
+    hands: Query<(&Name, &GlobalTransform)>,
 ) {
     let showcase = &mut *showcase;
     let o = now.office();
@@ -153,6 +156,18 @@ pub fn show(
     // A espuma do extintor é desenhada com a fumaça.
     all.retain(|one| one.shape != Shape::Puff);
     all.extend(stains(&him, &cast, o));
+    let mut armed = Vec::new();
+    // Em terceira pessoa a pistola vai na mão direita de quem joga: erguida ao mirar, baixa ao lado.
+    if chase.active
+        && o.showdown.holds_gun()
+        && let Some((_, hand)) = hands.iter().find(|(name, _)| name.as_str() == "hand_r" && o.player.spot.is_none())
+    {
+        let ahead = jogo::forward_of(o.player.yaw);
+        let reach = if o.player.aiming { 0.09 } else { 0.03 };
+        let at = hand.translation() + Vec3::new(ahead.x, 0.0, ahead.z) * reach;
+        let turn = jogo::v3(if o.player.aiming { 0.0 } else { -70.0 }, o.player.yaw.to_degrees(), 0.0);
+        armed.push(jogo::Shown { shape: Shape::Gun, at: jogo::placed(jogo::v3(at.x, at.y, at.z), turn), glow: 1.0 });
+    }
     let mut dresser =
         Dresser { shaded: false, commands: &mut commands, models: &models, paint: &mut paint, materials: &mut materials };
     dresser.show(&mut showcase.placed, *floor, &all, false);
@@ -164,6 +179,10 @@ pub fn show(
         .is_some_and(|fire| fire.nearest_flames(o.player.at).is_some_and(|at| jogo::flat_distance(at, o.player.at) < 3.5));
     dresser.shaded = now.camera.torch > 0.15 || near_fire;
     let held = if chase.active { Vec::new() } else { held };
+    // Sempre sombreada: ela está quase encostada na lanterna.
+    let shaded = std::mem::replace(&mut dresser.shaded, true);
+    dresser.show(&mut showcase.armed, *floor, &armed, true);
+    dresser.shaded = shaded;
     dresser.show(&mut showcase.held, *eyes, &held, true)
 }
 

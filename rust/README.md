@@ -133,7 +133,8 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | --- | --- |
 | WASD e mouse | andar e olhar |
 | Shift, dos dois lados | correr |
-| Ctrl, dos dois lados, ou C | agachar |
+| Ctrl, dos dois lados, ou C | agachar: um toque abaixa e outro levanta, ou segurando (em Opções) |
+| Botão direito do mouse, com a arma, em terceira pessoa | mirar: trava no Daniel se o vê, anda devagar, de lado e de ré |
 | E | usar portas, esconderijos, computador, totem, ramais e disjuntores; guardar na mochila o que está solto; passar para a próxima fala; confirmar nos menus |
 | Ctrl ou C + E | entrar embaixo de qualquer mesa |
 | Botão esquerdo do mouse | usar o que está na mão: borrifar o extintor (segurando), beber o café, arremessar a caneca ou o grampeador |
@@ -204,7 +205,7 @@ Sem a lanterna só aparecem telas, placas, o celular e poucas lâmpadas. Portas,
 | No confronto | Como é |
 | --- | --- |
 | Daniel | espera 2 s e vem de onde estiver, sempre sabendo onde você está, também nos esconderijos e na escada. Cada acerto o para por 0,45 s e o deixa mais rápido |
-| Tiro | 4 tiros por carga, um a cada 0,7 s; paredes, vidros e portas param a bala. A mira fica vermelha quando vai acertar |
+| Tiro | 4 tiros por carga, um a cada 0,7 s; paredes, vidros e portas param a bala. Não há mira na tela: em terceira pessoa o tiro vai no alvo travado ou, sem mirar, perdoa 12 graus |
 | Vida dele | nada na tela mostra. Vê-se nele: sangra, fala, corre mais e, a certa altura, cai de joelhos por 3 s, a hora de recarregar |
 | Recarga | 7 caixas de munição pelo andar, que não brilham: a tela diz a distância da mais próxima quando a arma está vazia. Basta passar por cima. Devolvem também o fôlego e voltam depois de 15 s |
 | Ser pego | recomeça do zero, como sempre |

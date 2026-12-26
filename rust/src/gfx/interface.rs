@@ -245,7 +245,6 @@ impl Interface {
         if o.player.spot.is_none() && o.player.passage.is_none() {
             self.in_middle(|| {
                 if o.showdown.is_on() && hand <= 0.0 {
-                    self.draw_sights(o, sway)
                 } else {
                     self.fill(159.0 + sway, 119.0, 2.0, 2.0, ink(0.8, 0.8, 0.75, 0.45));
                 }
@@ -316,17 +315,6 @@ impl Interface {
                 self.fill(130.0 + sway, 226.0, 60.0, 2.0, ink(0.1, 0.1, 0.1, 0.7));
                 self.fill(130.0 + sway, 226.0, 60.0 * fire.heat, 2.0, ink(1.0, 0.45, 0.1, 1.0));
             })
-        }
-    }
-
-    /// Four bars around the middle, red when the shot would hit.
-    fn draw_sights(&self, o: &Office, sway: f32) {
-        let color = if o.aim().1 { ink(1.0, 0.25, 0.2, 1.0) } else { ink(0.9, 0.9, 0.85, 0.8) };
-        let gap = 3.0 + (o.showdown.recoil() * 5.0).round();
-        for (x, y, width, height) in
-            [(-gap - 4.0, -0.5, 4.0, 1.0), (gap, -0.5, 4.0, 1.0), (-0.5, -gap - 4.0, 1.0, 4.0), (-0.5, gap, 1.0, 4.0)]
-        {
-            self.fill((160.0 + x + sway).floor(), (120.0 + y).floor(), width, height, color);
         }
     }
 
