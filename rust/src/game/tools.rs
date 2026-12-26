@@ -95,6 +95,10 @@ impl Shots<'_> {
         // The sign from the side, where the letters used to sink into the wall.
         self.pose(v3(-14.2, 0.0, -53.0), v3(-9.6, 1.6, -58.3), false);
         self.save("13-letreiro");
+        for (name, stand) in [("14-quadro", POWER_BOARD), ("14-rede", NETWORK_RACK), ("14-ponto", MAIL_DESK)] {
+            self.pose(stand.point(v3(0.3, 0.0, 2.2)), stand.point(v3(0.0, 1.4, 0.0)), true);
+            self.save(name)
+        }
         self.glass_doors()
     }
 
@@ -468,9 +472,6 @@ impl Shots<'_> {
         self.save("89-notas-e-mensagem");
         self.session().hud = Hud::default();
         self.office().player.handset = Handset::default();
-        self.office().tick(TICK, Controls { enter_pressed: true, ..Controls::default() });
-        self.wait(6);
-        self.save("89-senha-errada");
         self.pose(v3(-4.0, 0.0, -53.5), v3(-14.0, 1.5, -53.5), true);
         for thing in THINGS {
             self.office().hold_only(thing);

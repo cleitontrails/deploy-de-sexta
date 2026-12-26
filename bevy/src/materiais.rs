@@ -299,7 +299,7 @@ impl Paint {
                 reflectance: 0.5,
                 ..default()
             },
-            2 => StandardMaterial { emissive_texture: own(Way::Colour), fog_enabled: false, ..dark },
+            2 => StandardMaterial { emissive_texture: own(Way::Colour), ..dark },
             // Molhado: a figura diz só onde há sangue, e a cor é a de cada ponto.
             3 if tile == jogo::T_BLOOD => StandardMaterial {
                 base_color: Color::linear_rgb(0.13, 0.13, 0.13),

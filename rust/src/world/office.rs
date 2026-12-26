@@ -709,8 +709,9 @@ impl Office {
         self.give_sign(self.director.tuning.step_sign_distance);
         let at = self.daniel.at;
         for lamp in &mut self.lamps {
-            lamp.interference =
-                (self.tuning.lamp_interference - lamp.spot.at.distance(at) / self.tuning.flicker_distance).clamp(0.0, 1.0);
+            // Measured as if the ceiling were low: how high it is must not weaken the warning.
+            let away = flat_distance(lamp.spot.at, at).hypot(2.7);
+            lamp.interference = (self.tuning.lamp_interference - away / self.tuning.flicker_distance).clamp(0.0, 1.0);
         }
         for b in &mut self.balloons {
             let gap = flat_distance(b.at, at);

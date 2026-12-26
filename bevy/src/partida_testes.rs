@@ -96,9 +96,6 @@ impl Desk {
         if c.light_pressed {
             self.tap(KeyCode::KeyF, None)
         }
-        if c.enter_pressed {
-            self.tap(KeyCode::Enter, None)
-        }
         let window = self.window;
         if self.clicking != c.fire_pressed {
             self.clicking = c.fire_pressed;

@@ -56,7 +56,7 @@ A que faltar vira `parado`; sem `caindo`, ele tomba de costas. Em `andando` e `c
 
 ## Câmera
 
-Em terceira pessoa a câmera segue quem joga; em seis áreas (entrada, um trecho do corredor principal, SALA 6,
+Em terceira pessoa a câmera segue quem joga de longe e do alto, também nos esconderijos; em seis áreas (entrada, um trecho do corredor principal, SALA 6,
 reunião grande e os banheiros) um plano encenado toma o lugar dela. Com Daniel a menos de 14 m, à vista ou
 perseguindo, ela volta a seguir. `X` recentra atrás do personagem e `V` troca para a primeira pessoa. A tabela
 dos planos está em `src/planos.rs`.

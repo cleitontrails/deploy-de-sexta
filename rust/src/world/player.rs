@@ -27,7 +27,6 @@ pub struct Controls {
     pub slot_pressed: Option<usize>,
     /// To the slot on the left or on the right, with the backpack open.
     pub step: i32,
-    pub enter_pressed: bool,
     pub turn: f32,
     pub tilt: f32,
 }
@@ -50,7 +49,6 @@ impl Default for Controls {
             pack_pressed: false,
             slot_pressed: None,
             step: 0,
-            enter_pressed: false,
             turn: 0.0,
             tilt: 0.0,
         }

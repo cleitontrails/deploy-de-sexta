@@ -62,7 +62,7 @@ O Alto mostra uma barra enquanto se prepara. Numa RX 6700 XT, a qualidade média
 
 O jogo abre na tela inteira e a imagem a preenche em qualquer proporção (4:3, 16:10, 16:9, 21:9), sem faixas e sem esticar: quanto mais larga a tela, mais se vê dos lados. O que se vê de cima a baixo é o mesmo em todas. Em **Opções**, "Tela" troca entre cheia e janela, e a janela pode ter o tamanho que você quiser.
 
-Menus, mochila e tela da senha ficam no meio; bateria, itens e munição, no canto de baixo à esquerda; o que está na mão e as mensagens, no de baixo à direita; avisos e objetivo, em cima. A conta toda está em `src/gfx/frame.rs`. Só há faixas em janelas mais largas que 4:1 ou mais altas que 1:2.
+Menus e mochila ficam no meio; bateria, itens e munição, no canto de baixo à esquerda; o que está na mão e as mensagens, no de baixo à direita; avisos e objetivo, em cima. A conta toda está em `src/gfx/frame.rs`. Só há faixas em janelas mais largas que 4:1 ou mais altas que 1:2.
 
 Quem já jogava volta a abrir na tela inteira uma vez, mesmo com uma opção antiga gravada: as versões anteriores gravavam "janela" também para quem nunca escolheu.
 
@@ -238,7 +238,7 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 - **Missão e final:** só se sai depois de derrubar o Daniel e fugir do incêndio.
 - **Fuga:** quem é visto, reage e corre consegue escapar na maioria das vezes. Na perseguição, o Daniel para 0,7 s antes de correr, corre a 3,2 m/s (eram 3,7), enxerga até 10 m (eram 15; a lanterna acesa e os lugares claros ainda aumentam isso) e desiste 3 s depois de perder você de vista (eram 7). O jogador corre a 4,6 m/s por 8 s (eram 4,5 e 4,5) e recupera o fôlego mais rápido. O barulho mostra a ele para onde ir, mas não prolonga a perseguição. Entrar num esconderijo 0,2 s depois de sumir da vista dele já basta, e a chance de ele revistar um caiu de 65% para 40%. Ficar parado ou andar em linha reta continua dando captura.
 - **Andar:** é outro, feito a partir de uma planta aprovada, com 25 áreas em cerca de 110 m por 48 m.
-- **Celular, mochila, senha e conversas:** só existem aqui.
+- **Celular e mochila:** só existem aqui.
 - **Despistar:** arremesso, porta batida, disjuntores e qualquer mesa como esconderijo só existem aqui.
 - **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,5 m em vez de 7,5; a tela não diz a distância. A bateria dura 300 s (eram 170).
 - **Som:** a caneca, o grampeador e os sons do confronto e do fogo são gerados por `sounds/generate.py`. Zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.

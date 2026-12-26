@@ -431,7 +431,6 @@ impl Session {
             pack_pressed: controls.pack_pressed || self.pending.pack_pressed,
             slot_pressed: controls.slot_pressed.or(self.pending.slot_pressed),
             step: controls.step + self.pending.step,
-            enter_pressed: controls.enter_pressed || self.pending.enter_pressed,
             turn: controls.turn * self.settings.mouse_sensitivity + self.pending.turn,
             tilt: controls.tilt * self.settings.mouse_sensitivity + self.pending.tilt,
             ..controls
@@ -453,7 +452,6 @@ impl Session {
                 pack_pressed: false,
                 slot_pressed: None,
                 step: 0,
-                enter_pressed: false,
                 turn: 0.0,
                 tilt: 0.0,
                 ..c

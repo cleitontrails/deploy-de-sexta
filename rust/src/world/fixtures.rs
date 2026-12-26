@@ -60,9 +60,9 @@ impl Plan {
         self.write(
             &names().meetings,
             Lettering {
-                at: PANEL.point(v3(0.0, 1.78, 0.03)),
+                at: PANEL.point(v3(0.0, 1.9, 0.03)),
                 yaw: PANEL.yaw,
-                pixel: 0.012,
+                pixel: 0.022,
                 color: v3(0.95, 0.9, 0.7),
                 centered: true,
                 limit: 0.0,
@@ -78,16 +78,16 @@ impl Plan {
         self.panel(0.55, 0.32, MAIL_DESK.point(v3(0.0, 1.07, -0.112)), SCREEN_BLANK, MAIL_DESK.yaw, L_HR);
         self.light(MAIL_DESK.point(v3(0.0, 1.2, 0.4)), v3(0.5, 1.0, 0.7), 1.1, 3.2, L_HR);
         for (stand, text, y, layers) in [
-            (POWER_BOARD, "QUADRO GERAL", 1.86, L_OPEN),
-            (NETWORK_RACK, "REDE", 1.82, L_SERVERS),
-            (MAIL_DESK, "PONTO E E-MAIL", 1.34, L_HR),
+            (POWER_BOARD, "QUADRO\nGERAL", 2.45, L_OPEN),
+            (NETWORK_RACK, "REDE", 2.15, L_SERVERS),
+            (MAIL_DESK, "PONTO", 2.0, L_HR),
         ] {
             self.write(
                 text,
                 Lettering {
                     at: stand.point(v3(0.0, y, 0.05)),
                     yaw: stand.yaw,
-                    pixel: 0.01,
+                    pixel: 0.038,
                     color: v3(1.0, 0.8, 0.25),
                     centered: true,
                     limit: 0.0,

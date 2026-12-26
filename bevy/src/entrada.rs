@@ -31,7 +31,6 @@ pub fn controls(keys: &ButtonInput<KeyCode>, mouse: &ButtonInput<MouseButton>, m
         slam_pressed: keys.just_pressed(KeyQ),
         phone_pressed: keys.just_pressed(Tab),
         pack_pressed: keys.just_pressed(KeyB),
-        enter_pressed: keys.any_just_pressed([Enter, NumpadEnter]),
         slot_pressed: SLOTS.iter().position(|key| keys.just_pressed(*key)),
         step: i32::from(keys.any_just_pressed([KeyD, ArrowRight])) - i32::from(keys.any_just_pressed([KeyA, ArrowLeft])),
         turn: -moved.x * slope,

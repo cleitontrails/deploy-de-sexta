@@ -166,7 +166,9 @@ fn cues(o: &jogo::Office) -> Vec<Cue> {
 fn player_cue(o: &jogo::Office) -> Cue {
     let p = &o.player;
     let speed = jogo::v3(p.velocity.x, 0.0, p.velocity.z).length();
+    let under_a_desk = p.spot.is_some_and(|i| o.hideouts[i].place.low);
     let clip = match () {
+        () if under_a_desk => "agachado",
         () if p.crouching && speed < 0.15 => "agachado",
         () if p.crouching => "agachado_andando",
         () if speed < 0.15 => IDLE,
@@ -220,7 +222,8 @@ pub fn direct(
             commands.entity(entity).insert(if close { Visibility::Hidden } else { Visibility::Inherited });
             let p = &now.office().player;
             let speed = jogo::v3(p.velocity.x, 0.0, p.velocity.z).length();
-            let mix = crate::passos::wanted(speed, p.tuning.walk_speed, p.tuning.run_speed, p.crouching);
+            let low = p.crouching || p.spot.is_some_and(|i| now.office().hideouts[i].place.low);
+            let mix = crate::passos::wanted(speed, p.tuning.walk_speed, p.tuning.run_speed, low);
             let mut gait = actor.gait;
             gait.step(mix, walked, time.delta_secs());
             actor.gait = gait;

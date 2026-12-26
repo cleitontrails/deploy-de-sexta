@@ -25,7 +25,6 @@ const KEY_RIGHT: i32 = 262;
 const KEY_LEFT: i32 = 263;
 const KEY_DOWN: i32 = 264;
 const KEY_UP: i32 = 265;
-const KEY_KEYPAD_ENTER: i32 = 335;
 const KEY_LEFT_SHIFT: i32 = 340;
 const KEY_LEFT_CONTROL: i32 = 341;
 const KEY_RIGHT_SHIFT: i32 = 344;
@@ -511,7 +510,6 @@ pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i
         slam_pressed: presses.has(&[KEY_Q]),
         phone_pressed: presses.has(&[KEY_TAB]),
         pack_pressed: presses.has(&[KEY_B]),
-        enter_pressed: presses.has(&[KEY_ENTER, KEY_KEYPAD_ENTER]),
         slot_pressed: (0..PACK_SLOTS).find(|slot| presses.has(&[KEY_1 + *slot as i32])),
         step: i32::from(presses.has(&[KEY_D, KEY_RIGHT])) - i32::from(presses.has(&[KEY_A, KEY_LEFT])),
         turn: -moved.0 * slope,
