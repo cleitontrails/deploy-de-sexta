@@ -63,6 +63,7 @@ impl Hud {
         }
         self.shake_left -= delta;
         self.objective_left -= delta;
-        self.phone = move_toward(self.phone, if self.message_left > 0.0 && !speaks { 1.0 } else { 0.0 }, delta / 0.35);
+        // The phone never comes up by itself: it buzzes in the pocket, and whoever wants to read takes it out.
+        self.phone = move_toward(self.phone, 0.0, delta / 0.35);
     }
 }

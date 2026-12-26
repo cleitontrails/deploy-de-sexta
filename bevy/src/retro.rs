@@ -23,6 +23,10 @@ const LAYER: usize = 8;
 pub const LINES: u32 = 240;
 /// Com que pressa a cor muda de um cômodo para o outro.
 const BLEND: f32 = 2.5;
+/// Quanto da cor se perde com metade da vida, e com um quarto. Só uma parte: a cor do cômodo continua
+/// legível.
+const HURT: f32 = 0.7;
+const BADLY_HURT: f32 = 0.9;
 
 /// Se o visual retrô está ligado.
 #[derive(Resource, Default, Clone, Copy, PartialEq, Eq)]
@@ -31,6 +35,21 @@ pub struct Retro(pub bool);
 /// A cor do cômodo de agora, já a caminho se acabou de mudar.
 #[derive(Resource)]
 pub struct Mood(pub Vec3);
+
+/// Quanto da cor já se perdeu, a caminho do que a vida pede.
+#[derive(Resource, Default)]
+pub struct Faded(pub f32);
+
+/// Quanto da cor se perde com esta fração da vida.
+fn fade_of(life: f32) -> f32 {
+    if life > 0.5 {
+        0.0
+    } else if life > 0.25 {
+        HURT
+    } else {
+        BADLY_HURT
+    }
+}
 
 impl Default for Mood {
     fn default() -> Mood {
@@ -73,6 +92,9 @@ struct Enlarge {
     tint: Vec4,
     #[texture(1)]
     small: Handle<Image>,
+    /// Em `x`, quanto da cor se perde: quem joga está ferido.
+    #[uniform(2)]
+    hurt: Vec4,
 }
 
 impl Material2d for Enlarge {
@@ -97,6 +119,7 @@ impl Plugin for RetroPlugin {
         app.add_plugins(Material2dPlugin::<Enlarge>::default())
             .init_resource::<Retro>()
             .init_resource::<Mood>()
+            .init_resource::<Faded>()
             .init_resource::<Small>()
             .add_systems(Startup, raise)
             .add_systems(Update, (turn, paint).chain().before(crate::partida::Turn::Show).after(crate::partida::Turn::Play));
@@ -185,7 +208,7 @@ fn turn(
     quads.iter().for_each(|quad| commands.entity(quad).despawn());
     commands.spawn((
         Mesh2d(meshes.add(Rectangle::new(1.0, 1.0))),
-        MeshMaterial2d(materials.add(Enlarge { tint: Vec4::ONE, small: image.clone() })),
+        MeshMaterial2d(materials.add(Enlarge { tint: Vec4::ONE, small: image.clone(), hurt: Vec4::ZERO })),
         RenderLayers::layer(LAYER),
     ));
     small.0 = Some((image, size));
@@ -197,6 +220,7 @@ fn paint(
     retro: Res<Retro>,
     time: Res<Time<Real>>,
     mut mood: ResMut<Mood>,
+    mut faded: ResMut<Faded>,
     mut ambient: ResMut<GlobalAmbientLight>,
     quads: Query<&MeshMaterial2d<Enlarge>>,
     mut materials: ResMut<Assets<Enlarge>>,
@@ -211,11 +235,13 @@ fn paint(
     // Nas fotos, a cor entra de uma vez.
     let step = if still.is_some_and(|chase| chase.instant) { 1.0 } else { 1.0 - (-BLEND * time.delta_secs()).exp() };
     mood.0 = mood.0.lerp(wanted, step);
+    faded.0 += (fade_of(now.office().life.ratio()) - faded.0) * step;
     let [r, g, b] = mood.0.to_array();
     *ambient = GlobalAmbientLight { color: Color::linear_rgb(r, g, b), brightness: 0.07, ..default() };
     for quad in &quads {
         if let Some(mut enlarge) = materials.get_mut(&quad.0) {
-            enlarge.tint = mood.0.extend(0.12)
+            enlarge.tint = mood.0.extend(0.12);
+            enlarge.hurt = Vec4::new(faded.0, 0.0, 0.0, 0.0)
         }
     }
 }

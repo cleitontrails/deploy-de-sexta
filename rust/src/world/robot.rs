@@ -28,6 +28,8 @@ pub struct Robot {
     /// How good it is with the gun.
     pub hands: Fighter,
     pub seed: usize,
+    /// Hurt and with no coffee within reach: it goes on as it is.
+    pub no_cure: bool,
 }
 
 impl Default for Robot {
@@ -46,6 +48,7 @@ impl Default for Robot {
             quietest: 0.0,
             hands: Fighter::Moves,
             seed: 1,
+            no_cure: false,
         }
     }
 }
@@ -121,6 +124,10 @@ impl Robot {
 
     // --- What to do
     pub fn pursue(&mut self, o: &mut Office) {
+        if o.life.is_hurt() && !self.no_cure && !self.careless && o.mission.step() == Goal::Sabotage {
+            self.cure(o);
+            return;
+        }
         match o.mission.step() {
             Goal::Sabotage => self.sabotage(o),
             Goal::Fight => self.fight(o),
@@ -132,6 +139,97 @@ impl Robot {
             Goal::Exit => self.leave(o),
             Goal::Done => {}
         }
+    }
+
+    /// Hurt, coffee comes before the mission: the one in the bag, the nearest one left around or a machine.
+    pub fn cure(&mut self, o: &mut Office) {
+        let before = o.life.quarters;
+        if let Some(slot) = (0..PACK_SLOTS).find(|i| o.pack.slots[*i].is_some_and(|c| c.thing == Thing::Coffee)) {
+            if o.pack.hand != Some(slot) {
+                self.keys.slot_pressed = Some(slot);
+                self.step(o);
+                self.keys.slot_pressed = None;
+            }
+            for _ in 0..60 {
+                if !o.running || o.held() == Some(Thing::Coffee) && o.pack.raise > 0.7 {
+                    break;
+                }
+                self.step(o)
+            }
+            self.keys.fire_pressed = true;
+            self.step(o);
+            self.keys.fire_pressed = false;
+            for _ in 0..((DRINK_SECONDS + 0.3) / STEP_SECONDS) as usize {
+                if !o.running || self.is_chased(o) {
+                    break;
+                }
+                self.step(o)
+            }
+            self.no_cure = o.running && !self.is_chased(o) && o.life.quarters == before;
+            return;
+        }
+        let here = o.player.at;
+        let cup = o
+            .loose
+            .iter()
+            .filter(|l| l.thing == Thing::Coffee)
+            .map(|l| l.at)
+            .min_by(|a, b| flat_distance(*a, here).total_cmp(&flat_distance(*b, here)));
+        if let Some(cup) = cup {
+            let Some(stand) = self.stand_by(o, cup) else {
+                self.no_cure = true;
+                return;
+            };
+            let had = o.loose.len();
+            if self.travel(o, stand, 0.35) {
+                self.use_it(o, cup);
+                self.no_cure = o.running && o.loose.len() == had
+            }
+            return;
+        }
+        let Some(i) = (0..BREWERS.len())
+            .filter(|i| o.brewers.is_ready(*i))
+            .min_by(|a, b| flat_distance(BREWERS[*a], here).total_cmp(&flat_distance(BREWERS[*b], here)))
+        else {
+            self.no_cure = true;
+            return;
+        };
+        let Some(stand) = self.stand_by(o, BREWERS[i]) else {
+            self.no_cure = true;
+            return;
+        };
+        if !self.travel(o, stand, 0.35) {
+            return;
+        }
+        let aim = BREWERS[i].add(v3(0.0, 0.2, 0.0));
+        for _ in 0..((o.life.tuning.brew_seconds + 2.0) / STEP_SECONDS) as usize {
+            if !o.running || !o.brewers.is_ready(i) || self.is_chased(o) {
+                break;
+            }
+            self.look(o, aim);
+            self.keys.use_held = true;
+            self.step(o)
+        }
+        self.release();
+        if o.running && self.is_chased(o) { self.escape_chase(o) } else { self.no_cure = o.running && o.brewers.is_ready(i) }
+    }
+
+    /// Somewhere to stand within reach of what is on a counter or on a desk.
+    fn stand_by(&self, o: &Office, thing: Vec3) -> Option<Vec3> {
+        let mut best: Option<(f32, Vec3)> = None;
+        for turn in 0..8 {
+            let angle = turn as f32 * PI * 0.25;
+            let at = v3(thing.x + angle.sin() * 1.0, 0.0, thing.z + angle.cos() * 1.0);
+            let way = forward_way(o, o.player.at, at);
+            if way.is_empty() || flat_distance(*way.last().unwrap(), at) > 0.3 {
+                continue;
+            }
+            let length = length_of(&way);
+            if best.is_none_or(|(least, _)| length < least) {
+                best = Some((length, at))
+            }
+        }
+        best.map(|(_, at)| at)
     }
 
     pub fn sabotage(&mut self, o: &mut Office) {

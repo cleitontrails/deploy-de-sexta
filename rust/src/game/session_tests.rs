@@ -135,14 +135,17 @@ fn pause_time_stops_and_messages_notices_and_the_objective_wait() {
     run_for(&mut s, 1.0);
     let elapsed = s.office.elapsed;
     let played = s.play_time;
-    assert!(s.hud.phone == 1.0 && s.hud.objective_left > 0.0);
+    assert!(s.hud.message_left > 0.0 && s.hud.objective_left > 0.0);
     s.advance(TICK, Input { escape: true, ..Default::default() });
     let left = s.hud.objective_left;
+    let message = s.hud.message_left;
     run_for(&mut s, 10.0);
-    assert!(s.office.elapsed == elapsed && s.play_time == played && s.hud.phone == 1.0 && s.hud.objective_left == left);
+    assert!(
+        s.office.elapsed == elapsed && s.play_time == played && s.hud.message_left == message && s.hud.objective_left == left
+    );
     s.advance(TICK, Input { confirm: true, ..Default::default() });
     run_for(&mut s, 1.0);
-    assert!(s.screen == Screen::Playing && s.hud.phone == 1.0 && s.hud.notice_left > 0.0);
+    assert!(s.screen == Screen::Playing && s.hud.message_left > 0.0 && s.hud.notice_left > 0.0);
     run_for(&mut s, 4.0);
     assert!(s.hud.phone == 0.0 && s.hud.notice_left <= 0.0);
 }

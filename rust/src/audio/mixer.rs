@@ -75,6 +75,11 @@ impl Mixer {
         (v.now, v.wanted, v.memory) = (how, how, ShelfMemory::default());
     }
 
+    /// Another recording for the same sound, which stops.
+    pub fn load(&mut self, id: usize, clip: Clip) {
+        (self.voices[id].clip, self.voices[id].playing) = (clip, false);
+    }
+
     pub fn stop(&mut self, id: usize) {
         self.voices[id].playing = false;
     }

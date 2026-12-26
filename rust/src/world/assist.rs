@@ -62,6 +62,7 @@ impl Office {
     fn work_of(&self, target: Target) -> Option<(String, f32)> {
         match target {
             Target::Task(job) if !self.sabotage.is_done(job) => Some((job.verb().to_string(), self.sabotage.progress(job))),
+            Target::Brewer(i) if self.brewers.is_ready(i) => Some(("fazer um café".to_string(), self.brewers.progress[i])),
             _ => None,
         }
     }
@@ -88,8 +89,10 @@ impl Office {
             self.working = None;
             return c;
         }
-        if let Target::Task(job) = target {
-            self.hold_job(job, delta)
+        match target {
+            Target::Task(job) => self.hold_job(job, delta),
+            Target::Brewer(i) => self.hold_brewer(i, delta),
+            _ => {}
         }
         self.player.velocity = Vec3::ZERO;
         Controls { ahead: 0.0, right: 0.0, run: false, ..c }

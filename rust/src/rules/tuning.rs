@@ -441,3 +441,38 @@ impl Default for FireTuning {
         }
     }
 }
+
+/// The life of the player and what a grab costs. Measured by the robots of `escape_tests.rs`.
+#[derive(Clone, Copy)]
+pub struct LifeTuning {
+    /// In quarters: nothing on the screen counts them.
+    pub full: u8,
+    pub grab_damage: u8,
+    pub coffee_heal: u8,
+    /// The two of them struggling, with nobody at the controls.
+    pub grab_seconds: f32,
+    /// He stands there after being pushed away.
+    pub stagger_seconds: f32,
+    /// From the grab until he can grab again.
+    pub no_grab_seconds: f32,
+    /// A coffee machine grinding.
+    pub brew_seconds: f32,
+    pub brew_noise_radius: f32,
+    pub brew_rest_seconds: f32,
+}
+
+impl Default for LifeTuning {
+    fn default() -> LifeTuning {
+        LifeTuning {
+            full: 4,
+            grab_damage: 2,
+            coffee_heal: 2,
+            grab_seconds: 1.5,
+            stagger_seconds: 2.5,
+            no_grab_seconds: 5.0,
+            brew_seconds: 8.0,
+            brew_noise_radius: 15.0,
+            brew_rest_seconds: 240.0,
+        }
+    }
+}

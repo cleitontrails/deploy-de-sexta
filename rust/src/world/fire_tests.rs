@@ -56,6 +56,7 @@ fn fire_begins_with_the_badge_and_says_where_to_go() {
 
 /// Walking, without ever running, from every part of the floor.
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn fire_the_stairs_can_be_reached_walking_from_everywhere() {
     let mut detours = 0;
     let mut tightest = f32::INFINITY;
@@ -75,6 +76,7 @@ fn fire_the_stairs_can_be_reached_walking_from_everywhere() {
 
 /// Going up to the flames that close the way, and only then around them.
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn fire_whoever_runs_into_the_closed_way_still_has_time_to_go_around() {
     let mut met = 0;
     for (n, at) in places().iter().enumerate() {
@@ -103,6 +105,7 @@ fn fire_whoever_runs_into_the_closed_way_still_has_time_to_go_around() {
 
 /// Running by the way that was the shortest: it is closed for real.
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn fire_nobody_runs_through_what_closes_the_way() {
     // From one side to the other of a piece there are at least 3 m.
     assert!(floor_pieces().iter().all(|(_, a)| a.width.min(a.depth) >= 3.0));
@@ -169,6 +172,7 @@ fn fire_a_step_into_the_closed_way_can_be_taken_back() {
 /// The way out is thought of while he falls, a bit in each step, and nothing is left for the moment in
 /// which the badge is taken.
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn fire_is_planned_before_the_badge_can_be_taken() {
     for (n, at) in patrol_points().into_iter().enumerate().step_by(3) {
         let mut o = quiet_office(n);
@@ -191,6 +195,7 @@ fn fire_is_planned_before_the_badge_can_be_taken() {
 }
 
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn fire_whoever_stays_dies_wherever_they_are_and_starts_again_from_nothing() {
     for (n, at) in places().iter().enumerate().step_by(4) {
         let mut o = on_fire(n, *at);

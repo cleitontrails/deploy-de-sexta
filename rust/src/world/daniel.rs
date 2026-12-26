@@ -149,6 +149,12 @@ impl Office {
         if !self.daniel.active {
             return;
         }
+        if self.stagger_left > 0.0 {
+            self.daniel.velocity = Vec3::ZERO;
+            let stance = if self.grabbed_left > 0.0 { Stance::Reach } else { Stance::Hurt };
+            self.daniel.animate(delta, stance);
+            return;
+        }
         if self.showdown.stun_left > 0.0 {
             self.daniel.velocity = Vec3::ZERO;
             let stance = match self.showdown.hits {
@@ -185,7 +191,9 @@ impl Office {
             self.say(self.daniel.brain.mood, false)
         }
         self.daniel.animate(delta, self.stance());
-        if self.can_catch() {
+        if self.can_catch() && self.life.hurt(self.life.tuning.grab_damage) {
+            self.grab()
+        } else if self.can_catch() {
             self.daniel.active = false;
             self.running = false;
             self.face_each_other();
@@ -385,6 +393,31 @@ impl Office {
         }
         flat_distance(self.daniel.at, self.player.at) <= tuning.catch_distance
             && line_clear(&self.solids, self.daniel.eye(), self.eye(), BLOCKS_BODY)
+    }
+
+    /// He grabs, the player pushes him away and gets loose: with less life, a few steps ahead and with him
+    /// still knowing where to go.
+    pub fn grab(&mut self) {
+        let t = self.life.tuning;
+        let lit = self.player.battery.is_on;
+        self.player.passage = None;
+        self.leave_hiding(true);
+        self.face_each_other();
+        self.player.battery.is_on = lit;
+        self.player.velocity = Vec3::ZERO;
+        self.pack.is_open = false;
+        self.working = None;
+        self.daniel.velocity = Vec3::ZERO;
+        self.daniel.brain.found_in_hiding = false;
+        self.daniel.brain.hiding_place_known = false;
+        self.daniel.brain.start_chase(self.daniel.brain.reason);
+        self.grace = t.no_grab_seconds;
+        self.grabbed_left = t.grab_seconds;
+        self.stagger_left = t.grab_seconds + t.stagger_seconds;
+        self.sting(S_SPOTTED, 0.0);
+        self.sting(S_BODY_FALL, -2.0);
+        self.notice("Ferido. Outro agarrão é o fim: café cura.");
+        self.cues.push(Cue::Grabbed)
     }
 
     /// The last thing the player sees.

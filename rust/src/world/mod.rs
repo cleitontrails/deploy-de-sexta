@@ -7,6 +7,9 @@ mod bake;
 mod balloons;
 mod bot;
 mod breakers;
+mod brewer;
+#[cfg(test)]
+mod brewer_tests;
 mod collision;
 #[cfg(test)]
 mod collision_tests;
@@ -23,6 +26,8 @@ mod floor;
 mod floor_tests;
 mod forms;
 mod furniture;
+#[cfg(test)]
+mod grab_tests;
 mod hands;
 mod handset;
 #[cfg(test)]
@@ -83,12 +88,14 @@ mod speech_tests;
 mod tricks;
 #[cfg(test)]
 mod tricks_tests;
+mod voices;
 mod walls;
 
 pub use bake::*;
 pub use balloons::*;
 pub use bot::*;
 pub use breakers::*;
+pub use brewer::*;
 pub use collision::*;
 pub use daniel::*;
 pub use errands::*;
@@ -117,11 +124,12 @@ pub use showdown::*;
 pub use sounds::*;
 pub use speech::*;
 pub use tricks::*;
+pub use voices::*;
 pub use walls::*;
 
 /// The tests share their helpers.
 #[cfg(test)]
 pub use {
-    mesh_tests::*, mission_tests::*, office_tests::*, plan_tests::*, reach_tests::*, robot::*, scenery_tests::*,
+    mesh_tests::*, mission_tests::*, noise_tests::*, office_tests::*, plan_tests::*, reach_tests::*, robot::*, scenery_tests::*,
     showdown_tests::*, speech_tests::*, tricks_tests::*,
 };

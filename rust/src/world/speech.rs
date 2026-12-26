@@ -59,6 +59,10 @@ pub struct Speech {
     reading: Option<Mail>,
     /// Until the phone is free for the next one.
     message_left: f32,
+    /// How many of the waiting messages the phone already buzzed for.
+    buzzed: usize,
+    /// Who sent and what it said, of every message already read, the oldest first: the phone keeps them.
+    pub read: Vec<(String, String)>,
     /// Until Daniel's words can come again.
     rest: f32,
     sent: usize,
@@ -81,6 +85,8 @@ impl Speech {
             inbox: VecDeque::new(),
             reading: None,
             message_left: 0.0,
+            buzzed: 0,
+            read: Vec::new(),
             rest: 0.0,
             sent: 0,
             hidden_for: 0.0,
@@ -155,7 +161,7 @@ impl Office {
     }
 
     fn utter(&mut self, who: Speaker, text: String) {
-        let seconds = reading_seconds(&text);
+        let seconds = line_seconds(who, &text);
         self.speech.busy = seconds + PAUSE;
         self.cues.push(Cue::Line { who, text, seconds, subtitle: true })
     }
@@ -188,7 +194,8 @@ impl Office {
         }
     }
 
-    /// Hands over one message at a time, when nobody is speaking; the urgent ones at once.
+    /// Hands over one message at a time, and only to whoever has the phone in the hand: in the pocket it
+    /// just buzzes, once for each message that arrives. Nothing comes up on the screen by itself.
     fn tick_phone(&mut self, delta: f32) {
         while let Some((when, pool, i)) = NEWS.get(self.speech.sent)
             && self.elapsed >= *when
@@ -204,6 +211,16 @@ impl Office {
             self.speech.message_left = (self.speech.message_left - delta).max(0.0)
         }
         let is_reading = self.speech.message_left > 0.0;
+        if !self.player.handset.is_in_hand() {
+            if inbox.len() > self.speech.buzzed {
+                self.sting(S_PHONE, -5.0);
+                self.cues.push(Cue::Vibrate)
+            }
+            self.speech.buzzed = inbox.len();
+            self.speech.inbox = inbox;
+            return;
+        }
+        self.speech.buzzed = inbox.len().saturating_sub(1);
         let next = match inbox.iter().position(|mail| mail.urgent) {
             Some(_) if is_reading && is_urgent => None,
             Some(i) => inbox.remove(i),
@@ -218,8 +235,12 @@ impl Office {
                 inbox.push_front(cut)
             }
             self.speech.message_left = self.tuning.message_seconds + 0.6;
-            self.sting(S_PHONE, -5.0);
             self.cues.push(Cue::Message { sender: mail.sender.clone(), text: mail.text.clone(), urgent: mail.urgent });
+            let kept = (mail.sender.clone(), mail.text.clone());
+            // The one an urgent message covered comes again, and is kept only once.
+            if !self.speech.read.contains(&kept) {
+                self.speech.read.push(kept)
+            }
             self.speech.reading = Some(mail)
         }
         self.speech.inbox = inbox

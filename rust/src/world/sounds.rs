@@ -66,6 +66,9 @@ pub const S_SPRAY: usize = 53;
 pub const S_GULP: usize = 54;
 pub const S_KEY: usize = 55;
 
+/// One mouth for the recorded lines of each voice, Daniel and the player: the recording changes with the line.
+pub const S_SAID: usize = 56;
+
 /// The players of the crackle, shared by all the lamps.
 pub const CRACKLES: [usize; 3] = [S_CRACKLE, S_CRACKLE_2, S_CRACKLE_3];
 
@@ -86,7 +89,7 @@ pub fn murmur_of(who: Speaker, seconds: f32) -> usize {
 }
 
 /// Without a reach, it plays inside the player's head.
-pub const SOUNDS: [SoundSpec; 56] = [
+pub const SOUNDS: [SoundSpec; 58] = [
     spec("step_player_1", 10.0, 60.0),
     spec("step_player_2", 10.0, 60.0),
     spec("step_player_3", 10.0, 60.0),
@@ -143,6 +146,9 @@ pub const SOUNDS: [SoundSpec; 56] = [
     spec("spray", 4.0, 16.0),
     spec("gulp", 0.0, 0.0),
     spec("key", 3.0, 9.0),
+    // Until a line is said, the files of the murmurs hold their places.
+    spec("murmur_0a", 6.0, 30.0),
+    spec("murmur_1a", 0.0, 0.0),
 ];
 
 /// Which of the `CRACKLES` plays for the lamp at `at`, given the lamps that they still play for.
