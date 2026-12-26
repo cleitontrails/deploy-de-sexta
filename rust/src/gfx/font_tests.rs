@@ -45,6 +45,20 @@ fn the_phone_covers_neither_the_rounds_nor_the_way_to_the_box() {
 }
 
 #[test]
+fn the_version_stays_in_the_corner_beside_the_keys_of_the_title() {
+    let f = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
+    // The longest tag, and the last line of the keys, which ends at the same height.
+    let width = f.layout(&format!("{VERSION} Bevy"), 0.0, false).width;
+    let keys = f.layout("Agachado + E: embaixo das mesas", 0.0, false).width;
+    for (window_width, window_height) in SHAPES {
+        let frame = Frame::of(window_width, window_height);
+        let (x, y) = version_place(frame, width);
+        assert!(x + width <= frame.width && y + LINE_HEIGHT <= frame.height, "{frame:?}");
+        assert!(x > frame.middle().0 + 160.0 + keys * 0.5, "{frame:?}");
+    }
+}
+
+#[test]
 fn lines_break_between_words_and_are_centred() {
     let f = Font::parse(TABLE);
     let one = f.layout("AA Aã", 0.0, false);
