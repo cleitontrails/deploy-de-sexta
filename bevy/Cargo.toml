@@ -12,6 +12,8 @@ members = ["nucleo"]
 nucleo = { path = "nucleo" }
 # A placa de som, sem passar pelo som do Bevy: quem mistura é o jogo.
 cpal = "0.18"
+# A física do que rola pelo chão, sem mudar regra.
+avian3d = { version = "=0.8.0", default-features = false, features = ["3d", "parry-f32", "parallel"] }
 # Só o que o jogo usa.
 bevy = { version = "=0.20.1", default-features = false, features = [
     "std",

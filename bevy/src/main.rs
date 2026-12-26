@@ -18,6 +18,7 @@ mod ar;
 mod camera;
 mod entrada;
 mod estoque;
+mod fisica;
 mod fotos;
 mod interface;
 mod luzes;
@@ -206,7 +207,7 @@ fn build(plan: Plan, session: Session, window: Option<Window>) -> App {
         plugins = plugins.disable::<WinitPlugin>().disable::<bevy::render::pipelined_rendering::PipelinedRenderingPlugin>()
     }
     app.add_plugins(plugins)
-        .add_plugins((camera::EyesPlugin, ar::AirPlugin))
+        .add_plugins((camera::EyesPlugin, ar::AirPlugin, fisica::FisicaPlugin))
         .insert_resource(ClearColor(camera::COLD.into()))
         .insert_resource(GlobalAmbientLight { color: Color::linear_rgb(0.55, 0.75, 1.0), brightness: 0.09, ..default() })
         .insert_resource(PointLightShadowMap { size: 1024 })

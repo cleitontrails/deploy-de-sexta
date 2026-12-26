@@ -32,8 +32,75 @@ pub enum Shape {
     PanelTube,
     StripTube,
     Paper,
+    /// O que rola pelo chão: quem o move é a física de quem desenha.
+    Litter(Litter),
     /// Do catálogo: pessoas, telas, luzinhas, chamas e balões.
     Prop(usize),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Litter {
+    /// Uma folha amassada.
+    Ball,
+    Can,
+    Carton,
+}
+
+impl Litter {
+    pub const ALL: [Litter; 3] = [Litter::Ball, Litter::Can, Litter::Carton];
+
+    pub fn size(self) -> Vec3 {
+        match self {
+            Litter::Ball => v3(0.08, 0.08, 0.08),
+            Litter::Can => v3(0.066, 0.12, 0.066),
+            Litter::Carton => v3(0.3, 0.2, 0.22),
+        }
+    }
+
+    /// Em quilos por metro cúbico, com o que há dentro.
+    pub fn density(self) -> f32 {
+        match self {
+            Litter::Ball => 30.0,
+            Litter::Can => 60.0,
+            Litter::Carton => 45.0,
+        }
+    }
+
+    pub fn bounce(self) -> f32 {
+        if self == Litter::Can { 0.35 } else { 0.1 }
+    }
+
+    /// O quanto perde o giro a cada segundo.
+    pub fn drag(self) -> f32 {
+        if self == Litter::Can { 0.6 } else { 2.5 }
+    }
+
+    /// Com o meio na origem, onde a física o segura.
+    fn build(self, m: &mut Mesh) {
+        let here = Transform::IDENTITY;
+        let half = self.size().scale(0.5);
+        match self {
+            Litter::Ball => {
+                m.ball(here, half, 8, SHEET);
+                // As pontas que sobraram.
+                for (i, turn) in [v3(20.0, 0.0, 35.0), v3(-40.0, 70.0, 10.0), v3(65.0, 30.0, -25.0)].into_iter().enumerate() {
+                    m.block(here, v3(0.05, 0.052 + 0.004 * i as f32, 0.05), Vec3::ZERO, WHITE, SHEET, turn)
+                }
+            }
+            Litter::Can => {
+                let (r, y) = (half.x, half.y);
+                let red = Look { tint: v3(0.75, 0.13, 0.1), ..METAL };
+                m.turned(here, &[(r * 0.8, -y), (r, -y + 0.01), (r, y - 0.012), (r * 0.8, y)], 14, red);
+                for side in [-y, y] {
+                    m.turned(here, &[(0.0, side * 0.985), (r * 0.82, side * 0.985), (r * 0.82, side)], 14, METAL)
+                }
+            }
+            Litter::Carton => {
+                m.soft(here, self.size(), Vec3::ZERO, 0.006, CARDBOARD);
+                m.box_of(here, v3(0.302, 0.202, 0.045), Vec3::ZERO, Look { tint: v3(1.3, 1.15, 0.85), ..CARDBOARD })
+            }
+        }
+    }
 }
 
 impl Shape {
@@ -65,6 +132,7 @@ impl Shape {
             Paper,
         ];
         all.extend((0..THINGS.len()).map(Thing));
+        all.extend(self::Litter::ALL.map(Shape::Litter));
         all
     }
 
@@ -96,6 +164,7 @@ impl Shape {
             Shape::PanelTube => m.lamp_tube(here, false),
             Shape::StripTube => m.lamp_tube(here, true),
             Shape::Paper => sheet_of_paper(&mut m),
+            Shape::Litter(litter) => litter.build(&mut m),
             Shape::Prop(_) => return None,
         }
         m.bake_parts();
