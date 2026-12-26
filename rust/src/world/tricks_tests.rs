@@ -375,6 +375,7 @@ fn thrown_onto_a_table_he_puts_the_stapler_away_and_leaves_the_others() {
 
 /// From all over the floor and in every direction, also up close to walls and furniture.
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn thrown_the_stapler_always_ends_where_somebody_can_get_it() {
     let mut o = quiet_office(3);
     let reached = o.grid.reached(MANAGER_ENTRY);

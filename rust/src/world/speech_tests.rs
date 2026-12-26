@@ -68,6 +68,7 @@ fn lines_each_one_is_said_once_in_a_match() {
 
 /// A whole match: nobody repeats a line.
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn lines_in_a_whole_match_nobody_talks_too_much() {
     for seed in 1..=4 {
         let mut o = Office::new(empty_plan(), seed);
@@ -155,6 +156,7 @@ fn phone_what_is_urgent_comes_at_once_even_over_a_line() {
 
 /// The robots talk to everybody on the way: he never arrives before his own call.
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn phone_the_call_always_comes_before_him() {
     for seed in 1..=8 {
         let mut o = Office::new(empty_plan(), seed);

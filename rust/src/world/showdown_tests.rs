@@ -244,6 +244,7 @@ fn can_take_badge(o: &mut Office, reached: &[bool], first: Vec3) -> bool {
 /// Wherever he fits on the floor, 20 cm apart, and wherever the shot comes from: with the badge out of
 /// reach the match would have no end.
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn showdown_the_badge_can_be_taken_wherever_he_falls() {
     let mut o = armed(8, FAR);
     let reached = o.grid.reached(MANAGER_ENTRY);
@@ -304,6 +305,7 @@ fn showdown_without_room_to_fall_the_badge_slips_out_of_the_pocket() {
 
 /// The same with real shots, in the places where the review could not get it.
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn showdown_between_chairs_and_desks_the_fire_still_begins() {
     for at in [v3(0.7, 0.0, -19.9), v3(0.7, 0.0, -31.9), v3(-6.7, 0.0, -22.1), v3(-8.1, 0.0, -18.1), v3(15.5, 0.0, -0.5)] {
         for turn in 0..8 {
@@ -469,12 +471,14 @@ fn fights(kind: Fighter) -> f32 {
 }
 
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn showdown_whoever_shoots_and_runs_usually_wins_but_not_always() {
     let rate = fights(Fighter::Moves);
     assert!((0.7..0.99).contains(&rate), "{rate}");
 }
 
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn showdown_clumsy_hands_still_have_a_chance() {
     let rate = fights(Fighter::Clumsy);
     assert!((0.35..0.75).contains(&rate), "{rate}");

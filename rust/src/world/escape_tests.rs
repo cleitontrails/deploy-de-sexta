@@ -346,7 +346,7 @@ fn new_balance() -> Balance {
     Balance { manager: ManagerTuning::default(), player: PlayerTuning::default(), coffee: false }
 }
 
-/// `cargo test escape_ -- --nocapture` tells the numbers.
+/// `cargo test escape_ -- --include-ignored --nocapture` tells the numbers.
 fn tell(name: &str, s: &Score) {
     eprintln!(
         "{name}: escapa em {:.0}% de {} ({} pegos, {} em revista; perde de vista em {:.1} s; pego em {:.1} s) {:?}",
@@ -367,20 +367,29 @@ fn told(name: &str, balance: Balance, what: Conduct) -> Score {
     s
 }
 
+/// Measured once: two tests compare against it.
+fn flees_today() -> &'static Score {
+    static SCORE: std::sync::OnceLock<Score> = std::sync::OnceLock::new();
+    SCORE.get_or_init(|| told("agora", new_balance(), Conduct::Flees))
+}
+
 /// Without any limit to running, being seen is still a risk: about one in two gets away.
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn escape_those_who_react_get_away_but_not_always() {
-    let flees = told("agora", new_balance(), Conduct::Flees).escapes();
+    let flees = flees_today().escapes();
     assert!((0.5..0.7).contains(&flees), "{flees}");
 }
 
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn escape_running_out_of_sight_works_without_any_hiding_place() {
     let runs = told("agora", new_balance(), Conduct::OnlyRuns).escapes();
     assert!((0.55..0.75).contains(&runs), "{runs}");
 }
 
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn escape_slamming_the_doors_is_no_formality_either() {
     let slamming = told("agora", new_balance(), Conduct::SlamsDoors).escapes();
     assert!((0.5..0.75).contains(&slamming), "{slamming}");
@@ -388,6 +397,7 @@ fn escape_slamming_the_doors_is_no_formality_either() {
 
 /// What ends a chase is getting out of his sight: a straight line gets nobody there for free.
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn escape_running_in_a_straight_line_is_not_a_way_out() {
     let straight = told("agora", new_balance(), Conduct::RunsStraight).escapes();
     assert!(straight < 0.2, "{straight}");
@@ -395,20 +405,23 @@ fn escape_running_in_a_straight_line_is_not_a_way_out() {
 
 /// A coffee is worth keeping for when he shows up.
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn escape_with_a_coffee_is_easier() {
     let balance = Balance { coffee: true, ..new_balance() };
     let with = told("com café", balance, Conduct::Flees).escapes();
-    let without = told("agora", new_balance(), Conduct::Flees).escapes();
+    let without = flees_today().escapes();
     assert!(with > without + 0.1, "{without} -> {with}");
 }
 
 /// Why he got faster: at the speed he had, running without end got away almost every time.
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn escape_at_the_old_speed_running_would_be_too_much() {
     assert!(told("antes", old_balance(), Conduct::OnlyRuns).escapes() > 0.8);
 }
 
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn escape_standing_still_or_walking_straight_is_always_caught() {
     for what in [Conduct::Stands, Conduct::WalksStraight] {
         let s = told("agora", new_balance(), what);

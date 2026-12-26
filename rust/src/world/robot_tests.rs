@@ -43,6 +43,7 @@ pub fn play_seeds(first: usize, last: usize, careless: bool, seconds: f32) -> Ta
 
 /// The whole night: three sabotages, the gun, his fall, the badge and the stairs.
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn robot_cautious_plays_the_whole_night_and_leaves_in_16_of_48() {
     let parts: Vec<Tally> = std::thread::scope(|all| {
         let parts: Vec<_> = (0..6).map(|i| all.spawn(move || play_seeds(1 + i * 8, 8 + i * 8, false, 1200.0))).collect();
@@ -53,6 +54,7 @@ fn robot_cautious_plays_the_whole_night_and_leaves_in_16_of_48() {
 }
 
 #[test]
+#[ignore = "lento: ./test.sh --tudo"]
 fn robot_running_with_the_light_on_caught_in_half_or_more() {
     let t = play_seeds(1, 8, true, 400.0);
     // One grab is forgiven now: it was more than half before there was any life.
