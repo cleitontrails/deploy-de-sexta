@@ -139,6 +139,8 @@ pub struct Office {
     pub closed_hideouts: usize,
     /// Terceira pessoa: veja `assist.rs`.
     pub assisted: bool,
+    /// Seconds in which he still cannot catch anybody: just after going through a door.
+    pub grace: f32,
     /// The crouch key flips instead of being held: the player's choice.
     pub crouch_toggle: bool,
     pub working: Option<Target>,
@@ -247,6 +249,7 @@ impl Office {
             hideouts: places.map(|place| Hideout { place: *place, front: 0.0, open_left: 0.0 }).collect::<Vec<_>>(),
             closed_hideouts: plan.places.len(),
             assisted: false,
+            grace: 0.0,
             crouch_toggle: false,
             working: None,
             grid,
@@ -306,6 +309,7 @@ impl Office {
             return;
         }
         self.elapsed += delta;
+        self.grace = (self.grace - delta).max(0.0);
         self.tick_player(delta, controls);
         if let Some(zone) = zone_of(self.player.at) {
             self.visited[zone] = true;

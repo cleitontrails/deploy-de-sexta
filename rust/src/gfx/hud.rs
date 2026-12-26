@@ -15,6 +15,8 @@ pub struct Hud {
     pub is_urgent: bool,
     /// 0 with the phone in the pocket, 1 in front of the eyes.
     pub phone: f32,
+    /// How black the picture is, while going through a door.
+    pub fade: f32,
     pub shake_left: f32,
     /// What to do now, shown for a while when it changes.
     pub objective: String,

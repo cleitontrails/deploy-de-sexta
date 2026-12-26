@@ -9,6 +9,7 @@
 use crate::materiais::vec;
 use crate::partida::Match;
 use crate::planos::{Cut, SHOTS, Threat, WALLS};
+use crate::porta::{self, Passage};
 use bevy::prelude::*;
 use nucleo::prelude as jogo;
 use std::ops::Add;
@@ -19,10 +20,13 @@ const RISE: f32 = 1.3;
 /// Um pouco ao lado do ombro, para a cabeça não tapar o que está à frente.
 const ASIDE: f32 = 0.3;
 /// Mirando, quanto ela chega mais perto e vai para o lado do ombro.
-const AIM_CLOSER: f32 = 0.8;
-const AIM_ASIDE: f32 = 0.3;
+const AIM_CLOSER: f32 = 1.5;
+const AIM_ASIDE: f32 = 0.55;
 /// A altura a que ela desce quando a verga de uma porta está no caminho.
 const UNDER_DOORS: f32 = 2.3;
+/// Dentro de uma sala, encostada na parede: a altura máxima, e quanto mais longe ela olha.
+const ROOM_TOP: f32 = 3.0;
+const FARTHER: f32 = 6.0;
 /// Quanto ela fica longe do que não atravessa, e a largura da lente, que também não pode atravessar.
 const GAP: f32 = 0.25;
 const LENS: f32 = 0.22;
@@ -63,6 +67,8 @@ pub struct Chase {
     aim: f32,
     /// O que o olhar de quem está escondido soma a `yaw`.
     peek: f32,
+    /// De 0 a 1: quanto a parede da sala a fez chegar perto.
+    tight: f32,
     reach: f32,
     anchor: Vec3,
     height: f32,
@@ -84,6 +90,7 @@ impl Default for Chase {
             yaw: 0.0,
             aim: 0.0,
             peek: 0.0,
+            tight: 0.0,
             reach: 1.0,
             anchor: Vec3::ZERO,
             height: 0.0,
@@ -94,7 +101,14 @@ impl Default for Chase {
     }
 }
 
-pub fn follow(mut chase: ResMut<Chase>, mut now: ResMut<Match>, keys: Option<Res<ButtonInput<KeyCode>>>, time: Res<Time<Real>>) {
+pub fn follow(
+    mut chase: ResMut<Chase>,
+    mut now: ResMut<Match>,
+    keys: Option<Res<ButtonInput<KeyCode>>>,
+    time: Res<Time<Real>>,
+    passage: Res<Passage>,
+    mut moved: Local<u64>,
+) {
     if keys.as_ref().is_some_and(|keys| keys.just_pressed(KeyCode::KeyV)) {
         chase.mode = match chase.mode {
             Mode::Behind => Mode::First,
@@ -124,7 +138,13 @@ pub fn follow(mut chase: ResMut<Chase>, mut now: ResMut<Match>, keys: Option<Res
         Some(place) => vec(place.entrance) + Vec3::Y * (t.stand_height - t.eye_offset),
         None => vec(now.camera.eye) + Vec3::Y * (t.stand_height - o.player.height) * 0.75,
     };
-    if !was || chase.instant || chase.anchor.distance(head) > JUMP {
+    // Do outro lado de uma porta, a câmera corta: nada do lado de lá vale mais.
+    let crossed = std::mem::replace(&mut *moved, passage.moves) != passage.moves;
+    if crossed {
+        chase.cut = Cut::default();
+        chase.staged = 1.0;
+    }
+    if !was || crossed || chase.instant || chase.anchor.distance(head) > JUMP {
         chase.yaw = yaw;
         chase.reach = 1.0;
         chase.anchor = head;
@@ -134,9 +154,10 @@ pub fn follow(mut chase: ResMut<Chase>, mut now: ResMut<Match>, keys: Option<Res
     // Pelo caminho mais curto.
     let gap = (yaw - chase.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
     // Dentro, o mouse gira um pouco em torno do mesmo lado, no mesmo sentido.
-    let peek = o.player.spot.map_or(0.0, |i| {
-        jogo::angle_difference(jogo::radians(o.hideouts[i].place.yaw + 180.0), yaw).clamp(-PEEK, PEEK)
-    });
+    let peek = o
+        .player
+        .spot
+        .map_or(0.0, |i| jogo::angle_difference(jogo::radians(o.hideouts[i].place.yaw + 180.0), yaw).clamp(-PEEK, PEEK));
     chase.peek += (peek - chase.peek) * (1.0 - (-FOLLOW * delta).exp());
     if recentre {
         chase.snap_left = SNAP_SECONDS
@@ -161,11 +182,21 @@ pub fn follow(mut chase: ResMut<Chase>, mut now: ResMut<Match>, keys: Option<Res
     let best = if room(high) >= room(low) - 0.05 { high } else { low };
     chase.height += (best - chase.height) * (1.0 - (-PULL * delta).exp());
     wanted.y = chase.height;
+    // Não passa para o outro lado da porta: o que falta de recuo vira altura.
+    let side = porta::same_side(point(head), point(wanted));
+    let inside = porta::room_of(o.player.at).is_some();
+    chase.tight +=
+        ((if inside { 1.0 - side } else { 0.0 }) - chase.tight) * if crossed { 1.0 } else { 1.0 - (-PULL * delta).exp() };
+    if side < 1.0 {
+        let y = (wanted.y + (1.0 - side) * OVER).min(ROOM_TOP);
+        wanted = head.lerp(wanted, side).with_y(y);
+    }
     let free = clear(o, head, wanted);
     // Encosta na hora, para não atravessar; afasta aos poucos.
     chase.reach = if free < chase.reach { free } else { chase.reach + (free - chase.reach) * (1.0 - (-PULL * delta).exp()) };
     chase.eye = head.lerp(wanted, chase.reach) + Vec3::Y * OVER * (1.0 - chase.reach);
-    let mut at = chase.anchor + ahead * 1.2 - Vec3::Y * (0.5 - flat.pitch * 1.2);
+    // Encostada na parede da sala, olha mais longe: é o interior que interessa, e não o chão.
+    let mut at = chase.anchor + ahead * (1.2 + FARTHER * chase.tight) - Vec3::Y * (0.5 - flat.pitch * 1.2);
     // Com alvo, ele entra no quadro.
     if let Some(chest) = o.locked_aim() {
         at = at.lerp(at.lerp(vec(chest), 0.5), chase.aim);
@@ -190,6 +221,10 @@ pub fn follow(mut chase: ResMut<Chase>, mut now: ResMut<Match>, keys: Option<Res
     chase.staged = if free < chase.staged { free } else { chase.staged + (free - chase.staged) * (1.0 - (-PULL * step).exp()) };
     chase.eye = head.lerp(eye, chase.staged);
     chase.ahead = (look - chase.eye).normalize_or(ahead)
+}
+
+fn point(at: Vec3) -> jogo::Vec3 {
+    jogo::v3(at.x, at.y, at.z)
 }
 
 /// Que parte do caminho de `from` até `to` a lente percorre sem tocar em nada.
@@ -230,13 +265,14 @@ const STEER: f32 = 14.0;
 pub fn steer(
     chase: Res<Chase>,
     now: Res<Match>,
+    passage: Res<Passage>,
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time<Real>>,
     mut entered: ResMut<crate::entrada::Entered>,
     mut held: Local<Option<(Vec2, f32)>>,
 ) {
     let o = now.office();
-    if !chase.active || chase.hiding {
+    if !chase.active || chase.hiding || passage.is_running() {
         *held = None;
         return;
     }

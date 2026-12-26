@@ -61,6 +61,8 @@ reunião grande e os banheiros) um plano encenado toma o lugar dela. Com Daniel 
 perseguindo, ela volta a seguir. `X` recentra atrás do personagem e `V` troca para a primeira pessoa. A tabela
 dos planos está em `src/planos.rs`.
 
+Cruzar a porta aberta de uma sala fechada corta a cena: escurece, soa a porta e a imagem volta do outro lado, com a câmera do mesmo lado de quem joga. O jogo para durante o corte e o gerente leva 1,2 s para poder pegar alguém. As regras estão em `src/porta.rs`.
+
 ## Para experimentar
 
 - `DEPLOY_GRAFICOS=leve|baixa|media|alta`: a qualidade nas fotos e medições. `troca` passa por todas.
