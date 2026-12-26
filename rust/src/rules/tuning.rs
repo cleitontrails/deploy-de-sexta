@@ -484,6 +484,8 @@ pub struct StageTuning {
     pub revisit_radius: f32,
     /// This much farther before the next pass counts.
     pub rearm_margin: f32,
+    /// He forgets a hiding place this long after he last found somebody there.
+    pub mark_seconds: f32,
     /// A second thing thrown within this long does not fool him.
     pub trick_window: f32,
     /// The phone starts to hiss at this distance, in a straight line, and is loudest at the other.
@@ -493,6 +495,6 @@ pub struct StageTuning {
 
 impl Default for StageTuning {
     fn default() -> StageTuning {
-        StageTuning { revisit_radius: 6.0, rearm_margin: 2.0, trick_window: 60.0, static_begins: 15.0, static_full: 4.0 }
+        StageTuning { revisit_radius: 6.0, rearm_margin: 2.0, mark_seconds: 180.0, trick_window: 60.0, static_begins: 15.0, static_full: 4.0 }
     }
 }

@@ -19,7 +19,8 @@ sabotagem, e o celular passa a avisar quando ele está perto.
 **Lembra esconderijos.**
 - Ele marca todo esconderijo onde achou o Leo, ou de onde o viu entrar ou sair.
 - Passando a até 6 m de um marcado, fora de perseguição, vai até lá e revista.
-- A marca dura até o fim da partida.
+- A marca expira 3 minutos depois da última vez em que ele achou ou viu o Leo ali; achar de novo
+  recomeça a contagem.
 
 **Confere portas abertas.**
 - Ele guarda como viu cada porta na última vez.
@@ -82,6 +83,7 @@ Ficam em `rust/src/rules/tuning.rs` e se ajustam jogando.
 | O quê | Valor |
 |---|---|
 | Distância para revistar esconderijo marcado | 6 m |
+| Validade da marca de esconderijo | 180 s |
 | Janela do segundo arremesso | 60 s |
 | Chiado: começa | 15 m |
 | Chiado: máximo | 4 m |
@@ -119,8 +121,9 @@ foi embora.
 
 ## Riscos
 
-- Lembrar esconderijos até o fim pode esvaziar os esconderijos no fim da noite. O primeiro ajuste
-  é a marca durar alguns minutos.
+- Lembrar esconderijos até o fim esvaziava os esconderijos no fim da noite (pior caso medido:
+  "foge e se esconde" em 46%); por isso a marca expira. A expiração não ajuda quando o esconderijo
+  acabou de ser marcado.
 - O apagão dura 25 s, então ele raramente religa a tempo. O efeito prático é ele ir ao disjuntor,
   o que também serve de isca.
 - A parte deixa o jogo mais difícil, depois de a 4a o deixar mais fácil. As duas se ajustam em

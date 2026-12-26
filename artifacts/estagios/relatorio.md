@@ -49,7 +49,22 @@ A última coluna é o pior caso, forçado com código temporário: o risco que a
 - `assets/sounds_novos/phone_static.wav`; o volume máximo é `STATIC_DB` (-8 dB) em `player.rs`.
 - Jogando: ele entrando numa sala e fechando a porta, e revistando um esconderijo lembrado.
 
-## Em aberto
+## Depois: a marca de esconderijo expira (decisão da coordenação)
 
-- A marca de esconderijo deve durar até o fim, ou alguns minutos (o primeiro ajuste que a spec sugere)?
-- O telão deve mesmo ficar fora da conta enquanto a parte 1 não existe?
+180 s, contados da última vez que ele achou ou viu o Leo ali. O telão continua fora da conta. A tabela acima é de antes da expiração; esta é a atual (estágio 2, 198 perseguições).
+
+| Fuga | Sem marcas | Tudo marcado na hora (pior caso original) | Tudo marcado, idades espalhadas em 7 min |
+| --- | --- | --- | --- |
+| Foge e se esconde | 57% | 46% | 52% |
+| Só corre | 62% | 62% | 62% |
+| Bate portas | 59% | 47% | 55% |
+| Com café | 73% | 72% | 73% |
+
+| Robôs (192 noites): vitórias / capturas | Normal | Tudo marcado no início | Idades espalhadas |
+| --- | --- | --- | --- |
+| Cauteloso | 156 / 35 | 111 / 81 (era 99 / 93 sem expirar) | 156 / 35 |
+| Descuidado | 113 / 79 | 115 / 77 | 113 / 79 |
+
+**A meta não foi cumprida no pior caso original, e nenhum tempo de expiração a cumpre:** ali as marcas têm segundos quando a perseguição acontece (46% sem expirar, com 180 s e com 60 s). Ela é cumprida (52%, 10 pontos abaixo de "só corre") quando as marcas se acumulam ao longo da noite, supondo todos os esconderijos usados de forma uniforme em 7 minutos. Com essa suposição: 120 s dá 55%, 180 s e 240 s dão 52%, 300 s dá 51%.
+
+Se o pior caso original precisar valer, o ajuste tem de ser outro (limitar quantos esconderijos ele lembra, ou encurtar os 6 m); não medi nenhum dos dois.

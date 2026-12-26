@@ -51,7 +51,7 @@ impl Office {
         let brain = &self.daniel.brain;
         if brain.hiding_place_known || brain.found_in_hiding || self.daniel.sees_player {
             let gap = flat_distance(self.daniel.at, self.hideouts[spot].place.entrance);
-            self.memory.mark(spot, gap <= StageTuning::default().revisit_radius)
+            self.memory.mark(spot, gap <= StageTuning::default().revisit_radius, self.elapsed)
         }
     }
 
@@ -61,7 +61,7 @@ impl Office {
             && !brain.is_suspicious()
             && self.has_habit(Habit::Hideouts);
         let (him, hideouts) = (self.daniel.at, &self.hideouts);
-        if let Some(spot) = self.memory.pass_by(|i| flat_distance(him, hideouts[i].place.entrance), free) {
+        if let Some(spot) = self.memory.pass_by(self.elapsed, |i| flat_distance(him, hideouts[i].place.entrance), free) {
             self.chore = None;
             self.daniel.brain.revisit(spot, self.hideouts[spot].place.entrance)
         }

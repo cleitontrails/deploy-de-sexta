@@ -120,7 +120,7 @@ fn habits_a_remembered_hideout_is_searched_when_he_passes() {
     // A locker and an open desk, which he never looked into before.
     for spot in [4, probe.closed_hideouts] {
         let mut o = by_a_locker(1, spot);
-        o.memory.mark(spot, false);
+        o.memory.mark(spot, false, o.elapsed);
         stay(&mut o, 0.1);
         assert!(o.daniel.brain.mood == Mood::Inspect && o.daniel.brain.inspected_spot == Some(spot), "{spot}");
         let entrance = o.hideouts[spot].place.entrance;
@@ -131,13 +131,13 @@ fn habits_a_remembered_hideout_is_searched_when_he_passes() {
 #[test]
 fn habits_without_a_sabotage_or_in_a_chase_no_hideout_is_searched() {
     let mut o = by_a_locker(0, 4);
-    o.memory.mark(4, false);
+    o.memory.mark(4, false, o.elapsed);
     stay(&mut o, 0.5);
     assert!(o.daniel.brain.mood == Mood::Patrol);
     let mut o = by_a_locker(1, 4);
     o.daniel.brain.start_chase(Reason::Sight);
     o.daniel.brain.target = o.daniel.at;
-    o.memory.mark(4, false);
+    o.memory.mark(4, false, o.elapsed);
     stay(&mut o, 0.2);
     assert!(o.daniel.brain.mood == Mood::Chase);
 }
@@ -238,11 +238,11 @@ fn habits_a_second_throw_takes_him_to_where_it_came_from() {
 #[test]
 fn habits_a_checkpoint_gives_back_the_memories_of_that_moment() {
     let mut o = quiet_office(3);
-    o.memory.mark(4, false);
+    o.memory.mark(4, false, o.elapsed);
     o.memory.see_door(1, false);
     o.memory.is_old_trick(o.elapsed);
     o.finish_job(Job::Mail);
-    o.memory.mark(5, false);
+    o.memory.mark(5, false, o.elapsed);
     o.memory.knows_door(1, true);
     let point = o.sabotage.checkpoint.clone().unwrap();
     let mut back = Office::resume(empty_plan(), 3, point, false);
