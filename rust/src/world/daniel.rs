@@ -414,6 +414,9 @@ impl Office {
         self.grace = t.no_grab_seconds;
         self.grabbed_left = t.grab_seconds;
         self.stagger_left = t.grab_seconds + t.stagger_seconds;
+        self.sting(S_SPOTTED, 0.0);
+        self.sting(S_BODY_FALL, -2.0);
+        self.notice("Ferido. Outro agarrão é o fim: café cura.");
         self.cues.push(Cue::Grabbed)
     }
 

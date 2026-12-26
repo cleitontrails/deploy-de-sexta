@@ -41,6 +41,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     color += tint.rgb * 0.035 * (1.0 - light);
     // Ferido, a imagem perde parte da cor.
     color = mix(color, vec3(dot(color, vec3(0.299, 0.587, 0.114))), hurt.x);
+    // E as bordas escurecem em vermelho.
+    let edge = smoothstep(0.3, 0.72, distance(in.uv, vec2(0.5)));
+    color = mix(color, color * vec3(0.9, 0.12, 0.1) + vec3(0.16, 0.0, 0.0), edge * hurt.x);
     let threshold = (bayer(at) + 0.5) / 16.0;
     color = floor(clamp(color, vec3(0.0), vec3(1.0)) * STEPS + threshold) / STEPS;
     // A parte de baixo de cada linha, um pouco mais escura.

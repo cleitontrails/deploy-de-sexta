@@ -25,8 +25,8 @@ pub const LINES: u32 = 240;
 const BLEND: f32 = 2.5;
 /// Quanto da cor se perde com metade da vida, e com um quarto. Só uma parte: a cor do cômodo continua
 /// legível.
-const HURT: f32 = 0.45;
-const BADLY_HURT: f32 = 0.75;
+const HURT: f32 = 0.7;
+const BADLY_HURT: f32 = 0.9;
 
 /// Se o visual retrô está ligado.
 #[derive(Resource, Default, Clone, Copy, PartialEq, Eq)]

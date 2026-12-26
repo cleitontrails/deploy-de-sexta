@@ -67,14 +67,18 @@ fn grab_nobody_is_at_the_controls_during_the_struggle() {
     let mut o = grabbed(5);
     let at = o.player.at;
     let run = Controls { ahead: 1.0, run: true, ..Default::default() };
-    for _ in 0..((o.life.tuning.grab_seconds - 0.1) / STEP) as usize {
+    // Until the push that throws the player back.
+    for _ in 0..((o.life.tuning.grab_seconds - 0.6) / STEP) as usize {
         o.tick(STEP, run)
     }
     assert!(flat_distance(o.player.at, at) < 0.05);
-    for _ in 0..60 {
+    // Loose, the keys answer again.
+    stay(&mut o, 0.7);
+    let loose = o.player.at;
+    for _ in 0..40 {
         o.tick(STEP, run)
     }
-    assert!(flat_distance(o.player.at, at) > 1.0)
+    assert!(flat_distance(o.player.at, loose) > 1.0)
 }
 
 #[test]
@@ -109,4 +113,14 @@ fn grab_drinking_a_coffee_gives_half_of_the_life_back() {
     o.tick(STEP, Controls { fire_pressed: true, ..Default::default() });
     stay(&mut o, DRINK_SECONDS + 0.1);
     assert!(o.life.is_full())
+}
+
+#[test]
+fn grab_getting_loose_throws_the_player_back_and_says_what_it_cost() {
+    let mut o = grabbed(5);
+    let gap = flat_distance(o.player.at, o.daniel.at);
+    let seconds = o.life.tuning.grab_seconds + 0.1;
+    stay(&mut o, seconds);
+    assert!(flat_distance(o.player.at, o.daniel.at) > gap + 0.8);
+    assert!(o.cues.iter().any(|c| matches!(c, Cue::Notice(text) if text.contains("café"))))
 }

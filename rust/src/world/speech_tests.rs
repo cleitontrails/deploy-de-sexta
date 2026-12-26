@@ -91,9 +91,10 @@ fn lines_in_a_whole_match_nobody_talks_too_much() {
 }
 
 #[test]
-fn phone_waits_for_whoever_is_speaking_and_goes_down_when_somebody_starts() {
+fn phone_waits_for_whoever_is_speaking_and_never_comes_up_by_itself() {
     let mut o = quiet_office(5);
     o.intro_sent = 2;
+    o.take_phone_out();
     o.chat(Speaker::Leo, LEO_EXPLORES, 1);
     o.send("Portaria", "Teste");
     stay(&mut o, 0.5);
@@ -105,7 +106,7 @@ fn phone_waits_for_whoever_is_speaking_and_goes_down_when_somebody_starts() {
     for _ in 0..60 {
         h.update(TICK)
     }
-    assert!(h.phone == 1.0);
+    assert!(h.phone == 0.0 && h.message_left > 0.0);
     h.take(&Cue::Line { who: Speaker::Leo, text: "x".to_string(), seconds: 2.0, subtitle: true }, 5.0);
     let left = h.message_left;
     for _ in 0..60 {
@@ -130,6 +131,7 @@ fn subtitles_stay_clear_of_the_prompt_and_of_the_corner() {
 #[test]
 fn phone_what_is_urgent_comes_at_once_even_over_a_line() {
     let mut o = new_office(5);
+    o.take_phone_out();
     o.speech.busy = 30.0;
     assert!(wait_for(&mut o, 15.0, |o| messages(o).contains("Portaria: ")), "{}", messages(&o));
     // Another long one when he is about to come.
@@ -148,7 +150,7 @@ fn phone_what_is_urgent_comes_at_once_even_over_a_line() {
     for _ in 0..60 {
         h.update(TICK)
     }
-    assert!(h.phone == 1.0 && h.message_left < 4.1);
+    assert!(h.phone == 0.0 && h.message_left < 4.1);
 }
 
 /// The robots talk to everybody on the way: he never arrives before his own call.
@@ -159,7 +161,8 @@ fn phone_the_call_always_comes_before_him() {
         o.begin();
         let mut r = Robot { seed, order: order_for(seed), ..Default::default() };
         r.play(&mut o, 85.0);
-        let is_call = |cue: &Cue| matches!(cue, Cue::Message { text, .. } if text.contains("convocou você"));
+        // The robot never takes the phone out: the call is the buzz in the pocket.
+        let is_call = |cue: &Cue| matches!(cue, Cue::Vibrate);
         let is_him = |cue: &Cue| matches!(cue, Cue::Line { who: Speaker::Daniel, .. });
         let (call, him) = (o.cues.iter().position(is_call), o.cues.iter().position(is_him));
         assert!(call.is_some() && him.is_none_or(|him| call.unwrap() < him), "{seed}: {call:?} {him:?}");
@@ -171,6 +174,7 @@ fn phone_the_call_always_comes_before_him() {
 fn phone_what_an_urgent_message_covers_comes_back() {
     let mut o = quiet_office(5);
     o.intro_sent = 2;
+    o.take_phone_out();
     o.send("a", "primeira");
     stay(&mut o, 1.0);
     o.post(Mail::new("b", "urgente", About::Anything).urgent());
@@ -190,4 +194,27 @@ fn daniel_asks_for_his_agent_only_once() {
     }
     let said = subtitles(&o);
     assert!((4..=5).all(|i| said.matches(line_of(HE_ROAMS, i)).count() == 1), "{said}");
+}
+
+/// In the pocket the phone only buzzes, once for each message; they are read with it in the hand.
+#[test]
+fn phone_in_the_pocket_it_only_buzzes_and_the_message_waits_for_the_hand() {
+    let mut o = quiet_office(5);
+    o.intro_sent = 2;
+    o.send("Portaria", "Teste");
+    stay(&mut o, 20.0);
+    assert!(messages(&o).is_empty());
+    assert_eq!(vibrations(&o), 1);
+    o.send("Portaria", "Outro");
+    stay(&mut o, 1.0);
+    assert_eq!(vibrations(&o), 2);
+    o.take_phone_out();
+    stay(&mut o, 1.0);
+    assert!(messages(&o).contains("Portaria: Teste"));
+    stay(&mut o, 30.0);
+    assert!(messages(&o).contains("Portaria: Outro"));
+    assert_eq!(vibrations(&o), 2);
+    // Read, they stay in the phone.
+    let kept = |text: &str| ("Portaria".to_string(), text.to_string());
+    assert_eq!(o.speech.read, vec![kept("Teste"), kept("Outro")])
 }
