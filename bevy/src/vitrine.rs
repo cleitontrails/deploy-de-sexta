@@ -4,7 +4,7 @@ use crate::andar::{Floor, Models, Piece, part_of};
 use crate::camera::{Eyes, View};
 use crate::materiais::{Paint, placed, vec};
 use crate::partida::Match;
-use crate::personagens::{Cast, Sculpted, stains};
+use crate::personagens::{Actor, Cast, Role, Sculpted, stains};
 use bevy::camera::visibility::NoFrustumCulling;
 use bevy::light::NotShadowCaster;
 use bevy::platform::collections::HashMap;
@@ -28,6 +28,8 @@ pub struct Showcase {
     held: HashMap<(Shape, usize), Placed>,
     /// A pistola na mão de quem joga, na terceira pessoa.
     armed: HashMap<(Shape, usize), Placed>,
+    /// O clarão do tiro, criado na primeira vez.
+    flash: Option<Entity>,
     scene: jogo::Scene,
 }
 
@@ -148,7 +150,9 @@ pub fn show(
     mut showcase: ResMut<Showcase>,
     floor: Single<Entity, With<Floor>>,
     eyes: Single<Entity, With<Eyes>>,
-    hands: Query<(&Name, &GlobalTransform)>,
+    // Juntos, porque um sistema não passa de dezesseis argumentos.
+    (hands, actors, children): (Query<(&Name, &GlobalTransform)>, Query<(Entity, &Actor)>, Query<&Children>),
+    mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let showcase = &mut *showcase;
     let o = now.office();
@@ -157,17 +161,40 @@ pub fn show(
     all.retain(|one| one.shape != Shape::Puff);
     all.extend(stains(&him, &cast, o));
     let mut armed = Vec::new();
-    // Em terceira pessoa a pistola vai na mão direita de quem joga: erguida ao mirar, baixa ao lado.
-    if chase.active
-        && o.showdown.holds_gun()
-        && let Some((_, hand)) = hands.iter().find(|(name, _)| name.as_str() == "hand_r" && o.player.spot.is_none())
-    {
+    let mut flash = None;
+    // Em terceira pessoa a pistola vai na mão direita de quem joga: erguida ao mirar, baixa ao lado. O gerente
+    // também tem um osso `hand_r`: só vale o que está dentro do corpo de quem joga.
+    let hand = (chase.active && o.showdown.holds_gun() && o.player.spot.is_none() && o.player.passage.is_none())
+        .then(|| actors.iter().find(|(_, actor)| actor.role() == Role::Player))
+        .flatten()
+        .and_then(|(body, _)| {
+            let bones = children.iter_descendants(body).filter_map(|part| hands.get(part).ok());
+            bones.into_iter().find(|(name, _)| name.as_str() == "hand_r").map(|(_, at)| at.translation())
+        });
+    if let Some(hand) = hand {
         let ahead = jogo::forward_of(o.player.yaw);
-        let reach = if o.player.aiming { 0.09 } else { 0.03 };
-        let at = hand.translation() + Vec3::new(ahead.x, 0.0, ahead.z) * reach;
-        let turn = jogo::v3(if o.player.aiming { 0.0 } else { -70.0 }, o.player.yaw.to_degrees(), 0.0);
-        armed.push(jogo::Shown { shape: Shape::Gun, at: jogo::placed(jogo::v3(at.x, at.y, at.z), turn), glow: 1.0 });
+        let ahead = Vec3::new(ahead.x, 0.0, ahead.z);
+        let aiming = o.player.aiming;
+        // Abaixada, sai um pouco para fora da perna, para aparecer de trás.
+        let right = Vec3::new(-ahead.z, 0.0, ahead.x);
+        let off = if aiming { ahead * 0.11 + Vec3::Y * 0.03 } else { ahead * 0.05 + right * 0.07 - Vec3::Y * 0.07 };
+        let at = hand + off;
+        // Abaixada, meio de lado: de trás aparece o perfil dela, e não um risco.
+        let yaw = o.player.yaw.to_degrees() + if aiming { 0.0 } else { -35.0 };
+        let turn = jogo::v3(if aiming { 0.0 } else { -55.0 }, yaw, 0.0);
+        // Maior do que de verdade, como no PS1, e com luz própria: tem de se ler no escuro.
+        let gun = jogo::stretched(jogo::Vec3::ZERO, jogo::v3(1.5, 1.5, 1.5));
+        let here = jogo::placed(jogo::v3(at.x, at.y, at.z), turn);
+        armed.push(jogo::Shown { shape: Shape::Gun, at: std::ops::Mul::mul(here, gun), glow: if aiming { 7.0 } else { 11.0 } });
+        if o.showdown.recoil() > 0.45 {
+            flash = Some(at + ahead * 0.34 + Vec3::Y * 0.07)
+        }
     }
+    let light = *showcase.flash.get_or_insert_with(|| muzzle_flash(&mut commands, &mut meshes, &mut materials, *floor));
+    match flash {
+        Some(at) => commands.entity(light).insert((Transform::from_translation(at), Visibility::Inherited)),
+        None => commands.entity(light).insert(Visibility::Hidden),
+    };
     let mut dresser =
         Dresser { shaded: false, commands: &mut commands, models: &models, paint: &mut paint, materials: &mut materials };
     dresser.show(&mut showcase.placed, *floor, &all, false);
@@ -179,11 +206,36 @@ pub fn show(
         .is_some_and(|fire| fire.nearest_flames(o.player.at).is_some_and(|at| jogo::flat_distance(at, o.player.at) < 3.5));
     dresser.shaded = now.camera.torch > 0.15 || near_fire;
     let held = if chase.active { Vec::new() } else { held };
-    // Sempre sombreada: ela está quase encostada na lanterna.
-    let shaded = std::mem::replace(&mut dresser.shaded, true);
+    // Sem a sombra da lanterna: a pistola fica com o brilho dela.
+    let shaded = std::mem::replace(&mut dresser.shaded, false);
     dresser.show(&mut showcase.armed, *floor, &armed, true);
     dresser.shaded = shaded;
     dresser.show(&mut showcase.held, *eyes, &held, true)
+}
+
+/// Uma estrela de luz na boca do cano e o que ela clareia em volta.
+fn muzzle_flash(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    floor: Entity,
+) -> Entity {
+    let glow = materials.add(StandardMaterial {
+        base_color: Color::srgb(1.0, 0.85, 0.45),
+        emissive: LinearRgba::rgb(14.0, 9.0, 3.0),
+        unlit: true,
+        ..default()
+    });
+    let spike = meshes.add(Cuboid::new(0.035, 0.035, 0.24));
+    let core = meshes.add(Cuboid::new(0.09, 0.09, 0.09));
+    let light = PointLight { color: Color::srgb(1.0, 0.75, 0.4), intensity: 900.0, range: 6.0, ..default() };
+    let root = commands.spawn((Transform::IDENTITY, Visibility::Hidden, light, ChildOf(floor))).id();
+    commands.spawn((Mesh3d(core), MeshMaterial3d(glow.clone()), ChildOf(root), NotShadowCaster));
+    for turn in [Quat::IDENTITY, Quat::from_rotation_y(1.57), Quat::from_rotation_x(1.57), Quat::from_rotation_y(0.78)] {
+        let part = (Mesh3d(spike.clone()), MeshMaterial3d(glow.clone()), Transform::from_rotation(turn));
+        commands.spawn((part, ChildOf(root), NotShadowCaster));
+    }
+    root
 }
 
 /// Os textos dos quadros, monitores e telas.

@@ -2,6 +2,7 @@
 
 use crate::entrada::Entered;
 use crate::estoque::Making;
+use crate::porta::{self, Beat, Passage};
 use crate::som::Sound;
 use bevy::app::AppExit;
 use bevy::prelude::*;
@@ -83,6 +84,7 @@ pub fn play(
     time: Res<Time<Real>>,
     kept: Res<Kept>,
     making: Option<Res<Making>>,
+    mut passage: ResMut<Passage>,
     mut robot: Option<NonSendMut<Robot>>,
     mut sound: NonSendMut<Sound>,
     mut exit: MessageWriter<AppExit>,
@@ -106,7 +108,26 @@ pub fn play(
     };
     let s = &mut now.session;
     let (before, attempts) = (s.screen, s.attempts);
-    s.advance(delta, input);
+    // Atravessando uma porta, o jogo fica parado; só a pausa continua valendo.
+    let held = passage.is_running() && s.screen == Screen::Playing && !input.escape && input.focused;
+    if held {
+        go_through(&mut passage, s, delta)
+    } else {
+        s.advance(delta, input);
+    }
+    if s.attempts != attempts || !matches!(s.screen, Screen::Playing | Screen::Paused) {
+        passage.cancel()
+    }
+    // O robô de medir faz o caminho dele sem cortes.
+    if robot.is_none()
+        && !passage.is_running()
+        && s.screen == Screen::Playing
+        && let Some(door) = porta::crossing(&s.office)
+    {
+        passage.begin(door);
+        door_sound(s, &mut sound, door)
+    }
+    s.hud.fade = passage.darkness();
     // Antes dos avisos: eles já são da nova tentativa.
     match s.hush(before, attempts) {
         Hush::Keep => {}
@@ -140,6 +161,24 @@ pub fn play(
     if let Some(robot) = &mut robot {
         robot.pilot().note(time.delta())
     }
+}
+
+/// Um quadro da passagem pela porta: o relógio das regras não anda.
+fn go_through(passage: &mut Passage, s: &mut Session, delta: f32) {
+    match passage.step(delta) {
+        Beat::Move(door) => porta::carry(&mut s.office, door),
+        Beat::Arrive => s.office.grace = porta::GRACE,
+        Beat::Play | Beat::Hold => {}
+    }
+}
+
+/// Só o som da porta: o que as regras já avisaram neste quadro não se repete.
+fn door_sound(s: &mut Session, sound: &mut Sound, door: usize) {
+    let at = s.office.doors[door].spot.at;
+    let told = std::mem::take(&mut s.office.cues);
+    s.office.sound(jogo::S_DOOR_OPEN, jogo::Vec3 { y: 1.1, ..at }, 4.0);
+    sound.pass_cues(s);
+    s.office.cues = told;
 }
 
 /// A escolha automática desiste do que esta máquina não acompanha: o mesmo de `rust/src/game/window.rs`.

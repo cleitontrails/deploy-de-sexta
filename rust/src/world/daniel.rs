@@ -369,6 +369,9 @@ impl Office {
 
     pub fn can_catch(&self) -> bool {
         let tuning = self.daniel.tuning;
+        if self.grace > 0.0 {
+            return false;
+        }
         if self.daniel.brain.found_in_hiding {
             return true;
         }

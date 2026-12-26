@@ -152,6 +152,12 @@ pub struct Actor {
     tick: Option<u64>,
 }
 
+impl Actor {
+    pub fn role(&self) -> Role {
+        self.role
+    }
+}
+
 /// O que um corpo com esqueleto tem de fazer agora.
 struct Cue {
     role: Role,
@@ -243,9 +249,11 @@ pub fn direct(
             let low = figure.crouched || p.crouching && !hidden;
             let mut mix = crate::passos::wanted(speed, p.tuning.walk_speed, p.tuning.run_speed, low);
             mix.aim = p.aiming;
-            // De costas, a volta anda ao contrário.
+            // Mirando, as pernas seguem o rumo, e de costas a volta anda ao contrário.
             let ahead = jogo::forward_of(p.yaw);
-            let walked = if p.aiming && p.velocity.x * ahead.x + p.velocity.z * ahead.z < -0.1 { -walked } else { walked };
+            let v = p.velocity;
+            mix.toward = (v.x * ahead.x + v.z * ahead.z, v.z * ahead.x - v.x * ahead.z);
+            let walked = if mix.backwards() { -walked } else { walked };
             let mut gait = actor.gait;
             gait.step(mix, walked, time.delta_secs());
             actor.gait = gait;

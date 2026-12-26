@@ -31,8 +31,11 @@ pub enum Anchor {
     Middle,
 }
 
-const PROMPT_TOP: f32 = 136.0;
+/// Where what E does ends: low, over the battery and out of the way of what is seen.
+pub const PROMPT_BOTTOM: f32 = 216.0;
 const PROMPT_WIDTH: f32 = 280.0;
+const OBJECTIVE_TOP: f32 = 4.0;
+const NOTICE_TOP: f32 = 16.0;
 
 pub const SUBTITLE_WIDTH: f32 = 300.0;
 
@@ -49,9 +52,9 @@ pub fn subtitle_bottom(fights: bool) -> f32 {
     if fights { AMMO_TOP - 1.0 } else { 194.0 }
 }
 
-/// Under the last line of the prompt, which may take more than one.
-pub fn slam_hint_top(font: &Font, prompt: &str, limit: f32) -> f32 {
-    PROMPT_TOP + font.layout(prompt, limit, true).height + 2.0
+/// Where the prompt begins, which may take more than one line, and with it what goes over it.
+pub fn prompt_top(font: &Font, prompt: &str, limit: f32) -> f32 {
+    if prompt.is_empty() { PROMPT_BOTTOM } else { PROMPT_BOTTOM - font.layout(prompt, limit, true).height }
 }
 
 /// The phone, from 0 in the pocket to 1 in front of the eyes. It is drawn over everything else.
@@ -212,9 +215,9 @@ impl Interface {
     }
 
     /// What to notice, at the top.
-    fn draw_notice(&self, h: &Hud, (middle, limit): (f32, f32), sway: f32) {
+    fn draw_notice(&self, h: &Hud, y: f32, (middle, limit): (f32, f32), sway: f32) {
         if h.notice_left > 0.0 {
-            self.line(&h.notice, middle + sway, 16.0, limit, ink(0.7, 0.7, 0.66, 0.85 * h.notice_left.min(0.5) * 2.0));
+            self.line(&h.notice, middle + sway, y, limit, ink(0.7, 0.7, 0.66, 0.85 * h.notice_left.min(0.5) * 2.0));
         }
     }
 
@@ -223,7 +226,7 @@ impl Interface {
         // Over the open backpack there is only what does not wait; the messages are in `draw_pack`.
         if o.pack.is_open && !paused {
             self.in_middle(|| {
-                self.draw_notice(h, (160.0, PROMPT_WIDTH), 0.0);
+                self.draw_notice(h, NOTICE_TOP, (160.0, PROMPT_WIDTH), 0.0);
                 if let Some(fire) = &o.fire {
                     self.draw_fire(fire, (160.0, PROMPT_WIDTH), 0.0)
                 }
@@ -236,16 +239,16 @@ impl Interface {
         let sway = if h.shake_left > 0.0 { (h.shake_left * 62.8).sin().round() * (h.shake_left * 1.6).ceil() } else { 0.0 };
         let pale = ink(0.86, 0.86, 0.8, 1.0);
         let frame = self.frame;
-        let ((aside, half), (_, low)) = (frame.middle(), frame.corner());
+        let ((aside, _), (_, low)) = (frame.middle(), frame.corner());
         // The phone in the hand takes the right side of the screen, and the one with a message its corner.
         let hand = o.player.handset.raise;
         let in_hand = (hand > 0.0).then(|| phone_corner(frame).0 - 2.0);
         let with_message = in_hand.or((h.phone > 0.0).then(|| phone_panel(frame, h.phone).x));
         let column = |wide: f32| text_column(frame, in_hand, wide);
-        if o.player.spot.is_none() && o.player.passage.is_none() {
+        // In third person nothing stays in the middle of the picture.
+        if !o.assisted && o.player.spot.is_none() && o.player.passage.is_none() {
             self.in_middle(|| {
-                if o.showdown.is_on() && hand <= 0.0 {
-                } else {
+                if !o.showdown.is_on() || hand > 0.0 {
                     self.fill(159.0 + sway, 119.0, 2.0, 2.0, ink(0.8, 0.8, 0.75, 0.45));
                 }
             })
@@ -266,7 +269,7 @@ impl Interface {
             self.moved(frame.corner(), || self.draw_hand(o, sway))
         }
         if o.showdown.is_on() {
-            self.draw_fight(o, with_message, sway)
+            self.draw_fight(o, sway)
         }
         if let Some(fire) = &o.fire {
             self.draw_fire(fire, column(PROMPT_WIDTH), sway);
@@ -274,20 +277,41 @@ impl Interface {
         }
         let prompt = o.prompt();
         let (middle, limit) = column(PROMPT_WIDTH);
-        self.line(&prompt, middle + sway, PROMPT_TOP + half, limit, pale);
+        // All of it from the bottom up: the prompt, what else can be done, and what is being said.
+        let mut top = prompt_top(&self.font, &prompt, limit) + low;
+        self.line(&prompt, middle + sway, top, limit, ink(0.86, 0.86, 0.8, 0.8));
+        let mut above = |text: &str, color: Color| {
+            top -= self.font.layout(text, limit, true).height + 2.0;
+            self.line(text, middle + sway, top, limit, color);
+        };
         if o.can_slam_now() {
-            let y = slam_hint_top(&self.font, &prompt, limit) + half;
-            self.line("[Q] Bater a porta", middle + sway, y, limit, ink(1.0, 0.8, 0.4, 1.0));
+            above("[Q] Bater a porta", ink(1.0, 0.8, 0.4, 1.0));
+        }
+        if o.showdown.is_on() {
+            above(&o.ammo_hint(), ink(0.8, 0.72, 0.5, 1.0));
         }
         if h.subtitle_left > 0.0 && !paused {
-            let bottom = subtitle_bottom(o.showdown.is_on()) + low;
+            let bottom = (subtitle_bottom(o.showdown.is_on()) + low).min(top - 2.0);
             let (middle, limit) = text_column(frame, if h.is_urgent { with_message } else { in_hand }, SUBTITLE_WIDTH);
             self.text_above(&h.subtitle, middle + sway, bottom, limit, ink(0.95, 0.72, 0.6, 1.0));
         }
+        // At the very top, and only for a while.
         if h.objective_left > 0.0 && !paused {
-            self.line(&h.objective, middle + sway, 46.0, limit, ink(0.55, 0.7, 0.58, 0.85 * h.objective_left.min(0.5) * 2.0));
+            self.line(
+                &h.objective,
+                middle + sway,
+                OBJECTIVE_TOP,
+                limit,
+                ink(0.55, 0.7, 0.58, 0.85 * h.objective_left.min(0.5) * 2.0),
+            );
         }
-        self.draw_notice(h, (middle, limit), sway);
+        // Under the objective, while it is up.
+        let under = if h.objective_left > 0.0 && !paused {
+            OBJECTIVE_TOP + self.font.layout(&h.objective, limit, true).height + 2.0
+        } else {
+            NOTICE_TOP
+        };
+        self.draw_notice(h, under.max(NOTICE_TOP), (middle, limit), sway);
         // With the phone already in the hand, the message is on its screen.
         if h.phone > 0.0 && hand <= 0.0 {
             let Rect { x, y, width, height } = phone_panel(frame, h.phone);
@@ -320,7 +344,7 @@ impl Interface {
 
     /// What is left in the gun and, when it is empty, where there is more. How much he still takes shows only
     /// on him.
-    fn draw_fight(&self, o: &Office, phone: Option<f32>, sway: f32) {
+    fn draw_fight(&self, o: &Office, sway: f32) {
         let s = &o.showdown;
         let color = ink(0.8, 0.72, 0.5, 1.0);
         let label = "Munição";
@@ -331,8 +355,6 @@ impl Interface {
             let shade = if i < s.rounds { color } else { ink(0.2, 0.2, 0.2, 0.9) };
             self.fill(AMMO_LEFT + width + 5.0 + 6.0 * i as f32 + sway, AMMO_TOP + low + 2.0, 3.0, 7.0, shade);
         }
-        let (middle, limit) = text_column(self.frame, phone, PROMPT_WIDTH);
-        self.line(&o.ammo_hint(), middle + sway, 160.0 + self.frame.middle().1, limit, color);
     }
 
     fn draw_battery(&self, b: &Battery, sway: f32) {

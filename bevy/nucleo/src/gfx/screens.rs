@@ -40,7 +40,10 @@ impl Screens {
             if o.pack.is_open && s.screen == Screen::Playing {
                 ui.draw_pack(o, &s.hud, &self.things)
             }
-            ui.draw_hud(&s.hud, o, s.screen == Screen::Paused)
+            ui.draw_hud(&s.hud, o, s.screen == Screen::Paused);
+            if s.screen == Screen::Playing && s.hud.fade > 0.0 {
+                ui.cover(ink(0.0, 0.0, 0.0, s.hud.fade))
+            }
         }
         match s.screen {
             Screen::Paused => ui.cover(ink(0.0, 0.0, 0.0, 0.72)),
