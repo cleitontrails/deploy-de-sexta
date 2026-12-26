@@ -12,7 +12,7 @@ Precisa de:
 No Ubuntu 24.04:
   sudo apt install libx11-6 libxrandr2 libxinerama1 libxcursor1 libxi6 libgl1 libasound2t64
 
-Controles: WASD e mouse, Shift corre, Ctrl ou C agacha, E usa, F lanterna, Esc pausa.
+Controles: WASD e mouse, Shift corre, Ctrl ou C agacha (um toque; em Opções dá para voltar a segurar), E usa, F lanterna, Esc pausa.
 Tab tira o celular do bolso, com o mapa; o clique troca para as notas, onde ficam os pedaços da senha.
 Com ele na mão o jogo continua, e você anda devagar, sem correr e sem lanterna. O mapa mostra só as
 áreas já visitadas e, no incêndio, o trecho em chamas que fecha o caminho.
@@ -34,7 +34,7 @@ O que fazer:
    atravessar: dê a volta. A tela conta o tempo.
 Ser pego ou queimar recomeça tudo do zero.
 
-A arma: o botão esquerdo do mouse atira. São 4 tiros por carga; passe por cima
+A arma: o botão esquerdo do mouse atira (na terceira pessoa, o direito mira). São 4 tiros por carga; passe por cima
 de uma caixa de munição para recarregar. Nada mostra quanto o Daniel ainda aguenta: repare nele. Tem sangue.
 
 Sem a lanterna quase tudo é preto, e no escuro as portas e os itens não respondem; armários e mesas, só
