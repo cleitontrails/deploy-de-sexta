@@ -163,11 +163,12 @@ impl Office {
         all.props.clear();
         for c in self.coworkers.iter().filter(|c| c.is_here) {
             if all.open(coworker_stand(c.who).at.add(v3(0.0, 0.8, 0.0)), 1.1, 21.0) {
-                stuck_body(c.who, self.elapsed, &mut all.props);
+                let manner = self.manner(c.who, radians(coworker_stand(c.who).yaw));
+                stuck_body(c.who, self.elapsed, manner, &mut all.props);
             }
         }
         for e in self.evacuees.iter().filter(|e| !matches!(e.state, Leaving::Stuck | Leaving::Gone)) {
-            all.body(e.who, e.pose);
+            all.body(e.who, e.pose, self.manner(e.who, e.pose.yaw), self.elapsed);
         }
         self.set_screens(all);
         self.set_flames(all);
@@ -223,8 +224,7 @@ impl Office {
         }
         if self.colleagues.roster.help(Who::Contract) == Help::Ready {
             for d in &self.doors[..HOLDABLE_DOORS] {
-                let at = d.leaf()
-                    .mul(placed_yaw(v3(DOOR_WIDTH * 0.5, DOOR_HEIGHT * 0.5 + 0.62, 0.0), 0.0));
+                let at = d.leaf().mul(placed_yaw(v3(DOOR_WIDTH * 0.5, DOOR_HEIGHT * 0.5 + 0.62, 0.0), 0.0));
                 if all.open(at.translation, 0.3, 21.0) {
                     all.put(P_DOOR_MARK, at);
                 }
@@ -234,9 +234,9 @@ impl Office {
 }
 
 impl Scene {
-    fn body(&mut self, who: Who, pose: BodyPose) {
+    fn body(&mut self, who: Who, pose: BodyPose, manner: Manner, elapsed: f32) {
         if self.open(pose.at.add(v3(0.0, 0.8, 0.0)), 1.1, 30.0) {
-            standing_body(who, pose, &mut self.props);
+            standing_body(who, pose, manner, elapsed, &mut self.props);
         }
     }
 }

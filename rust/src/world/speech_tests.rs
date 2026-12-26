@@ -23,6 +23,7 @@ pub fn every_pool() -> Vec<Pool> {
         HE_CHASES,
         HE_SEARCHES,
         HE_KNOCKS,
+        HE_MEETS,
         HE_CATCHES,
         HE_FIGHTS,
         HE_FALLS,
@@ -33,11 +34,12 @@ pub fn every_pool() -> Vec<Pool> {
         ENDINGS,
     ];
     all.extend(EVERYBODY.iter().flat_map(|who| [who.pool(FIRST_MEETING), who.pool(LEO_ANSWERS)]));
+    all.extend(EVERYBODY.iter().map(|who| who.pool(HE_LEFT)));
     all.extend(OTHERS.iter().flat_map(|who| [who.pool(STUCK), who.pool(FREED)]));
     all
 }
 
-const COUNTS: [usize; 26] = [4, 5, 3, 5, 3, 2, 4, 6, 5, 3, 3, 2, 3, 6, 3, 4, 3, 2, 3, 3, 2, 3, 4, 3, 7, 5];
+const COUNTS: [usize; 27] = [4, 5, 3, 5, 3, 2, 4, 6, 5, 3, 3, 2, 3, 6, 3, 4, 3, 2, 3, 3, 3, 2, 3, 4, 3, 7, 5];
 
 #[test]
 fn script_every_moment_is_in_the_file_with_all_its_lines() {

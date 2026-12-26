@@ -34,6 +34,7 @@ impl Game {
         match what {
             "fotos" => self.sample_pictures(Path::new(rest.first().map_or(".", String::as_str))),
             "video" => self.sample_video(Path::new(rest.first().map_or("amostra.rgba", String::as_str))),
+            "reuniao" => self.film_meeting(Path::new(rest.first().map_or("reuniao.rgba", String::as_str))),
             "abrir" => {
                 eprintln!(
                     "abriu em {:.2} s; {:.0} MB depois de abrir, {:.0} MB no pico",
@@ -75,7 +76,7 @@ impl Game {
                 true
             }
             other => {
-                eprintln!("deploy: amostra <fotos|video|medir|andar|abrir|trocar|paredes>, e não \"{other}\"");
+                eprintln!("deploy: amostra <fotos|video|reuniao|medir|andar|abrir|trocar|paredes>, e não \"{other}\"");
                 false
             }
         }
@@ -267,6 +268,53 @@ impl Game {
             take(self)
         }
         is_whole
+    }
+
+    /// Daniel passes by a colleague, holds a meeting and leaves, as the simulation does it, for a player who only
+    /// watches from behind. In the same format as the other one.
+    fn film_meeting(&mut self, path: &Path) -> bool {
+        let Ok(mut film) = std::fs::File::create(path) else {
+            eprintln!("deploy: não consegui gravar {}", path.display());
+            return false;
+        };
+        let who = Who::Expenses;
+        let stand = coworker_stand(who);
+        let eye = self.session.office.grid.nearest_point(stand.point(v3(3.4, 0.0, 1.9)));
+        let look = stand.at.add(v3(0.0, 1.05, 0.0));
+        self.sample_stand(eye, look, true, &[]);
+        let o = &mut self.session.office;
+        o.speech.met = [true; 4];
+        o.speech.told = [true; 4];
+        // He comes from the other side, and nothing gives the player away: this is about the two of them.
+        let from = o.grid.nearest_point(stand.point(v3(-14.0, 0.0, 1.9)));
+        o.summon(from, 0.0);
+        let mut left = 0;
+        for frame in 0..1200 {
+            let o = &mut self.session.office;
+            o.daniel.brain.awareness = 0.0;
+            if frame == 20
+                && let Some(place) = o.meeting_place(stand.at, 20.0)
+                && o.daniel.brain.meet(place, 8.0)
+            {
+                o.encounters.minutes.begin(who)
+            }
+            if frame > 20 && o.daniel.brain.mood != Mood::Meet {
+                if left == 0 {
+                    // Back to where he came from.
+                    o.daniel.brain.target = from;
+                    o.daniel.brain.wait = 60.0;
+                }
+                left += 1
+            }
+            if left > 480 {
+                break;
+            }
+            self.sample_tick(eye, look);
+            if !self.sample_window().is_some_and(|i| film.write_all(i.as_flattened()).is_ok()) {
+                return false;
+            }
+        }
+        left > 0
     }
 
     /// One thirtieth of a second with the player at a place, looking at another.

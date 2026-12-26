@@ -239,6 +239,40 @@ impl Shots<'_> {
         self.save("27-convocacao-durante-a-fala");
     }
 
+    /// Each colleague hiding from him, in a meeting and telling where he went.
+    fn encounters(&mut self) {
+        for who in EVERYBODY {
+            let stand = coworker_stand(who);
+            let name = ["despesa", "reuniao", "contrato", "deploy"][who.index()];
+            for (moment, part) in [("se-cala", 0), ("na-reuniao", 1), ("aponta", 2)] {
+                let front = match who {
+                    Who::Expenses => v3(2.4, 0.0, 1.4),
+                    Who::Deploy => v3(-1.4, 0.0, 1.6),
+                    _ => v3(-1.2, 0.0, -2.0),
+                };
+                let from = self.office().grid.nearest_point(stand.point(front));
+                self.pose(from, stand.at.add(v3(0.0, 1.0, 0.0)), true);
+                let o = self.office();
+                o.speech.met = [true; 4];
+                o.speech.told = [true; 4];
+                o.speech.meeting = None;
+                let at = o.meeting_place(stand.at, 99.0).unwrap_or(stand.at);
+                if part == 1 {
+                    o.summon(at, yaw_of(stand.at.sub(at)));
+                    o.daniel.pose.stance = Stance::Talk;
+                }
+                let e = &mut o.encounters;
+                e.toward[who.index()] = if part == 1 { at.sub(stand.at) } else { v3(4.0, 0.0, 1.0) };
+                let n = &mut e.nerves[who.index()];
+                *[&mut n.hush, &mut n.fright, &mut n.tell][part] = 1.0;
+                n.state = [Nerve::Hushed, Nerve::Cornered, Nerve::Telling][part];
+                self.session().hud = Hud::default();
+                self.game.renderer.settle(&mut self.game.session.office);
+                self.save(&format!("28-{name}-{moment}"));
+            }
+        }
+    }
+
     /// The same places with the flashlight off and on.
     fn lights(&mut self) {
         let places: [(&str, Vec3, Vec3); 18] = [
@@ -752,6 +786,7 @@ impl Game {
         shots.poses();
         shots.colleagues();
         shots.talks();
+        shots.encounters();
         shots.lights();
         shots.tricks();
         shots.warnings();

@@ -59,6 +59,7 @@ pub fn clip_of(stance: Stance, moving: bool) -> &'static str {
         Stance::Chase => "correndo",
         Stance::Reach => "agarrando",
         Stance::Stoop => "abaixando",
+        Stance::Talk => "conversando",
         Stance::Hurt => "ferido",
         Stance::Kneel => "ajoelhando",
         Stance::Fallen => FALL,
@@ -71,6 +72,12 @@ const FALL: &str = "caindo";
 const STUCK: &str = "preso";
 
 fn friend_clip(friend: &jogo::Friend) -> &'static str {
+    let m = friend.manner;
+    let strongest = [(m.hush, "encolhido"), (m.fright, "assustado"), (m.tell, "apontando")];
+    let (much, shown) = strongest.into_iter().max_by(|a, b| a.0.total_cmp(&b.0)).unwrap_or((0.0, IDLE));
+    if much > 0.5 {
+        return shown;
+    }
     match friend.pose {
         None => STUCK,
         Some(pose) if pose.moving => "andando",
@@ -423,6 +430,15 @@ mod tests {
         files.sort_unstable();
         files.dedup();
         assert_eq!(files.len(), 5)
+    }
+
+    #[test]
+    fn what_a_friend_shows_about_him_comes_before_what_they_were_doing() {
+        let friend = |manner| jogo::Friend { who: Who::Meeting, pose: None, root: jogo::Transform::IDENTITY, manner };
+        assert_eq!(friend_clip(&friend(jogo::Manner::default())), STUCK);
+        assert_eq!(friend_clip(&friend(jogo::Manner { hush: 0.9, tell: 0.2, ..default() })), "encolhido");
+        assert_eq!(friend_clip(&friend(jogo::Manner { hush: 0.3, ..default() })), STUCK);
+        assert_eq!(friend_clip(&friend(jogo::Manner { fright: 1.0, ..default() })), "assustado")
     }
 
     #[test]

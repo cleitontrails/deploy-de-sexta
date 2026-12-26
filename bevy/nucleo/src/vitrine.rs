@@ -250,13 +250,23 @@ pub struct Friend {
     /// `None` enquanto está preso.
     pub pose: Option<BodyPose>,
     pub root: Transform,
+    /// O que ele mostra sobre o Daniel.
+    pub manner: Manner,
 }
 
 pub fn friends(o: &Office) -> Vec<Friend> {
     let stuck = o.coworkers.iter().filter(|c| c.is_here);
-    let stuck = stuck.map(|c| Friend { who: c.who, pose: None, root: coworker_stand(c.who).place() });
+    let stuck = stuck.map(|c| {
+        let stand = coworker_stand(c.who);
+        Friend { who: c.who, pose: None, root: stand.place(), manner: o.manner(c.who, radians(stand.yaw)) }
+    });
     let up = o.evacuees.iter().filter(|e| !matches!(e.state, Leaving::Stuck | Leaving::Gone));
-    let up = up.map(|e| Friend { who: e.who, pose: Some(e.pose), root: placed_yaw(e.pose.at, e.pose.yaw * 180.0 / PI) });
+    let up = up.map(|e| Friend {
+        who: e.who,
+        pose: Some(e.pose),
+        root: placed_yaw(e.pose.at, e.pose.yaw * 180.0 / PI),
+        manner: o.manner(e.who, e.pose.yaw),
+    });
     stuck.chain(up).collect()
 }
 

@@ -56,8 +56,8 @@ pub const FALLEN_LIFT: f32 = 0.18;
 
 /// How many poses a pair of steps has.
 pub const STEPS: usize = 8;
-const STANCES: [Stance; 7] =
-    [Stance::Walk, Stance::Chase, Stance::Reach, Stance::Stoop, Stance::Hurt, Stance::Kneel, Stance::Fallen];
+const STANCES: [Stance; 8] =
+    [Stance::Walk, Stance::Chase, Stance::Reach, Stance::Stoop, Stance::Talk, Stance::Hurt, Stance::Kneel, Stance::Fallen];
 
 /// Every pose there is: the stance and which one of its steps; walking, the last one stands still.
 fn poses() -> Vec<(Stance, usize)> {
@@ -96,6 +96,7 @@ fn posture(stance: Stance, step: usize) -> Posture {
             hands: Some([v3(-0.36, 0.25, -0.38), v3(0.33, 0.42, -0.42)]),
             ..UPRIGHT
         },
+        Stance::Talk => Posture { reach: 0.5, offer: 0.35, bend: 17.0, nod: 4.0, ..UPRIGHT },
         Stance::Hurt => Posture {
             bend: -13.0,
             nod: 14.0,
@@ -127,6 +128,7 @@ pub fn phone_spot(stance: Stance) -> Vec3 {
     match stance {
         Stance::Walk | Stance::Reach => v3(0.28, 1.5, -0.45),
         Stance::Chase => v3(0.28, 1.5, -1.0),
+        Stance::Talk => v3(0.28, 1.4, -0.85),
         Stance::Stoop => v3(0.3, 0.6, -0.4),
         Stance::Hurt => v3(0.55, 1.5, -0.2),
         Stance::Kneel => v3(0.4, 0.85, -0.5),

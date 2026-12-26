@@ -55,6 +55,8 @@ impl Office {
             self.skip_line()
         } else if !self.speech.met[who.index()] {
             self.start_meeting(who)
+        } else if self.encounters.is_silent(who) {
+            // Not a word with Daniel around: the body says why.
         } else if who == Who::Deploy && self.is_partner_along() {
             self.order_partner()
         } else if who != Who::Deploy && self.speech.is_quiet() {
@@ -215,10 +217,7 @@ impl Office {
         }
         self.sound(S_MEETING_OFF, at, 6.0);
         self.make_noise(PANEL.at, self.colleagues.tuning.meeting_end_noise);
-        self.save_colleague(
-            Who::Meeting,
-            &format!("Livre! Me chama por um ramal com luz que eu seguro o {}.", names().manager),
-        )
+        self.save_colleague(Who::Meeting, &format!("Livre! Me chama por um ramal com luz que eu seguro o {}.", names().manager))
     }
 
     /// Michel answers from the loudspeaker farthest from the player. On the last stretch, also far

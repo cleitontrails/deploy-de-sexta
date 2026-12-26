@@ -239,8 +239,12 @@ impl Office {
     fn follow_player(&mut self, e: &mut Evacuee, delta: f32) -> (Vec3, f32) {
         let t = ColleagueTuning::default();
         let gap = flat_distance(e.body.at, self.player.at);
-        // Crouching beside the hiding place, he does not try to get in.
-        if e.state == Leaving::Waiting || gap < PARTNER_GAP || (self.player.spot.is_some() && gap < 4.0) {
+        // Crouching beside the hiding place, he does not try to get in. With Daniel around, he does not move.
+        if e.state == Leaving::Waiting
+            || self.encounters.is_silent(e.who)
+            || gap < PARTNER_GAP
+            || (self.player.spot.is_some() && gap < 4.0)
+        {
             e.body.path.clear();
             return (Vec3::ZERO, t.walk_speed);
         }
@@ -291,7 +295,14 @@ impl Office {
                 e.state = Leaving::Gone;
             }
             let direction = self.walk(&mut e.body, delta, wanted, speed, t.acceleration, t.door_reach);
-            let facing = if direction == Vec3::ZERO && (talks || !leaves) { self.player.at.sub(e.body.at) } else { direction };
+            let hides = !leaves && self.encounters.is_silent(who);
+            let facing = if hides {
+                Vec3::ZERO
+            } else if direction == Vec3::ZERO && (talks || !leaves) {
+                self.player.at.sub(e.body.at)
+            } else {
+                direction
+            };
             e.body.turn_to(facing, 1.0 - (-t.turn_speed * delta).exp());
             if e.body.is_stuck(delta, direction != Vec3::ZERO, t.stuck_seconds, t.stuck_distance) {
                 if leaves { e.body.head_out(&self.grid) } else { e.rethink = 0.0 }

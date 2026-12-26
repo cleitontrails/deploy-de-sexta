@@ -384,7 +384,8 @@ pub fn check_patrol(seed: usize) {
         if !rooms.contains(&room) {
             rooms.push(room)
         }
-        if last.distance(origin) > 0.3 {
+        // A meeting is a stop on purpose, with its own limits in `encounters_tests.rs`.
+        if last.distance(origin) > 0.3 || o.is_meeting_with().is_some() {
             origin = last;
             still = 0.0;
         } else {

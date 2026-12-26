@@ -53,6 +53,11 @@ pub struct ManagerTuning {
     pub inspect_open_time: f32,
     pub inspect_look_time: f32,
     pub inspect_timeout: f32,
+    /// To get to the colleague he wants to talk to.
+    pub meet_timeout: f32,
+    /// Between his murmurs in a meeting, which hardly stop.
+    pub meet_voice_min: f32,
+    pub meet_voice_max: f32,
     /// Chance of preferring the point nearer the region the player is in.
     pub player_bias: f32,
     /// How many recent points are not repeated.
@@ -119,6 +124,9 @@ impl Default for ManagerTuning {
             inspect_open_time: 1.2,
             inspect_look_time: 1.0,
             inspect_timeout: 14.0,
+            meet_timeout: 16.0,
+            meet_voice_min: 3.0,
+            meet_voice_max: 4.2,
             player_bias: 0.45,
             patrol_memory: 2,
             catch_distance: 1.0,

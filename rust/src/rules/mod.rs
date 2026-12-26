@@ -12,6 +12,9 @@ mod director;
 mod director_tests;
 mod endings;
 mod jobs;
+mod minute;
+#[cfg(test)]
+mod minute_tests;
 mod mission;
 mod pace;
 #[cfg(test)]
@@ -34,6 +37,7 @@ pub use detection::*;
 pub use director::*;
 pub use endings::*;
 pub use jobs::*;
+pub use minute::*;
 pub use mission::*;
 pub use pace::*;
 pub use patrol::*;
@@ -44,4 +48,4 @@ pub use tuning::*;
 
 /// The tests share their helpers.
 #[cfg(test)]
-pub use senses_tests::*;
+pub use {brain_tests::*, senses_tests::*};

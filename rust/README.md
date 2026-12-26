@@ -156,6 +156,9 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | Bater a porta | Segura o Daniel por 3 s, se ele estiver do outro lado | a mesma porta só segura de novo depois de 30 s; quando ela abre, ele procura você como se tivesse acabado de perdê-lo de vista; faz barulho a 8 m |
 | Disjuntor | São 8, um por setor. Apaga as luzes por 25 s, e ele enxerga metade da distância | não vale com a lanterna acesa; descansa 45 s, ou 20 s se o setor tiver fusível; faz barulho a 6 m |
 | Embaixo das mesas | Qualquer mesa serve, agachado | a frente é aberta: a até 2,6 m, de frente e olhando para lá, ele vê você e vai tirá-lo dali |
+| "Tem um minutinho?" | Um barulho a até 6 m de um colega preso leva o Daniel até ele, e começa uma reunião de 7 a 10 s | 80 s para o mesmo colega e 25 s entre duas reuniões; ele ainda vê quem passa na frente e ouve barulho |
+
+O Daniel também para sozinho com os colegas, de vez em quando. Quando ele chega perto, eles se calam e se abaixam, ou fingem trabalhar; é um aviso para você. Depois que ele sai, apontam para onde ele foi. As regras estão em `src/rules/minute.rs`.
 
 ## O andar
 
