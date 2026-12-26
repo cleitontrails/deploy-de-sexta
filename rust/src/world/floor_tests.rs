@@ -16,10 +16,10 @@ pub fn face_off(player: Vec3, daniel: Vec3, yaw: f32) -> Office {
 fn senses_a_closed_door_blocks_sight_and_through_the_open_one_he_sees_the_player() {
     for open in [false, true] {
         let mut o = quiet_office(6);
-        o.set_door(0, open);
+        o.set_door(2, open);
         stay(&mut o, 0.7);
-        put(&mut o, v3(11.0, 0.0, -37.3));
-        o.summon(v3(8.0, 0.0, -37.3), -PI * 0.5);
+        put(&mut o, v3(11.0, 0.0, -20.5));
+        o.summon(v3(8.0, 0.0, -20.5), -PI * 0.5);
         stay(&mut o, 1.5);
         assert!((o.daniel.brain.mood == Mood::Chase) == open);
         if !open {
@@ -43,7 +43,7 @@ fn glass_he_sees_through_it_does_not_catch_through_it_and_walks_around_by_the_do
 fn glass_doors_he_sees_through_them_shut_and_nothing_else_goes_through() {
     let o = quiet_office(3);
     let glass: Vec<usize> = (0..o.doors.len()).filter(|i| o.doors[*i].spot.is_glass).collect();
-    assert!(glass == [5, 6, 10, 11, 12, 13, 14, 15, 16, 17], "{glass:?}");
+    assert!(glass == [0, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], "{glass:?}");
     for i in 0..o.doors.len() {
         let mut o = quiet_office(3);
         o.set_door(i, false);
@@ -52,7 +52,7 @@ fn glass_doors_he_sees_through_them_shut_and_nothing_else_goes_through() {
         assert!(line_clear(&o.solids, a, b, BLOCKS_SIGHT) == spot.is_glass, "{i}");
         assert!(!line_clear(&o.solids, a, b, BLOCKS_BODY) && line_clear(&o.solids, a, b, BLOCKS_WALKER), "{i}");
         // Played: standing on the other side, he finds the player only through glass.
-        if [11, 0].contains(&i) {
+        if [11, 2].contains(&i) {
             let side = |z: f32| placed_yaw(spot.at, spot.yaw).transform_point3(v3(0.0, 0.0, z));
             put(&mut o, side(1.2));
             o.summon(side(-1.4), yaw_of(side(1.2).sub(side(-1.4))));
@@ -77,11 +77,11 @@ fn glass_with_his_back_turned_it_protects_who_is_right_behind_it() {
 fn cover_crouched_against_the_desks_he_does_not_see_the_player_standing_there_he_does() {
     for crouch in [true, false] {
         let mut o = quiet_office(6);
-        o.player.at = v3(0.8, 0.0, -19.9);
+        o.player.at = v3(0.8, 0.0, -21.1);
         for _ in 0..40 {
             o.tick(STEP, Controls { crouch, ..Default::default() })
         }
-        o.summon(v3(0.8, 0.0, -23.2), PI);
+        o.summon(v3(0.8, 0.0, -25.6), PI);
         for _ in 0..90 {
             o.tick(STEP, Controls { crouch, ..Default::default() })
         }
@@ -99,14 +99,14 @@ pub fn sent_to_meeting() -> Office {
     o.summon(v3(7.2, 0.0, -29.0), -PI * 0.5);
     stay(&mut o, 0.05);
     o.make_noise(v3(12.0, 0.0, -29.0), 60.0);
-    assert!(wait_for(&mut o, 5.0, |x| x.doors[2].is_open));
+    assert!(wait_for(&mut o, 5.0, |x| x.doors[1].is_open));
     o
 }
 
 #[test]
 fn door_closed_in_daniel_s_face_he_opens_it_again_and_goes_in() {
     let mut o = sent_to_meeting();
-    o.set_door(2, false);
+    o.set_door(1, false);
     stay(&mut o, 0.05);
     o.make_noise(v3(12.0, 0.0, -29.0), 60.0);
     assert!(wait_for(&mut o, 15.0, |x| x.daniel.at.x > 9.95));
@@ -120,7 +120,7 @@ fn door_it_closes_by_itself_while_a_noise_holds_him_and_he_opens_it_again() {
         o.make_noise(here, 60.0);
         stay(&mut o, 1.0)
     }
-    assert!(!o.doors[2].is_open);
+    assert!(!o.doors[1].is_open);
     o.make_noise(v3(12.0, 0.0, -29.0), 60.0);
     assert!(wait_for(&mut o, 15.0, |x| x.daniel.at.x > 9.95));
 }
@@ -180,7 +180,7 @@ pub fn losing(last_known: Vec3, spot: usize, chance: f32, seed: usize) -> Office
 
 #[test]
 fn inspection_he_stops_warns_and_whoever_stays_inside_is_pulled_out_after_four_seconds() {
-    for case in [(9_usize, v3(7.4, 0.0, -41.9)), (1_usize, v3(3.4, 0.0, -27.0))] {
+    for case in [(24_usize, v3(-27.5, 0.0, -122.3)), (1_usize, v3(3.4, 0.0, -27.0))] {
         let mut o = losing(case.1, case.0, 1.0, 4);
         assert!(wait_for(&mut o, 10.0, |x| x.daniel.brain.mood == Mood::Inspect));
         assert!(o.daniel.at.distance(o.hideouts[case.0].place.entrance) > 1.2);
@@ -194,19 +194,19 @@ fn inspection_he_stops_warns_and_whoever_stays_inside_is_pulled_out_after_four_s
 
 #[test]
 fn inspection_opens_the_empty_locker_goes_back_to_patrol_and_the_locker_closes() {
-    let mut o = losing(v3(7.4, 0.0, -41.9), 5, 1.0, 4);
+    let mut o = losing(v3(-27.5, 0.0, -122.3), 5, 1.0, 4);
     let mut widest: f32 = 0.0;
     let mut back = false;
     for _ in 0..3600 {
         o.tick(STEP, Controls::default());
-        widest = widest.max(o.hideouts[9].front.abs());
+        widest = widest.max(o.hideouts[24].front.abs());
         back = o.daniel.brain.mood == Mood::Patrol;
         if back {
             break;
         }
     }
     assert!(back && o.running && widest > 90.0);
-    assert!(wait_for(&mut o, 8.0, |x| x.hideouts[9].front.abs() < 0.1));
+    assert!(wait_for(&mut o, 8.0, |x| x.hideouts[24].front.abs() < 0.1));
 }
 
 /// With the real chance: hidden far from the last place he saw, or never seen at all.
@@ -435,8 +435,10 @@ fn senses_looking_less_often_changes_when_he_notices_by_less_than_a_glance() {
         for (player, daniel, yaw, goal) in [
             // Down the corridor, out of the pantry and from the open office.
             (v3(7.4, 0.0, -26.0), v3(7.4, 0.0, -14.0), 0.0, v3(7.4, 0.0, -16.5)),
-            (v3(11.0, 0.0, -38.5), v3(7.4, 0.0, -30.0), 0.0, v3(7.4, 0.0, -40.0)),
-            (v3(-4.6, 0.0, -18.3), v3(7.4, 0.0, -24.0), PI / 2.0, v3(7.4, 0.0, -18.3)),
+            (v3(12.0, 0.0, -33.0), v3(7.4, 0.0, -41.0), PI, v3(7.4, 0.0, -33.0)),
+            (v3(-4.6, 0.0, -20.5), v3(7.4, 0.0, -30.0), PI, v3(7.4, 0.0, -20.5)),
+            (v3(7.4, 0.0, -20.0), v3(7.4, 0.0, -13.0), 0.0, v3(7.4, 0.0, -15.0)),
+            (v3(-13.5, 0.0, -30.0), v3(-13.5, 0.0, -22.0), 0.0, v3(-13.5, 0.0, -25.0)),
         ] {
             let always = seconds_to_notice(0.0, player, daniel, yaw, goal, how);
             let normal = seconds_to_notice(interval, player, daniel, yaw, goal, how);

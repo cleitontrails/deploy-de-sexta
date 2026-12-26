@@ -59,24 +59,24 @@ fn slice_standing_in_front_of_him_he_sees_chases_and_catches() {
 #[test]
 fn slice_hiding_in_his_sight_does_not_work_hiding_unseen_does() {
     let mut seen = new_office(5);
-    seen.player.at = v3(7.7, 0.0, -44.5);
-    seen.summon(v3(7.4, 0.0, -39.0), 0.0);
+    seen.player.at = v3(-28.7, 0.0, -120.0);
+    seen.summon(v3(-23.5, 0.0, -120.0), PI * 0.5);
     for _ in 0..300 {
         if seen.daniel.brain.mood == Mood::Chase {
             break;
         }
         seen.tick(STEP, Controls::default())
     }
-    use_at(&mut seen, v3(8.6, 1.4, -44.5));
+    use_at(&mut seen, v3(-29.6, 1.4, -120.0));
     finish_passage(&mut seen);
     assert!(seen.player.spot.is_some());
     stay(&mut seen, 15.0);
     assert!(caught_by(&seen) == Some(Reason::Hiding));
     let mut unseen = new_office(5);
-    unseen.player.at = v3(7.7, 0.0, -44.5);
-    use_at(&mut unseen, v3(8.6, 1.4, -44.5));
+    unseen.player.at = v3(-28.7, 0.0, -120.0);
+    use_at(&mut unseen, v3(-29.6, 1.4, -120.0));
     finish_passage(&mut unseen);
-    unseen.summon(v3(7.4, 0.0, -39.0), 0.0);
+    unseen.summon(v3(-23.5, 0.0, -120.0), PI * 0.5);
     stay(&mut unseen, 60.0);
     assert!(caught_by(&unseen).is_none());
 }
@@ -117,7 +117,7 @@ fn slice_lost_behind_the_desks_he_soon_gives_up_running_and_searches_around_the_
 fn daniel_patrols_the_floor_for_five_minutes_without_getting_stuck() {
     let mut o = new_office(12);
     // The player is out of the way.
-    o.enter_hiding(6);
+    o.enter_hiding(32);
     o.summon(MANAGER_ENTRY, 0.0);
     let mut cells: Vec<(i32, i32)> = Vec::new();
     let mut opened: Vec<usize> = Vec::new();
@@ -169,7 +169,7 @@ fn battery_spare_cells_and_noise_reach_the_simulation() {
     stay(&mut o, 80.0);
     let before = o.player.battery.ratio();
     assert!(before < 0.75);
-    o.player.at = v3(10.7, 0.0, -34.7);
-    use_at(&mut o, v3(9.7, 1.0, -34.4));
+    o.player.at = v3(2.0, 0.0, -71.0);
+    use_at(&mut o, v3(2.0, 1.15, -72.0));
     assert!(o.pickups[0].taken && o.player.battery.ratio() > before);
 }

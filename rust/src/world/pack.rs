@@ -19,7 +19,7 @@ const PUFFS: usize = 28;
 
 /// The rooms that ask for the key: the ladies' room and room 1. Nothing of the mission
 /// is in them. By their places in `DOORS` and in `ZONES`.
-pub const KEY_DOORS: [(usize, usize); 2] = [(8, 11), (15, 19)];
+pub const KEY_DOORS: [(usize, usize); 2] = [(D_WOMEN, Z_WOMEN), (D_ROOM_1, Z_ROOM_1)];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Carried {
@@ -202,9 +202,7 @@ impl Office {
         if let Some(Some(held)) = self.pack.hand.map(|slot| &mut self.pack.slots[slot]) {
             held.thing = Thing::Mug
         }
-        let s = &mut self.player.stamina;
-        s.amount = s.tuning.stamina_seconds;
-        s.exhausted = false
+        self.player.coffee_left = self.player.tuning.coffee_seconds
     }
 
     fn tick_spray(&mut self, delta: f32, sprays: bool) {
@@ -319,19 +317,19 @@ impl Plan {
     /// The new things. The keys are places for the only one of each match.
     pub fn useful_things(&mut self) {
         for (thing, x, y, z) in [
-            (Thing::Extinguisher, 6.4, 0.0, -47.0),
-            (Thing::Extinguisher, -13.6, 0.0, -67.6),
-            (Thing::Extinguisher, 15.3, 0.0, -9.2),
-            (Thing::Fuse, 12.4, 0.87, -7.75),
-            (Thing::Fuse, -8.0, 0.77, -90.0),
-            (Thing::Fuse, -23.2, 0.77, -73.4),
-            (Thing::Coffee, -4.6, 0.77, -106.0),
-            (Thing::Coffee, -4.0, 0.77, -51.8),
-            (Thing::Coffee, -9.4, 0.77, -90.0),
-            (Thing::Key, 12.1, 0.77, -32.0),
-            (Thing::Key, 0.75, 0.77, -57.5),
-            (Thing::Key, -22.4, 0.77, -103.8),
-            (Thing::Key, 0.2, 0.77, -92.0),
+            (Thing::Extinguisher, 6.4, 0.0, -49.0),
+            (Thing::Extinguisher, -13.0, 0.0, -90.0),
+            (Thing::Extinguisher, 15.3, 0.0, -1.4),
+            (Thing::Fuse, 9.4, 0.87, -9.0),
+            (Thing::Fuse, -7.5, 0.77, -101.5),
+            (Thing::Fuse, -20.9, 0.77, -98.0),
+            (Thing::Coffee, -20.0, 0.77, -139.5),
+            (Thing::Coffee, -0.4, 0.97, -81.1),
+            (Thing::Coffee, -7.5, 0.77, -119.0),
+            (Thing::Key, 12.4, 0.77, -18.3),
+            (Thing::Key, 2.0, 1.15, -75.5),
+            (Thing::Key, -26.0, 0.77, -143.0),
+            (Thing::Key, 1.5, 0.77, -102.0),
         ] {
             self.loose.push(LooseSpot { thing, at: v3(x, y, z), yaw: x * 40.0, thrown: false, charge: 1.0 })
         }

@@ -5,7 +5,7 @@ use crate::prelude::*;
 
 pub const HEIGHT: f32 = 4.2;
 pub const WALL: f32 = 0.1;
-/// The middle of the main corridor.
+/// The side of the square of floor that a chunk covers.
 pub const CHUNK: f32 = 8.0;
 
 /// Layers of light, so that lamps do not leak through solid walls. What is behind glass also
@@ -115,6 +115,9 @@ pub struct ItemSpot {
 pub struct Plan {
     pub font: Font,
     pub chunks: Vec<Chunk>,
+    /// What is written on the walls, for the tests to read.
+    #[cfg(test)]
+    pub written: Vec<String>,
     /// The furniture: what there is, and where each one stands.
     pub models: Vec<Model>,
     pub pieces: Vec<Fixture>,
@@ -145,76 +148,93 @@ pub struct Area {
 }
 
 /// Where the Manager walks when nothing calls him.
-pub const PATROL: [(f32, f32); 66] = [
-    // The corridors.
+pub const PATROL: [(f32, f32); 86] = [
     (7.5, -3.0),
     (7.5, -13.0),
     (7.5, -23.0),
     (7.5, -32.0),
     (7.5, -42.0),
-    (7.5, -50.0),
-    (7.5, -58.0),
-    (7.5, -66.5),
-    (7.5, -76.0),
-    (7.5, -86.0),
-    (7.5, -94.0),
+    (7.5, -52.0),
+    (7.5, -62.0),
+    (7.5, -71.0),
+    (7.5, -80.0),
+    (7.5, -90.0),
+    (7.5, -99.0),
+    (7.5, -108.0),
+    (7.5, -117.0),
+    (7.5, -126.0),
+    (7.5, -131.0),
     (-13.5, -3.0),
-    (-13.5, -12.0),
-    (-13.5, -22.0),
-    (-13.5, -33.0),
+    (-13.5, -14.0),
+    (-13.5, -24.0),
+    (-13.5, -34.0),
     (-13.5, -44.0),
-    (-2.0, -66.5),
-    (-12.0, -66.5),
-    (-22.0, -66.5),
-    (-30.5, -66.5),
-    (-15.5, -73.0),
-    (-15.5, -82.0),
-    (-15.5, -92.0),
-    // Between the desks.
-    (0.0, -8.5),
-    (-7.0, -8.5),
-    (2.0, -15.0),
-    (-8.0, -15.0),
-    (-3.2, -19.0),
-    (-9.0, -23.0),
-    (1.0, -23.0),
-    (-3.2, -27.0),
-    (2.0, -31.0),
-    (-8.0, -31.0),
-    (-3.2, -35.0),
-    (-9.0, -39.2),
-    (1.0, -39.2),
-    (-3.2, -45.6),
-    (0.0, -1.5),
-    (-24.0, -45.6),
-    (-30.0, -39.2),
-    (-20.0, -35.0),
-    (-28.0, -31.0),
-    (-20.0, -26.0),
-    (-31.0, -26.0),
-    // The rooms.
-    (-19.0, -16.4),
-    (-30.0, -16.4),
-    (-24.0, -11.0),
-    (-24.0, -7.6),
-    (-20.0, -2.2),
-    (11.0, -37.4),
-    (11.5, -28.9),
-    (12.5, -19.6),
-    (11.0, -12.4),
-    (11.0, -4.4),
-    (-10.0, -53.2),
-    (-2.0, -53.0),
-    (4.2, -57.0),
-    (0.4, -62.4),
-    (-6.0, -60.4),
-    (-20.0, -84.0),
-    (-19.6, -71.0),
-    (-12.6, -88.2),
-    (4.6, -79.2),
-    (-24.0, -97.6),
-    (-13.0, -102.0),
-    (6.0, -103.5),
+    (-13.5, -54.0),
+    (-13.5, -64.0),
+    (-13.5, -72.0),
+    (-13.5, -83.0),
+    (-13.5, -92.0),
+    (-13.5, -101.0),
+    (-13.5, -110.0),
+    (-13.5, -119.0),
+    (-13.5, -128.0),
+    (-2.0, -95.5),
+    (-8.0, -95.5),
+    (2.0, -135.5),
+    (-14.0, -135.0),
+    (-10.0, -143.0),
+    (-3.0, -0.8),
+    (-9.0, -5.5),
+    (2.0, -10.5),
+    (-8.0, -15.5),
+    (-3.0, -20.5),
+    (3.0, -25.5),
+    (-8.0, -30.5),
+    (-2.0, -35.5),
+    (2.0, -45.5),
+    (-9.0, -50.5),
+    (-4.0, -55.5),
+    (2.0, -60.5),
+    (-9.0, -66.5),
+    (16.0, -35.5),
+    (24.0, -40.5),
+    (14.0, -45.5),
+    (22.0, -55.5),
+    (18.0, -66.5),
+    (-24.0, -25.5),
+    (-18.0, -30.5),
+    (-27.0, -40.5),
+    (-18.0, -50.5),
+    (-27.0, -60.5),
+    (-24.0, -66.5),
+    (-25.0, -11.0),
+    (-20.0, -2.0),
+    (12.0, -28.0),
+    (12.0, -20.0),
+    (12.0, -10.0),
+    (12.0, -5.0),
+    (-5.0, -73.0),
+    (0.4, -73.0),
+    (2.0, -79.0),
+    (18.0, -72.0),
+    (10.5, -82.0),
+    (10.5, -95.0),
+    (16.0, -88.0),
+    (16.0, -100.5),
+    (-18.5, -97.0),
+    (-18.0, -110.0),
+    (-18.0, -127.0),
+    (-23.0, -134.2),
+    (-35.0, -136.0),
+    (-49.0, -151.0),
+    (-60.0, -141.0),
+    (-66.0, -148.0),
+    (-45.0, -145.0),
+    (-17.0, -135.0),
+    (-11.0, -148.2),
+    (1.0, -141.0),
+    (0.7, -149.0),
+    (-40.0, -127.0),
 ];
 
 pub fn patrol_points() -> Vec<Vec3> {
@@ -226,6 +246,8 @@ impl Plan {
         let mut p = Plan {
             font,
             chunks: Vec::new(),
+            #[cfg(test)]
+            written: Vec::new(),
             models: Vec::new(),
             pieces: Vec::new(),
             leaves: Vec::new(),
@@ -257,11 +279,11 @@ impl Plan {
     /// The navigation covers the whole floor, the elevator and the stairs behind the exit: a corner of
     /// them out of his reach would be a place to shoot him from.
     pub fn navigation(&self) -> NavGrid {
-        let mut grid = NavGrid::bake(&self.solids, v3(-33.4, 0.0, -110.8), v3(18.6, 0.0, 0.4), 0);
+        let mut grid = NavGrid::bake(&self.solids, v3(-72.0, 0.0, -153.4), v3(27.4, 0.0, 0.4), 0);
         // Between the walls that do not touch each other there is only the outside of the building.
         for cell in 0..grid.open.len() {
             let at = grid.center(cell);
-            if grid.open[cell] && !STAIRS.holds(at) && !CABIN.holds(at) && !is_near_floor(at) {
+            if grid.open[cell] && !is_near_floor(at) {
                 grid.open[cell] = false;
             }
         }
@@ -366,7 +388,7 @@ impl Leaf {
 
 /// Whether somebody may be there, or see it.
 fn is_indoors(p: Vec3) -> bool {
-    zone_of(p).is_some() || STAIRS.holds(p) || CABIN.holds(p)
+    zone_of(p).is_some()
 }
 
 #[derive(Clone, Copy)]
@@ -453,58 +475,7 @@ impl Plan {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-pub enum Side {
-    West,
-    East,
-    North,
-    South,
-}
-
-#[derive(Clone, Copy)]
-pub struct Hole {
-    pub side: Side,
-    pub middle: f32,
-    pub width: f32,
-}
-
 impl Plan {
-    pub fn room(&mut self, area: Area, layers: u32, wall: Look, ground: Look, holes: &[Hole]) {
-        self.slab(area, 0.0, ground, layers, false);
-        self.slab(area, HEIGHT, CEILING, layers, true);
-        let sides: [Side; 4] = [Side::West, Side::East, Side::North, Side::South];
-        for side in sides {
-            let vertical = side == Side::West || side == Side::East;
-            let from = if vertical { area.z } else { area.x };
-            let to = if vertical { area.z + area.depth } else { area.x + area.width };
-            let line = match side {
-                Side::West => area.x - WALL * 0.5,
-                Side::East => area.x + area.width + WALL * 0.5,
-                Side::North => area.z - WALL * 0.5,
-                Side::South => area.z + area.depth + WALL * 0.5,
-            };
-            let mut cursor = from;
-            for hole in holes {
-                if hole.side != side {
-                    continue;
-                }
-                let start = hole.middle - hole.width * 0.5;
-                let end = hole.middle + hole.width * 0.5;
-                self.wall(WallRun { vertical, line, from: cursor, to: start, bottom: 0.0, top: HEIGHT }, wall, layers);
-                self.wall(WallRun { vertical, line, from: start, to: end, bottom: DOOR_HEIGHT, top: HEIGHT }, wall, layers);
-                // The sill covers the thickness of both half walls.
-                let sill = if vertical {
-                    Area { x: line - 0.13, z: start, width: 0.26, depth: hole.width }
-                } else {
-                    Area { x: start, z: line - 0.13, width: hole.width, depth: 0.26 }
-                };
-                self.slab(sill, 0.004, WOOD_DARK, layers | L_OPEN, false);
-                cursor = end;
-            }
-            self.wall(WallRun { vertical, line, from: cursor, to, bottom: 0.0, top: HEIGHT }, wall, layers)
-        }
-    }
-
     pub fn hiding_desk(&mut self, at: Vec3, yaw: f32, layers: u32) {
         let place = placed_yaw(at, yaw);
         self.thing("esconderijo", 0, place, layers, Mesh::bare_desk);
@@ -585,6 +556,8 @@ pub struct Lettering {
 
 impl Plan {
     pub fn write(&mut self, text: &str, how: Lettering) {
+        #[cfg(test)]
+        self.written.push(text.to_string());
         let i = self.chunk(how.layers, how.at, Reach::Always);
         self.chunks[i].mesh.write(&self.font, text, how)
     }
@@ -614,25 +587,28 @@ impl Mesh {
 
 /// The desks where the computer is still on, in the order of their texts.
 pub const LIT_SLOTS: [Slot; 12] = [
-    slot(6, 3, 1),
-    slot(11, 1, -1),
+    slot(1, 3, 1),
+    slot(3, 1, -1),
+    slot(6, 2, 1),
+    slot(8, 5, -1),
     slot(12, 1, 1),
-    slot(7, 2, -1),
-    slot(16, 1, 1),
-    slot(1, 2, 1),
-    slot(18, 2, -1),
+    slot(15, 2, 1),
+    slot(19, 4, -1),
     slot(24, 1, -1),
-    slot(23, 2, 1),
-    slot(27, 0, 1),
-    slot(28, 1, -1),
-    slot(30, 2, 1),
+    slot(33, 0, 1),
+    slot(36, 1, 1),
+    slot(37, 2, 1),
+    slot(39, 0, 1),
 ];
 
+/// The wall with the company's name, between the reception and the main corridor, on the corridor side.
+pub const LOGO: Stand = Stand { at: Vec3 { x: 6.11, y: 0.0, z: -77.0 }, yaw: 90.0 };
+
 impl Plan {
-    /// Few and short: they have to be read at 320x240.
+    /// Few and short: they have to be read at 320x240. No desk or sector is named on the floor.
     pub fn texts(&mut self) {
-        let red = v3(1.0, 0.42, 0.36);
         let pale = v3(0.75, 0.92, 1.0);
+        let red = v3(1.0, 0.42, 0.36);
         let ink = v3(0.1, 0.12, 0.2);
         let n = names();
         let plain = Lettering { at: Vec3::ZERO, yaw: 0.0, pixel: 0.0095, color: ink, centered: true, limit: 0.0, layers: L_OPEN };
@@ -650,19 +626,18 @@ impl Plan {
         );
         self.write(
             &format!("{}\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta", n.projects),
-            Lettering { at: v3(-4.14, 1.9, -73.24), yaw: -90.0, pixel: 0.0142, color: pale, centered: false, ..plain },
+            Lettering { at: v3(-3.15, 1.9, -88.76), yaw: -90.0, pixel: 0.0142, color: pale, centered: false, ..plain },
         );
         // Posters.
-        for (text, x, z, layers) in [
-            (format!("{}:\ntudo no prazo", n.projects), 8.86, -31.2, L_OPEN),
-            (format!("{}:\nstatus?", n.projects), 8.86, -7.6, L_OPEN),
-            (format!("{}:\ndizer não é opção", n.meetings), 8.86, -75.0, L_OPEN),
-            ("Férias:\nsó em sexta\nsem deploy".to_string(), 15.86, -26.6, L_HR),
-            ("Leia antes\nde assinar".to_string(), -15.14, -1.8, L_LEGAL),
+        for (text, x, z, yaw, layers) in [
+            (format!("{}:\ntudo no prazo", n.projects), 8.86, -27.3, -90.0, L_OPEN),
+            (format!("{}:\nstatus?", n.projects), 8.86, -10.0, -90.0, L_OPEN),
+            (format!("{}:\ndizer não é opção", n.meetings), 8.86, -96.0, -90.0, L_OPEN),
+            ("Férias:\nsó em sexta\nsem deploy".to_string(), 15.86, -18.0, -90.0, L_HR),
+            ("Leia antes\nde assinar".to_string(), -29.86, -3.0, 90.0, L_LEGAL),
         ] {
-            self.write(&text, Lettering { at: v3(x, 1.5, z), yaw: -90.0, pixel: 0.016, layers, ..plain })
+            self.write(&text, Lettering { at: v3(x, 1.5, z), yaw, pixel: 0.016, layers, ..plain })
         }
-        self.signs();
         self.write(
             "EM CASO DE\nREUNIÃO",
             Lettering {
@@ -673,21 +648,22 @@ impl Plan {
                 ..plain
             },
         );
-        self.write(&n.company, Lettering { at: v3(-10.6, 1.65, -58.32), pixel: 0.13, color: v3(0.07, 0.12, 0.36), ..plain });
+        // Big, with a light of its own to be read through the fog.
+        self.write(
+            &n.company_long,
+            Lettering { at: LOGO.point(v3(0.0, 1.55, 0.0)), yaw: LOGO.yaw, pixel: 0.11, color: pale, ..plain },
+        );
+        self.light(LOGO.point(v3(0.0, 2.9, 1.4)), v3(0.55, 0.7, 1.0), 1.0, 5.5, L_OPEN);
         self.write(
             &format!("{}:\n0 dias sem deploy\nna sexta", n.deploy_system),
             Lettering { at: v3(0.6, 1.5, -0.02), yaw: 180.0, pixel: 0.03, color: v3(0.55, 0.3, 0.26), ..plain },
         );
         self.write(
-            "MERCADINHO",
-            Lettering { at: v3(-9.0, DOOR_HEIGHT + 0.5, -95.1), yaw: 180.0, pixel: 0.03, color: pale, ..plain },
-        );
-        self.write(
             "Pague aqui\nR$ 7,00",
-            Lettering { at: MARKET_TOTEM.add(v3(0.0, 1.36, -0.012)), yaw: 180.0, color: v3(0.6, 1.0, 0.8), ..plain },
+            Lettering { at: MARKET_TOTEM.point(v3(0.0, 1.36, 0.012)), yaw: MARKET_TOTEM.yaw, color: v3(0.6, 1.0, 0.8), ..plain },
         );
         // Lit monitors; an empty text is a screen of code, and only some give light.
-        let monitors: [(String, bool); 14] = [
+        let monitors: [(String, bool); 12] = [
             (format!("{}\nATRASADO\nsem dono", n.projects), true),
             ("rolling".to_string(), true),
             (format!("{}\nERRO 500", n.deploy_system), true),
@@ -697,8 +673,6 @@ impl Plan {
             ("".to_string(), true),
             (format!("{}\n9 não lidas", n.meetings), true),
             (format!("{}\nvencido", n.projects), false),
-            ("".to_string(), true),
-            ("Atendimento\n212 na fila".to_string(), true),
             ("".to_string(), true),
             (format!("{}\n47 alertas", n.access), false),
             ("Contrato\nminuta 38".to_string(), true),
@@ -732,48 +706,10 @@ impl Plan {
             )
         }
     }
-
-    /// The name of each room over its door.
-    fn signs(&mut self) {
-        let signs: [(&str, f32, f32, f32, u32); 18] = [
-            ("DEPÓSITO", 8.88, -37.5, -90.0, L_OPEN),
-            ("RH", 8.88, -29.0, -90.0, L_OPEN),
-            ("ELEVADOR", 8.88, -20.0, -90.0, L_OPEN),
-            ("BANHEIRO FEMININO", 8.88, -12.0, -90.0, L_OPEN),
-            ("BANHEIRO MASCULINO", 8.88, -4.0, -90.0, L_OPEN),
-            ("RH", 13.5, -33.62, 180.0, L_STORAGE),
-            ("DEPÓSITO", 13.5, -33.38, 0.0, L_HR),
-            ("ELEVADOR", 14.5, -24.62, 180.0, L_HR),
-            ("RH", 14.5, -24.38, 0.0, L_HALL),
-            ("TI", -14.88, -12.0, 90.0, L_OPEN),
-            ("JURÍDICO", -14.96, -4.5, 90.0, L_OPEN),
-            ("SERVIDORES", -5.5, -58.38, 0.0, L_OPEN),
-            ("RECEPÇÃO", -13.5, -48.46, 0.0, L_OPEN),
-            ("COZINHA", 7.5, -95.0, 0.0, L_OPEN),
-            ("COPA", -15.5, -95.0, 0.0, L_OPEN),
-            ("SALA 6", 6.04, -72.5, 90.0, L_OPEN),
-            ("REUNIÃO GRANDE", -16.96, -74.5, 90.0, L_OPEN),
-            ("TREINAMENTO", -16.96, -88.5, 90.0, L_OPEN),
-        ];
-        for (text, x, z, yaw, layers) in signs {
-            self.write(
-                text,
-                Lettering {
-                    at: v3(x, HEIGHT - 0.45, z),
-                    yaw,
-                    pixel: 0.02,
-                    color: v3(0.5, 0.62, 0.8),
-                    centered: true,
-                    limit: 0.0,
-                    layers,
-                },
-            )
-        }
-    }
 }
 
 /// The screen of a glass room where the systems complain, by its face.
-pub const ROOM_TV: Stand = Stand { at: Vec3 { x: -3.86, y: 0.0, z: -90.5 }, yaw: 90.0 };
+pub const ROOM_TV: Stand = Stand { at: Vec3 { x: -2.86, y: 0.0, z: -89.5 }, yaw: 90.0 };
 
 impl Area {
     pub fn holds(&self, p: Vec3) -> bool {

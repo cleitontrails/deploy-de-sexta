@@ -192,7 +192,8 @@ fn player_cue(o: &jogo::Office) -> Cue {
         () if p.running => "correndo",
         () => "andando",
     };
-    let at = vec(figure.at);
+    // Em cima do palco do auditório, os pés sobem com ele.
+    let at = vec(figure.at) + Vec3::Y * jogo::step_at(figure.at);
     // O jogo olha para -Z com o giro zero, e os arquivos também.
     let ahead = jogo::forward_of(figure.yaw);
     let root = Transform::from_translation(at).looking_to(Vec3::new(ahead.x, 0.0, ahead.z), Vec3::Y);

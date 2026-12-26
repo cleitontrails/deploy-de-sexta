@@ -138,7 +138,7 @@ fn the_whole_night_is_played_with_the_keyboard_and_the_mouse() {
     desk.office().without_daniel();
     for errand in [
         Errand::Task(Job::Network),
-        Errand::Task(Job::Mail),
+        Errand::Task(Job::Power),
         Errand::Switch(0),
         Errand::Switch(1),
         Errand::Switch(2),

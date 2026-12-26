@@ -20,8 +20,8 @@ pub fn heard_from(player: Vec3, spot: Option<usize>) -> Office {
 
 #[test]
 fn masking_the_racks_drown_his_steps_and_the_heartbeat_of_who_stands_in_the_server_room() {
-    let inside = heard_from(v3(-5.5, 0.0, -60.3), None);
-    let outside = heard_from(v3(0.0, 0.0, -66.5), None);
+    let inside = heard_from(v3(-6.0, 0.0, -83.0), None);
+    let outside = heard_from(v3(0.0, 0.0, -75.0), None);
     assert!(inside.daniel_volume_db() <= outside.daniel_volume_db() - 8.0);
     assert!(inside.tension < outside.tension);
 }
@@ -29,7 +29,7 @@ fn masking_the_racks_drown_his_steps_and_the_heartbeat_of_who_stands_in_the_serv
 /// As in the Godot version, where whoever hides no longer counts as inside the room.
 #[test]
 fn masking_in_the_locker_of_the_server_room_one_hears_him_as_in_any_other_locker() {
-    let mut hidden = heard_from(v3(-5.5, 0.0, -60.3), Some(23));
+    let mut hidden = heard_from(v3(-6.0, 0.0, -83.0), Some(21));
     assert!(SERVERS.holds(hidden.player.at) && !hidden.is_in_server_room());
     let walls = if hidden.daniel.is_occluded { hidden.daniel.tuning.occluded_volume_db } else { 0.0 };
     assert!(hidden.daniel_volume_db() == walls);

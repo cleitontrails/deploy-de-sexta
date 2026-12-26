@@ -23,9 +23,9 @@ pub fn is_caught_at(player: Vec3, from: Vec3) -> bool {
 /// Between the racks and the walls of the server room.
 #[test]
 fn reach_he_catches_the_player_behind_the_racks() {
-    for at in [v3(-13.6, 0.0, -64.4), v3(-13.6, 0.0, -62.0), v3(-10.6, 0.0, -63.2), v3(-5.6, 0.0, -64.5), v3(-6.6, 0.0, -62.0)] {
-        for from in [v3(-5.0, 0.0, -60.0), v3(-13.6, 0.0, -60.4), v3(-9.0, 0.0, -60.4)] {
-            assert!(is_caught_at(at, from));
+    for at in [v3(-11.5, 0.0, -83.4), v3(-11.5, 0.0, -81.4), v3(-8.0, 0.0, -83.2), v3(-3.2, 0.0, -84.4), v3(-5.0, 0.0, -81.3)] {
+        for from in [v3(-3.6, 0.0, -82.8), v3(-9.0, 0.0, -83.0), v3(-6.0, 0.0, -82.6)] {
+            assert!(is_caught_at(at, from), "de {}, {}", from.x, from.z);
         }
     }
 }
@@ -33,7 +33,7 @@ fn reach_he_catches_the_player_behind_the_racks() {
 pub const PLACE_STEP: f32 = 0.1;
 
 /// Outside of the walls, to the west and to the north of all the floor.
-const CORNER: Vec3 = Vec3 { x: -33.4, y: 0.0, z: -110.9 };
+const CORNER: Vec3 = Vec3 { x: -72.0, y: 0.0, z: -153.6 };
 
 pub fn place_at(cell: usize, columns: usize) -> Vec3 {
     v3(CORNER.x + ((cell % columns) as f32) * PLACE_STEP, 0.0, CORNER.z + ((cell / columns) as f32) * PLACE_STEP)
@@ -42,8 +42,8 @@ pub fn place_at(cell: usize, columns: usize) -> Vec3 {
 /// Every place where a standing body fits and can be walked to from the start, 10 cm apart, with
 /// the inner doors open.
 pub fn places_for_the_player(o: &Office) -> Vec<Vec3> {
-    let columns: usize = 520;
-    let rows: usize = 1115;
+    let columns: usize = 1000;
+    let rows: usize = 1545;
     let mut free: Vec<bool> = vec![true; columns * rows];
     for s in &o.solids {
         if s.layer & BLOCKS_BODY == 0 || s.hi.y < 0.1 || s.lo.y > 1.7 {

@@ -22,7 +22,6 @@ mod senses_tests;
 mod settings;
 #[cfg(test)]
 mod settings_tests;
-mod stamina;
 mod tuning;
 
 pub use battery::*;
@@ -35,7 +34,6 @@ pub use mission::*;
 pub use pace::*;
 pub use patrol::*;
 pub use settings::*;
-pub use stamina::*;
 pub use tuning::*;
 
 /// The tests share their helpers.

@@ -39,14 +39,14 @@ fn sabotagem_each_one_has_its_effect_and_only_it() {
 }
 
 #[test]
-fn sabotagem_the_case_opens_with_any_three_and_not_before() {
+fn sabotagem_the_case_opens_with_the_main_board_and_two_more_and_not_before() {
     for left_out in JOBS {
         let mut o = quiet_office(3);
         for job in JOBS.into_iter().filter(|job| *job != left_out) {
             assert!(!o.is_gun_offered(), "arma com {} feitas", o.sabotage.count());
             o.finish_job(job);
         }
-        assert!(o.is_gun_offered(), "sem {left_out:?}");
+        assert!(o.is_gun_offered() == (left_out != Job::Power), "sem {left_out:?}");
         o.finish_job(left_out);
         assert!(o.is_gun_offered() && o.sabotage.count() == 4);
     }
@@ -55,7 +55,7 @@ fn sabotagem_the_case_opens_with_any_three_and_not_before() {
 #[test]
 fn sabotagem_a_task_keeps_its_progress_and_makes_noise_when_done() {
     let mut o = new_office(6);
-    o.summon(v3(7.4, 0.0, -8.0), 0.0);
+    o.summon(v3(7.4, 0.0, -72.0), 0.0);
     o.hold_job(Job::Mail, SABOTAGE.seconds(Job::Mail) * 0.5);
     let half = o.sabotage.progress(Job::Mail);
     assert!(half > 0.45 && half < 0.55 && !o.sabotage.is_done(Job::Mail));

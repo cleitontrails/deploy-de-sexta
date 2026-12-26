@@ -59,7 +59,7 @@ impl Office {
                 at: ELEVATOR.point(v3(0.0, 2.1, -0.9)),
                 color: to_linear(v3(1.0, 0.86, 0.62)).scale(2.2),
                 reach: 6.0,
-                layers: L_CABIN | L_HALL | L_MOVING,
+                layers: L_CABIN | L_OPEN | L_MOVING,
                 decay: 1.0,
             });
         }

@@ -300,7 +300,8 @@ fn chase_noise_leads_him_but_does_not_renew_it() {
 
 #[test]
 fn chase_he_stops_for_a_moment_before_running() {
-    let mut b = chasing();
+    let mut b = new_brain();
+    b.start_chase(Reason::Sight);
     assert!(b.mood == Mood::Chase && b.is_standing());
     let warning = b.tuning.chase_warning;
     advance(&mut b, warning + 0.1, senses(true, false));

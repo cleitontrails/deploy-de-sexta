@@ -6,10 +6,10 @@ use std::path::Path;
 
 /// Pixels per metre, and what is around the floor.
 const DETAIL: f32 = 10.0;
-const WEST: f32 = -35.0;
-const NORTH: f32 = -112.5;
-const WIDTH: usize = 550;
-const DEPTH: usize = 1145;
+const WEST: f32 = -73.0;
+const NORTH: f32 = -154.5;
+const WIDTH: usize = 1020;
+const DEPTH: usize = 1560;
 
 struct Sheet {
     pixels: Vec<[u8; 4]>,
