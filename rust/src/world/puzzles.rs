@@ -22,15 +22,33 @@ pub struct CluePlace {
     pub flat: bool,
     /// Onde ficar, no chão, para ler.
     pub front: Vec3,
+    /// Como achá-lo, pelo que se vê no andar. Muda junto com o lugar.
+    pub hint: &'static str,
 }
 
-fn on_table(x: f32, top: f32, z: f32, turn: f32, front: (f32, f32)) -> CluePlace {
-    CluePlace { at: v3(x, top + 0.006, z), turn, flat: true, front: v3(front.0, 0.0, front.1) }
+fn on_table(x: f32, top: f32, z: f32, turn: f32, front: (f32, f32), hint: &'static str) -> CluePlace {
+    CluePlace { at: v3(x, top + 0.006, z), turn, flat: true, front: v3(front.0, 0.0, front.1), hint }
 }
 
-fn on_wall(x: f32, y: f32, z: f32, turn: f32, front: (f32, f32)) -> CluePlace {
-    CluePlace { at: v3(x, y, z), turn, flat: false, front: v3(front.0, 0.0, front.1) }
+fn on_wall(x: f32, y: f32, z: f32, turn: f32, front: (f32, f32), hint: &'static str) -> CluePlace {
+    CluePlace { at: v3(x, y, z), turn, flat: false, front: v3(front.0, 0.0, front.1), hint }
 }
+
+/// Cada sala de vidro pelo número pintado junto à porta, o mesmo do mapa do celular.
+const ROOM_HINTS: [&str; ROOMS_FOR_PIECES] = [
+    "Sala de vidro com o 2 na porta: mesa comprida.",
+    "Sala de vidro com o 3 na porta: mesa comprida.",
+    "Sala de vidro com o 4 na porta: mesa comprida.",
+    "Sala de vidro com o 5 na porta: mesa comprida.",
+    "Sala de vidro com o 6 na porta: mesa comprida.",
+    "Sala de vidro com o 7 na porta: mesa comprida.",
+    "Sala de vidro com o 8 na porta: mesa comprida.",
+    "Sala de vidro com o 9 na porta: mesa comprida.",
+    "Sala de vidro com o 10 na porta: mesa comprida.",
+    "Sala grande com o 11 na porta: mesa comprida.",
+    "Sala grande com o 12 na porta: mesa comprida.",
+    "Sala grande com o 13 na porta: mesa comprida.",
+];
 
 /// As salas de vidro que abrem sem chave: as pequenas da segunda em diante e as três grandes.
 pub fn piece_zone(room: u8) -> usize {
@@ -43,14 +61,14 @@ pub fn piece_zone(room: u8) -> usize {
 /// Lugares provisórios, todos abertos: veja a spec dos puzzles.
 pub fn clue_place(clue: Clue, rooms: [u8; 3]) -> CluePlace {
     match clue {
-        // A bancada das máquinas velhas, na TI.
-        Clue::MailStart => on_table(-19.95, 0.76, -10.42, 8.0, (-19.95, -11.1)),
+        // Na divisória em frente de onde a noite começa: é o primeiro que se vê.
+        Clue::MailStart => on_wall(-3.0, 1.45, -27.93, 0.0, (-3.0, -26.9), "Na divisória, bem onde a noite começou."),
         // Vai para o armário do pé de cabra quando ele existir.
-        Clue::MailEnd => on_wall(-29.97, 1.35, -3.2, 90.0, (-29.1, -3.2)),
+        Clue::MailEnd => on_wall(-20.0, 1.35, -9.43, 0.0, (-20.0, -8.6), "Parede de madeira da sala das pastas, a sudoeste."),
         // A mesa das quatro telas; vai para a estante.
-        Clue::Diagram => on_table(-22.5, 0.62, -21.75, -12.0, (-22.5, -20.9)),
+        Clue::Diagram => on_table(-22.5, 0.62, -21.75, -12.0, (-22.5, -20.9), "Mesa das quatro telas e dos livros, a oeste."),
         // A parede do palco.
-        Clue::PostIt => on_wall(12.55, 1.45, -84.88, 0.0, (12.55, -84.0)),
+        Clue::PostIt => on_wall(12.55, 1.45, -84.88, 0.0, (12.55, -84.0), "Papel amarelo na parede do palco, ao norte."),
         Clue::Order1 | Clue::Order2 | Clue::Order3 => {
             let piece = clue.piece().expect("é um dos três");
             let zone = piece_zone(rooms[piece]);
@@ -61,7 +79,7 @@ pub fn clue_place(clue: Clue, rooms: [u8; 3]) -> CluePlace {
             } else {
                 (a.x + if a.width > 10.0 { 5.0 } else { 4.5 }, a.z + 4.5 + 1.9, 1.1)
             };
-            on_table(x, 0.76, z, 25.0 * piece as f32 - 20.0, (x, z + south))
+            on_table(x, 0.76, z, 25.0 * piece as f32 - 20.0, (x, z + south), ROOM_HINTS[rooms[piece] as usize])
         }
     }
 }
@@ -91,17 +109,6 @@ pub fn clue_text(clue: Clue, s: &Solutions) -> (&'static str, Vec<String>) {
     }
 }
 
-/// Onde procurar, pelo que se vê no andar; nunca pelo nome do setor.
-pub fn clue_hint(clue: Clue) -> &'static str {
-    match clue {
-        Clue::MailStart => "Metade está na bancada das máquinas velhas.",
-        Clue::MailEnd => "A outra metade, onde as pastas sobem até o teto.",
-        Clue::Diagram => "O desenho ficou na mesa das quatro telas, junto dos livros.",
-        Clue::Order1 | Clue::Order2 | Clue::Order3 => "A ordem foi rasgada em três: mesas compridas atrás de vidro.",
-        Clue::PostIt => "Colaram um papel amarelo na parede do palco.",
-    }
-}
-
 /// Os controles de um toque.
 pub fn controls_of(press: Press) -> Controls {
     let c = Controls::default();
@@ -124,8 +131,7 @@ impl CluePlace {
 impl Mesh {
     /// Um papel com pista: maior e mais claro que o lixo do chão, com as linhas escritas.
     pub fn clue_sheet(&mut self, at: Transform, post_it: bool) {
-        let (width, height, tint) =
-            if post_it { (0.16, 0.16, v3(1.0, 0.82, 0.2)) } else { (0.24, 0.33, v3(0.96, 0.94, 0.84)) };
+        let (width, height, tint) = if post_it { (0.16, 0.16, v3(1.0, 0.82, 0.2)) } else { (0.24, 0.33, v3(0.96, 0.94, 0.84)) };
         self.panel(at.mul(placed_yaw(v3(0.0, 0.0, 0.004), 0.0)), width, height, Look { tint, ..SHEET });
         // A tarja vermelha separa a pista dos papéis de enfeite das mesas.
         if !post_it {
@@ -138,6 +144,17 @@ impl Mesh {
             let start = v3((line - width * 0.68) * 0.5, y, 0.006);
             self.panel(at.mul(placed_yaw(start, 0.0)), line, height * 0.035, Look { tint: v3(0.08, 0.08, 0.14), ..SHEET });
         }
+    }
+}
+
+impl Mesh {
+    /// Uma estrela de três riscos, que se vê de qualquer lado.
+    pub fn glint(&mut self, at: Transform, look: Look) {
+        let (long, thin) = (0.16, 0.022);
+        for size in [v3(long, thin, thin), v3(thin, long, thin), v3(thin, thin, long)] {
+            self.box_of(at, size, Vec3::ZERO, look)
+        }
+        self.box_of(at, v3(0.05, 0.05, 0.05), Vec3::ZERO, look)
     }
 }
 
@@ -161,6 +178,8 @@ impl Office {
             return;
         }
         self.puzzles.rest_hand();
+        self.puzzles.want(job);
+        self.briefing = !self.puzzles.knows(job);
         self.panel = Some(Panel::Job(job));
         self.panel_alarm = 0.0;
         self.working = None;
@@ -223,6 +242,14 @@ impl Office {
         match panel {
             Panel::Clue(_) if c.use_pressed => self.close_panel(),
             Panel::Clue(_) => {}
+            // A lista do que falta: `E` fecha e vai procurar; uma seta mostra o painel.
+            Panel::Job(_) if self.briefing => {
+                if c.use_pressed {
+                    self.close_panel()
+                } else if c.step != 0 || c.lift != 0 {
+                    self.briefing = false
+                }
+            }
             Panel::Job(job) => {
                 let presses = [
                     (c.step < 0, Press::Left),

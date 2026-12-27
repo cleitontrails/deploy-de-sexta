@@ -45,8 +45,9 @@ impl Interface {
         self.text(&phone_clock(o.elapsed), 3.0, 0.0, 0.0, Anchor::Left, 1.0, grey);
         let (name, other) = match page {
             PhonePage::Map => ("Mapa", "notas"),
-            PhonePage::Notes if o.puzzles.read.contains(&true) => ("Notas", "pistas"),
+            PhonePage::Notes if o.has_clue_page() => ("Notas", "pistas"),
             PhonePage::Notes => ("Notas", "mapa"),
+            PhonePage::Clues if o.player.handset.clue_screen + 1 < clue_screens(o) => ("Pistas", "mais"),
             PhonePage::Clues => ("Pistas", "mapa"),
         };
         self.text(name, WIDTH - 20.0, 0.0, 0.0, Anchor::Middle, 1.0, pale);
@@ -76,16 +77,24 @@ impl Interface {
         }
     }
 
-    /// O que se leu, junto: cada senha e a ordem com os buracos do que falta.
+    /// O que se procura e o que se leu: cada senha e a ordem com os buracos do que falta.
     fn paint_clues(&self, o: &Office) {
         let cold = ink(0.55, 0.85, 0.95, 1.0);
         let pale = ink(0.86, 0.86, 0.8, 1.0);
+        let gold = ink(1.0, 0.8, 0.3, 1.0);
+        let all = clue_notes(o);
+        let screen = o.player.handset.clue_screen.min(clue_screens(o) - 1);
         let mut y = NOTES_TOP;
-        for (heading, text) in clue_notes(&o.puzzles) {
-            y += self.text(&heading, 4.0, y, NOTE_WIDTH, Anchor::Left, 1.0, cold);
-            y += self.text(&text, 4.0, y, NOTE_WIDTH, Anchor::Left, 1.0, pale) + NOTE_GAP;
+        let mut said = "";
+        for (heading, text) in all.iter().skip(screen * CLUES_PER_SCREEN).take(CLUES_PER_SCREEN) {
+            let looking = heading == "A procurar";
+            if said != heading {
+                y += self.text(heading, 4.0, y, NOTE_WIDTH, Anchor::Left, 1.0, if looking { gold } else { cold });
+                said = heading;
+            }
+            y += self.text(text, 4.0, y, NOTE_WIDTH, Anchor::Left, 1.0, pale) + NOTE_GAP;
         }
-        if o.puzzles.has_read(Clue::Diagram) {
+        if o.puzzles.has_read(Clue::Diagram) && screen + 1 == clue_screens(o) && y < HINT_TOP - 56.0 {
             y += self.text("Cabos", 4.0, y, NOTE_WIDTH, Anchor::Left, 1.0, cold);
             self.draw_diagram(&o.puzzles.solutions, 8.0, y + 2.0, NOTE_WIDTH - 8.0, 11.0);
         }
@@ -157,9 +166,15 @@ pub fn notes(o: &Office) -> Vec<(String, String)> {
     all
 }
 
-/// As linhas da página de pistas, sem o desenho dos cabos.
-pub fn clue_notes(p: &Puzzles) -> Vec<(String, String)> {
-    let mut all = Vec::new();
+/// Quantas entradas cabem numa tela da página de pistas.
+const CLUES_PER_SCREEN: usize = 3;
+
+/// As entradas da página de pistas, sem o desenho dos cabos: o que se procura, o que já se sabe e o
+/// que foi lido.
+pub fn clue_notes(o: &Office) -> Vec<(String, String)> {
+    let p = &o.puzzles;
+    let mut all: Vec<(String, String)> =
+        o.marks().iter().map(|(clue, _)| ("A procurar".to_string(), o.clue_place(*clue).hint.to_string())).collect();
     let digit = |clue, d: u8| if p.has_read(clue) { d.to_string() } else { "_".to_string() };
     if p.has_read(Clue::MailStart) || p.has_read(Clue::MailEnd) {
         let word = |i: usize| digit(if i < 2 { Clue::MailStart } else { Clue::MailEnd }, p.solutions.terminal[i]);
@@ -173,5 +188,14 @@ pub fn clue_notes(p: &Puzzles) -> Vec<(String, String)> {
         let lever = |i: usize| digit(pieces[i / 2], p.solutions.breakers[i] + 1);
         all.push(("Ordem das alavancas".to_string(), [0, 1, 2, 3, 4, 5].map(lever).join(" ")))
     }
+    let read: Vec<&str> = CLUES.into_iter().filter(|clue| p.has_read(*clue)).map(Clue::name).collect();
+    if !read.is_empty() {
+        all.push(("Lidos".to_string(), read.join("; ")))
+    }
     all
+}
+
+/// Em quantas telas a página de pistas se divide.
+pub fn clue_screens(o: &Office) -> usize {
+    clue_notes(o).len().div_ceil(CLUES_PER_SCREEN).max(1)
 }

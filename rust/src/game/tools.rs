@@ -543,6 +543,65 @@ impl Shots<'_> {
         self.office().player.handset = Handset::default();
     }
 
+    /// Achar os papéis: o lampejo de longe, o painel sem a pista, o que se procura no celular e no mapa.
+    fn search(&mut self) {
+        // O primeiro papel, a três distâncias, com a lanterna apagada e acesa, no auge do lampejo.
+        let paper = self.office().clue_place(Clue::PostIt).at;
+        for gap in [3.0, 8.0, 12.0] {
+            for (suffix, torch) in [("apagada", false), ("acesa", true)] {
+                self.pose(v3(paper.x, 0.0, paper.z + gap - 0.05), paper, torch);
+                self.office().without_daniel();
+                // O auge do lampejo deste papel, pela ordem dele entre os que piscam.
+                let turn = self.office().glint_spots().iter().position(|(_, clue)| *clue == Some(Clue::PostIt)).unwrap();
+                self.office().elapsed = 100.0 * GLINT_PERIOD - turn as f32 * 0.37 + GLINT_FLASH * 0.5;
+                self.session().hud = Hud::default();
+                self.save(&format!("96-papel-a-{gap}m-{suffix}"));
+            }
+        }
+        // O começo da noite, com o que se diz.
+        self.session().start_attempt();
+        self.office().without_daniel();
+        self.office().elapsed = 100.0 * GLINT_PERIOD + GLINT_FLASH * 0.5;
+        self.session().take_cues();
+        self.save("97-comeco-da-noite");
+        for (job, name) in [(Job::Power, "disjuntores"), (Job::Mail, "terminal")] {
+            let front = Errand::Task(job).stand(self.office());
+            let aim = Errand::Task(job).aim(self.office());
+            self.pose(front, aim, true);
+            self.office().without_daniel();
+            self.office().open_panel(job);
+            self.pass_cues();
+            self.session().hud = Hud::default();
+            self.save(&format!("98-sem-pista-{name}"));
+        }
+        // Dois painéis abertos sem nada lido e um papel já achado.
+        self.pose(v3(-3.0, 0.0, -25.5), v3(-3.0, 1.5, -35.0), true);
+        self.office().without_daniel();
+        for job in [Job::Mail, Job::Power] {
+            self.office().open_panel(job);
+            self.office().close_panel();
+        }
+        self.office().puzzles.read_clue(Clue::MailStart);
+        self.office().visited = [true; ZONES.len()];
+        self.session().hud = Hud::default();
+        for (screen, name) in [(0, "a"), (1, "b")] {
+            self.office().player.handset = Handset { page: PhonePage::Clues, clue_screen: screen, ..Handset::held(1.0) };
+            self.save(&format!("99-pistas-a-procurar-{name}"));
+        }
+        self.office().player.handset = Handset::held(1.0);
+        self.save("99-mapa-com-marca");
+        // De perto das salas de vidro, a marca aparece inteira.
+        let (_, region) = *self.office().marks().last().expect("há o que procurar");
+        self.office().player.at = region.center;
+        self.save("99-mapa-com-marca-perto");
+        self.office().player.handset = Handset::default();
+        // O número ao lado da porta de uma sala de vidro.
+        self.pose(v3(2.6, 0.0, -96.4), v3(2.6, 1.75, -94.1), true);
+        self.office().without_daniel();
+        self.session().hud = Hud::default();
+        self.save("99-numero-da-sala");
+    }
+
     /// The movements of the hands and of the body, picture by picture.
     fn movements(&mut self) {
         self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
@@ -991,6 +1050,7 @@ impl Game {
         shots.map();
         shots.movements();
         shots.puzzles();
+        shots.search();
         shots.menus();
         shots.far_away();
         shots.gestures();

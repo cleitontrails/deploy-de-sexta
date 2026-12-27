@@ -121,22 +121,35 @@ impl Interface {
         self.frame_of(LEFT, TOP, WIDE, TALL, if alarm { red } else { edge });
         self.frame_of(LEFT + 1.0, TOP + 1.0, WIDE - 2.0, TALL - 2.0, if alarm { red } else { edge });
         self.text(title, MIDDLE, TOP + 5.0, 0.0, Anchor::Middle, 1.0, pale);
-        match job {
-            Job::Mail => self.draw_terminal(p, pale, gold),
-            Job::Network => self.draw_cables(p, pale, gold),
-            Job::Power => self.draw_levers(p, pale, gold),
-            Job::Screen => self.draw_keypad(p, pale, gold),
+        if o.briefing {
+            self.draw_briefing(o, job, pale, gold)
+        } else {
+            match job {
+                Job::Mail => self.draw_terminal(p, pale, gold),
+                Job::Network => self.draw_cables(p, pale, gold),
+                Job::Power => self.draw_levers(p, pale, gold),
+                Job::Screen => self.draw_keypad(p, pale, gold),
+            }
+            if alarm {
+                self.text("ERRADO", MIDDLE, TOP + TALL - 34.0, 0.0, Anchor::Middle, 1.0, red);
+            }
         }
-        // Embaixo: o erro, onde procurar o que falta, ou as teclas.
-        let low = TOP + TALL - 38.0;
-        if alarm {
-            self.text("ERRADO", MIDDLE, low + 4.0, 0.0, Anchor::Middle, 1.0, red);
-        } else if let Some(clue) = p.missing(job) {
-            self.text(clue_hint(clue), MIDDLE, low, WIDE - 12.0, Anchor::Middle, 1.0, ink(0.7, 0.7, 0.66, 1.0));
-        }
+        let keys = if o.briefing { "E: ir procurar  Setas: tentar" } else { keys };
         let small = ink(0.6, 0.6, 0.56, 1.0);
         self.text(keys, MIDDLE, TOP + TALL - 13.0, 0.0, Anchor::Middle, 1.0, small);
         self.text("Esc", LEFT + WIDE - 12.0, TOP + 5.0, 0.0, Anchor::Middle, 1.0, small);
+    }
+
+    /// Quantos papéis faltam e onde está cada um.
+    fn draw_briefing(&self, o: &Office, job: Job, pale: Color, gold: Color) {
+        let (title, hints) = o.briefing_text(job);
+        let mut y = TOP + 22.0;
+        y += self.text(&title, MIDDLE, y, WIDE - 12.0, Anchor::Middle, 1.0, gold) + 6.0;
+        for hint in hints {
+            self.fill(LEFT + 8.0, y + 4.0, 3.0, 3.0, gold);
+            y += self.text(hint, LEFT + 16.0, y, WIDE - 26.0, Anchor::Left, 1.0, pale) + 5.0;
+        }
+        self.text("Marcados no mapa do celular.", MIDDLE, TOP + TALL - 28.0, 0.0, Anchor::Middle, 1.0, gold);
     }
 
     fn draw_terminal(&self, p: &Puzzles, pale: Color, gold: Color) {

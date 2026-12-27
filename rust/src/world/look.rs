@@ -122,6 +122,11 @@ pub const BATTERY: Look = Look { tint: Vec3 { x: 0.9, y: 0.6, z: 0.12 }, glow: W
 pub const WARM_BULB: Look = Look { glow: Vec3 { x: 1.0, y: 0.75, z: 0.4 }, energy: 1.6, ..PAINT };
 pub const BULB: Look = Look { glow: WHITE, energy: 2.4, ..PAINT };
 
+/// O lampejo do que se procura: se soma à imagem, sem receber luz nem sumir na névoa.
+pub const GLINT_PAPER: Look =
+    Look { glow: Vec3 { x: 1.0, y: 0.72, z: 0.22 }, energy: 5.0, finish: Finish::Flame, ..stuff(T_PLAIN, WHITE, 1.0) };
+pub const GLINT_ITEM: Look = Look { glow: Vec3 { x: 0.55, y: 0.78, z: 1.0 }, ..GLINT_PAPER };
+
 // These use the coordinates of the panel.
 pub const DIFFUSER: Look = Look { tile: T_DIFFUSER, ..PAINT };
 pub const LEAF: Look = Look { tile: T_LEAF, tint: Vec3 { x: 1.5, y: 1.5, z: 1.5 }, ..PAINT };

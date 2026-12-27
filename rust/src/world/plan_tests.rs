@@ -460,6 +460,8 @@ fn map_nothing_is_written_on_the_scenery_but_the_logo_and_the_screens() {
         format!("{access}\n47 alertas"),
         "Contrato\nminuta 38".to_string(),
     ];
+    // E o número de cada sala de vidro junto à porta, que as pistas dos papéis citam.
+    allowed.extend((1..=13).map(|n| n.to_string()));
     // An empty one is a screen of code.
     let mut written: Vec<String> = empty_plan().written.iter().filter(|t| !t.is_empty()).cloned().collect();
     allowed.sort();

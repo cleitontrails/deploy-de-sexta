@@ -212,6 +212,8 @@ pub struct Office {
     pub panel: Option<Panel>,
     /// Enquanto o painel fica vermelho.
     pub panel_alarm: f32,
+    /// O painel aberto ainda mostra só o que falta.
+    pub briefing: bool,
     /// Enquanto se ouve digitar no terminal.
     pub typing_left: f32,
     /// Onde foi o último erro num painel.
@@ -346,6 +348,7 @@ impl Office {
             puzzles: Puzzles::new(seed),
             panel: None,
             panel_alarm: 0.0,
+            briefing: false,
             typing_left: 0.0,
             puzzle_noise: None,
             later: Vec::new(),
@@ -374,6 +377,10 @@ impl Office {
 
     pub fn begin(&mut self) {
         self.running = true;
+        // Só no começo da noite: quem continua um salvamento já sabe.
+        if self.intro_sent == 0 {
+            self.notice("Os painéis pedem o que está em papéis pelo andar. O celular anota.")
+        }
     }
 
     /// Advances the whole floor by one step.

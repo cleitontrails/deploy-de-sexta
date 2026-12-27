@@ -619,6 +619,7 @@ impl Plan {
         let red = v3(1.0, 0.42, 0.36);
         let n = names();
         let plain = Lettering { at: Vec3::ZERO, yaw: 0.0, pixel: 0.0095, color: pale, centered: true, limit: 0.0, layers: L_OPEN };
+        self.room_numbers(plain);
         // On the screens of two of the glass rooms.
         self.write(
             &format!("{} 500", n.deploy_system),
@@ -683,6 +684,31 @@ impl Plan {
                     ..plain
                 },
             )
+        }
+    }
+}
+
+impl Plan {
+    /// O número de cada sala de vidro ao lado da porta dela, por fora e à altura dos olhos: o mesmo do mapa
+    /// do celular. As pistas dos papéis o citam.
+    fn room_numbers(&mut self, plain: Lettering) {
+        let rooms = |zone: usize| (Z_HALL_1..Z_ROOM_1 + 10).contains(&zone);
+        for door in self.doors.clone() {
+            let normal = turn_y(v3(0.0, 0.0, 1.0), radians(door.yaw));
+            for side in [-1.0_f32, 1.0] {
+                let Some(zone) = zone_of(door.at.sub(normal.scale(side * 0.8))).filter(|z| rooms(*z)) else { continue };
+                if zone_of(door.at.add(normal.scale(side * 0.8))).is_some_and(rooms) {
+                    continue;
+                }
+                // Do lado do trinco: a folha aberta não o tapa.
+                let beside = turn_y(v3(DOOR_WIDTH * 0.5 + 0.4, 0.0, 0.0), radians(door.yaw));
+                let at = door.at.add(beside).add(normal.scale(side * 0.14)).add(v3(0.0, 1.75, 0.0));
+                let yaw = door.yaw + if side < 0.0 { 180.0 } else { 0.0 };
+                self.write(
+                    &zone_number(zone).to_string(),
+                    Lettering { at, yaw, pixel: 0.04, color: v3(1.0, 0.7, 0.15), ..plain },
+                );
+            }
         }
     }
 }
