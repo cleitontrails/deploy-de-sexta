@@ -2,6 +2,18 @@
 
 Fotos em `antes/` e `depois/`.
 
+## Atenção: o escuro sem lanterna apaga a porta
+
+Depois destes ajustes entrou na `terceira-pessoa` o "sem lanterna fica preto
+além de poucos metros do Leo" (98470d4). Escondido, o Leo está sem lanterna, e
+a porta, que o plano enquadra, fica **preta ou quase**: RH, depósito, banheiro
+feminino e banheiro acessível; em servidores ainda se distingue. A luz fraca
+que pus na porta não vence esse escuro. Não mexi nele. Se a porta tiver de
+aparecer, o escuro precisa abrir exceção para ela nos planos fixos.
+
+As fotos de `depois/` já são com o escuro. A tabela abaixo descreve o
+enquadramento.
+
 ## Enquadramentos
 
 | Caso | Como ficou |
@@ -23,7 +35,7 @@ Fotos em `antes/` e `depois/`.
 - O plano do RH e o da mesa fora de sala são os mesmos de antes.
 - A impressora e o baú só ficam no quadro pelo plano da região onde estão: a
   despensa é comprida e tem três.
-- A porta mostrada ganha uma luz fraca, para não sumir no escuro.
+- A porta mostrada ganha uma luz fraca; hoje ela não basta (ver acima).
 
 ## Mirar e atirar sem mouse
 
