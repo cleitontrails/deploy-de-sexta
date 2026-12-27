@@ -9,6 +9,7 @@ pub struct Exposure {
     pub flashlight_on: bool,
     /// Out of battery: what is on is only the light of the phone.
     pub phone_only: bool,
+    pub running: bool,
     pub crouching: bool,
     /// The player stands in the one bright room.
     pub lit: bool,
@@ -20,6 +21,10 @@ pub fn sight_range(tuning: ManagerTuning, how: Exposure) -> f32 {
     let mut reach = if how.chasing { tuning.chase_vision_range } else { tuning.vision_range };
     if how.flashlight_on {
         reach *= if how.phone_only { tuning.phone_range_factor } else { tuning.flashlight_range_factor };
+        // The light jumps about on the walls. In a chase he already knows, and nothing changes.
+        if how.running && !how.phone_only && !how.chasing {
+            reach *= tuning.running_light_factor;
+        }
     }
     if how.crouching {
         reach *= tuning.crouch_range_factor;

@@ -286,6 +286,7 @@ impl Office {
             chasing: self.daniel.brain.mood == Mood::Chase,
             flashlight_on: self.player.battery.is_on,
             phone_only: self.player.battery.is_empty(),
+            running: self.player.running,
             crouching: self.player.crouching,
             lit: self.player.lit,
             dark: self.player.dark,

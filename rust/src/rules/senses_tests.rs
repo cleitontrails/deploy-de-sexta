@@ -71,6 +71,21 @@ fn the_torch_is_seen_from_farther_than_the_phone() {
     assert!(sees(reach * 1.38, true, NORTH, phone) && !sees(reach * 1.42, true, NORTH, phone));
 }
 
+/// Crossing the night at a run with the light on is what this is for: a chase, the phone and the dark stay as
+/// they were.
+#[test]
+fn a_running_torch_is_seen_from_farther_but_not_in_a_chase() {
+    let tuning = ManagerTuning::default();
+    let range = |how: Exposure| sight_range(tuning, how);
+    let torch = Exposure { flashlight_on: true, ..Default::default() };
+    let changes = |how: Exposure| !near(range(Exposure { running: true, ..how }), range(how));
+    assert!(near(range(Exposure { running: true, ..torch }), range(torch) * tuning.running_light_factor));
+    assert!(range(Exposure { running: true, ..torch }) > range(torch) * 1.4);
+    assert!(!changes(Exposure { chasing: true, ..torch }));
+    assert!(!changes(Exposure { phone_only: true, ..torch }));
+    assert!(!changes(Exposure::default()));
+}
+
 #[test]
 fn proximity_works_from_behind_but_not_through_walls_nor_glass() {
     let tuning = ManagerTuning::default();
