@@ -246,7 +246,7 @@ impl Interface {
         let with_message = in_hand.or((h.phone > 0.0).then(|| phone_panel(frame, h.phone).x));
         let column = |wide: f32| text_column(frame, in_hand, wide);
         // In third person nothing stays in the middle of the picture.
-        if !o.assisted && o.player.spot.is_none() && o.player.passage.is_none() {
+        if !o.assisted && o.player.spot.is_none() && o.player.passage.is_none() && o.panel.is_none() {
             self.in_middle(|| {
                 if !o.showdown.is_on() || hand > 0.0 {
                     self.fill(159.0 + sway, 119.0, 2.0, 2.0, ink(0.8, 0.8, 0.75, 0.45));
@@ -274,6 +274,9 @@ impl Interface {
         if let Some(fire) = &o.fire {
             self.draw_fire(fire, column(PROMPT_WIDTH), sway);
             self.draw_heat(fire, sway)
+        }
+        if !paused {
+            self.in_middle(|| self.draw_panel(o))
         }
         let prompt = o.prompt();
         let (middle, limit) = column(PROMPT_WIDTH);

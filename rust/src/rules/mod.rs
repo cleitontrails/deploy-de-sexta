@@ -15,7 +15,6 @@ mod endings;
 mod estagios;
 #[cfg(test)]
 mod estagios_tests;
-mod jobs;
 mod life;
 #[cfg(test)]
 mod life_tests;
@@ -24,6 +23,9 @@ mod pace;
 #[cfg(test)]
 mod pace_tests;
 mod patrol;
+mod puzzle;
+#[cfg(test)]
+mod puzzle_tests;
 #[cfg(test)]
 mod rescue_tests;
 mod save;
@@ -43,11 +45,11 @@ pub use detection::*;
 pub use director::*;
 pub use endings::*;
 pub use estagios::*;
-pub use jobs::*;
 pub use life::*;
 pub use mission::*;
 pub use pace::*;
 pub use patrol::*;
+pub use puzzle::*;
 pub use save::*;
 pub use settings::*;
 pub use tuning::*;

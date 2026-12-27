@@ -28,14 +28,12 @@ fn count_lights(o: &Office) -> usize {
 }
 
 #[test]
-fn scenery_the_switches_turn_off_a_projector_the_screen_and_its_light() {
+fn scenery_the_keypad_turns_off_the_projectors_the_screen_and_its_light() {
     let mut o = joined_office(3, false);
     assert!(shows(&o, P_BIG_SCREEN) && shows(&o, P_LENS) && board_texts(&o).contains("CAIU"));
     let before = count_lights(&o);
-    o.use_switch(2);
-    assert!(!shows(&o, P_BIG_SCREEN) && shows(&o, P_LENS) && !board_texts(&o).contains("CAIU"));
-    o.use_switch(0);
-    o.use_switch(1);
+    o.finish_job(Job::Screen);
+    assert!(!shows(&o, P_BIG_SCREEN) && !board_texts(&o).contains("CAIU"));
     assert!(!shows(&o, P_LENS) && !shows(&o, P_SWITCH_LAMP) && count_lights(&o) == before - 1);
 }
 

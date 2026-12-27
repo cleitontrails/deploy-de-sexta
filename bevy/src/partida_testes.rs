@@ -10,7 +10,7 @@ use bevy::platform::collections::HashSet;
 use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
 use nucleo::prelude as jogo;
-use nucleo::prelude::{Bot, Controls, Errand, Job, Office, Plan, PlayerTuning, Screen, Session};
+use nucleo::prelude::{Bot, Clue, Controls, Errand, Job, Office, Plan, PlayerTuning, Screen, Session};
 use std::ops::Add;
 use std::time::Duration;
 
@@ -90,12 +90,22 @@ impl Desk {
         self.keep(KeyCode::ControlLeft, c.crouch);
         self.keep(KeyCode::KeyF, false);
         self.keep(KeyCode::Enter, false);
+        for key in [KeyCode::KeyA, KeyCode::KeyD, KeyCode::KeyS] {
+            self.keep(key, false)
+        }
         self.keep(KeyCode::KeyE, c.use_held || c.use_pressed);
         if c.use_pressed {
             self.tap(KeyCode::KeyE, None)
         }
         if c.light_pressed {
             self.tap(KeyCode::KeyF, None)
+        }
+        // As setas do painel: um toque por comando.
+        for (wanted, key) in [(c.step < 0, KeyCode::KeyA), (c.step > 0, KeyCode::KeyD), (c.lift < 0, KeyCode::KeyW), (c.lift > 0, KeyCode::KeyS)]
+        {
+            if wanted {
+                self.tap(key, None)
+            }
         }
         let window = self.window;
         if self.clicking != c.fire_pressed {
@@ -137,11 +147,14 @@ fn the_whole_night_is_played_with_the_keyboard_and_the_mouse() {
     assert!(desk.session().screen == Screen::Playing, "Enter não abriu a partida");
     desk.office().without_daniel();
     for errand in [
+        Errand::Read(Clue::Diagram),
         Errand::Task(Job::Network),
+        Errand::Read(Clue::Order1),
+        Errand::Read(Clue::Order2),
+        Errand::Read(Clue::Order3),
         Errand::Task(Job::Power),
-        Errand::Switch(0),
-        Errand::Switch(1),
-        Errand::Switch(2),
+        Errand::Read(Clue::PostIt),
+        Errand::Task(Job::Screen),
         Errand::Gun,
     ] {
         desk.do_it(errand, 120.0)

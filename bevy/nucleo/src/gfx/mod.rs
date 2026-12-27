@@ -31,6 +31,8 @@ mod packed;
 mod packed_tests;
 #[path = "../../../../rust/src/gfx/paint.rs"]
 mod paint;
+#[path = "../../../../rust/src/gfx/panel.rs"]
+mod panel;
 #[path = "../../../../rust/src/gfx/phone.rs"]
 mod phone;
 pub mod rl;
