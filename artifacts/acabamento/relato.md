@@ -1,5 +1,8 @@
 # Acabamento de paredes, portas e papéis
 
+> As seções 1 a 4, "Testes" e "Pendências" falam do andar antigo. O que mudou com o andar novo está no fim, em
+> "Andar v5".
+
 Tudo por regra geral mais teste de varredura; as listas de salas, paredes e portas não foram tocadas. As
 regras estão em `rust/src/world/encaixe.rs` e os testes em `encaixe_tests.rs`. Cada foto abaixo traz o antes à
 esquerda e o depois à direita, da mesma posição.
@@ -59,3 +62,28 @@ passaram por essa prova.
   32 cm (objetos) e 18 cm (papéis). Fora disso, o teste acusa.
 - As portas da saída e do elevador têm regras próprias e não entram no cálculo do ângulo.
 - As vistas novas ficaram no comando de fotos, com nomes que começam por `a-`.
+
+## Andar v5
+
+Junção de `terceira-pessoa` (05e5482). Em `rooms.rs` valem a geometria e as coordenadas do v5, com as coisas
+presas por `mount` e `hang`; os banheiros apagados e os mictórios saíram. A correção do E na terceira pessoa em
+`assist.rs` ficou como estava.
+
+O que a varredura acusou no andar novo:
+
+- **Recepção e auditório sem piso e sem forro.** `ground_of` ainda recortava o chão com os números do andar
+  antigo. Agora o recorte é calculado a partir das áreas que ficam dentro de cada uma. O teste novo
+  `there_is_ground_and_ceiling_everywhere` confere piso e forro a cada meio metro do andar.
+- **Chave solta no ar**, a 26 cm do tampo em que devia estar. Chaves, pilhas e outras coisas de mesa vão agora
+  para o tampo mais próximo, até 1,2 m. O teste passou a olhar também as pilhas, a munição e a chave da despensa.
+- **Coisas de parede, papéis, portas, pintura e vidro fosco:** nada a consertar.
+
+Fotos: 100 vistas, olhadas uma a uma nas folhas de `v5/m/` (clareadas para conferência): cada área de dois
+cantos, cada porta aberta, os papéis, telefones, disjuntores e painéis. As vistas `a-` do comando de fotos são
+agora calculadas a partir da planta, e não de coordenadas fixas.
+
+| | Resultado no v5 |
+|---|---|
+| `rust/test.sh` (rápidos e clippy) | 466 passam, 0 falham, 28 lentos não rodados |
+| `cargo test --release --workspace` em `bevy/` | 58 e 475 passam, 0 falham, 28 lentos não rodados |
+| clippy em `bevy/` | sem avisos |
