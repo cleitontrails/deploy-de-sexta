@@ -433,7 +433,7 @@ pub const DOORS: [(f32, f32, bool, f32, bool); 62] = [
     (-15.75, -45.5, false, 1.0, false),
     (-22.5, -55.5, false, 1.0, false),
     // Across the corridors, between the rooms.
-    (7.5, -13.0, false, 1.0, false),
+    (7.5, -11.0, false, 1.0, false),
     (7.5, -49.0, false, 1.0, false),
     (-13.5, -37.5, false, 1.0, false),
     (-13.5, -52.5, false, 1.0, false),
@@ -570,7 +570,7 @@ pub const WALLS: [(bool, f32, f32, f32, Kind); 109] = [
     (false, -35.5, -30.0, -15.0, Kind::Partition),
     (false, -45.5, -30.0, -15.0, Kind::Partition),
     (false, -55.5, -30.0, -15.0, Kind::Partition),
-    (false, -13.0, 6.0, 9.0, Kind::Wall),
+    (false, -11.0, 6.0, 9.0, Kind::Wall),
     (false, -49.0, 6.0, 9.0, Kind::Wall),
     (false, -37.5, -15.0, -12.0, Kind::Wall),
     (false, -52.5, -15.0, -12.0, Kind::Wall),
