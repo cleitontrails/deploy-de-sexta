@@ -1,8 +1,8 @@
 //! The things there are to do on the floor, for the players that play by themselves: the robots of
 //! the tests, the screenshots and the measurements.
 
-// The game itself only needs a few of them for the pictures.
-#![cfg_attr(not(test), allow(dead_code))]
+// The game itself only needs a few of them for the pictures, and some only the Bevy tests use.
+#![allow(dead_code)]
 
 use crate::prelude::*;
 
@@ -11,6 +11,11 @@ pub enum Errand {
     Task(Job),
     /// Ir até um papel e lê-lo.
     Read(Clue),
+    /// Abrir a gaveta ou forçar o armário.
+    Open(usize),
+    /// Pegar para os bolsos.
+    Take(Find),
+    Crowbar,
     Gun,
     /// In the pocket of the body.
     Badge,
@@ -18,9 +23,12 @@ pub enum Errand {
     Leave,
 }
 
-/// The nearest place around the badge from which it is in sight and can be taken.
-fn beside_body(o: &Office) -> Vec3 {
-    let badge = o.badge_on_body().unwrap_or(o.daniel.pose.at);
+fn loose_crowbar(o: &Office) -> Vec3 {
+    o.loose.iter().find(|l| l.thing == Thing::Crowbar).map_or(o.player.at, |l| l.at.add(v3(0.0, 0.05, 0.0)))
+}
+
+/// The nearest place around the thing from which it is in sight and can be taken.
+fn beside(o: &Office, badge: Vec3) -> Vec3 {
     let around = (0..48).map(|k| {
         let away = v3(0.0, 0.0, 0.7 + 0.3 * (k / 16) as f32);
         o.grid.nearest_point(v3(badge.x, 0.0, badge.z).add(turn_y(away, k as f32 * TAU / 16.0)))
@@ -38,6 +46,9 @@ impl Errand {
         match *self {
             Errand::Task(job) => o.sabotage.is_done(job),
             Errand::Read(clue) => o.puzzles.has_read(clue),
+            Errand::Open(i) => o.stashes[i],
+            Errand::Take(find) => o.pockets.has(find),
+            Errand::Crowbar => o.pack.slots.iter().flatten().any(|c| c.thing == Thing::Crowbar),
             Errand::Badge => o.mission.has_badge,
             Errand::Reader => o.exit.lock != Lock::Locked,
             Errand::Leave => o.mission.won,
@@ -49,7 +60,10 @@ impl Errand {
     pub fn stand(&self, o: &Office) -> Vec3 {
         let at = match *self {
             Errand::Gun => GUN_CASE.point(v3(0.1, 0.0, 1.1)),
-            Errand::Badge => return beside_body(o),
+            Errand::Badge => return beside(o, o.badge_on_body().unwrap_or(o.daniel.pose.at)),
+            Errand::Take(find) => return beside(o, o.find_at(find).unwrap_or(o.player.at)),
+            Errand::Crowbar => return beside(o, loose_crowbar(o)),
+            Errand::Open(i) => STASHES[i].stand.point(v3(0.0, 0.0, 0.9)),
             Errand::Task(job) => job.stand().point(v3(0.0, 0.0, if job == Job::Mail { 1.1 } else { 0.9 })),
             Errand::Read(clue) => o.clue_place(clue).front,
             Errand::Reader => EXIT.point(v3(0.4, 0.0, 0.9)),
@@ -62,6 +76,12 @@ impl Errand {
     pub fn aim(&self, o: &Office) -> Vec3 {
         match *self {
             Errand::Read(clue) => o.clue_place(clue).at,
+            Errand::Open(i) => {
+                let b = stash_box(i);
+                b.lo.add(b.hi).scale(0.5)
+            }
+            Errand::Take(find) => o.find_at(find).unwrap_or(o.player.at),
+            Errand::Crowbar => loose_crowbar(o),
             Errand::Gun => GUN_CASE.point(v3(0.0, 1.35, 0.12)),
             Errand::Badge => o.badge_on_body().unwrap_or(o.daniel.pose.at),
             Errand::Task(Job::Mail) => MAIL_DESK.point(v3(0.0, 1.0, 0.0)),

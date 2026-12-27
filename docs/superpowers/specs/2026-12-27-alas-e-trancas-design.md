@@ -67,8 +67,8 @@ provisório, que se pega com `E`.
 
 | Pista | Antes | Agora |
 |---|---|---|
-| começo da senha do ponto | bancada da TI | igual |
-| fim da senha do ponto | armário do jurídico | armário emperrado do RH |
+| começo da senha do ponto | divisória em frente ao começo | igual |
+| fim da senha do ponto | parede da sala das pastas | armário emperrado do RH |
 | diagrama da rede | mesa da TI | estante da TI |
 | post-it | auditório | igual |
 | ordem dos disjuntores | 3 de 12 salas | 3 das 11 salas da ala norte |
@@ -92,16 +92,18 @@ provisório, que se pega com `E`.
 
 ## Medições (48 noites por robô)
 
-| | antes | com as trancas | sem o Daniel trancar |
+| | antes (41ef067) | com as trancas | sem o Daniel trancar |
 |---|---|---|---|
-| cauteloso: vitórias | 37 | 44 | 47 |
-| cauteloso: tempo médio da vitória | 528 s | 487 s | 488 s |
-| descuidado: vitórias | 19 | 0 | 0 |
+| cauteloso: vitórias | 39 | 46 | 46 |
+| cauteloso: tempo médio da vitória | 502 s | 446 s | 435 s |
+| descuidado: vitórias | 16 | 11 | 11 |
+| perdido: vitórias | 43 | 44 | 45 |
+| perdido: tempo médio da vitória | 788 s | 778 s | 773 s |
 
-- O robô sabe onde tudo está: quem joga pela primeira vez vai demorar mais.
-- O Daniel trancou 61 portas em 48 noites e o robô destrancou 60: cerca de uma espera de 2,5 s por noite.
-  `HE_LOCKS_DOORS` ficou ligada.
-- O descuidado morre nos servidores: apagar o ponto traz o Daniel na hora, pelo elevador ao lado. Com a
-  chegada variando de 45 a 150 s ele venceu 1 de 48 (antes, 18).
+- O robô que "sabe" sabe onde tudo está: quem joga pela primeira vez vai demorar mais.
+- O Daniel trancar portas custa 11 s por noite ao cauteloso e não muda as vitórias. `HE_LOCKS_DOORS` ficou
+  ligada.
+- O elevador demora 19 s para atender ao barulho do ponto. Sem isso o Daniel chegava aos servidores na
+  hora e o descuidado vencia 0 de 48; há um degrau entre 19 e 20 s.
 - Fuga, medida no meio da noite (com crachá e rede): foge 54% (antes 56%), só corre 64% (69%), bate portas
-  60% (65%), com café 73% (77%). Com todas as portas trancadas cairia para 44%, 52% e 50%.
+  60% (65%), com café 73% (77%). Com todas as portas trancadas cairia para cerca de 44%, 52% e 50%.
