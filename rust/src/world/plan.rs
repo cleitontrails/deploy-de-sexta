@@ -270,6 +270,7 @@ impl Plan {
         p.fixtures();
         p.havens();
         p.breakers();
+        p.locks();
         p.shade();
         p.loose_things();
         p.useful_things();

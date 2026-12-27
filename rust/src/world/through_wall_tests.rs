@@ -36,6 +36,10 @@ fn office(doors_open: bool) -> Office {
     let mut o = Office::new(empty_plan(), 3);
     o.without_daniel();
     o.sees_in_the_dark = true;
+    // O crachá provisório já saiu, e a gaveta está aberta com a chave dentro.
+    o.finish_job(Job::Mail);
+    o.stashes = [true; STASHES.len()];
+    o.stashes[ST_SERVERS] = false;
     for door in &mut o.doors {
         door.is_open = doors_open;
         door.angle = if doors_open { door.spot.open_degrees } else { 0.0 };
@@ -77,15 +81,18 @@ fn things(o: &mut Office) -> Vec<(Target, Vec3)> {
 /// Every place beside a usable thing, on the other side of a wall of it, from which it answers: with the
 /// key in third person (`perto`), with the eyes on it in first person (`mira`) or, a door, by being slammed.
 fn leaks(doors_open: bool) -> Vec<String> {
-    let mut o = office(doors_open);
+    leaks_of(&mut office(doors_open))
+}
+
+fn leaks_of(o: &mut Office) -> Vec<String> {
     let mut found: std::collections::BTreeMap<String, String> = Default::default();
-    let things = things(&mut o);
+    let things = things(o);
     for (target, center) in things {
         let own = if let Target::Door(i) = target { Some(i) } else { None };
         for i in -12..=12 {
             for k in -12..=12 {
                 let at = v3(center.x + i as f32 * 0.2, 0.0, center.z + k as f32 * 0.2);
-                if !can_stand(&o, at) || !walled_off(&o, at, center, own) {
+                if !can_stand(o, at) || !walled_off(o, at, center, own) {
                     continue;
                 }
                 o.player.at = at;
@@ -265,4 +272,14 @@ fn every_thing_to_pick_up_answers_to_the_key_in_both_cameras_from_where_one_can_
     }
     assert!(seen > 400, "{seen}");
     assert!(deaf.is_empty(), "{}:\n{}", deaf.len(), deaf.into_iter().collect::<Vec<_>>().join("\n"));
+}
+
+#[test]
+fn the_shut_drawer_and_cabinets_and_the_new_things_answer_only_from_their_side() {
+    for doors_open in [false, true] {
+        let mut o = office(doors_open);
+        o.stashes = [false; STASHES.len()];
+        let found = leaks_of(&mut o);
+        assert!(found.is_empty(), "{}:\n{}", found.len(), found.join("\n"));
+    }
 }

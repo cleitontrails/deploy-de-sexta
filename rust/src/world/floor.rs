@@ -384,14 +384,14 @@ pub const D_PANTRY: usize = 24;
 
 /// Where it is, whether its wall runs along Z, the side to which it opens and whether it starts open.
 /// The doors of the stairs and of the elevator have rules of their own.
-pub const DOORS: [(f32, f32, bool, f32, bool); 62] = [
+pub const DOORS: [(f32, f32, bool, f32, bool); 63] = [
     (-15.0, -2.5, true, -1.0, false),
     (9.0, -29.0, true, 1.0, false),
     (9.0, -20.5, true, 1.0, false),
     (10.5, -13.0, false, 1.0, false),
     (10.5, -2.0, false, -1.0, false),
     (-5.5, -80.5, false, -1.0, false),
-    (-10.5, -68.0, false, -1.0, true),
+    (-10.5, -68.0, false, -1.0, false),
     (9.0, -83.0, true, 1.0, false),
     (12.0, -88.0, true, 1.0, false),
     (12.0, -94.5, true, 1.0, false),
@@ -409,7 +409,7 @@ pub const DOORS: [(f32, f32, bool, f32, bool); 62] = [
     (-16.0, -100.5, true, -1.0, false),
     (-16.0, -113.5, true, -1.0, false),
     (-16.0, -126.5, true, -1.0, false),
-    (-32.5, -133.0, false, 1.0, true),
+    (-32.5, -133.0, false, 1.0, false),
     // The fire doors that cut the long corridors, shut and never locked: see `FIRE_DOORS`.
     (7.5, -30.5, false, 1.0, false),
     (7.5, -68.0, false, 1.0, false),
@@ -443,6 +443,8 @@ pub const DOORS: [(f32, f32, bool, f32, bool); 62] = [
     (-29.25, -35.5, false, 1.0, false),
     (-15.75, -45.5, false, 1.0, false),
     (-22.5, -55.5, false, 1.0, false),
+    // Between the legal department and IT.
+    (-17.0, -9.5, false, 1.0, false),
     // Across the corridors, between the rooms.
     (7.5, -11.0, false, 1.0, false),
     (7.5, -49.0, false, 1.0, false),
@@ -455,7 +457,7 @@ pub const DOORS: [(f32, f32, bool, f32, bool); 62] = [
 /// Of `DOORS`, the first of the fire doors; they go to the end.
 pub const FIRE_DOORS: usize = 25;
 /// Of `DOORS`, the ones of the work rooms, after the fire doors.
-pub const ROOM_DOORS: std::ops::Range<usize> = 30..56;
+pub const ROOM_DOORS: std::ops::Range<usize> = 30..57;
 
 // --- Walls
 #[derive(Clone, Copy, PartialEq)]

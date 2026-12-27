@@ -36,7 +36,6 @@ fn on_wall(x: f32, y: f32, z: f32, turn: f32, front: (f32, f32), hint: &'static 
 
 /// Cada sala de vidro pelo número pintado junto à porta, o mesmo do mapa do celular.
 const ROOM_HINTS: [&str; ROOMS_FOR_PIECES] = [
-    "Sala de vidro com o 2 na porta: mesa comprida.",
     "Sala de vidro com o 3 na porta: mesa comprida.",
     "Sala de vidro com o 4 na porta: mesa comprida.",
     "Sala de vidro com o 5 na porta: mesa comprida.",
@@ -50,36 +49,40 @@ const ROOM_HINTS: [&str; ROOMS_FOR_PIECES] = [
     "Sala grande com o 13 na porta: mesa comprida.",
 ];
 
-/// As salas de vidro que abrem sem chave: as pequenas da segunda em diante e as três grandes.
+/// As salas atrás das fechaduras eletrônicas: as pequenas da terceira em diante e as três grandes.
 pub fn piece_zone(room: u8) -> usize {
     match room as usize {
-        i @ 0..9 => Z_ROOM_2 + i,
-        i => Z_HALL_1 + i - 9,
+        i @ 0..8 => Z_ROOM_3 + i,
+        i => Z_HALL_1 + i - 8,
     }
 }
 
-/// Lugares provisórios, todos abertos: veja a spec dos puzzles.
+/// A ponta sul de uma mesa comprida da sala, longe das cadeiras, e quanto se fica ao sul dela.
+pub fn table_of(room: u8) -> (Vec3, f32) {
+    let zone = piece_zone(room);
+    let a = ZONES[zone].area;
+    if (Z_HALL_1..=Z_HALL_3).contains(&zone) {
+        (v3(a.x + 5.6, 0.76, a.z + 6.5 + 2.45), 1.1)
+    } else {
+        (v3(a.x + if a.width > 10.0 { 5.0 } else { 4.5 }, 0.76, a.z + 4.5 + 1.9), 1.1)
+    }
+}
+
+/// Os lugares dos papéis, todos alcançáveis antes do puzzle que ajudam.
 pub fn clue_place(clue: Clue, rooms: [u8; 3]) -> CluePlace {
     match clue {
         // Na divisória em frente de onde a noite começa: é o primeiro que se vê.
         Clue::MailStart => on_wall(-3.0, 1.45, -27.93, 0.0, (-3.0, -26.9), "Na divisória, bem onde a noite começou."),
-        // Vai para o armário do pé de cabra quando ele existir.
-        Clue::MailEnd => on_wall(-20.0, 1.35, -9.43, 0.0, (-20.0, -8.6), "Parede de madeira da sala das pastas, a sudoeste."),
-        // A mesa das quatro telas; vai para a estante.
-        Clue::Diagram => on_table(-22.5, 0.62, -21.75, -12.0, (-22.5, -20.9), "Mesa das quatro telas e dos livros, a oeste."),
+        // Dentro do armário emperrado do RH.
+        Clue::MailEnd => on_wall(15.33, 1.2, -16.6, -90.0, (14.6, -16.6), "Armário de aço emperrado, com papel na fresta, a leste."),
+        // Presa na frente da estante da TI.
+        Clue::Diagram => on_wall(-27.5, 1.3, -21.97, 0.0, (-27.5, -21.2), "Estante junto da mesa das quatro telas, a oeste."),
         // A parede do palco.
         Clue::PostIt => on_wall(12.55, 1.45, -84.88, 0.0, (12.55, -84.0), "Papel amarelo na parede do palco, ao norte."),
         Clue::Order1 | Clue::Order2 | Clue::Order3 => {
             let piece = clue.piece().expect("é um dos três");
-            let zone = piece_zone(rooms[piece]);
-            let a = ZONES[zone].area;
-            // Na ponta sul de uma mesa comprida, longe das cadeiras.
-            let (x, z, south) = if (Z_HALL_1..=Z_HALL_3).contains(&zone) {
-                (a.x + 5.6, a.z + 6.5 + 2.45, 1.1)
-            } else {
-                (a.x + if a.width > 10.0 { 5.0 } else { 4.5 }, a.z + 4.5 + 1.9, 1.1)
-            };
-            on_table(x, 0.76, z, 25.0 * piece as f32 - 20.0, (x, z + south), ROOM_HINTS[rooms[piece] as usize])
+            let (at, south) = table_of(rooms[piece]);
+            on_table(at.x, at.y, at.z, 25.0 * piece as f32 - 20.0, (at.x, at.z + south), ROOM_HINTS[rooms[piece] as usize])
         }
     }
 }
@@ -91,7 +94,7 @@ pub fn clue_text(clue: Clue, s: &Solutions) -> (&'static str, Vec<String>) {
     match clue {
         Clue::MailStart => (
             "ACESSO DO PONTO",
-            vec!["A senha nova começa com".to_string(), format!("{} {} _ _", t[0], t[1]), "O fim ficou com as pastas.".into()],
+            vec!["A senha nova começa com".to_string(), format!("{} {} _ _", t[0], t[1]), "O fim está num armário emperrado.".into()],
         ),
         Clue::MailEnd => ("...E O RESTO", vec!["A senha termina com".to_string(), format!("_ _ {} {}", t[2], t[3])]),
         Clue::Diagram => ("LIGAÇÃO DOS CABOS", lines(&["Não troquem de porta."])),

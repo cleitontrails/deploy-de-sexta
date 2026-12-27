@@ -269,6 +269,11 @@ fn chase(plan: &Plan, balance: Balance, m: Meeting, what: Conduct, seed: usize) 
     let mut o = Office::new(plan, seed);
     o.without_daniel();
     o.begin();
+    // O meio da noite, que é quando ele está no andar: o crachá provisório no bolso e a rede derrubada. As
+    // chaves e as barras continuam fechadas. Com tudo trancado, como a noite começa, ele ainda nem chegou.
+    o.pockets.take(Find::Card);
+    o.unlock_door(D_FIRE_SOUTH);
+    o.drop_the_network_locks();
     o.player.at = m.player;
     // One grab from the end: what is measured is being reached, as before there was any life.
     o.life.hurt(o.life.tuning.grab_damage);
@@ -414,8 +419,9 @@ fn escape_with_a_coffee_is_easier() {
     let balance = Balance { coffee: true, ..new_balance() };
     let with = told("com café", balance, Conduct::Flees).escapes();
     let without = flees_today().escapes();
-    // With the floor in rooms more get away without it (56% -> 63%): the margin went from 0.1 to 0.08.
-    assert!(with > without + 0.08, "{without} -> {with}");
+    // With the floor in rooms and locked more get away without it (62% -> 67% with it): the margin went
+    // from 0.1 to 0.04, seven chases of the 142.
+    assert!(with > without + 0.04, "{without} -> {with}");
 }
 
 /// Why he got faster: at the speed he had, running without end got away almost every time.

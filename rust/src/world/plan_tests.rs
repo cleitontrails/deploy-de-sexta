@@ -194,7 +194,7 @@ fn the_floor_every_patrol_point_and_every_hiding_place_can_be_reached_from_the_e
         assert!(is_reached(place.entrance), "esconderijo em {}, {}", place.at.x, place.at.z);
     }
     assert!(is_reached(START_AT) && is_reached(STAIRS_AT));
-    assert!(p.places.len() >= 24 && p.doors.len() == 62 && p.items.len() == 10);
+    assert!(p.places.len() >= 24 && p.doors.len() == 63 && p.items.len() == 10);
 }
 
 /// With the doors of the approved plan and the gaps between open areas.
@@ -273,12 +273,13 @@ fn map_no_sector_desk_or_equipment_is_named_on_the_scenery() {
     }
 }
 
-/// The fire doors are shut at the start, never locked, and with them shut no eye goes through.
+/// The fire doors are shut at the start, and with them shut no eye goes through. Which of them are locked
+/// is in `locks_tests`.
 #[test]
 fn map_the_fire_doors_cut_the_long_corridors() {
     let o = Office::new(empty_plan(), 1);
     for (i, door) in o.doors.iter().enumerate().take(ROOM_DOORS.start).skip(FIRE_DOORS) {
-        assert!(!door.is_open && !door.needs_key && !door.spot.is_glass, "porta {i}");
+        assert!(!door.is_open && !door.spot.is_glass, "porta {i}");
         let near = |z: f32, x: f32| door.spot.at.add(v3(x, 1.5, z));
         for x in [-1.3_f32, 0.0, 1.3] {
             assert!(!line_clear(&o.solids, near(-2.0, x), near(2.0, x), BLOCKS_SIGHT), "porta {i}");

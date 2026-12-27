@@ -78,6 +78,10 @@ fn pack_what_is_put_down_can_always_be_taken_again() {
         o.player.yaw = n as f32;
         o.loose.clear();
         let thing = THINGS[n % THINGS.len()];
+        // A chave vai para o bolso, não para a mochila.
+        if thing == Thing::Key {
+            continue;
+        }
         o.hold_only(thing);
         o.pack.slots[0].as_mut().unwrap().charge = 0.4;
         o.put_down(0);
@@ -121,39 +125,33 @@ fn pack_coffee_hurries_for_a_while_and_leaves_a_mug() {
 }
 
 #[test]
-fn pack_only_what_is_in_the_hand_works() {
+fn pack_the_key_in_the_pocket_opens_both_rooms_without_a_slot() {
     let mut o = quiet_office(3);
-    let (door, _) = KEY_DOORS[0];
-    let spot = o.doors[door].spot;
-    let outside = placed_yaw(spot.at, spot.yaw).transform_point3(v3(0.0, 0.0, -0.8 * o.doors[door].inside.signum()));
-    put(&mut o, outside);
-    assert!(o.is_key_needed(door));
-    o.use_door(door);
-    assert!(!o.doors[door].is_open, "without the key");
-    give(&mut o, Thing::Mug);
-    give(&mut o, Thing::Key);
-    o.use_door(door);
-    assert!(!o.doors[door].is_open, "with the key in the bag");
-    o.choose_slot(1);
-    o.use_door(door);
-    assert!(o.doors[door].is_open && !o.is_key_needed(door) && o.held() == Some(Thing::Key));
-    // The same key opens the other one.
-    let (other, _) = KEY_DOORS[1];
-    let spot = o.doors[other].spot;
-    let outside = placed_yaw(spot.at, spot.yaw).transform_point3(v3(0.0, 0.0, -0.8 * o.doors[other].inside.signum()));
-    put(&mut o, outside);
-    o.use_door(other);
-    assert!(o.doors[other].is_open);
+    o.set_locks();
+    for (n, (door, _)) in KEY_DOORS.into_iter().enumerate() {
+        let spot = o.doors[door].spot;
+        let outside = placed_yaw(spot.at, spot.yaw).transform_point3(v3(0.0, 0.0, -0.8 * o.doors[door].inside.signum()));
+        put(&mut o, outside);
+        assert!(o.is_locked_to_player(door));
+        if n == 0 {
+            o.use_door(door);
+            assert!(!o.doors[door].is_open, "without the key");
+            o.take_find(Find::OfficeKey);
+        }
+        o.use_door(door);
+        assert!(o.doors[door].is_open && !o.is_locked_to_player(door) && o.pack.count() == 0);
+    }
 }
 
 #[test]
 fn pack_a_locked_room_lets_out_without_the_key() {
     for (door, room) in KEY_DOORS {
         let mut o = quiet_office(3);
+        o.set_locks();
         let a = ZONES[room].area;
         let inside = o.grid.nearest_point(v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5));
         put(&mut o, inside);
-        assert!(o.is_shut_away(inside) && !o.is_key_needed(door));
+        assert!(o.is_shut_away(inside) && !o.is_locked_to_player(door));
         o.use_door(door);
         assert!(o.doors[door].is_open);
     }

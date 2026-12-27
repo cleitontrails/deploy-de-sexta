@@ -93,6 +93,9 @@ impl Desk {
         for key in [KeyCode::KeyA, KeyCode::KeyD, KeyCode::KeyS] {
             self.keep(key, false)
         }
+        if let Some(slot) = c.slot_pressed {
+            self.tap([KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4][slot], None)
+        }
         self.keep(KeyCode::KeyE, c.use_held || c.use_pressed);
         if c.use_pressed {
             self.tap(KeyCode::KeyE, None)
@@ -147,7 +150,27 @@ fn the_whole_night_is_played_with_the_keyboard_and_the_mouse() {
     desk.frame();
     assert!(desk.session().screen == Screen::Playing, "Enter não abriu a partida");
     desk.office().without_daniel();
+    // Até o armário do RH: a chave do depósito, o depósito e o pé de cabra.
     for errand in [
+        Errand::Read(Clue::MailStart),
+        Errand::Open(jogo::ST_DRAWER),
+        Errand::Take(jogo::Find::StorageKey),
+        Errand::Crowbar,
+    ] {
+        desk.do_it(errand, 120.0)
+    }
+    if desk.office().held() != Some(jogo::Thing::Crowbar) {
+        let slot = desk.office().pack.slots.iter().position(|c| c.is_some_and(|c| c.thing == jogo::Thing::Crowbar));
+        desk.act(Controls { slot_pressed: slot, ..Controls::default() });
+        for _ in 0..40 {
+            desk.act(Controls::default())
+        }
+    }
+    for errand in [
+        Errand::Open(jogo::ST_HR),
+        Errand::Read(Clue::MailEnd),
+        Errand::Task(Job::Mail),
+        Errand::Take(jogo::Find::Card),
         Errand::Read(Clue::Diagram),
         Errand::Task(Job::Network),
         Errand::Read(Clue::Order1),

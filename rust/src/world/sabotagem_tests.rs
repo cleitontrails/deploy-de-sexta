@@ -55,7 +55,7 @@ fn sabotagem_the_case_opens_with_the_main_board_and_two_more_and_not_before() {
 #[test]
 fn sabotagem_a_solved_panel_makes_noise_that_brings_him() {
     let mut o = new_office(6);
-    o.summon(v3(7.4, 0.0, -72.0), 0.0);
+    o.summon(v3(7.4, 0.0, -20.0), 0.0);
     o.daniel.noise = None;
     o.finish_job(Job::Mail);
     assert!(o.sabotage.is_done(Job::Mail) && o.daniel.noise == Some(Job::Mail.stand().at));

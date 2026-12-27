@@ -1,0 +1,6 @@
+terceira-pessoa 1 carga 6.91: 488 quadros: mediana 40.9 ms, 99% 64.5 ms, pior 87.4 ms
+trancas 1 carga 13.11: 362 quadros: mediana 53.4 ms, 99% 88.6 ms, pior 103.5 ms
+terceira-pessoa 2 carga 25.89: 406 quadros: mediana 47.9 ms, 99% 70.5 ms, pior 88.2 ms
+trancas 2 carga 30.95: 439 quadros: mediana 45.2 ms, 99% 75.7 ms, pior 106.0 ms
+terceira-pessoa 3 carga 28.80: 739 quadros: mediana 26.0 ms, 99% 44.5 ms, pior 46.6 ms
+trancas 3 carga 20.98: 718 quadros: mediana 25.7 ms, 99% 52.6 ms, pior 100.0 ms

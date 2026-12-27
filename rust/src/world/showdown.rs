@@ -182,9 +182,7 @@ impl Office {
         self.player.crouch_latched = false;
         self.showdown.rounds = t.magazine;
         // He may fall in any room, and the badge with him.
-        for (door, _) in KEY_DOORS {
-            self.doors[door].needs_key = false
-        }
+        self.release_all();
         self.sting(S_PICKUP, 0.0);
         self.sting(S_SWITCH, -4.0);
         if !self.daniel.active {

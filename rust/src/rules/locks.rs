@@ -1,0 +1,72 @@
+//! As trancas: o que segura cada porta e o que, nos bolsos, a abre. Onde estão as portas é com o andar.
+
+/// Uma chave.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Key {
+    Storage,
+    Pantry,
+    /// A chave solta de antes: o banheiro feminino e a primeira sala de vidro.
+    Offices,
+}
+
+/// O que segura uma porta.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Bolt {
+    Free,
+    /// Porta corta-fogo da primeira fronteira.
+    Badge,
+    /// Só solta quando a rede cai.
+    Electronic,
+    Key(Key),
+    /// Barrada: só abre por um lado.
+    Bar,
+}
+
+/// O que se pega e vai para os bolsos, fora dos espaços da mochila.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Find {
+    Card,
+    StorageKey,
+    PantryKey,
+    OfficeKey,
+}
+
+pub const FINDS: [Find; 4] = [Find::Card, Find::StorageKey, Find::PantryKey, Find::OfficeKey];
+
+impl Find {
+    pub fn name(self) -> &'static str {
+        match self {
+            Find::Card => "crachá provisório",
+            Find::StorageKey => "chave do depósito",
+            Find::PantryKey => "chave da despensa",
+            Find::OfficeKey => "chave",
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Pockets {
+    pub finds: [bool; FINDS.len()],
+}
+
+impl Pockets {
+    pub fn has(&self, find: Find) -> bool {
+        self.finds[find as usize]
+    }
+
+    pub fn take(&mut self, find: Find) {
+        self.finds[find as usize] = true
+    }
+
+    /// Se o que se leva abre a tranca, do lado que não abre sozinho.
+    pub fn opens(&self, bolt: Bolt) -> bool {
+        match bolt {
+            Bolt::Free => true,
+            Bolt::Badge => self.has(Find::Card),
+            Bolt::Key(Key::Storage) => self.has(Find::StorageKey),
+            Bolt::Key(Key::Pantry) => self.has(Find::PantryKey),
+            Bolt::Key(Key::Offices) => self.has(Find::OfficeKey),
+            Bolt::Electronic | Bolt::Bar => false,
+        }
+    }
+}

@@ -18,11 +18,14 @@ const TRACK: f32 = 14.0;
 impl Office {
     /// Quanto falta andar no chão até a caixa, se não há parede no meio.
     fn near(&self, lo: Vec3, hi: Vec3, reach: f32) -> Option<f32> {
-        let at = self.player.at;
+        self.near_from(self.player.at, self.eye(), lo, hi, reach)
+    }
+
+    /// O mesmo, de um lugar em que quem joga não está.
+    pub(crate) fn near_from(&self, at: Vec3, eye: Vec3, lo: Vec3, hi: Vec3, reach: f32) -> Option<f32> {
         let edge = v3(at.x.clamp(lo.x, hi.x), (lo.y + hi.y) * 0.5, at.z.clamp(lo.z, hi.z));
         let gap = v3(edge.x - at.x, 0.0, edge.z - at.z).length();
         // Um pouco antes da caixa: ela encosta na própria parede, ou na própria folha da porta.
-        let eye = self.eye();
         let short = edge.lerp(eye, (0.3 / edge.distance(eye).max(0.3)).min(1.0));
         (gap < reach && line_clear(&self.solids, eye, short, BLOCKS_BODY)).then_some(gap)
     }
@@ -38,7 +41,7 @@ impl Office {
     /// O que a mão alcança, e quanto falta andar até cada coisa.
     pub(crate) fn within_hand(&self) -> Vec<(Target, f32)> {
         let near = |(target, b): (Target, Solid)| {
-            let reach = if matches!(target, Target::Item(_) | Target::Loose(_)) { ITEM_REACH } else { NEAR };
+            let reach = if matches!(target, Target::Item(_) | Target::Loose(_) | Target::Find(_)) { ITEM_REACH } else { NEAR };
             self.near(b.lo, b.hi, reach).filter(|_| self.is_unobstructed(target)).map(|gap| (target, gap))
         };
         self.usable().into_iter().filter_map(near).collect()
@@ -78,6 +81,9 @@ impl Office {
     fn work_of(&self, target: Target) -> Option<(String, f32)> {
         match target {
             Target::Brewer(i) if self.brewers.is_ready(i) => Some(("fazer um café".to_string(), self.brewers.progress[i])),
+            Target::Door(i) if self.doors[i].his_lock && self.pockets.has(Find::Card) => {
+                Some(("destrancar".to_string(), self.unlocking / UNLOCK_SECONDS))
+            }
             _ => None,
         }
     }
@@ -104,8 +110,10 @@ impl Office {
             self.working = None;
             return c;
         }
-        if let Target::Brewer(i) = target {
-            self.hold_brewer(i, delta)
+        match target {
+            Target::Brewer(i) => self.hold_brewer(i, delta),
+            Target::Door(i) => self.hold_lock(i, delta),
+            _ => {}
         }
         self.player.velocity = Vec3::ZERO;
         Controls { ahead: 0.0, right: 0.0, run: false, ..c }

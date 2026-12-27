@@ -27,6 +27,7 @@ fn play_as(first: usize, last: usize, how: Robot, with_daniel: bool, seconds: f3
     let plan = empty_plan();
     for seed in first..=last {
         let mut o = Office::new(plan, seed);
+        o.he_locks = std::env::var("SEM_TRANCA").is_err();
         if !with_daniel {
             o.without_daniel()
         }

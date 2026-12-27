@@ -18,6 +18,9 @@ mod estagios_tests;
 mod life;
 #[cfg(test)]
 mod life_tests;
+mod locks;
+#[cfg(test)]
+mod locks_tests;
 mod mission;
 mod pace;
 #[cfg(test)]
@@ -46,6 +49,7 @@ pub use director::*;
 pub use endings::*;
 pub use estagios::*;
 pub use life::*;
+pub use locks::*;
 pub use mission::*;
 pub use pace::*;
 pub use patrol::*;

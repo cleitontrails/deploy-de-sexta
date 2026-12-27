@@ -168,34 +168,7 @@ fn closed_no_fire_door_is_walked_around_without_opening_another() {
         for (i, door) in o.doors.iter().enumerate() {
             solids[door.solid].layer = if open.contains(&i) { 0 } else { door.spot.shut_layer() };
         }
-        // Flood over the floor, by cells, only through what the body passes.
-        const STEP_OF: f32 = 0.2;
-        let free = |p: Vec3| {
-            zone_of(p).is_some()
-                && !solids.iter().any(|s| {
-                    s.layer & BLOCKS_BODY != 0
-                        && s.lo.y < 1.0
-                        && s.hi.y > 0.3
-                        && (p.x - p.x.clamp(s.lo.x, s.hi.x)).hypot(p.z - p.z.clamp(s.lo.z, s.hi.z)) < 0.25
-                })
-        };
-        let key = |p: Vec3| ((p.x / STEP_OF).round() as i32, (p.z / STEP_OF).round() as i32);
-        let goal = key(to);
-        let mut done = std::collections::HashSet::from([key(from)]);
-        let mut left = vec![key(from)];
-        while let Some((x, z)) = left.pop() {
-            if (x, z) == goal {
-                return true;
-            }
-            for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-                let next = (x + dx, z + dz);
-                if !done.contains(&next) && free(v3(next.0 as f32 * STEP_OF, 0.0, next.1 as f32 * STEP_OF)) {
-                    done.insert(next);
-                    left.push(next);
-                }
-            }
-        }
-        false
+        flooded(&solids, from).contains(&cell_of(to))
     };
     for door in FIRE_DOORS..ROOM_DOORS.start {
         let spot = o.doors[door].spot;
@@ -209,3 +182,62 @@ fn closed_no_fire_door_is_walked_around_without_opening_another() {
     }
 }
 
+
+const STEP_OF: f32 = 0.2;
+
+fn cell_of(p: Vec3) -> (i32, i32) {
+    ((p.x / STEP_OF).round() as i32, (p.z / STEP_OF).round() as i32)
+}
+
+/// Flood over the floor, by cells, only through what the body passes.
+fn flooded(solids: &[Solid], from: Vec3) -> std::collections::HashSet<(i32, i32)> {
+    let free = |p: Vec3| {
+        zone_of(p).is_some()
+            && !solids.iter().any(|s| {
+                s.layer & BLOCKS_BODY != 0
+                    && s.lo.y < 1.0
+                    && s.hi.y > 0.3
+                    && (p.x - p.x.clamp(s.lo.x, s.hi.x)).hypot(p.z - p.z.clamp(s.lo.z, s.hi.z)) < 0.25
+            })
+    };
+    let mut done = std::collections::HashSet::from([cell_of(from)]);
+    let mut left = vec![cell_of(from)];
+    while let Some((x, z)) = left.pop() {
+        for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let next = (x + dx, z + dz);
+            if !done.contains(&next) && free(v3(next.0 as f32 * STEP_OF, 0.0, next.1 as f32 * STEP_OF)) {
+                done.insert(next);
+                left.push(next);
+            }
+        }
+    }
+    done
+}
+
+/// Nobody is cornered at a desk: each work room of the south has two doors, the legal department and IT too.
+#[test]
+fn closed_every_work_room_has_two_ways_out() {
+    let o = quiet_office(3);
+    let mut solids = o.solids.clone();
+    for door in &o.doors {
+        solids[door.solid].layer = door.spot.shut_layer();
+    }
+    let rooms = [
+        (-3.0, -5.0), (-3.0, -15.0), (-3.0, -25.0), (-3.0, -35.0), (-3.0, -48.0), (-3.0, -62.0),
+        (13.0, -35.0), (13.0, -48.0), (13.0, -62.0),
+        (-19.0, -5.0), (-19.0, -15.0), (-19.0, -29.0), (-19.0, -40.0), (-19.0, -50.0), (-19.0, -62.0),
+    ];
+    for (x, z) in rooms {
+        let grid_at = o.grid.nearest_point(v3(x, 0.0, z));
+        let inside = flooded(&solids, grid_at);
+        let doors: Vec<usize> = (0..o.doors.len())
+            .filter(|i| {
+                let spot = o.doors[*i].spot;
+                [1.0, -1.0].iter().any(|way| {
+                    inside.contains(&cell_of(spot.at.add(turn_y(v3(0.0, 0.0, *way), radians(spot.yaw)))))
+                })
+            })
+            .collect();
+        assert!(doors.len() >= 2, "a sala em ({x}, {z}) só tem as portas {doors:?}");
+    }
+}

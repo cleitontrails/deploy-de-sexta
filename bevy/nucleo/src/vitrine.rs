@@ -35,6 +35,10 @@ pub enum Shape {
     /// Um papel com pista, e o post-it.
     Note,
     PostIt,
+    /// A barra de um atalho, a gaveta que sai e a folha de um armário.
+    LockBar,
+    Drawer,
+    StashDoor,
     /// O lampejo de um papel e o das outras coisas que se pegam.
     GlintPaper,
     GlintItem,
@@ -138,6 +142,9 @@ impl Shape {
             Paper,
             Note,
             PostIt,
+            LockBar,
+            Drawer,
+            StashDoor,
             GlintPaper,
             GlintItem,
         ];
@@ -178,6 +185,9 @@ impl Shape {
             Shape::GlintItem => m.glint(here, GLINT_ITEM),
             Shape::Note => m.clue_sheet(here, false),
             Shape::PostIt => m.clue_sheet(here, true),
+            Shape::LockBar => m.lock_bar(),
+            Shape::Drawer => m.drawer_front(),
+            Shape::StashDoor => m.stash_door(),
             Shape::Litter(litter) => litter.build(&mut m),
             Shape::Prop(_) => return None,
         }
@@ -256,13 +266,25 @@ pub fn shown(o: &Office, scene: &mut Scene, papers: &[Paper]) -> Vec<Shown> {
     let mut all = Vec::with_capacity(512);
     all.extend(papers.iter().map(|p| one(Shape::Paper, placed(p.at, p.turn))));
     openings(o, &mut all);
-    for clue in CLUES {
+    for clue in CLUES.into_iter().filter(|clue| o.is_clue_out(*clue)) {
         let shape = if clue == Clue::PostIt { Shape::PostIt } else { Shape::Note };
         all.push(Shown { glow: 1.8, ..one(shape, o.clue_place(clue).place()) })
     }
     for lamp in &o.lamps {
         let shape = if lamp.spot.strip { Shape::StripTube } else { Shape::PanelTube };
         all.push(Shown { shape, at: placed_yaw(lamp.spot.at, 0.0), glow: lamp.level * (0.25 + lamp.spot.energy * 0.6) })
+    }
+    for (part, at, glow) in o.lock_parts() {
+        let shape = match part {
+            LockPart::Green => Shape::BreakerOn,
+            LockPart::Red => Shape::BreakerOff,
+            LockPart::Bar => Shape::LockBar,
+            LockPart::Drawer => Shape::Drawer,
+            LockPart::StashDoor => Shape::StashDoor,
+            LockPart::Card => Shape::Badge,
+            LockPart::Key => Shape::Thing(Thing::Key as usize),
+        };
+        all.push(Shown { glow, ..one(shape, at) })
     }
     loose_things(o, &mut all);
     let glint = |g: Glint| one(if g.is_clue { Shape::GlintPaper } else { Shape::GlintItem }, g.place());

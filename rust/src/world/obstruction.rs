@@ -76,6 +76,8 @@ impl Office {
             Target::Reader => out(EXIT, 0.2, 0.29),
             Target::Breaker(i) => out(SECTORS[i].breaker, 0.0, 0.25),
             Target::Body => self.badge_on_body().into_iter().collect(),
+            Target::Stash(i) => out(STASHES[i].stand, 0.0, 0.42),
+            Target::Find(find) => self.find_at(find).into_iter().collect(),
         }
     }
 }

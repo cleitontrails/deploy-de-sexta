@@ -24,8 +24,8 @@ pub const JOBS_TO_ARM: usize = 3;
 pub const POWER_BOARD: Stand = Stand { at: Vec3 { x: -71.49, y: 0.0, z: -144.0 }, yaw: 90.0 };
 /// Na parede oeste da sala dos servidores.
 pub const NETWORK_RACK: Stand = Stand { at: Vec3 { x: -11.89, y: 0.0, z: -82.6 }, yaw: 90.0 };
-/// O relógio de ponto, na face sul do bloco do elevador, virado para a recepção.
-pub const MAIL_DESK: Stand = Stand { at: Vec3 { x: -10.2, y: 0.0, z: -73.89 }, yaw: 0.0 };
+/// O relógio de ponto, na parede leste do RH.
+pub const MAIL_DESK: Stand = Stand { at: Vec3 { x: 15.89, y: 0.0, z: -19.6 }, yaw: -90.0 };
 /// Para onde vai a atenção dele quando a rede cai: o meio do andar, esteja quem estiver onde estiver.
 const MIDDLE: Vec3 = Vec3 { x: -7.5, y: 0.0, z: -72.0 };
 
@@ -70,7 +70,7 @@ impl Job {
         match self {
             Job::Power => "quadro geral (copa)",
             Job::Network => "rede (servidores)",
-            Job::Mail => "ponto (recepção)",
+            Job::Mail => "ponto (RH)",
             Job::Screen => "telão (auditório)",
         }
     }
@@ -87,6 +87,10 @@ pub struct Checkpoint {
     battery: Battery,
     /// O que o gerente sabia.
     memory: Memory,
+    pockets: Pockets,
+    stashes: [bool; STASHES.len()],
+    /// As trancas como estavam.
+    locked: Vec<bool>,
 }
 
 #[derive(Clone, Default)]
@@ -126,6 +130,11 @@ impl Office {
         let sound = if job == Job::Screen { S_MEETING_OFF } else { S_ROLLBACK_DONE };
         self.sound(sound, job.stand().point(v3(0.0, 1.4, 0.0)), 6.0);
         self.apply_sabotage();
+        match job {
+            Job::Mail => self.notice("O relógio de ponto imprimiu um crachá provisório."),
+            Job::Network => self.drop_the_network_locks(),
+            _ => {}
+        }
         self.loud_noise(job.stand().at);
         // A new stage is announced; otherwise he only complains.
         let next = if self.stage() > stage && self.stage() <= 2 { Later::Lesson(self.stage()) } else { Later::Vent };
@@ -197,6 +206,9 @@ impl Office {
             elapsed: self.elapsed,
             battery: self.player.battery,
             memory: self.memory.clone(),
+            pockets: self.pockets,
+            stashes: self.stashes,
+            locked: self.doors.iter().map(|d| d.locked).collect(),
         })
     }
 
@@ -207,6 +219,12 @@ impl Office {
         o.memory = point.memory.clone();
         let (at, yaw, battery, elapsed) = (point.at, point.yaw, point.battery, point.elapsed);
         o.puzzles = point.puzzles;
+        o.pockets = point.pockets;
+        o.stashes = point.stashes;
+        for (door, locked) in o.doors.iter_mut().zip(&point.locked) {
+            door.locked = *locked;
+        }
+        o.refresh_his_way();
         o.sabotage = Sabotage { done: point.done, checkpoint: Some(point) };
         o.apply_sabotage();
         if o.sabotage.opens_case() {

@@ -344,12 +344,21 @@ fn pieces_ahead(
 impl Office {
     /// The way of a robot, which knows what the fire closed as if it had already seen it.
     pub fn path(&self, from: Vec3, to: Vec3) -> Vec<Vec3> {
-        let Some((fire, closed)) = self.fire.as_ref().and_then(|fire| Some((fire, fire.blocked?))) else {
+        let shut = self.shut_doorways(from);
+        let blocked = self.fire.as_ref().and_then(|fire| Some((fire, fire.blocked?)));
+        if shut.is_empty() && blocked.is_none() {
             return self.grid.path(from, to);
-        };
-        let free = |cell| self.grid.open[cell] && fire.piece_at(self.grid.center(cell)) != Some(closed);
-        let open = (0..self.grid.open.len()).map(free).collect();
-        NavGrid { open, ..self.grid }.path(from, to)
+        }
+        let mut grid = self.grid.clone();
+        for spot in shut {
+            close_doorway(&mut grid, &spot)
+        }
+        if let Some((fire, closed)) = blocked {
+            for cell in 0..grid.open.len() {
+                grid.open[cell] = grid.open[cell] && fire.piece_at(grid.center(cell)) != Some(closed)
+            }
+        }
+        grid.path(from, to)
     }
 
     pub fn start_fire(&mut self) {
