@@ -172,3 +172,96 @@ fn a_locker_is_not_used_from_behind_nor_from_its_side() {
         assert_eq!(o.is_unobstructed(Target::Place(i)), expected, "de {} {}", local.x, local.z);
     }
 }
+
+/// Where the body gets to on foot from where the night begins, through every door, on a fine mesh.
+fn walkable(o: &Office) -> Vec<Vec3> {
+    const STEP: f32 = 0.15;
+    let doors: Vec<usize> = o.doors.iter().map(|d| d.solid).collect();
+    let solids: Vec<Solid> = o
+        .solids
+        .iter()
+        .enumerate()
+        .filter(|(n, s)| !doors.contains(n) && s.layer & BLOCKS_BODY != 0 && s.lo.y < 1.6 && s.hi.y > 0.3)
+        .map(|(_, s)| *s)
+        .collect();
+    let radius = o.player.tuning.radius;
+    let free = |p: Vec3| {
+        zone_of(p).is_some()
+            && !solids.iter().any(|s| flat_distance(p, v3(p.x.clamp(s.lo.x, s.hi.x), 0.0, p.z.clamp(s.lo.z, s.hi.z))) < radius)
+    };
+    let start = o.player.at;
+    let at = |(i, k): (i32, i32)| v3(start.x + i as f32 * STEP, 0.0, start.z + k as f32 * STEP);
+    let mut seen = std::collections::HashSet::from([(0, 0)]);
+    let mut next = vec![(0, 0)];
+    let mut found = Vec::new();
+    while let Some((i, k)) = next.pop() {
+        found.push(at((i, k)));
+        for cell in [(i + 1, k), (i - 1, k), (i, k + 1), (i, k - 1)] {
+            if seen.insert(cell) && free(at(cell)) {
+                next.push(cell)
+            }
+        }
+    }
+    found
+}
+
+/// Which of the two cameras get the thing from somewhere one can walk to.
+fn answers(o: &mut Office, floor: &[Vec3], target: Target, center: Vec3) -> (bool, bool) {
+    let (mut hand, mut eyes) = (false, false);
+    for &at in floor.iter().filter(|p| flat_distance(**p, center) < 2.5) {
+        o.player.at = at;
+        hand = hand || o.within_hand().iter().any(|(t, _)| *t == target);
+        for crouching in [false, true] {
+            o.player.crouching = crouching;
+            o.player.height = if crouching { o.player.tuning.crouch_height } else { o.player.tuning.stand_height };
+            let to = center.sub(o.eye());
+            (o.player.yaw, o.player.pitch) = (yaw_of(to), to.y.atan2(to.x.hypot(to.z)));
+            eyes = eyes || o.aimed_at().is_some_and(|(t, _)| t == target);
+        }
+        o.player.crouching = false;
+        o.player.height = o.player.tuning.stand_height;
+        if hand && eyes {
+            break;
+        }
+    }
+    (hand, eyes)
+}
+
+#[test]
+fn every_thing_to_pick_up_answers_to_the_key_in_both_cameras_from_where_one_can_walk() {
+    let mut deaf = std::collections::BTreeSet::new();
+    let mut seen = 0;
+    let mut floor = Vec::new();
+    // What is drawn for the night changes with its seed.
+    for seed in 0..8 {
+        let mut o = office(true);
+        let night = Office::new(empty_plan(), seed);
+        (o.loose, o.pickups) = (night.loose, night.pickups);
+        if floor.is_empty() {
+            floor = walkable(&o);
+        }
+        // One at a time: what is beside it is another thing's turn.
+        let (loose, pickups) = (std::mem::take(&mut o.loose), std::mem::take(&mut o.pickups));
+        for spot in loose {
+            let (at, name) = (spot.at, spot.thing.name());
+            o.loose = vec![spot];
+            seen += 1;
+            let (hand, eyes) = answers(&mut o, &floor, Target::Loose(0), at.add(v3(0.0, 0.08, 0.0)));
+            if !(hand && eyes) {
+                deaf.insert(format!("{name} em {:.2} {:.2} {:.2}: mão {hand}, olhos {eyes}", at.x, at.y, at.z));
+            }
+        }
+        o.loose.clear();
+        for item in pickups {
+            let at = item.spot.at;
+            o.pickups = vec![item];
+            seen += 1;
+            let (hand, eyes) = answers(&mut o, &floor, Target::Item(0), at.add(v3(0.0, 0.12, 0.0)));
+            if !(hand && eyes) {
+                deaf.insert(format!("item em {:.2} {:.2} {:.2}: mão {hand}, olhos {eyes}", at.x, at.y, at.z));
+            }
+        }
+    }
+    assert!(seen > 400, "{seen}");
+    assert!(deaf.is_empty(), "{}:\n{}", deaf.len(), deaf.into_iter().collect::<Vec<_>>().join("\n"));
+}

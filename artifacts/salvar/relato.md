@@ -126,8 +126,10 @@ Os casos foram levantados antes dos puzzles: os três interruptores já não exi
 chegaram com eles, seguem a mesma regra e passam na varredura.
 
 A varredura (`through_wall_tests.rs`) cobre as paredes e vidros do mapa, com portas abertas e fechadas. Móvel
-alto é testado num caso montado, não no mapa todo. Seis canecas sobre mesas não respondem ao `E` na terceira
-pessoa (já não respondiam antes; na primeira pessoa, respondem).
+alto é testado num caso montado, não no mapa todo. As canecas (e, conforme a noite, chave, fusível, café e grampeador) no meio das mesas de vidro não respondiam
+na terceira pessoa: a mesa tem 2 m de largura e a mão alcançava 1,1 m. Para o que se pega, o alcance passou a
+1,4 m; portas, armários e painéis continuam em 1,1 m. Um teste varre todos os itens de oito noites, nas duas
+câmeras, só de pontos aonde se chega andando.
 
 ## Precisa do seu olho e do seu ouvido
 

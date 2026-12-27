@@ -7,6 +7,9 @@ use crate::prelude::*;
 
 /// Até onde a mão alcança, medido no chão até a caixa do que se usa.
 const NEAR: f32 = 1.1;
+/// O que se pega se alcança mais longe: o meio de uma mesa de dois metros fica a mais de `NEAR` de quem
+/// encosta nela.
+pub const ITEM_REACH: f32 = 1.4;
 /// Sem mirar, o tiro ainda o pega se ele está a até tantos graus de para onde o corpo está virado.
 const TOLERANCE: f32 = 12.0;
 /// Com que pressa o corpo vira para o alvo.
@@ -14,14 +17,14 @@ const TRACK: f32 = 14.0;
 
 impl Office {
     /// Quanto falta andar no chão até a caixa, se não há parede no meio.
-    fn near(&self, lo: Vec3, hi: Vec3) -> Option<f32> {
+    fn near(&self, lo: Vec3, hi: Vec3, reach: f32) -> Option<f32> {
         let at = self.player.at;
         let edge = v3(at.x.clamp(lo.x, hi.x), (lo.y + hi.y) * 0.5, at.z.clamp(lo.z, hi.z));
         let gap = v3(edge.x - at.x, 0.0, edge.z - at.z).length();
         // Um pouco antes da caixa: ela encosta na própria parede, ou na própria folha da porta.
         let eye = self.eye();
         let short = edge.lerp(eye, (0.3 / edge.distance(eye).max(0.3)).min(1.0));
-        (gap < NEAR && line_clear(&self.solids, eye, short, BLOCKS_BODY)).then_some(gap)
+        (gap < reach && line_clear(&self.solids, eye, short, BLOCKS_BODY)).then_some(gap)
     }
 
     /// O que `E` usa na terceira pessoa.
@@ -35,7 +38,8 @@ impl Office {
     /// O que a mão alcança, e quanto falta andar até cada coisa.
     pub(crate) fn within_hand(&self) -> Vec<(Target, f32)> {
         let near = |(target, b): (Target, Solid)| {
-            self.near(b.lo, b.hi).filter(|_| self.is_unobstructed(target)).map(|gap| (target, gap))
+            let reach = if matches!(target, Target::Item(_) | Target::Loose(_)) { ITEM_REACH } else { NEAR };
+            self.near(b.lo, b.hi, reach).filter(|_| self.is_unobstructed(target)).map(|gap| (target, gap))
         };
         self.usable().into_iter().filter_map(near).collect()
     }
