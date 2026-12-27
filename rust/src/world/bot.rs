@@ -30,7 +30,8 @@ impl Bot {
         if self.path.is_empty() {
             return Controls::default();
         }
-        if flat_distance(o.player.at, self.path[self.path.len() - 1]) < 0.12 {
+        // Wider than what a step with its swing goes past, or it turns back and loses the door it came through.
+        if flat_distance(o.player.at, self.path[self.path.len() - 1]) < 0.2 {
             let _ = self.path.pop();
         }
         if self.path.is_empty() {

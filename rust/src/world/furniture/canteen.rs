@@ -64,4 +64,4 @@ impl Plan {
     }
 }
 
-const TALL_SHELF: f32 = super::closed::TALL;
+const TALL_SHELF: f32 = 3.0;

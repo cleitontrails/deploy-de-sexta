@@ -72,7 +72,8 @@ fn thrown_a_stapler_can_be_used_again_until_he_finds_it() {
     assert!(fell.y < 0.1 && flat_distance(fell, AISLE) > 4.0);
     // He comes and looks: it is gone.
     put(&mut o, v3(-30.0, 0.0, -45.6));
-    o.summon(v3(7.5, 0.0, -4.0), 0.0);
+    // On the side of the corridor door where it fell, for a shut door muffles.
+    o.summon(v3(7.5, 0.0, -24.0), 180.0);
     o.make_noise(fell, 12.0);
     assert!(wait_for(&mut o, 15.0, |x| x.loose.len() == left));
 }

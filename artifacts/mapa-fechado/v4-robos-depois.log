@@ -1,0 +1,45 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.00s
+     Running unittests src/main.rs (target/debug/build/deploy-de-sexta/861c4a95c9016e3c/out/deploy_de_sexta-861c4a95c9016e3c)
+
+running 6 tests
+test world::robot_tests::hiding_every_hiding_place_is_entered_with_the_key_standing_or_crouched ... ok
+cauteloso perdido sem ele venceu 1, pego 0: 2:venceu/3/574s/0
+test world::robot_tests::a_lost_player_finds_every_paper_of_a_night ... ok
+descuidado sabe venceu 1, pego 7: 1:pego(Noise)/2/114s/1 2:pego(Noise)/2/117s/5 3:pego(Noise)/2/105s/1 4:venceu/3/227s/54 5:pego(Noise)/2/92s/1 6:pego(Noise)/2/96s/1 7:pego(Noise)/2/95s/1 8:pego(Noise)/2/98s/1
+descuidado sabe venceu 1, pego 7: 9:pego(Noise)/3/167s/59 10:pego(Noise)/2/92s/1 11:pego(Noise)/2/89s/1 12:pego(Noise)/2/111s/1 13:pego(Noise)/3/151s/35 14:pego(Noise)/2/87s/1 15:pego(Noise)/2/89s/1 16:venceu/3/221s/48
+descuidado sabe venceu 1, pego 7: 33:pego(Noise)/2/94s/1 34:pego(Noise)/2/107s/1 35:pego(Noise)/2/116s/1 36:pego(Noise)/2/108s/1 37:venceu/3/209s/69 38:pego(Noise)/3/166s/58 39:pego(Noise)/3/156s/25 40:pego(Noise)/2/97s/1
+descuidado sabe venceu 1, pego 7: 41:pego(Noise)/3/155s/46 42:pego(Noise)/2/89s/1 43:pego(Noise)/3/162s/49 44:pego(Noise)/2/90s/1 45:pego(Noise)/3/156s/51 46:pego(Noise)/2/96s/1 47:venceu/3/216s/29 48:pego(Noise)/2/90s/1
+descuidado sabe venceu 3, pego 5: 17:pego(Noise)/2/105s/1 18:venceu/3/210s/71 19:venceu/3/243s/61 20:pego(Noise)/2/98s/1 21:venceu/3/228s/66 22:pego(Noise)/2/93s/1 23:pego(Noise)/2/100s/1 24:pego(Noise)/3/180s/49
+descuidado sabe venceu 2, pego 6: 25:pego(Noise)/2/115s/1 26:venceu/3/230s/65 27:pego(Showdown)/3/210s/43 28:venceu/3/218s/39 29:pego(Noise)/2/114s/1 30:pego(Noise)/3/184s/49 31:pego(Noise)/2/138s/5 32:pego(Noise)/2/92s/1
+test world::robot_tests::robot_running_with_the_light_on_caught_in_half_or_more ... ok
+cauteloso sabe venceu 8, pego 0: 33:venceu/3/494s/115 34:venceu/3/427s/217 35:venceu/3/403s/195 36:venceu/3/465s/139 37:venceu/3/395s/222 38:venceu/3/420s/126 39:venceu/3/412s/130 40:venceu/3/482s/122
+cauteloso sabe venceu 7, pego 1: 41:venceu/3/387s/236 42:venceu/3/426s/195 43:venceu/3/398s/179 44:venceu/3/485s/141 45:pego(Flashlight)/3/330s/115 46:venceu/3/420s/180 47:venceu/3/559s/143 48:venceu/3/418s/136
+cauteloso sabe venceu 7, pego 1: 25:venceu/3/512s/80 26:venceu/3/459s/206 27:venceu/3/430s/228 28:pego(Noise)/1/107s/10 29:venceu/3/420s/239 30:venceu/3/480s/173 31:venceu/3/477s/221 32:venceu/3/432s/225
+cauteloso sabe venceu 7, pego 1: 1:venceu/3/463s/216 2:venceu/3/452s/195 3:pego(Noise)/1/107s/9 4:venceu/3/522s/217 5:venceu/3/390s/184 6:venceu/3/458s/205 7:venceu/3/437s/153 8:venceu/3/446s/174
+cauteloso perdido sem ele venceu 8, pego 0: 33:venceu/3/645s/0 34:venceu/3/653s/0 35:venceu/3/609s/0 36:venceu/3/613s/0 37:venceu/3/572s/0 38:venceu/3/647s/0 39:venceu/3/612s/0 40:venceu/3/608s/0
+cauteloso sabe venceu 8, pego 0: 9:venceu/3/421s/208 10:venceu/3/417s/142 11:venceu/3/449s/220 12:venceu/3/524s/116 13:venceu/3/364s/208 14:venceu/3/458s/226 15:venceu/3/492s/107 16:venceu/3/445s/112
+cauteloso perdido sem ele venceu 8, pego 0: 41:venceu/3/616s/0 42:venceu/3/579s/0 43:venceu/3/635s/0 44:venceu/3/556s/0 45:venceu/3/571s/0 46:venceu/3/606s/0 47:venceu/3/612s/0 48:venceu/3/564s/0
+cauteloso perdido sem ele venceu 8, pego 0: 9:venceu/3/607s/0 10:venceu/3/618s/0 11:venceu/3/607s/0 12:venceu/3/617s/0 13:venceu/3/605s/0 14:venceu/3/622s/0 15:venceu/3/612s/0 16:venceu/3/660s/0
+cauteloso perdido sem ele venceu 8, pego 0: 25:venceu/3/600s/0 26:venceu/3/659s/0 27:venceu/3/675s/0 28:venceu/3/607s/0 29:venceu/3/607s/0 30:venceu/3/620s/0 31:venceu/3/664s/0 32:venceu/3/611s/0
+cauteloso perdido sem ele venceu 8, pego 0: 1:venceu/3/619s/0 2:venceu/3/574s/0 3:venceu/3/647s/0 4:venceu/3/659s/0 5:venceu/3/609s/0 6:venceu/3/596s/0 7:venceu/3/648s/0 8:venceu/3/600s/0
+cauteloso sabe venceu 7, pego 1: 17:venceu/3/373s/229 18:venceu/3/458s/94 19:venceu/3/533s/155 20:pego(Noise)/1/107s/10 21:venceu/3/647s/121 22:venceu/3/417s/139 23:venceu/3/467s/110 24:venceu/3/586s/78
+test world::robot_tests::robot_cautious_plays_the_whole_night_and_leaves_in_16_of_48 ... ok
+cauteloso perdido sem ele venceu 8, pego 0: 17:venceu/3/612s/0 18:venceu/3/578s/0 19:venceu/3/673s/0 20:venceu/3/657s/0 21:venceu/3/674s/0 22:venceu/3/586s/0 23:venceu/3/596s/0 24:venceu/3/655s/0
+test world::robot_tests::robot_lost_with_nobody_around_ends_the_night_in_nearly_all_of_48 ... ok
+cauteloso perdido venceu 7, pego 1: 25:venceu/3/714s/329 26:venceu/3/722s/299 27:venceu/3/837s/314 28:venceu/3/743s/221 29:venceu/3/692s/452 30:pego(Flashlight)/1/272s/47 31:venceu/3/880s/257 32:venceu/3/741s/457
+cauteloso perdido venceu 8, pego 0: 9:venceu/3/739s/229 10:venceu/3/735s/279 11:venceu/3/876s/179 12:venceu/3/828s/165 13:venceu/3/815s/305 14:venceu/3/712s/221 15:venceu/3/670s/389 16:venceu/3/776s/363
+cauteloso perdido venceu 8, pego 0: 17:venceu/3/732s/196 18:venceu/3/740s/300 19:venceu/3/853s/206 20:venceu/3/892s/157 21:venceu/3/902s/273 22:venceu/3/840s/175 23:venceu/3/750s/294 24:venceu/3/837s/197
+cauteloso perdido venceu 8, pego 0: 41:venceu/3/913s/311 42:venceu/3/727s/302 43:venceu/3/892s/234 44:venceu/3/702s/291 45:venceu/3/867s/206 46:venceu/3/834s/179 47:venceu/3/852s/236 48:venceu/3/654s/366
+cauteloso perdido venceu 7, pego 1: 33:venceu/3/799s/381 34:venceu/3/841s/367 35:venceu/3/821s/275 36:venceu/3/792s/187 37:venceu/3/801s/271 38:pego(Flashlight)/2/522s/242 39:venceu/3/771s/222 40:venceu/3/847s/217
+cauteloso perdido venceu 6, pego 2: 1:pego(Flashlight)/1/316s/65 2:venceu/3/949s/191 3:venceu/3/823s/233 4:venceu/3/778s/390 5:venceu/3/750s/392 6:venceu/3/878s/177 7:pego(Showdown)/3/895s/257 8:venceu/3/871s/239
+test world::robot_tests::robot_lost_ends_the_whole_night_in_most_of_the_nights_of_who_knows has been running for over 60 seconds
+cauteloso sabe venceu 7, pego 1: 25:venceu/3/512s/80 26:venceu/3/459s/206 27:venceu/3/430s/228 28:pego(Noise)/1/107s/10 29:venceu/3/420s/239 30:venceu/3/480s/173 31:venceu/3/477s/221 32:venceu/3/432s/225
+cauteloso sabe venceu 7, pego 1: 1:venceu/3/463s/216 2:venceu/3/452s/195 3:pego(Noise)/1/107s/9 4:venceu/3/522s/217 5:venceu/3/390s/184 6:venceu/3/458s/205 7:venceu/3/437s/153 8:venceu/3/446s/174
+cauteloso sabe venceu 8, pego 0: 33:venceu/3/494s/115 34:venceu/3/427s/217 35:venceu/3/403s/195 36:venceu/3/465s/139 37:venceu/3/395s/222 38:venceu/3/420s/126 39:venceu/3/412s/130 40:venceu/3/482s/122
+cauteloso sabe venceu 7, pego 1: 41:venceu/3/387s/236 42:venceu/3/426s/195 43:venceu/3/398s/179 44:venceu/3/485s/141 45:pego(Flashlight)/3/330s/115 46:venceu/3/420s/180 47:venceu/3/559s/143 48:venceu/3/418s/136
+cauteloso sabe venceu 8, pego 0: 9:venceu/3/421s/208 10:venceu/3/417s/142 11:venceu/3/449s/220 12:venceu/3/524s/116 13:venceu/3/364s/208 14:venceu/3/458s/226 15:venceu/3/492s/107 16:venceu/3/445s/112
+cauteloso sabe venceu 7, pego 1: 17:venceu/3/373s/229 18:venceu/3/458s/94 19:venceu/3/533s/155 20:pego(Noise)/1/107s/10 21:venceu/3/647s/121 22:venceu/3/417s/139 23:venceu/3/467s/110 24:venceu/3/586s/78
+test world::robot_tests::robot_lost_ends_the_whole_night_in_most_of_the_nights_of_who_knows ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 441 filtered out; finished in 68.99s
+

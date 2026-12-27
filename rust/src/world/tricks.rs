@@ -261,7 +261,18 @@ impl Office {
         let is_on_pickup = self.pickups.iter().any(|p| {
             !p.taken && flat_distance(p.spot.at, at) < 0.45 && (p.spot.at.y - at.y).abs() < 0.4
         });
-        let is_taken = taken(at) || is_on_pickup;
+        // Nor in a slit between a wall and what stands a hand from it: seen from above, never taken.
+        let near = |dx: f32, dz: f32| {
+            let p = at.add(v3(dx, 0.05, dz));
+            self.solids.iter().any(|s| s.layer & BLOCKS_BODY != 0 && s.contains(p))
+        };
+        let in_slit = (near(-0.12, 0.0) && near(0.12, 0.0)) || (near(0.0, -0.12) && near(0.0, 0.12));
+        // At the foot of a door E is for the door.
+        let at_a_door = self.doors.iter().any(|d| {
+            let local = turn_y(at.sub(d.spot.at), -radians(d.spot.yaw));
+            local.x.abs() < DOOR_WIDTH * 0.5 + 0.2 && local.z.abs() < 0.35
+        });
+        let is_taken = taken(at) || is_on_pickup || in_slit || at_a_door;
         // Two metres around, in cells.
         let around = 10;
         let mut beside: Option<Vec3> = None;

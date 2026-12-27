@@ -200,7 +200,7 @@ impl Office {
         if !self.he_locks || self.stage() == 0 || !self.pockets.has(Find::Card) {
             return;
         }
-        for i in FIRE_DOORS..self.doors.len() {
+        for i in FIRE_DOORS..ROOM_DOORS.start {
             let d = &self.doors[i];
             let is_shut = !d.is_open && d.angle == 0.0;
             if !d.his_passing || !is_shut || flat_distance(self.daniel.at, d.spot.at) < LEFT_BEHIND {
@@ -364,7 +364,7 @@ impl Office {
             for face in [0.0, 180.0] {
                 let frame = placed_yaw(spot.at, spot.yaw + face);
                 // O batente vermelho das corta-fogo sobressai da parede: a luz vai por cima dele.
-                let out = if i >= FIRE_DOORS { 0.155 } else { 0.06 };
+                let out = if (FIRE_DOORS..ROOM_DOORS.start).contains(&i) { 0.155 } else { 0.06 };
                 let at = v3(DOOR_WIDTH * 0.5 + 0.12, LAMP_HEIGHT - LAMP_OF_THE_MODEL, out);
                 all.push((lamp, frame.mul(placed_yaw(at, 0.0)), 1.6))
             }

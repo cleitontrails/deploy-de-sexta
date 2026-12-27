@@ -1,0 +1,635 @@
+   Compiling deploy-de-sexta v0.9.1 (/home/leo/orca/workspaces/deploy-de-sexta/mapa-fechado/artifacts/tmp-base4/src/rust)
+    Finished `test` profile [optimized + debuginfo] target(s) in 22.93s
+     Running unittests src/main.rs (/home/leo/orca/workspaces/deploy-de-sexta/mapa-fechado/artifacts/tmp-base4/target-rust/debug/build/deploy-de-sexta/861c4a95c9016e3c/out/deploy_de_sexta-861c4a95c9016e3c)
+
+running 427 tests
+test audio::mixer_tests::mixer_the_pitch_changes_how_fast_it_goes ... ok
+test audio::mixer_tests::sounds_a_file_is_read_as_it_is_and_a_broken_one_refused ... ok
+test audio::mixer_tests::sounds_the_second_players_point_to_the_right_files ... ok
+test audio::mixer_tests::mixer_too_loud_is_cut_and_each_side_and_the_volume_count ... ok
+test audio::mixer_tests::mixer_a_change_of_volume_slides_instead_of_clicking ... ok
+test audio::mixer_tests::mixer_a_new_attempt_silences_everything_but_the_sting ... ok
+test audio::mixer_tests::sounds_all_the_files_are_there_and_the_loops_are_known ... ok
+test audio::mixer_tests::mixer_the_echo_comes_after_the_sound_far_below_it_and_dies ... ok
+test audio::mixer_tests::mixer_behind_a_wall_the_treble_goes_and_the_bass_stays ... ok
+test audio::mixer_tests::mixer_a_loop_has_no_seam_and_what_does_not_loop_ends ... ok
+test audio::mixer_tests::mixer_the_pause_is_silence_and_every_sound_goes_on_from_where_it_was ... ok
+test game::session_tests::frames_after_a_hitch_the_game_slows_down_instead_of_jumping ... ok
+deploy: não consegui gravar /tmp/deploy-de-sexta-teste-3864872-recusa/save.cfg: Is a directory (os error 21)
+test game::save_tests::save_a_disk_that_refuses_is_told_on_the_screen ... ok
+test game::session_tests::map_the_phone_moves_smoothly_and_ends_where_the_screen_is ... ok
+test game::session_tests::frames_a_thrown_mug_leaves_the_hand_only_once ... ok
+test game::session_tests::capture_before_any_sabotage_starts_the_next_match_from_nothing ... ok
+test game::session_tests::map_comes_out_of_the_pocket_with_tab_and_the_game_goes_on ... ok
+test game::session_tests::frames_shorter_than_a_step_keep_the_turn_and_the_presses_for_the_next_one ... ok
+test game::session_tests::frames_at_30_have_two_steps_and_a_turn_or_a_press_counts_in_only_one ... ok
+test game::session_tests::options_only_a_whole_path_is_a_place_for_the_file ... ok
+test game::session_tests::focus_losing_it_pauses_the_game_and_nothing_else ... ok
+test game::save_tests::save_the_file_is_written_whole_beside_the_options_and_read_back ... ok
+test game::session_tests::options_the_file_is_written_read_back_and_nothing_breaks_without_it ... ok
+test game::session_tests::pack_open_still_tells_the_messages_and_the_notices ... ok
+test game::save_tests::save_using_the_printer_keeps_the_night_and_says_so ... ok
+test game::save_tests::save_out_of_life_goes_back_to_the_last_save ... ok
+test game::session_tests::map_shows_only_what_was_visited_with_its_names ... ok
+test game::session_tests::options_from_the_pause_they_go_back_to_the_pause_and_the_sensitivity_counts_at_once ... ok
+test game::session_tests::options_open_in_place_of_the_menu_change_at_once_and_esc_closes_only_them ... ok
+test game::window_tests::window_r_throws_a_click_fires_and_q_slams ... ok
+test game::window_tests::window_shift_and_ctrl_count_on_both_sides ... ok
+test game::session_tests::capture_tells_why_holds_the_view_for_a_moment_and_starts_again ... ok
+test game::session_tests::map_what_needs_the_hand_puts_the_phone_away ... ok
+test gfx::font_tests::lines_break_between_words_and_are_centred ... ok
+test gfx::font_tests::the_font_table_is_read_accents_included ... ok
+test gfx::font_tests::the_phone_covers_neither_the_rounds_nor_the_way_to_the_box ... ok
+test gfx::frame_tests::frame_fills_every_window_in_whole_pixels_without_bars ... ok
+test game::session_tests::objective_shown_at_the_start_and_at_each_change_never_for_what_does_not_change_it ... ok
+test gfx::frame_tests::frame_of_an_absurd_window_is_never_larger_than_a_video_card_takes ... ok
+test gfx::font_tests::the_version_stays_in_the_corner_beside_the_keys_of_the_title ... ok
+test game::session_tests::threshold_caught_beside_the_open_exit_nobody_wins_afterwards ... ok
+test game::session_tests::map_the_whole_floor_fits_on_the_phone ... ok
+test game::session_tests::options_the_limit_of_pictures_goes_from_30_to_60_and_back ... ok
+test game::session_tests::session_opens_on_the_title_and_the_keys_walk_around_its_menu ... ok
+test game::session_tests::options_the_click_that_opens_them_moves_no_bar ... ok
+test gfx::frame_tests::frame_what_is_in_the_corners_of_the_picture_is_drawn ... ok
+test gfx::frame_tests::frame_the_pictures_of_a_quality_grow_only_to_where_there_is_more_to_see ... ok
+test math::tests::rotations_turn_to_the_west_and_compose ... ok
+test names_tests::names_none_is_missing_from_the_file_of_the_program ... ok
+test high::gl::a_video_card_is_told_from_the_processor_by_its_name ... ok
+test math::tests::the_draws_are_those_of_the_blood_version ... ok
+test gfx::packed_tests::packed_colours_keep_eleven_bits_and_the_tiles_are_exact ... ok
+test names_tests::names_the_file_may_come_from_any_editor ... ok
+test names_tests::names_the_file_overrides_only_what_it_has ... ok
+test rules::brain_tests::brain_a_chase_survives_a_corner_and_ends_in_a_search ... ok
+test rules::brain_tests::brain_a_slammed_door_starts_his_patience_again ... ok
+test rules::brain_tests::brain_doubt_grows_into_a_chase_or_fades ... ok
+test rules::brain_tests::brain_noise_draws_him_and_finding_nothing_sends_him_back ... ok
+test rules::brain_tests::brain_the_flashlight_and_touching_him_have_reasons_of_their_own ... ok
+test rules::brain_tests::chase_he_stops_for_a_moment_before_running ... ok
+test rules::brain_tests::chase_noise_leads_him_but_does_not_renew_it ... ok
+test rules::brain_tests::hiding_a_moment_out_of_his_sight_is_enough ... ok
+test rules::brain_tests::hiding_he_only_knows_the_place_if_he_saw_the_player_get_in ... ok
+test rules::brain_tests::hiding_works_after_breaking_the_line_of_sight_and_leaving_unseen_reveals_nothing ... ok
+test rules::brain_tests::inspection_an_empty_place_sends_him_back_to_the_search_once ... ok
+test rules::brain_tests::inspection_likelier_near_where_he_lost_the_player_never_far_from_it ... ok
+test rules::brain_tests::inspection_noise_sight_and_an_unreachable_place_interrupt_it ... ok
+test rules::brain_tests::inspection_warns_walks_opens_and_finds_whoever_is_inside ... ok
+test rules::brain_tests::patrol_guarding_keeps_to_the_points_whatever_the_director_asks ... ok
+test rules::brain_tests::patrol_reproducible_by_seed ... ok
+test rules::brain_tests::patrol_the_director_s_pull_means_a_region_not_one_place ... ok
+test rules::brain_tests::patrol_visits_everything_repeats_nothing_recent_and_leans_towards_the_player ... ok
+test rules::chest_tests::chest_a_thing_goes_to_the_first_free_slot_of_the_other_side ... ok
+test high::bodies_tests::a_mug_keeps_its_edge_between_finer_cuts ... ok
+test names_tests::names_nothing_else_spells_them_out ... ok
+test game::session_tests::pause_time_stops_and_messages_notices_and_the_objective_wait ... ok
+test rules::chest_tests::chest_the_cursor_wraps_inside_each_list ... ok
+test rules::director_tests::director_a_hunt_peaks_is_never_interrupted_and_ends_in_relief ... ok
+test game::session_tests::sounds_the_pause_holds_them_and_another_attempt_starts_without_those_of_the_last_one ... ok
+test rules::brain_tests::brain_a_search_ends_by_time_by_running_out_of_places_by_noise_or_by_sight ... ok
+test rules::chest_tests::chest_nothing_is_lost_when_the_other_side_is_full_or_the_slot_is_empty ... ok
+test rules::director_tests::director_guarantees_under_random_play ... ok
+test game::save_tests::save_a_new_night_does_not_go_back_to_the_save_of_another ... ok
+test game::session_tests::session_a_click_counts_where_it_lands_and_only_there ... ok
+test rules::director_tests::director_silence_draws_him_closer_and_a_sign_stops_it ... ok
+test rules::director_tests::director_staying_beside_the_player_also_ends_in_relief_and_relief_may_be_cut_by_a_hunt ... ok
+test rules::life_tests::life_never_goes_past_full_nor_below_nothing ... ok
+test rules::life_tests::life_of_one_quarter_is_hurt_and_alive ... ok
+test rules::estagios_tests::stages_a_marked_hideout_is_searched_when_he_passes_and_only_once_a_pass ... ok
+test rules::life_tests::life_starts_full_and_unhurt ... ok
+test rules::estagios_tests::stages_the_same_trick_twice_in_a_minute_does_not_work ... ok
+test rules::estagios_tests::stages_add_habits_and_never_take_one_away ... ok
+test rules::director_tests::regions_far_coarser_than_a_position ... ok
+test rules::estagios_tests::stages_only_a_door_he_saw_shut_counts_when_found_open ... ok
+test rules::estagios_tests::stages_a_hideout_is_forgotten_after_a_while_unless_found_there_again ... ok
+test rules::estagios_tests::stages_the_phone_hisses_from_fifteen_metres_and_is_loudest_at_four ... ok
+test rules::estagios_tests::stages_a_hideout_marked_at_arm_s_length_waits_for_the_next_pass ... ok
+test rules::pace_tests::pace_a_hitch_or_the_first_moments_are_not_slowness ... ok
+test rules::life_tests::life_with_a_coffee_between_two_grabs_goes_on ... ok
+test rules::life_tests::life_survives_one_grab_and_not_two ... ok
+test rules::puzzle_tests::puzzle_cables_are_checked_when_all_are_in_and_all_come_out ... ok
+test rules::pace_tests::pace_what_the_player_chose_is_theirs ... ok
+test rules::puzzle_tests::puzzle_a_wrong_lever_drops_them_all ... ok
+test rules::puzzle_tests::puzzle_a_wrong_terminal_answer_is_heard_and_keeps_the_digits ... ok
+test rules::pace_tests::pace_what_keeps_up_stays_and_what_does_not_is_told ... ok
+test rules::rescue_tests::mission_the_whole_sequence_each_fact_once_and_nothing_out_of_its_time ... ok
+test rules::save_tests::save_a_damaged_cut_or_newer_file_is_not_a_saved_game ... ok
+test rules::senses_tests::balance_running_is_louder_than_walking_and_escapes_where_walking_does_not ... ok
+test rules::puzzle_tests::puzzle_a_clue_is_known_only_after_it_was_read ... ok
+test rules::pace_tests::pace_the_automatic_choice_goes_down_one_step_at_a_time_and_remembers ... ok
+test rules::puzzle_tests::puzzle_the_answers_are_drawn_again_in_each_match ... ok
+test rules::puzzle_tests::puzzle_the_keypad_checks_at_the_fourth_digit_and_clears_when_wrong ... ok
+test rules::save_tests::save_a_field_that_is_not_in_the_file_takes_its_default_and_an_unknown_one_is_ignored ... ok
+test rules::save_tests::save_what_is_written_is_read_back ... ok
+test rules::senses_tests::battery_drains_only_while_on_dims_when_low_and_leaves_the_phone_when_empty ... ok
+test rules::puzzle_tests::puzzle_every_drawn_one_can_be_solved_with_the_presses_of_the_panel ... ok
+test rules::senses_tests::proximity_works_from_behind_but_not_through_walls_nor_glass ... ok
+test rules::senses_tests::vision_has_a_range_that_light_posture_and_a_chase_change ... ok
+test rules::settings_tests::settings_a_damaged_or_incomplete_file_falls_back_to_the_defaults ... ok
+test rules::senses_tests::hearing_depends_on_the_radius_and_on_walls ... ok
+test rules::senses_tests::spare_batteries_recharge_up_to_a_ceiling ... ok
+test rules::senses_tests::the_torch_is_seen_from_farther_than_the_phone ... ok
+test rules::settings_tests::settings_what_is_written_is_read_back ... ok
+test world::aim_tests::aim_walks_at_two_fifths_sideways_and_back_without_looking_away ... ok
+test game::save_tests::save_the_title_offers_to_continue_only_with_a_saved_game ... ok
+test game::session_tests::map_tells_where_the_fire_closes_the_way_even_if_never_visited ... ok
+test world::assist::tests::the_gun_locks_on_him_from_any_side_and_the_shot_turns_the_player ... ok
+test world::aim_tests::crouch_stays_down_with_no_room_over_the_head ... ok
+test world::aim_tests::aim_locks_on_him_only_while_the_button_is_down_and_turns_the_body ... ok
+test world::brewer_tests::brewer_gives_a_coffee_after_the_whole_time_and_not_before ... ok
+test world::assist::tests::an_item_is_taken_with_the_key_from_any_side_and_not_by_passing ... ok
+test game::session_tests::end_tells_who_left_how_long_it_took_and_goes_back_to_the_title ... ok
+test world::brewer_tests::brewer_the_night_starts_with_four_coffees ... ok
+test world::aim_tests::crouch_toggle_takes_one_touch_each_way_and_holding_still_works ... ok
+test world::assist::tests::one_press_starts_the_work_and_holds_the_player_and_another_lets_go ... ok
+test world::brewer_tests::brewer_is_heard_by_him_from_far_but_not_from_the_other_end ... ok
+test world::collision_tests::a_body_stops_at_the_wall_and_slides_along_it ... ok
+test world::collision_tests::a_turned_box_covers_the_same_floor ... ok
+test world::closed_tests::closed_the_first_fire_door_and_the_storage_door_do_not_cross_when_open ... ok
+test world::brewer_tests::brewer_is_what_the_key_finds_beside_the_counter ... ok
+test world::collision_tests::paths_go_around_a_wall_and_into_a_closed_box_they_end_at_its_wall ... ok
+test world::collision_tests::rays_respect_the_box_the_layer_and_the_height ... ok
+test world::aim_tests::crouch_toggle_is_let_go_by_hiding_and_by_the_gun ... ok
+test world::aim_tests::aim_is_not_through_a_wall_nor_in_total_darkness ... ok
+test names_tests::names_changing_them_changes_every_text ... ok
+test world::brewer_tests::brewer_keeps_what_was_done_when_the_key_is_let_go ... ok
+test world::closed_tests::closed_the_fire_doors_are_kept_in_a_saved_game ... ok
+test world::aim_tests::aim_without_the_button_the_shot_forgives_only_a_little ... ok
+test high::bodies_tests::the_rich_bodies_fit_in_what_the_game_draws ... ok
+test world::fire_tests::fire_begins_with_the_badge_and_says_where_to_go ... ok
+test world::fire_tests::fire_a_step_through_it_hurts_and_staying_a_moment_kills ... ok
+test world::closed_tests::closed_no_clue_and_no_panel_has_anything_built_over_it ... ok
+test world::fire_tests::fire_a_step_into_the_closed_way_can_be_taken_back ... ok
+test high::bodies_tests::every_body_of_daniel_can_become_another ... ok
+test world::fire_tests::fire_hiding_or_wasting_time_is_no_way_out ... ok
+test world::fire_tests::fire_shows_few_lights_and_only_the_flames_that_are_near ... ok
+test world::brewer_tests::brewer_rests_for_a_long_while_and_then_works_again ... ok
+test world::fire_tests::fire_takes_the_floor_piece_by_piece_and_the_stairs_last ... ok
+test game::window_tests::window_the_mouse_points_at_the_row_under_it_in_any_shape ... ok
+test world::floor_tests::cover_crouched_against_the_desks_he_does_not_see_the_player_standing_there_he_does ... ok
+test world::closed_tests::closed_a_fire_door_found_open_is_checked_once_and_shut_and_his_round_goes_on ... ok
+seed 11: longest stop 2.6833315 s, walked 372.31424 m, 7 rooms
+test world::floor_tests::daniel_with_noises_around_never_stops_for_long_and_covers_the_floor_seed_11 ... ok
+test world::floor_tests::door_closed_in_daniel_s_face_he_opens_it_again_and_goes_in ... ok
+test world::floor_tests::door_it_closes_by_itself_while_a_noise_holds_him_and_he_opens_it_again ... ok
+test world::floor_tests::elevator_closes_when_empty_and_never_traps_the_player ... ok
+seed 2026: longest stop 2.7833314 s, walked 367.45703 m, 7 rooms
+test world::floor_tests::daniel_with_noises_around_never_stops_for_long_and_covers_the_floor_seed_2026 ... ok
+test world::floor_tests::glass_he_sees_through_it_does_not_catch_through_it_and_walks_around_by_the_door ... ok
+test world::floor_tests::glass_with_his_back_turned_it_protects_who_is_right_behind_it ... ok
+test world::floor_tests::inspection_he_stops_warns_and_whoever_stays_inside_is_pulled_out_after_four_seconds ... ok
+test world::floor_tests::glass_doors_he_sees_through_them_shut_and_nothing_else_goes_through ... ok
+test world::floor_tests::inspection_opens_the_empty_locker_goes_back_to_patrol_and_the_locker_closes ... ok
+test world::floor_tests::corners_daniel_gets_away_from_every_corner_of_the_desks ... ok
+test world::floor_tests::obstacles_he_gets_to_every_pillar ... ok
+test world::floor_tests::obstacles_he_gets_to_every_desk ... ok
+test world::floor_tests::rhythm_a_minute_alone_the_announcement_and_daniel_by_a_minute_and_a_half ... ok
+test world::floor_tests::senses_a_closed_door_blocks_sight_and_through_the_open_one_he_sees_the_player ... ok
+test world::floor_tests::inspection_hidden_far_from_where_he_lost_the_player_or_unseen_one_is_safe ... ok
+test world::grab_tests::grab_drinking_a_coffee_gives_half_of_the_life_back ... ok
+agora, Stands: escapa em 1% de 170 (169 pegos, 0 em revista; perde de vista em 0.0 s; pego em 2.5 s) {"aberto": 48, "corredor": 52, "mesas": 54, "sala": 15}
+test world::floor_tests::obstacles_he_gets_to_every_plant ... ok
+test world::grab_tests::grab_getting_loose_throws_the_player_back_and_says_what_it_cost ... ok
+test world::grab_tests::grab_he_stands_there_and_cannot_grab_again_for_a_while ... ok
+test world::grab_tests::grab_nobody_is_at_the_controls_during_the_struggle ... ok
+test world::grab_tests::grab_pulled_out_of_a_hiding_place_the_player_ends_up_outside ... ok
+test world::grab_tests::grab_the_cry_comes_at_once_and_the_heavy_breaths_take_turns_after_it ... ok
+test world::grab_tests::grab_the_first_one_takes_half_of_the_life_and_the_night_goes_on ... ok
+test world::grab_tests::grab_the_second_one_without_coffee_ends_the_night ... ok
+test world::grab_tests::grab_the_struggle_depends_on_the_side_he_comes_from ... ok
+test world::grab_tests::grab_with_a_coffee_in_between_the_second_one_is_survived_too ... ok
+test world::habits_tests::habits_a_checkpoint_gives_back_the_memories_of_that_moment ... ok
+test world::floor_tests::senses_looking_less_often_changes_when_he_notices_by_less_than_a_glance ... ok
+test world::habits_tests::habits_a_door_he_opened_himself_does_not_count ... ok
+test world::habits_tests::habits_a_door_he_saw_shut_is_checked_inside_and_shut_again ... ok
+test world::habits_tests::habits_a_noise_calls_him_away_from_the_door ... ok
+test world::habits_tests::habits_a_remembered_hideout_is_searched_when_he_passes ... ok
+test world::habits_tests::habits_before_the_first_sabotage_an_open_door_is_nothing ... ok
+test world::grab_tests::grab_every_one_of_the_three_gets_drawn ... ok
+test world::habits_tests::habits_a_second_throw_takes_him_to_where_it_came_from ... ok
+agora, RunsStraight: escapa em 2% de 170 (167 pegos, 0 em revista; perde de vista em 3.4 s; pego em 4.7 s) {"aberto": 47, "corredor": 52, "mesas": 53, "sala": 15}
+test world::escape_tests::escape_running_in_a_straight_line_is_not_a_way_out ... ok
+test world::habits_tests::habits_he_remembers_where_he_pulled_the_player_out_of ... ok
+test world::habits_tests::habits_he_remembers_where_he_saw_the_player_come_out_of ... ok
+test world::habits_tests::habits_each_new_stage_is_announced_by_his_voice_and_by_the_phone ... ok
+test world::habits_tests::habits_the_screen_is_optional_and_teaches_him_nothing ... ok
+test world::habits_tests::habits_the_phone_hisses_by_how_near_he_is_and_not_when_he_is_down ... ok
+test world::habits_tests::habits_before_the_second_sabotage_or_in_a_chase_the_breaker_is_just_a_noise ... ok
+test world::habits_tests::habits_he_goes_to_the_breaker_and_gets_the_light_back_if_in_time ... ok
+test world::handset_tests::capture_the_phone_is_not_in_the_hand ... ok
+test world::habits_tests::habits_without_a_sabotage_or_in_a_chase_no_hideout_is_searched ... ok
+test world::haven_tests::haven_he_does_not_grab_from_the_doorway_nor_open_the_door ... ok
+test world::haven_tests::haven_hiding_inside_in_his_sight_tells_him_nothing ... ok
+test world::habits_tests::habits_with_the_whole_floor_already_dark_there_is_nothing_to_go_for ... ok
+test world::haven_tests::haven_his_way_stops_outside ... ok
+test world::haven_tests::haven_no_patrol_point_nor_inspection_falls_inside ... ok
+test world::haven_tests::haven_noises_from_inside_do_not_reach_him_and_from_outside_do ... ok
+test world::haven_tests::haven_the_chest_closes_when_its_owner_is_not_in_a_room ... ok
+test world::haven_tests::haven_the_points_of_the_tests_are_inside_and_the_doors_are_not ... ok
+test world::haven_tests::haven_the_chest_is_one_and_the_same_in_both_rooms ... ok
+test world::haven_tests::haven_what_is_drawn_in_each_room_is_the_save_printer_with_its_lamp ... ok
+test world::haven_tests::haven_the_printer_and_the_chest_of_each_room_answer_to_e ... ok
+test world::hiding_tests::hiding_behind_low_furniture_only_what_shows_over_it_is_seen ... ok
+test world::haven_tests::haven_with_the_gun_he_gives_up_at_the_door_and_no_shot_leaves_the_room ... ok
+test world::hiding_tests::hiding_in_his_sight_tells_him_where_and_out_of_it_does_not ... ok
+test world::hiding_tests::hiding_puts_the_phone_away_and_the_flashlight_stays_off ... ok
+test world::hiding_tests::hiding_moves_the_camera_smoothly_in_and_out ... ok
+test world::hiding_tests::hiding_the_body_never_jumps_and_comes_out_looking_the_same_way ... ok
+test world::interest_tests::daniel_in_sight_comes_first ... ok
+test world::interest_tests::in_the_dark_only_what_can_be_seen ... ok
+test world::interest_tests::the_head_turns_to_what_is_near_and_not_behind ... ok
+test world::light_tests::light_a_door_neither_shows_nor_opens_until_the_flashlight_is_on_it ... ok
+5 de 352 respondem de mais longe
+test world::light_tests::light_every_hiding_place_answers_by_hand_in_the_dark ... ok
+8 de 86 pontos com alguma luz
+test world::light_tests::light_most_of_the_floor_is_black ... ok
+test world::hiding_tests::hiding_the_locker_opens_for_whoever_gets_in_and_shuts_behind_them ... ok
+test world::light_tests::light_things_in_the_dark_are_found_only_with_the_flashlight ... ok
+test world::light_tests::light_the_fire_lights_what_is_around_it ... ok
+test world::light_tests::light_what_shines_by_itself_answers_without_the_flashlight ... ok
+test world::masking_tests::lamps_each_crackle_has_its_own_pitch_and_three_can_be_heard_at_once_without_cutting_any ... ok
+test world::masking_tests::masking_his_steps_leave_him_at_the_same_volume_with_or_without_a_wall ... ok
+test world::masking_tests::masking_in_the_locker_of_the_server_room_one_hears_him_as_in_any_other_locker ... ok
+test world::masking_tests::masking_the_racks_drown_his_steps_and_the_heartbeat_of_who_stands_in_the_server_room ... ok
+test world::mesh_tests::dead_lamps_hang_over_the_heads ... ok
+test world::light_tests::light_without_batteries_the_phone_still_shows_the_way ... ok
+test world::mesh_tests::every_primitive_faces_outwards ... ok
+test world::mesh_tests::the_box_around_a_mesh_is_right_and_the_texture_repeats_by_the_metre ... ok
+test world::mission_tests::capture_a_real_one_stops_everything ... ok
+agora, WalksStraight: escapa em 1% de 170 (168 pegos, 0 em revista; perde de vista em 1.2 s; pego em 3.6 s) {"aberto": 47, "corredor": 52, "mesas": 54, "sala": 15}
+test world::escape_tests::escape_standing_still_or_walking_straight_is_always_caught ... ok
+test world::mesh_tests::every_piece_of_furniture_is_sound_and_simpler_from_afar ... ok
+test world::mission_tests::omens_lamps_and_balloons_answer_to_his_steps_and_the_balloons_settle ... ok
+test world::mission_tests::region_daniel_cannot_tell_where_in_it_the_player_is_on_arrival_or_while_he_patrols ... ok
+test world::mission_tests::servers_the_racks_drown_the_warning_of_the_heartbeat ... ok
+test world::monster_tests::daniel_each_stance_has_its_own_body_and_the_steps_come_around ... ok
+test world::monster_tests::daniel_every_pose_is_sound_stands_on_the_floor_and_fits_under_the_ceiling ... ok
+atrás de biombo ou arquivo: escondido em 141 de 141
+test world::closed_tests::closed_the_tall_dividers_hide_from_his_eyes ... ok
+test world::monster_tests::daniel_on_the_floor_the_badge_lies_on_his_belly ... ok
+test world::monster_tests::daniel_the_light_of_the_phone_comes_from_the_phone ... ok
+test world::noise_tests::noise_getting_into_a_locker_is_heard_from_beside_it_and_not_from_down_the_corridor ... ok
+test world::noise_tests::noise_getting_out_in_a_hurry_is_heard_and_crouched_it_is_not ... ok
+test world::noise_tests::noise_running_near_him_makes_him_investigate_walking_or_crouched_at_the_same_distance_does_not ... ok
+test world::mission_tests::rhythm_after_a_hunt_he_keeps_away_and_then_he_comes_back ... ok
+test world::noise_tests::noise_the_doors_are_heard ... ok
+test world::noise_tests::omens_the_phone_vibrates_when_he_starts_to_search_and_only_then ... ok
+test world::noise_tests::noise_walking_is_heard_only_at_arm_s_length_and_crouched_not_even_there ... ok
+test world::office_tests::battery_spare_cells_and_noise_reach_the_simulation ... ok
+test world::office_tests::slice_hiding_in_his_sight_does_not_work_hiding_unseen_does ... ok
+test world::office_tests::slice_lost_behind_the_desks_he_soon_gives_up_running_and_searches_around_the_last_place ... ok
+test world::office_tests::slice_standing_in_front_of_him_he_sees_chases_and_catches ... ok
+ZZ 14.599998 -1.4000092 0.14529681
+ZZ 15.599998 -1.5 0.14580286
+ZZ 12.700005 -1.5 0.10031128
+test world::office_tests::daniel_patrols_the_floor_for_five_minutes_without_getting_stuck ... ok
+test world::haven_tests::haven_chased_to_the_door_he_gives_up_waits_a_little_and_leaves ... ok
+test world::pack_tests::pack_a_locked_room_lets_out_without_the_key ... ok
+test world::pack_tests::pack_coffee_hurries_for_a_while_and_leaves_a_mug ... ok
+test world::pack_tests::pack_he_never_takes_what_the_player_put_down ... ok
+test world::mission_tests::mission_three_sabotages_the_shooting_and_the_way_out ... ok
+test world::pack_tests::pack_only_what_is_in_the_hand_works ... ok
+test world::pack_tests::pack_a_fuse_brings_the_light_of_its_sector_back_for_good ... ok
+test world::pack_tests::pack_open_the_floor_goes_on_and_the_player_stands_still ... ok
+test world::pack_tests::pack_takes_four_things_and_the_fifth_stays_on_the_floor ... ok
+test world::pack_tests::pack_the_hand_moves_smoothly_from_one_thing_to_the_other ... ok
+test world::pack_tests::pack_the_extinguisher_opens_the_closed_way_for_a_while_and_runs_out ... ok
+test world::plan_tests::every_door_frame_goes_around_the_door_and_up_to_the_wall_above_it ... ok
+test world::plan_tests::map_every_area_of_the_approved_plan_is_a_zone_of_the_floor_and_there_is_no_other ... ok
+test world::plan_tests::map_no_eye_gets_into_a_frosted_room_and_the_others_still_show ... ok
+test world::plan_tests::map_no_sector_desk_or_equipment_is_named_on_the_scenery ... ok
+test world::plan_tests::map_nothing_is_written_on_the_scenery_but_the_logo_and_the_screens ... ok
+test world::plan_tests::map_the_canteen_has_two_ways_through_each_division ... ok
+test world::plan_tests::map_the_chokes_narrow_the_corridor_without_closing_it ... ok
+test world::plan_tests::map_the_desks_the_doors_and_the_marks_are_where_they_were_drawn ... ok
+test world::plan_tests::map_the_fire_doors_cut_the_long_corridors ... ok
+test world::plan_tests::map_the_tall_dividers_are_in_the_plan_and_hide_whoever_stands ... ok
+test world::pack_tests::pack_what_is_put_down_can_always_be_taken_again ... ok
+test world::plan_tests::map_what_was_drawn_as_glass_is_glass_and_the_closed_rooms_are_walled ... ok
+test world::plan_tests::the_floor_each_chunk_fits_in_16_bit_indices ... ok
+6925 quedas; 50 com o corpo empurrado; 36 com mais de 4 cm dentro de algo, até 0.15 m
+test world::monster_tests::daniel_on_the_floor_is_not_inside_of_walls_or_furniture ... ok
+test world::plan_tests::the_floor_every_zone_has_something_to_use ... ok
+test world::plan_tests::the_floor_outside_of_the_plan_only_the_stairs_and_the_elevator_are_open_to_him ... ok
+test world::pack_tests::pack_nothing_essential_is_behind_the_key ... ok
+test world::plan_tests::the_floor_whoever_stands_on_a_patrol_point_touches_nothing ... ok
+test world::haven_tests::haven_in_ten_minutes_inside_he_never_enters_nor_camps_at_the_door ... ok
+test world::puzzles_tests::puzzle_a_grab_closes_the_panel ... ok
+test world::puzzles_tests::puzzle_a_mistake_before_he_arrives_hurries_him ... ok
+test world::puzzles_tests::puzzle_a_mistake_is_heard_and_calls_him ... ok
+vista nas mesas: média 10.7 m, mais longa em média 45.3 m, além de 20 m em 98%
+test world::puzzles_tests::puzzle_coming_back_to_the_last_point_keeps_the_papers_read ... ok
+test world::plan_tests::map_the_work_areas_do_not_let_the_eye_run ... ok
+test world::puzzles_tests::puzzle_escape_leaves_the_panel_and_keeps_what_was_done ... ok
+test world::puzzles_tests::puzzle_a_new_match_forgets_the_papers_and_draws_again ... ok
+test world::puzzles_tests::puzzle_no_piece_is_left_in_a_locked_room ... ok
+test world::puzzles_tests::puzzle_the_papers_say_the_answers ... ok
+test world::puzzles_tests::puzzle_the_phone_takes_the_place_of_the_panel ... ok
+test world::puzzles_tests::puzzle_while_it_is_open_time_runs_and_the_player_stays ... ok
+test world::puzzles_tests::puzzle_without_the_papers_the_panel_is_not_solved_by_those_who_play_alone ... ok
+test world::plan_tests::the_floor_there_is_a_way_from_the_start_into_every_zone ... ok
+test world::plan_tests::the_floor_every_patrol_point_and_every_hiding_place_can_be_reached_from_the_elevator ... ok
+test world::reach_tests::reach_he_catches_the_player_behind_the_racks ... ok
+test world::robot_tests::hiding_every_hiding_place_is_entered_with_the_key_standing_or_crouched ... ok
+test world::puzzles_tests::puzzle_each_panel_is_solved_on_foot_with_what_was_read ... ok
+test world::fire_tests::fire_is_planned_before_the_badge_can_be_taken ... ok
+test world::fire_tests::fire_whoever_stays_dies_wherever_they_are_and_starts_again_from_nothing ... ok
+567298 places, 0 in doubt, 0 out of reach
+test world::reach_tests::reach_wherever_the_player_fits_his_way_ends_within_arm_s_length_with_nothing_between ... ok
+test world::sabotagem_tests::sabotagem_a_solved_panel_makes_noise_that_brings_him ... ok
+test world::sabotagem_tests::sabotagem_before_the_first_one_there_is_nothing_to_go_back_to ... ok
+test world::sabotagem_tests::sabotagem_being_caught_goes_back_to_the_last_one_with_him_far ... ok
+test world::sabotagem_tests::sabotagem_caught_in_the_shooting_goes_back_to_the_opening_of_the_case ... ok
+test world::sabotagem_tests::sabotagem_each_one_has_its_effect_and_only_it ... ok
+test world::sabotagem_tests::sabotagem_in_third_person_one_press_opens_the_panel_and_holding_does_nothing ... ok
+test world::orders_tests::orders_the_four_sabotages_in_any_order_open_the_case_and_lead_out ... ok
+test world::sabotagem_tests::sabotagem_the_case_opens_with_the_main_board_and_two_more_and_not_before ... ok
+test world::scenery_tests::scenery_a_log_rolls_one_line_at_a_time_and_comes_around ... ok
+test world::scenery_tests::scenery_the_keypad_turns_off_the_projectors_the_screen_and_its_light ... ok
+test world::scenery_tests::scenery_the_lights_of_the_tree_take_turns_and_the_first_string_begins ... ok
+test world::search_tests::search_a_known_panel_opens_straight ... ok
+test world::sabotagem_tests::sabotagem_without_any_done_a_capture_starts_the_match_over ... ok
+test world::search_tests::search_a_read_paper_stops_flashing ... ok
+test world::search_tests::search_a_panel_without_the_clue_tells_what_is_missing_and_where ... ok
+test world::search_tests::search_an_unread_paper_flashes_briefly_up_to_twelve_metres ... ok
+test world::search_tests::search_every_hint_names_a_thing_and_never_a_sector ... ok
+test world::search_tests::search_a_save_keeps_what_one_is_looking_for ... ok
+test world::search_tests::search_the_first_paper_is_in_front_of_whoever_starts_the_night ... ok
+test world::search_tests::search_the_head_turns_to_an_unread_paper_from_six_metres ... ok
+test world::search_tests::search_the_list_of_what_is_missing_closes_with_use_and_steps_aside_for_the_arrows ... ok
+test world::search_tests::search_the_map_marks_the_region_only_once_the_paper_is_wanted ... ok
+test world::search_tests::search_the_night_begins_by_telling_about_the_papers_once ... ok
+test world::search_tests::search_the_phone_keeps_what_to_look_for_and_marks_it_read ... ok
+test world::search_tests::search_what_one_takes_flashes_and_what_one_only_throws_does_not ... ok
+test world::showdown_tests::showdown_a_click_inside_a_hiding_place_says_why_nothing_comes_out ... ok
+test world::search_tests::search_no_paper_hides_from_whoever_stands_near_it ... ok
+test world::puzzles_tests::puzzle_every_clue_can_be_reached_and_read_before_any_panel ... ok
+cauteloso perdido sem ele venceu 1, pego 0: 2:venceu/3/537s/0
+test world::robot_tests::a_lost_player_finds_every_paper_of_a_night ... ok
+test world::showdown_tests::showdown_he_falls_where_there_is_room ... ok
+test world::showdown_tests::showdown_he_does_not_say_the_same_again ... ok
+test world::showdown_tests::showdown_nothing_tells_how_much_he_still_takes_and_the_ammunition_does_not_shine ... ok
+test world::showdown_tests::showdown_six_hits_with_one_reload_fell_him_and_that_is_the_victory ... ok
+test world::showdown_tests::showdown_no_shot_goes_through_a_shut_door_he_leans_on ... ok
+descuidado sabe venceu 2, pego 6: 33:pego(Noise)/2/136s/89 34:pego(Noise)/3/154s/58 35:venceu/3/202s/73 36:pego(Noise)/2/126s/24 37:pego(Noise)/2/126s/78 38:pego(Noise)/2/78s/17 39:venceu/3/212s/82 40:pego(Noise)/1/138s/25
+descuidado sabe venceu 3, pego 5: 9:venceu/3/201s/117 10:pego(Noise)/2/95s/19 11:venceu/3/205s/73 12:pego(Noise)/1/117s/25 13:pego(Noise)/3/137s/63 14:pego(Noise)/2/79s/19 15:venceu/3/218s/80 16:pego(Sight)/1/140s/21
+descuidado sabe venceu 2, pego 6: 25:venceu/3/223s/44 26:venceu/3/205s/65 27:pego(Noise)/2/114s/36 28:pego(Flashlight)/2/178s/28 29:pego(Noise)/2/126s/80 30:pego(Noise)/2/81s/19 31:pego(Flashlight)/1/150s/26 32:pego(Noise)/2/191s/57
+Stands: vence 0% de 48 (48 pegos), 4.0 tiros; dura 13.1 s em média, 13.1 s de mediana e 16.3 s no máximo
+test world::showdown_tests::showdown_standing_and_shooting_never_wins ... ok
+test world::showdown_tests::showdown_the_badge_is_in_his_pocket_opens_the_exit_and_going_out_is_the_victory ... ok
+test world::showdown_tests::showdown_the_blood_is_few_squares_that_settle ... ok
+test world::showdown_tests::showdown_the_boxes_come_back_so_missing_everything_is_not_the_end ... ok
+test world::showdown_tests::showdown_the_click_after_the_last_shot_spends_nothing ... ok
+test world::showdown_tests::showdown_the_gun_only_shows_with_the_case_open_and_the_exit_stays_locked ... ok
+test world::showdown_tests::showdown_the_session_tells_the_choice_and_ends_in_a_screen_of_its_own ... ok
+test world::showdown_tests::showdown_the_stairs_have_no_corner_out_of_his_reach ... ok
+test world::showdown_tests::showdown_between_chairs_and_desks_the_fire_still_begins ... ok
+test world::showdown_tests::showdown_walls_doors_and_bad_aim_waste_the_shot ... ok
+test world::showdown_tests::showdown_whoever_stands_there_is_caught_and_no_hiding_place_helps ... ok
+test world::showdown_tests::showdown_with_the_gun_he_comes_from_anywhere_after_a_head_start ... ok
+test world::showdown_tests::showdown_with_the_gun_taken_no_badge_ends_up_behind_a_locked_door ... ok
+test world::showdown_tests::showdown_without_room_to_fall_the_badge_slips_out_of_the_pocket ... ok
+test world::showdown_tests::showdown_without_the_gun_a_click_throws_and_with_it_r_still_does ... ok
+test world::snapshot_tests::snapshot_a_noise_waits_for_whoever_has_not_arrived ... ok
+test world::snapshot_tests::snapshot_a_stapler_in_the_air_is_not_lost ... ok
+test world::snapshot_tests::snapshot_after_the_gun_there_is_no_saving ... ok
+test world::snapshot_tests::snapshot_daniel_comes_back_patrolling_far_and_unable_to_grab_at_once ... ok
+test world::snapshot_tests::snapshot_every_saved_field_is_changed_by_the_busy_night ... ok
+test world::snapshot_tests::snapshot_loading_gives_back_the_same_night ... ok
+test world::speech_tests::daniel_asks_for_his_agent_only_once ... ok
+test world::speech_tests::lines_each_one_is_said_once_in_a_match ... ok
+test world::escape_tests::escape_at_the_old_speed_running_would_be_too_much has been running for over 60 seconds
+test world::escape_tests::escape_running_out_of_sight_works_without_any_hiding_place has been running for over 60 seconds
+test world::escape_tests::escape_slamming_the_doors_is_no_formality_either has been running for over 60 seconds
+test world::escape_tests::escape_those_who_react_get_away_but_not_always has been running for over 60 seconds
+test world::escape_tests::escape_with_a_coffee_is_easier has been running for over 60 seconds
+descuidado sabe venceu 3, pego 5: 1:pego(Noise)/2/157s/35 2:venceu/3/221s/76 3:venceu/3/225s/66 4:pego(Noise)/1/115s/25 5:venceu/3/194s/103 6:pego(Noise)/2/81s/17 7:pego(Noise)/2/177s/38 8:pego(Noise)/1/136s/25
+test world::fire_tests::fire_nobody_runs_through_what_closes_the_way has been running for over 60 seconds
+test world::fire_tests::fire_the_stairs_can_be_reached_walking_from_everywhere has been running for over 60 seconds
+test world::fire_tests::fire_whoever_runs_into_the_closed_way_still_has_time_to_go_around has been running for over 60 seconds
+descuidado sabe venceu 3, pego 5: 41:pego(Noise)/2/132s/52 42:venceu/3/224s/103 43:venceu/3/214s/75 44:pego(Noise)/1/106s/19 45:venceu/3/195s/123 46:pego(Noise)/2/81s/17 47:pego(Flashlight)/1/89s/45 48:pego(Noise)/1/127s/19
+descuidado sabe venceu 3, pego 5: 17:venceu/3/233s/65 18:pego(Noise)/3/163s/43 19:venceu/3/218s/78 20:pego(Noise)/2/179s/31 21:venceu/3/213s/68 22:pego(Noise)/2/81s/17 23:pego(Flashlight)/1/86s/45 24:pego(Noise)/2/147s/18
+test world::robot_tests::robot_running_with_the_light_on_caught_in_half_or_more ... ok
+  * Os painéis pedem o que está em papéis pelo andar. O celular anota.
+  Leo: Sexta, seis da tarde. Lógico que o SGL ia cair agora.
+  Leo: Sala de vidro. Privacidade zero, susto em 4K.
+  * Anotado no celular, em Pistas.
+  * Anotado no celular, em Pistas.
+  Daniel: Boa noite, pessoal. Alguém tem um minutinho?
+  * Anotado no celular, em Pistas.
+  Leo: Esse cheiro é do café ou de alguém que desistiu?
+  Daniel: Eu anoto tudo, Leo. Inclusive onde você gosta de se esconder.
+  Daniel: Isso podia ter sido um e-mail. Mas vai ser uma reunião.
+  Leo: Respira, Leo. Respira baixo.
+  * Anotado no celular, em Pistas.
+  * Anotado no celular, em Pistas.
+  Leo: Pilha acabando. Que nem a minha paciência.
+  Leo: N-não, não, não... reunião agora não.
+  Daniel: A diretoria quer agentes. Agora somos todos agentes. Sem IA.
+  Daniel: Sistematicamente falando, o mesmo truque duas vezes é retrabalho.
+  * Anotado no celular, em Pistas.
+  * A caixa vermelha do corredor principal abriu.
+  Daniel: Quem autorizou sair antes de mim?
+  Leo: Só a tela do celular. Ótimo. Iluminação de velório.
+  Daniel: Eu prometi um agente! EU PROMETI!
+  * Espaço atira.
+  Leo: Isso é pelo feedback de fim de ano.
+  Daniel: Isso vai constar na sua avaliação!
+  Daniel: Você... não... tem... aprovação...
+  Daniel: Só... mais... um... minutinho...
+  Leo: Ele caiu. Ninguém marca mais nada na minha agenda.
+  Leo: Fogo? FOGO? Quem foi que ligou a sanduicheira?
+  * Fogo em Mesas do Centro. Dê a volta.
+  Leo: Escada. Nunca mais elevador, nunca mais sexta.
+1: 21 falas e 10 avisos em 463 s
+test world::speech_tests::phone_in_the_pocket_it_only_buzzes_and_the_message_waits_for_the_hand ... ok
+antes, OnlyRuns: escapa em 86% de 170 (23 pegos, 0 em revista; perde de vista em 7.7 s; pego em 8.4 s) {"aberto": 6, "corredor": 6, "mesas": 6, "sala": 5}
+test world::speech_tests::phone_the_call_always_comes_before_him ... ok
+test world::speech_tests::phone_waits_for_whoever_is_speaking_and_never_comes_up_by_itself ... ok
+test world::speech_tests::phone_what_an_urgent_message_covers_comes_back ... ok
+test world::speech_tests::phone_what_is_urgent_comes_at_once_even_over_a_line ... ok
+test world::speech_tests::script_every_line_fits_in_two_rows_and_has_every_letter ... ok
+test world::speech_tests::script_every_moment_is_in_the_file_with_all_its_lines ... ok
+test world::speech_tests::subtitles_stay_clear_of_the_prompt_and_of_the_corner ... ok
+test world::speech_tests::voices_every_line_of_both_is_recorded_and_the_subtitle_outlasts_it ... ok
+test world::through_wall_tests::a_locker_is_not_used_from_behind_nor_from_its_side ... ok
+test world::through_wall_tests::a_tall_piece_of_furniture_is_in_the_way_of_the_hand_and_a_low_one_is_not ... ok
+  * Os painéis pedem o que está em papéis pelo andar. O celular anota.
+  * Anotado no celular, em Pistas.
+  Leo: Sexta, seis da tarde. Lógico que o SGL ia cair agora.
+  * Anotado no celular, em Pistas.
+  Daniel: Leo? Eu sei que você está online.
+  Daniel: Eu anoto tudo, Leo. Inclusive onde você gosta de se esconder.
+  Leo: Respira, Leo. Respira baixo.
+  Daniel: A diretoria quer agentes. Agora somos todos agentes. Sem IA.
+  * Anotado no celular, em Pistas.
+  Daniel: Quem autorizou sair antes de mim?
+  Daniel: Eu consigo ver sua bolinha verde.
+  Leo: Sala de vidro. Privacidade zero, susto em 4K.
+  * Anotado no celular, em Pistas.
+  * Anotado no celular, em Pistas.
+  Daniel: Isso podia ter sido um e-mail. Mas vai ser uma reunião.
+  Daniel: Leo! Tem um minutinho?
+  Leo: T-tá bom, t-tá bom, eu faço hora extra!
+  * Ferido. Outro agarrão é o fim: café cura.
+  Daniel: Não desliga a câmera na minha cara!
+  Leo: Esse cheiro é do café ou de alguém que desistiu?
+  Leo: Fugi de reunião a vida inteira. Finalmente serviu pra algo.
+  * Anotado no celular, em Pistas.
+  * A caixa vermelha do corredor principal abriu.
+  Daniel: Sistematicamente falando, o mesmo truque duas vezes é retrabalho.
+  Leo: Pilha acabando. Que nem a minha paciência.
+  Leo: Só a tela do celular. Ótimo. Iluminação de velório.
+  Daniel: Eu prometi um agente! EU PROMETI!
+  * Espaço atira.
+  Leo: Isso é pelo feedback de fim de ano.
+  Daniel: Isso vai constar na sua avaliação!
+  Daniel: Você... não... tem... aprovação...
+  Daniel: Vamos fazer uma reunião!
+  Daniel: Segunda... a gente... conversa...
+  Leo: Fogo? FOGO? Quem foi que ligou a sanduicheira?
+  * Fogo em Corredor Principal. Dê a volta.
+  Leo: Escada. Nunca mais elevador, nunca mais sexta.
+2: 25 falas e 11 avisos em 474 s
+test world::robot_tests::robot_cautious_plays_the_whole_night_and_leaves_in_16_of_48 has been running for over 60 seconds
+test world::robot_tests::robot_lost_ends_the_whole_night_in_most_of_the_nights_of_who_knows has been running for over 60 seconds
+test world::robot_tests::robot_lost_with_nobody_around_ends_the_night_in_nearly_all_of_48 has been running for over 60 seconds
+cauteloso sabe venceu 6, pego 2: 33:pego(Noise)/1/62s/1 34:venceu/3/527s/81 35:venceu/3/490s/115 36:venceu/3/556s/83 37:pego(Noise)/1/62s/1 38:venceu/3/470s/193 39:venceu/3/420s/152 40:venceu/3/511s/109
+test world::through_wall_tests::every_thing_to_pick_up_answers_to_the_key_in_both_cameras_from_where_one_can_walk ... ok
+test world::through_wall_tests::everything_still_answers_to_whoever_is_on_its_own_side ... ok
+test world::showdown_tests::showdown_clumsy_hands_still_have_a_chance has been running for over 60 seconds
+cauteloso sabe venceu 6, pego 2: 9:pego(Noise)/1/62s/1 10:venceu/3/485s/83 11:venceu/3/440s/119 12:venceu/3/527s/83 13:pego(Noise)/1/62s/1 14:venceu/3/466s/170 15:venceu/3/655s/105 16:venceu/3/562s/98
+  * Os painéis pedem o que está em papéis pelo andar. O celular anota.
+  Leo: Sexta, seis da tarde. Lógico que o SGL ia cair agora.
+  * Anotado no celular, em Pistas.
+  Daniel: Vi que teve deploy. Na sexta. Vamos conversar.
+  Leo: Sala de vidro. Privacidade zero, susto em 4K.
+  * Anotado no celular, em Pistas.
+  * Anotado no celular, em Pistas.
+  Leo: Esse cheiro é do café ou de alguém que desistiu?
+  * Anotado no celular, em Pistas.
+  Daniel: Eu anoto tudo, Leo. Inclusive onde você gosta de se esconder.
+  Daniel: Isso podia ter sido um e-mail. Mas vai ser uma reunião.
+  Leo: N-não, não, não... reunião agora não.
+  Daniel: A diretoria quer agentes. Agora somos todos agentes. Sem IA.
+  * Anotado no celular, em Pistas.
+  Leo: Respira, Leo. Respira baixo.
+  * A caixa vermelha do corredor principal abriu.
+  Daniel: Sistematicamente falando, o mesmo truque duas vezes é retrabalho.
+  Daniel: Eu consigo ver sua bolinha verde.
+  Leo: Pilha acabando. Que nem a minha paciência.
+  Daniel: Eu prometi um agente! EU PROMETI!
+  * Espaço atira.
+  Leo: Isso é pelo feedback de fim de ano.
+  Daniel: Isso vai constar na sua avaliação!
+  Daniel: Você... não... tem... aprovação...
+  Daniel: Só... mais... um... minutinho...
+  Leo: Ele caiu. Ninguém marca mais nada na minha agenda.
+  Leo: Fogo? FOGO? Quem foi que ligou a sanduicheira?
+  * Fogo em Corredor Principal. Dê a volta.
+  Leo: Escada. Nunca mais elevador, nunca mais sexta.
+3: 20 falas e 9 avisos em 583 s
+cauteloso sabe venceu 7, pego 1: 25:venceu/3/422s/100 26:venceu/3/455s/118 27:venceu/3/447s/108 28:venceu/3/443s/199 29:pego(Noise)/1/62s/1 30:venceu/3/534s/171 31:venceu/3/492s/155 32:venceu/3/537s/89
+  * Os painéis pedem o que está em papéis pelo andar. O celular anota.
+  Leo: Sexta, seis da tarde. Lógico que o SGL ia cair agora.
+  Leo: Sala de vidro. Privacidade zero, susto em 4K.
+  * Anotado no celular, em Pistas.
+  * Anotado no celular, em Pistas.
+  Leo: Esse cheiro é do café ou de alguém que desistiu?
+  Daniel: Boa noite, pessoal. Alguém tem um minutinho?
+  * Anotado no celular, em Pistas.
+  Daniel: Eu anoto tudo, Leo. Inclusive onde você gosta de se esconder.
+  Daniel: Isso podia ter sido um e-mail. Mas vai ser uma reunião.
+  * Anotado no celular, em Pistas.
+  Daniel: Quem autorizou sair antes de mim?
+  Leo: Pilha acabando. Que nem a minha paciência.
+  * Anotado no celular, em Pistas.
+  * Anotado no celular, em Pistas.
+  Leo: Só a tela do celular. Ótimo. Iluminação de velório.
+  * A caixa vermelha do corredor principal abriu.
+  Daniel: Sistematicamente falando, o mesmo truque duas vezes é retrabalho.
+  Daniel: Eu prometi um agente! EU PROMETI!
+  * Espaço atira.
+  Leo: Isso é pelo feedback de fim de ano.
+  Daniel: Isso vai constar na sua avaliação!
+  Daniel: Você... não... tem... aprovação...
+  Daniel: Só... mais... um... minutinho...
+  Leo: Ele caiu. Ninguém marca mais nada na minha agenda.
+  Leo: Fogo? FOGO? Quem foi que ligou a sanduicheira?
+  * Fogo em Mesas do Centro. Dê a volta.
+  Leo: Escada. Nunca mais elevador, nunca mais sexta.
+4: 18 falas e 10 avisos em 416 s
+test world::speech_tests::lines_in_a_whole_match_nobody_talks_too_much ... ok
+test world::through_wall_tests::nothing_answers_through_a_wall_with_the_doors_open ... ok
+test world::showdown_tests::showdown_the_badge_can_be_taken_wherever_he_falls has been running for over 60 seconds
+115 morreram nas chamas que fecham o caminho, a até 2.2 m da borda; 29 passaram ao lado
+test world::fire_tests::fire_nobody_runs_through_what_closes_the_way ... ok
+test world::tricks_tests::breakers_every_place_of_the_floor_belongs_to_one ... ok
+cauteloso sabe venceu 7, pego 1: 1:venceu/3/463s/108 2:venceu/3/474s/99 3:venceu/3/583s/119 4:venceu/3/416s/181 5:pego(Noise)/1/62s/1 6:venceu/3/408s/147 7:venceu/3/577s/115 8:venceu/3/553s/97
+test world::tricks_tests::breakers_in_the_dark_he_sees_half_as_far_and_the_flashlight_undoes_it ... ok
+test world::tricks_tests::breakers_every_one_can_be_reached_and_darkens_its_own_sector ... ok
+test world::tricks_tests::desks_he_sees_who_is_there_from_the_front_and_near_but_not_from_behind_nor_far ... ok
+test world::tricks_tests::desks_unseen_he_goes_by_and_seen_he_pulls_the_player_out ... ok
+test world::tricks_tests::light_the_screen_tells_how_far_the_player_is_seen ... ok
+test world::tricks_tests::restart_nothing_of_the_previous_attempt_is_left ... ok
+test world::tricks_tests::slammed_again_at_once_it_only_closes ... ok
+test world::tricks_tests::slammed_the_door_holds_him_for_seconds_and_he_still_catches_whoever_stays ... ok
+test world::tricks_tests::slammed_with_him_on_the_same_side_it_is_not_offered_and_keeps_the_latch ... ok
+test world::tricks_tests::thrown_a_mug_calls_him_to_where_it_broke ... ok
+test world::tricks_tests::thrown_a_stapler_can_be_used_again_until_he_finds_it ... ok
+test world::tricks_tests::thrown_at_him_it_tells_him_where_the_player_is ... ok
+test world::tricks_tests::thrown_every_loose_thing_can_be_picked_up ... ok
+test world::tricks_tests::thrown_onto_a_table_he_puts_the_stapler_away_and_leaves_the_others ... ok
+test world::tricks_tests::desks_any_of_them_takes_whoever_crouches_and_nobody_standing ... ok
+test world::tricks_tests::thrown_the_stapler_does_not_stay_on_the_printer_or_the_chest ... ok
+test world::tricks_tests::thrown_the_stapler_does_not_stay_on_top_of_what_is_waiting_to_be_picked_up ... ok
+test world::tricks_tests::thrown_the_stapler_does_not_stay_where_something_else_takes_the_key ... ok
+test world::tricks_tests::thrown_the_stapler_on_the_middle_of_a_wide_table_is_within_the_hand ... ok
+cauteloso perdido sem ele venceu 8, pego 0: 1:venceu/3/617s/0 2:venceu/3/537s/0 3:venceu/3/564s/0 4:venceu/3/559s/0 5:venceu/3/493s/0 6:venceu/3/520s/0 7:venceu/3/601s/0 8:venceu/3/613s/0
+agora, OnlyRuns: escapa em 69% de 170 (52 pegos, 0 em revista; perde de vista em 13.4 s; pego em 15.0 s) {"aberto": 14, "corredor": 18, "mesas": 12, "sala": 8}
+test world::escape_tests::escape_running_out_of_sight_works_without_any_hiding_place ... ok
+com café, Flees: escapa em 77% de 170 (39 pegos, 0 em revista; perde de vista em 7.5 s; pego em 9.7 s) {"aberto": 10, "corredor": 16, "mesas": 8, "sala": 5}
+test world::tricks_tests::thrown_things_begin_clear_of_what_is_on_the_desks ... ok
+test world::tricks_tests::walls_that_hide_never_hide_what_is_in_sight ... ok
+test world::tricks_tests::thrown_things_stay_on_the_floor_and_out_of_the_walls ... ok
+test world::through_wall_tests::nothing_answers_through_a_wall_with_the_doors_shut ... ok
+test world::showdown_tests::showdown_whoever_shoots_and_runs_usually_wins_but_not_always has been running for over 60 seconds
+cauteloso sabe venceu 7, pego 1: 41:venceu/3/448s/172 42:venceu/3/493s/79 43:venceu/3/588s/126 44:venceu/3/427s/68 45:pego(Noise)/1/62s/1 46:venceu/3/468s/115 47:venceu/3/497s/193 48:venceu/3/558s/124
+cauteloso perdido sem ele venceu 8, pego 0: 25:venceu/3/668s/0 26:venceu/3/506s/0 27:venceu/3/539s/0 28:venceu/3/562s/0 29:venceu/3/490s/0 30:venceu/3/576s/0 31:venceu/3/639s/0 32:venceu/3/592s/0
+agora, SlamsDoors: escapa em 65% de 170 (59 pegos, 5 em revista; perde de vista em 12.8 s; pego em 10.8 s) {"aberto": 18, "corredor": 18, "mesas": 19, "sala": 4}
+test world::escape_tests::escape_slamming_the_doors_is_no_formality_either ... ok
+cauteloso perdido sem ele venceu 8, pego 0: 33:venceu/3/504s/0 34:venceu/3/565s/0 35:venceu/3/513s/0 36:venceu/3/582s/0 37:venceu/3/495s/0 38:venceu/3/522s/0 39:venceu/3/536s/0 40:venceu/3/619s/0
+cauteloso sabe venceu 6, pego 2: 17:venceu/3/441s/141 18:venceu/3/621s/84 19:pego(Noise)/3/478s/89 20:venceu/3/608s/90 21:pego(Noise)/1/62s/1 22:venceu/3/478s/157 23:venceu/3/527s/94 24:venceu/3/498s/121
+test world::robot_tests::robot_cautious_plays_the_whole_night_and_leaves_in_16_of_48 ... ok
+127422 quedas; em 0 o crachá saiu do bolso; em 242 parte dele entrou em algo, até 0.37 m
+test world::showdown_tests::showdown_the_badge_can_be_taken_wherever_he_falls ... ok
+cauteloso perdido sem ele venceu 7, pego 1: 41:venceu/3/572s/0 42:venceu/3/544s/0 43:venceu/3/541s/0 44:venceu/3/587s/0 45:venceu/3/509s/0 46:pego(Showdown)/3/584s/0 47:venceu/3/599s/0 48:venceu/3/639s/0
+cauteloso perdido sem ele venceu 8, pego 0: 9:venceu/3/516s/0 10:venceu/3/550s/0 11:venceu/3/539s/0 12:venceu/3/561s/0 13:venceu/3/503s/0 14:venceu/3/557s/0 15:venceu/3/553s/0 16:venceu/3/598s/0
+agora, Flees: escapa em 56% de 170 (75 pegos, 6 em revista; perde de vista em 13.2 s; pego em 13.7 s) {"aberto": 20, "corredor": 26, "mesas": 22, "sala": 7}
+test world::escape_tests::escape_those_who_react_get_away_but_not_always ... ok
+test world::escape_tests::escape_with_a_coffee_is_easier ... ok
+test world::fire_tests::fire_whoever_runs_into_the_closed_way_still_has_time_to_go_around ... ok
+cauteloso perdido sem ele venceu 8, pego 0: 17:venceu/3/609s/0 18:venceu/3/547s/0 19:venceu/3/535s/0 20:venceu/3/577s/0 21:venceu/3/483s/0 22:venceu/3/552s/0 23:venceu/3/611s/0 24:venceu/3/660s/0
+test world::robot_tests::robot_lost_with_nobody_around_ends_the_night_in_nearly_all_of_48 ... ok
+test world::tricks_tests::thrown_the_stapler_always_ends_where_somebody_can_get_it ... ok
+cauteloso perdido venceu 7, pego 1: 9:venceu/3/640s/224 10:venceu/3/670s/99 11:venceu/3/774s/149 12:venceu/3/795s/86 13:pego(Flashlight)/1/234s/34 14:venceu/3/675s/274 15:venceu/3/932s/102 16:venceu/3/916s/110
+cauteloso perdido venceu 7, pego 1: 41:pego(Flashlight)/2/573s/111 42:venceu/3/804s/88 43:venceu/3/829s/106 44:venceu/3/706s/124 45:venceu/3/610s/148 46:venceu/3/650s/163 47:venceu/3/807s/121 48:venceu/3/999s/106
+210 lugares, 144 com desvio; na saída mais apertada sobraram 8.8 s
+test world::fire_tests::fire_the_stairs_can_be_reached_walking_from_everywhere ... ok
+cauteloso perdido venceu 7, pego 1: 1:venceu/3/830s/100 2:venceu/3/727s/87 3:venceu/3/832s/159 4:venceu/3/879s/129 5:venceu/3/548s/296 6:venceu/3/606s/206 7:venceu/3/752s/89 8:pego(Flashlight)/1/550s/104
+cauteloso perdido venceu 8, pego 0: 17:venceu/3/741s/160 18:venceu/3/711s/248 19:venceu/3/942s/83 20:venceu/3/852s/84 21:venceu/3/728s/243 22:venceu/3/881s/146 23:venceu/3/801s/120 24:venceu/3/729s/124
+cauteloso perdido venceu 7, pego 1: 33:venceu/3/628s/315 34:venceu/3/925s/108 35:pego(Sight)/1/314s/38 36:venceu/3/788s/141 37:venceu/3/677s/109 38:venceu/3/629s/157 39:venceu/3/724s/146 40:venceu/3/1162s/93
+cauteloso perdido venceu 7, pego 1: 25:venceu/3/992s/77 26:venceu/3/838s/73 27:venceu/3/932s/136 28:pego(Flashlight)/1/594s/65 29:venceu/3/715s/117 30:venceu/3/744s/119 31:venceu/3/903s/119 32:venceu/3/879s/146
+agora, OnlyRuns: escapa em 69% de 170 (52 pegos, 0 em revista; perde de vista em 13.4 s; pego em 15.0 s) {"aberto": 14, "corredor": 18, "mesas": 12, "sala": 8}
+test world::escape_tests::escape_at_the_old_speed_running_would_be_too_much ... ok
+Moves: vence 98% de 48 (1 pegos), 7.3 tiros; dura 16.3 s em média, 10.2 s de mediana e 66.1 s no máximo
+test world::showdown_tests::showdown_whoever_shoots_and_runs_usually_wins_but_not_always ... ok
+cauteloso sabe venceu 6, pego 2: 33:pego(Noise)/1/62s/1 34:venceu/3/527s/81 35:venceu/3/490s/115 36:venceu/3/556s/83 37:pego(Noise)/1/62s/1 38:venceu/3/470s/193 39:venceu/3/420s/152 40:venceu/3/511s/109
+cauteloso sabe venceu 7, pego 1: 25:venceu/3/422s/100 26:venceu/3/455s/118 27:venceu/3/447s/108 28:venceu/3/443s/199 29:pego(Noise)/1/62s/1 30:venceu/3/534s/171 31:venceu/3/492s/155 32:venceu/3/537s/89
+cauteloso sabe venceu 6, pego 2: 9:pego(Noise)/1/62s/1 10:venceu/3/485s/83 11:venceu/3/440s/119 12:venceu/3/527s/83 13:pego(Noise)/1/62s/1 14:venceu/3/466s/170 15:venceu/3/655s/105 16:venceu/3/562s/98
+cauteloso sabe venceu 7, pego 1: 1:venceu/3/463s/108 2:venceu/3/474s/99 3:venceu/3/583s/119 4:venceu/3/416s/181 5:pego(Noise)/1/62s/1 6:venceu/3/408s/147 7:venceu/3/577s/115 8:venceu/3/553s/97
+cauteloso sabe venceu 6, pego 2: 17:venceu/3/441s/141 18:venceu/3/621s/84 19:pego(Noise)/3/478s/89 20:venceu/3/608s/90 21:pego(Noise)/1/62s/1 22:venceu/3/478s/157 23:venceu/3/527s/94 24:venceu/3/498s/121
+cauteloso sabe venceu 7, pego 1: 41:venceu/3/448s/172 42:venceu/3/493s/79 43:venceu/3/588s/126 44:venceu/3/427s/68 45:pego(Noise)/1/62s/1 46:venceu/3/468s/115 47:venceu/3/497s/193 48:venceu/3/558s/124
+test world::robot_tests::robot_lost_ends_the_whole_night_in_most_of_the_nights_of_who_knows ... ok
+Clumsy: vence 71% de 48 (13 pegos), 8.7 tiros; dura 41.3 s em média, 29.8 s de mediana e 180.0 s no máximo
+test world::showdown_tests::showdown_clumsy_hands_still_have_a_chance ... ok
+
+test result: ok. 427 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 229.49s
+

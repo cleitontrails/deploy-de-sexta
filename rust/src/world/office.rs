@@ -389,6 +389,7 @@ impl Office {
         };
         o.place_elevator();
         o.keep_one_key(seed);
+        o.draw_room_doors(seed);
         o.set_locks();
         o
     }
@@ -626,6 +627,18 @@ impl Office {
         self.sound(if open { S_DOOR_OPEN } else { S_DOOR_CLOSE }, at, 0.0)
     }
 
+    /// The doors of the work rooms, open or shut as the night draws them.
+    fn draw_room_doors(&mut self, seed: usize) {
+        let mut rng = Rng::seeded((seed + 31).try_into().unwrap());
+        for door in ROOM_DOORS {
+            if rng.unit_f32() < 0.5 {
+                let d = &mut self.doors[door];
+                (d.is_open, d.angle) = (true, d.spot.open_degrees);
+                self.solids[d.solid].layer = 0
+            }
+        }
+    }
+
     /// Without sound nor movement.
     #[cfg(test)]
     pub fn set_door(&mut self, i: usize, open: bool) {
@@ -642,7 +655,7 @@ impl Office {
         }
         // O crachá mestre passa, e tranca de novo depois se for o caso.
         self.doors[i].his_lock = false;
-        self.doors[i].his_passing = i >= FIRE_DOORS;
+        self.doors[i].his_passing = (FIRE_DOORS..ROOM_DOORS.start).contains(&i);
         self.doors[i].close_left = 3.0;
         if !self.doors[i].is_open {
             self.memory.knows_door(i, true);

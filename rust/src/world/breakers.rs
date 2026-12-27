@@ -19,8 +19,8 @@ const fn area(west: f32, north: f32, east: f32, south: f32) -> Area {
 
 /// The first one that holds a point counts.
 pub const SECTORS: [Sector; 11] = [
-    sector("MESAS, SUL", area(-15.0, -35.0, 9.0, 0.1), 5.69, -23.0, 90.0),
-    sector("MESAS, NORTE", area(-15.0, -68.0, 9.0, -35.0), 5.69, -43.0, 90.0),
+    sector("MESAS, SUL", area(-15.0, -35.0, 9.0, 0.1), 5.11, -23.0, -90.0),
+    sector("MESAS, NORTE", area(-15.0, -68.0, 9.0, -35.0), 5.11, -43.0, -90.0),
     sector("MESAS, OESTE", area(-30.1, -68.0, -15.0, -23.0), -29.99, -43.0, 90.0),
     sector("TI E JURÍDICO", area(-30.1, -23.0, -15.0, 0.1), -29.99, -16.0, 90.0),
     sector("SALAS A LESTE", area(9.0, -30.5, 16.1, 0.1), 8.89, -9.0, -90.0),
