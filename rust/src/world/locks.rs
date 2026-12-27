@@ -1,5 +1,5 @@
-//! As trancas no andar: qual porta tem qual, as gavetas e os armários, o que se pega para os bolsos, as
-//! luzes das portas e o Daniel trancando atrás de si. O que abre o quê está em `rules/locks.rs`.
+//! As trancas no andar: qual porta tem qual, as gavetas e os armários, o que se pega para os bolsos e
+//! o Daniel trancando atrás de si. O que abre o quê está em `rules/locks.rs`.
 
 use crate::prelude::*;
 
@@ -30,6 +30,14 @@ pub fn bolt_of(door: usize) -> Bolt {
         _ if BARS.iter().any(|bar| bar.0 == door) => Bolt::Bar,
         _ => Bolt::Free,
     }
+}
+
+/// De `LEO_FINDS_IT_LOCKED`: a que o Daniel trancou.
+const LOCKED_BY_HIM: usize = 7;
+
+/// De `LEO_FINDS_IT_LOCKED`: o que ele diz de cada porta que começa trancada.
+pub fn locked_line(door: usize) -> Option<usize> {
+    [D_STORAGE, D_PANTRY, D_ROOM_1, D_FIRE_SOUTH, D_FIRE_NORTH, D_RECEPTION, D_FIRE_WEST].iter().position(|d| *d == door)
 }
 
 /// Uma gaveta ou um armário que se abre.
@@ -137,19 +145,30 @@ impl Office {
         let at = self.doors[i].spot.at;
         // A que ele trancou se destranca segurando: veja `hold_lock`.
         if self.doors[i].his_lock {
-            if !self.pockets.has(Find::Card) {
-                self.refuse_door(i)
+            if !self.pockets.has(Find::Card) || !self.doors[i].tried {
+                self.refuse_door(i);
+                self.leo_finds_it_locked(LOCKED_BY_HIM)
             }
             return false;
         }
         if !self.pockets.opens(bolt_of(i)) {
             self.refuse_door(i);
+            if let Some(line) = locked_line(i) {
+                self.leo_finds_it_locked(line)
+            }
             self.hint_at(i);
             return false;
         }
         self.unlock_door(i);
         self.sound(S_KEY, at, 2.0);
         true
+    }
+
+    /// O que ele diz da porta que não cedeu, uma vez por noite cada uma. Fugindo, ele não comenta.
+    fn leo_finds_it_locked(&mut self, line: usize) {
+        if !self.is_hunted() {
+            self.chat(Speaker::Leo, LEO_FINDS_IT_LOCKED, line)
+        }
     }
 
     /// Onde procurar, contado uma vez por quem atende a portaria.
@@ -170,7 +189,8 @@ impl Office {
 
     pub fn door_prompt(&self, i: usize) -> String {
         let d = &self.doors[i];
-        if self.is_locked_to_player(i) {
+        // Nada na porta diz que ela está trancada: só a maçaneta, depois de tentada.
+        if self.is_locked_to_player(i) && d.tried {
             let bolt = bolt_of(i);
             return match bolt {
                 _ if d.his_lock => "[E] segure: destrancar com o crachá".to_string(),
@@ -182,7 +202,7 @@ impl Office {
                 _ => "Porta trancada à chave".to_string(),
             };
         }
-        if d.locked && bolt_of(i) == Bolt::Bar {
+        if d.locked && bolt_of(i) == Bolt::Bar && !self.is_locked_to_player(i) {
             return "[E] Tirar a barra".to_string();
         }
         if d.is_open { "[E] Fechar porta".to_string() } else { "[E] Abrir porta".to_string() }
@@ -359,8 +379,6 @@ pub fn pantry_key_at(room: u8) -> Vec3 {
 /// O que as trancas têm de próprio para desenhar, e onde.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum LockPart {
-    Green,
-    Red,
     Bar,
     Drawer,
     StashDoor,
@@ -369,33 +387,25 @@ pub enum LockPart {
     Plan,
 }
 
-/// A altura das luzes das portas, e a que o modelo da luz já traz.
-pub const LAMP_HEIGHT: f32 = 1.35;
-const LAMP_OF_THE_MODEL: f32 = 1.68;
-/// As costas da luz no modelo dela: ver `pilot_light`.
-const LAMP_BACK: f32 = 0.075;
+/// Os leitores de crachá, objetos sem luz: só as corta-fogo eletrônicas têm, um de cada lado.
+pub const READER_DOORS: [usize; 2] = [D_FIRE_SOUTH, D_FIRE_NORTH];
+/// O lugar do leitor ao longo da parede, no modelo dele. As costas já vêm na face da parede.
+pub const READER_X: f32 = 0.9;
 
-/// Do meio da porta `i` até a luz da tranca, ao longo da parede, e do meio da parede até as costas dela.
-/// Vermelha no batente vermelho das corta-fogo não se veria: ali ela vai na parede, logo depois dele.
-pub fn lamp_seat(i: usize) -> (f32, f32) {
-    let (beside, back) = if (FIRE_DOORS..ROOM_DOORS.start).contains(&i) { (0.26, 0.155) } else { (0.12, 0.137) };
-    (DOOR_WIDTH * 0.5 + beside, back)
+/// O lugar do leitor de uma porta, para cada face dela, sempre do lado do trinco.
+pub fn reader_places(door: &DoorSpot) -> [Transform; 2] {
+    [(0.0, 0.0), (180.0, -2.0 * READER_X)]
+        .map(|(face, x)| placed_yaw(door.at, door.yaw + face).mul(placed_yaw(v3(x, 0.0, 0.0), 0.0)))
 }
 
 impl Office {
-    /// Luzes e barras das portas, gavetas, portas de armário e o que se pega para os bolsos.
+    /// Barras das portas, gavetas, portas de armário e o que se pega para os bolsos.
     pub fn lock_parts(&self) -> Vec<(LockPart, Transform, f32)> {
         let mut all = Vec::new();
-        for (i, door) in self.doors.iter().enumerate().filter(|(i, _)| bolt_of(*i) != Bolt::Free) {
-            let spot = &door.spot;
-            let lamp = if door.locked || door.his_lock { LockPart::Red } else { LockPart::Green };
-            for face in [0.0, 180.0] {
-                let frame = placed_yaw(spot.at, spot.yaw + face);
-                let (beside, back) = lamp_seat(i);
-                let at = v3(beside, LAMP_HEIGHT - LAMP_OF_THE_MODEL, back - LAMP_BACK);
-                all.push((lamp, frame.mul(placed_yaw(at, 0.0)), 1.6))
-            }
-            if door.locked && bolt_of(i) == Bolt::Bar {
+        for (door, ..) in BARS {
+            let door = &self.doors[door];
+            if door.locked {
+                let spot = &door.spot;
                 let at = v3(0.0, 1.05, 0.1 * door.inside);
                 all.push((LockPart::Bar, placed_yaw(spot.at, spot.yaw).mul(placed_yaw(at, 0.0)), 1.0))
             }

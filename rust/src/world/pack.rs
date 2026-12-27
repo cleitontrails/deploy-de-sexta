@@ -173,8 +173,7 @@ impl Office {
         let pack = &mut self.pack;
         if pack.shown != wanted {
             pack.raise = move_toward(pack.raise, 0.0, delta / LOWER_SECONDS);
-            // Coffee turns into a mug without leaving the hand.
-            if pack.raise <= 0.0 || (pack.shown == Some(Thing::Coffee) && wanted == Some(Thing::Mug)) {
+            if pack.raise <= 0.0 {
                 pack.shown = wanted
             }
         } else if wanted.is_some() {
@@ -206,9 +205,8 @@ impl Office {
             return;
         }
         self.pack.drinking = 0.0;
-        if let Some(Some(held)) = self.pack.hand.map(|slot| &mut self.pack.slots[slot]) {
-            held.thing = Thing::Mug
-        }
+        // Sem caneca de sobra: a máquina de café daria arremessos sem fim.
+        self.spend_held();
         self.player.coffee_left = self.player.tuning.coffee_seconds;
         self.life.heal(self.life.tuning.coffee_heal)
     }

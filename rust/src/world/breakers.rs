@@ -114,10 +114,3 @@ impl Office {
         self.player.dark = self.is_dark_at(self.player.at);
     }
 }
-
-impl Mesh {
-    /// The small lamp of a breaker, from the place of its box.
-    pub fn pilot_light(&mut self, at: Transform, color: Vec3) {
-        self.block(at, v3(0.08, 0.05, 0.03), v3(0.0, 1.68, 0.09), color, BULB, Vec3::ZERO)
-    }
-}

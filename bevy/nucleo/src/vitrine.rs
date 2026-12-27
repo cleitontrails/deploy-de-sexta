@@ -26,8 +26,6 @@ pub enum Shape {
     BloodDrop,
     BloodPool,
     BulletHole,
-    BreakerOn,
-    BreakerOff,
     Batteries,
     PanelTube,
     StripTube,
@@ -136,8 +134,6 @@ impl Shape {
             BloodDrop,
             BloodPool,
             BulletHole,
-            BreakerOn,
-            BreakerOff,
             Batteries,
             PanelTube,
             StripTube,
@@ -178,9 +174,6 @@ impl Shape {
             Shape::BloodDrop => m.blood_drop(here),
             Shape::BloodPool => m.blood_pool(here),
             Shape::BulletHole => m.bullet_hole(here),
-            Shape::BreakerOn => m.pilot_light(here, v3(0.35, 1.0, 0.45)),
-            // Escuro e sem verde: mais claro, o tom da câmera o leva para o laranja.
-            Shape::BreakerOff => m.pilot_light(here, v3(0.6, 0.005, 0.05)),
             Shape::Batteries => m.batteries(here),
             Shape::PanelTube => m.lamp_tube(here, false),
             Shape::StripTube => m.lamp_tube(here, true),
@@ -281,8 +274,6 @@ pub fn shown(o: &Office, scene: &mut Scene, papers: &[Paper]) -> Vec<Shown> {
     }
     for (part, at, glow) in o.lock_parts() {
         let shape = match part {
-            LockPart::Green => Shape::BreakerOn,
-            LockPart::Red => Shape::BreakerOff,
             LockPart::Bar => Shape::LockBar,
             LockPart::Drawer => Shape::Drawer,
             LockPart::StashDoor => Shape::StashDoor,
@@ -317,10 +308,6 @@ fn openings(o: &Office, all: &mut Vec<Shown>) {
     for h in o.hideouts.iter().filter(|h| !h.place.low) {
         let at = hinged(h.place.at, h.place.yaw, LOCKER_WIDTH * -0.5 + 0.02, LOCKER_DEPTH * 0.5 - 0.02, h.front);
         all.push(one(Shape::LockerFront, at))
-    }
-    for (s, b) in SECTORS.iter().zip(&o.breakers) {
-        let ready = b.dark_left + b.rest_left <= 0.0;
-        all.push(one(if ready { Shape::BreakerOn } else { Shape::BreakerOff }, s.breaker.on_wall().place()))
     }
 }
 

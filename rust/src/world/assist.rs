@@ -86,7 +86,7 @@ impl Office {
     fn work_of(&self, target: Target) -> Option<(String, f32)> {
         match target {
             Target::Brewer(i) if self.brewers.is_ready(i) => Some(("fazer um café".to_string(), self.brewers.progress[i])),
-            Target::Door(i) if self.doors[i].his_lock && self.pockets.has(Find::Card) => {
+            Target::Door(i) if self.doors[i].his_lock && self.doors[i].tried && self.pockets.has(Find::Card) => {
                 Some(("destrancar".to_string(), self.unlocking / UNLOCK_SECONDS))
             }
             _ => None,

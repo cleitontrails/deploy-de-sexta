@@ -113,14 +113,14 @@ fn pack_he_never_takes_what_the_player_put_down() {
 }
 
 #[test]
-fn pack_coffee_hurries_for_a_while_and_leaves_a_mug() {
+fn pack_coffee_hurries_for_a_while_and_leaves_nothing_to_throw() {
     let mut o = quiet_office(3);
     o.hold_only(Thing::Coffee);
     o.tick(STEP, CLICK);
     go_on(&mut o, DRINK_SECONDS * 0.5, NOTHING);
     assert!(o.held() == Some(Thing::Coffee) && o.player.coffee_left == 0.0, "it takes a while");
     go_on(&mut o, DRINK_SECONDS * 0.6, NOTHING);
-    assert!(o.held() == Some(Thing::Mug) && o.player.coffee_left > 0.0);
+    assert!(o.held().is_none() && o.pack.count() == 0 && o.player.coffee_left > 0.0);
     // Not only faster: it is up to speed sooner, which is what counts from one door to the next.
     let mut sober = quiet_office(3);
     for one in [&mut o, &mut sober] {
@@ -131,7 +131,7 @@ fn pack_coffee_hurries_for_a_while_and_leaves_a_mug() {
     go_on(&mut o, seconds, NOTHING);
     assert!(o.player.coffee_left == 0.0, "it wears off");
     o.tick(STEP, Controls { throw_pressed: true, ..NOTHING });
-    assert!(o.flight.is_some_and(|f| f.thing == Thing::Mug) && o.pack.count() == 0);
+    assert!(o.flight.is_none());
 }
 
 #[test]
@@ -304,5 +304,5 @@ fn pack_the_hand_moves_smoothly_from_one_thing_to_the_other() {
         }
         last = now;
     }
-    assert!(shown == [Some(Thing::Coffee), Some(Thing::Mug), Some(Thing::Stapler)], "{shown:?}");
+    assert!(shown == [Some(Thing::Coffee), None, Some(Thing::Stapler)], "{shown:?}");
 }
