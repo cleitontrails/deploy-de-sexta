@@ -634,8 +634,8 @@ impl Plan {
             },
         );
         self.write(
-            &format!("Sala {}\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta", zone_number(Z_ROOM_1 + 1)),
-            Lettering { at: v3(-3.15, 1.9, -88.76), yaw: -90.0, pixel: 0.0142, color: pale, centered: false, ..plain },
+            &format!("Sala {}\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta", zone_number(Z_ROOM_1 + 2)),
+            Lettering { at: PLAN_TV.point(v3(-0.74, 1.9, 0.0)), yaw: PLAN_TV.yaw, pixel: 0.0142, color: pale, centered: false, ..plain },
         );
         // Big, with a light of its own to be read through the fog.
         self.write(
@@ -719,8 +719,10 @@ impl Plan {
     }
 }
 
-/// The screen of a glass room where the systems complain, by its face.
-pub const ROOM_TV: Stand = Stand { at: Vec3 { x: -2.86, y: 0.0, z: -89.5 }, yaw: 90.0 };
+/// The screen of room 1, where the systems complain, by its face. See `glass_room_props`.
+pub const ROOM_TV: Stand = Stand { at: Vec3 { x: -4.65, y: 0.0, z: -89.5 }, yaw: -90.0 };
+/// The one of room 3, with what is late.
+pub const PLAN_TV: Stand = Stand { at: Vec3 { x: -3.15, y: 0.0, z: -101.5 }, yaw: -90.0 };
 
 impl Area {
     pub fn holds(&self, p: Vec3) -> bool {

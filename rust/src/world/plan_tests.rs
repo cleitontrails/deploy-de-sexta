@@ -424,6 +424,18 @@ fn map_the_canteen_has_two_ways_through_each_division() {
     }
 }
 
+/// What the televisions of the glass rooms say is on them, and not in the air where they once were.
+#[test]
+fn map_the_words_of_the_televisions_are_on_their_screens() {
+    let plan = empty_plan();
+    let screens: Vec<Vec3> =
+        plan.pieces.iter().filter(|p| plan.models[p.model].name == "televisão").map(|p| p.at.translation).collect();
+    for (tv, room) in [(ROOM_TV, Z_ROOM_1), (PLAN_TV, Z_ROOM_1 + 2)] {
+        assert!(screens.iter().any(|at| flat_distance(*at, tv.at) < 0.1), "{room}");
+        assert!(zone_of(tv.point(v3(0.0, 0.0, 0.5))) == Some(room));
+    }
+}
+
 /// Everything written on the scenery: the company's name and what the screens show. A new sign or poster
 /// has to be asked for, and then listed here. The exit signs are pictures, not writing.
 #[test]
@@ -433,7 +445,7 @@ fn map_nothing_is_written_on_the_scenery_but_the_logo_and_the_screens() {
     let mut allowed = vec![
         n.company_long.clone(),
         format!("{deploy} 500"),
-        "Sala 2\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta".to_string(),
+        "Sala 3\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta".to_string(),
         "ATRASADO\nsem dono".to_string(),
         "rolling".to_string(),
         format!("{deploy}\nERRO 500"),
