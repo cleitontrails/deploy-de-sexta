@@ -38,7 +38,7 @@ Sete, um por pista. Ler abre o papel no painel; dali em diante ele está no celu
 | Papel | Lugar | Depois das partes 1 e 3 |
 |---|---|---|
 | Senha do ponto, começo | bancada das máquinas velhas, na TI | fica |
-| Senha do ponto, fim | parede do Jurídico, perto do cartaz | vai para o armário do pé de cabra |
+| Senha do ponto, fim | parede oeste do Jurídico, ao lado do armário | vai para o armário do pé de cabra |
 | Diagrama dos cabos | mesa das quatro telas, na TI | vai para a estante |
 | Ordem dos disjuntores, 3 pedaços | mesas de 3 das 12 salas de vidro abertas, sorteadas | fica |
 | Senha do telão (post-it) | parede do palco, no auditório | fica |
@@ -54,6 +54,8 @@ Sete, um por pista. Ler abre o papel no painel; dali em diante ele está no celu
 Tudo o que o salvamento (parte 3) precisa está em `Puzzles` (`rust/src/rules/puzzle.rs`): os sete
 "lido", os dígitos do terminal e do teclado, as portas ligadas e quantas alavancas subiram. As
 soluções saem da semente. O painel aberto e o cursor não se salvam.
+O salvamento da parte 3 grava esses campos no lugar do progresso de segurar `E` e dos três botões do
+telão, que deixaram de existir; um arquivo antigo abre, com os painéis zerados.
 
 ## Testes
 
