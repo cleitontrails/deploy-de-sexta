@@ -418,6 +418,19 @@ fn thrown_the_stapler_does_not_stay_on_top_of_what_is_waiting_to_be_picked_up() 
     }
 }
 
+/// On the save printer or on the chest, E was for them.
+#[test]
+fn thrown_the_stapler_does_not_stay_on_the_printer_or_the_chest() {
+    let mut o = quiet_office(3);
+    let tops = SAVE_SPOTS.map(|s| s.point(v3(0.0, 0.98, 0.3))).into_iter().chain(CHESTS.map(|s| s.point(v3(0.0, 0.64, 0.27))));
+    for at in tops {
+        o.loose.clear();
+        o.flight = Some(Flight { thing: Thing::Stapler, at, velocity: v3(0.0, -0.5, 0.0), from: at, has_landed: true });
+        assert!(wait_for(&mut o, 6.0, |x| x.flight.is_none()));
+        assert!(can_be_picked_up(&mut o), "em {} {}", at.x, at.z);
+    }
+}
+
 /// Whether somebody near the only loose thing gets it with E.
 pub fn can_be_picked_up(o: &mut Office) -> bool {
     let at = o.loose[0].at;
