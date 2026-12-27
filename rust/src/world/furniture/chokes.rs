@@ -11,11 +11,10 @@ pub enum Choke {
 }
 
 /// What it is and where it stands, against one of the walls of its corridor.
-pub const CHOKES: [(Choke, Area); 5] = [
+pub const CHOKES: [(Choke, Area); 4] = [
     // The main corridor, between the glass rooms, by the foyer and by the reception.
     (Choke::Cart, Area { x: 7.1, z: -113.6, width: 1.9, depth: 1.2 }),
-    (Choke::Desk, Area { x: 7.1, z: -93.1, width: 1.9, depth: 1.2 }),
-    (Choke::Cartons, Area { x: 7.1, z: -77.6, width: 1.9, depth: 1.2 }),
+    (Choke::Desk, Area { x: 7.1, z: -77.6, width: 1.9, depth: 1.2 }),
     // The north-west corridor and the middle one.
     (Choke::Cartons, Area { x: -16.0, z: -124.1, width: 2.9, depth: 1.2 }),
     (Choke::Cart, Area { x: -5.6, z: -97.0, width: 1.2, depth: 1.9 }),
