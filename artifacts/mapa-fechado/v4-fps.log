@@ -1,0 +1,66 @@
+== base rodada 1 load 25.70
+pronto em 3.2 s
+mesas: 2021 quadros em 63.45 s: média 31.9 FPS, pior quadro 138.7 ms, 560 malhas por quadro, simulação 96 µs por passo
+norte: 1178 quadros em 23.42 s: média 50.3 FPS, pior quadro 60.7 ms, 337 malhas por quadro, simulação 82 µs por passo
+fogo: 2092 quadros em 49.78 s: média 42.0 FPS, pior quadro 94.9 ms, 752 malhas por quadro, simulação 48 µs por passo
+-- parado
+pronto em 1.3 s
+649 quadros: mediana 16.4 ms, 99% 39.7 ms, pior 67.9 ms
+-- daniel
+pronto em 1.7 s
+703 quadros: mediana 15.7 ms, 99% 33.7 ms, pior 69.3 ms
+== novo rodada 1 load 10.85
+pronto em 1.4 s
+mesas: 2048 quadros em 47.90 s: média 42.8 FPS, pior quadro 61.8 ms, 641 malhas por quadro, simulação 71 µs por passo
+norte: 1178 quadros em 22.01 s: média 53.5 FPS, pior quadro 51.4 ms, 338 malhas por quadro, simulação 83 µs por passo
+fogo: 3525 quadros em 87.42 s: média 40.3 FPS, pior quadro 100.6 ms, 732 malhas por quadro, simulação 44 µs por passo
+-- parado
+pronto em 1.5 s
+620 quadros: mediana 18.8 ms, 99% 30.6 ms, pior 36.0 ms
+-- daniel
+pronto em 1.5 s
+587 quadros: mediana 17.2 ms, 99% 47.4 ms, pior 75.2 ms
+== base rodada 2 load 8.03
+pronto em 2.1 s
+mesas: 2021 quadros em 57.21 s: média 35.3 FPS, pior quadro 137.2 ms, 562 malhas por quadro, simulação 69 µs por passo
+norte: 1178 quadros em 41.47 s: média 28.4 FPS, pior quadro 118.0 ms, 337 malhas por quadro, simulação 121 µs por passo
+fogo: 2092 quadros em 59.45 s: média 35.2 FPS, pior quadro 94.2 ms, 750 malhas por quadro, simulação 61 µs por passo
+-- parado
+pronto em 1.5 s
+620 quadros: mediana 19.7 ms, 99% 29.1 ms, pior 31.9 ms
+-- daniel
+pronto em 1.5 s
+570 quadros: mediana 17.4 ms, 99% 52.5 ms, pior 75.0 ms
+== novo rodada 2 load 13.87
+pronto em 1.7 s
+mesas: 2048 quadros em 42.29 s: média 48.4 FPS, pior quadro 75.8 ms, 647 malhas por quadro, simulação 60 µs por passo
+norte: 1178 quadros em 23.94 s: média 49.2 FPS, pior quadro 165.2 ms, 337 malhas por quadro, simulação 76 µs por passo
+fogo: 3525 quadros em 86.23 s: média 40.9 FPS, pior quadro 83.7 ms, 730 malhas por quadro, simulação 45 µs por passo
+-- parado
+pronto em 2.1 s
+568 quadros: mediana 18.4 ms, 99% 40.4 ms, pior 53.9 ms
+-- daniel
+pronto em 2.4 s
+461 quadros: mediana 23.7 ms, 99% 47.1 ms, pior 61.2 ms
+== base rodada 3 load 13.42
+pronto em 2.0 s
+mesas: 2021 quadros em 40.57 s: média 49.8 FPS, pior quadro 60.4 ms, 556 malhas por quadro, simulação 46 µs por passo
+norte: 1178 quadros em 36.16 s: média 32.6 FPS, pior quadro 73.0 ms, 337 malhas por quadro, simulação 100 µs por passo
+fogo: 2092 quadros em 83.69 s: média 25.0 FPS, pior quadro 84.9 ms, 754 malhas por quadro, simulação 82 µs por passo
+-- parado
+pronto em 1.9 s
+703 quadros: mediana 16.7 ms, 99% 23.0 ms, pior 27.0 ms
+-- daniel
+pronto em 1.5 s
+625 quadros: mediana 18.2 ms, 99% 27.5 ms, pior 39.5 ms
+== novo rodada 3 load 21.58
+pronto em 1.5 s
+mesas: 2048 quadros em 40.15 s: média 51.0 FPS, pior quadro 55.1 ms, 643 malhas por quadro, simulação 54 µs por passo
+norte: 1178 quadros em 22.86 s: média 51.5 FPS, pior quadro 76.2 ms, 338 malhas por quadro, simulação 74 µs por passo
+fogo: 3525 quadros em 89.00 s: média 39.6 FPS, pior quadro 87.1 ms, 730 malhas por quadro, simulação 41 µs por passo
+-- parado
+pronto em 1.5 s
+671 quadros: mediana 17.5 ms, 99% 28.9 ms, pior 35.3 ms
+-- daniel
+pronto em 1.8 s
+530 quadros: mediana 19.9 ms, 99% 44.8 ms, pior 72.6 ms

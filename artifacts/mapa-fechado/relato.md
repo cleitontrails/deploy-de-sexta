@@ -116,3 +116,7 @@ era a carga. Há cerca de 11% mais malhas por quadro na área das mesas (500 par
 
 A `terceira-pessoa` voltou a andar depois de `861839b` (mira com G, escuro sem lanterna e acabamento
 das câmeras, até `dc01bd9`). Não juntei nem testei esses commits.
+
+## Mapa v4
+
+O relato do mapa em salas está em `relato-v4.md`.
