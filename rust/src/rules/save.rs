@@ -162,6 +162,27 @@ impl Stored for SavedBreaker {
     }
 }
 
+/// A hiding place Daniel remembers.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct SavedMark {
+    pub spot: usize,
+    pub armed: bool,
+    pub seen: f32,
+}
+
+impl Stored for SavedMark {
+    fn write(&self) -> String {
+        let SavedMark { spot, armed, seen } = self;
+        format!("{spot}:{}:{seen}", armed.write())
+    }
+    fn read(text: &str) -> Option<SavedMark> {
+        let mut parts = text.split(':');
+        let mark =
+            SavedMark { spot: usize::read(parts.next()?)?, armed: bool::read(parts.next()?)?, seen: f32::read(parts.next()?)? };
+        parts.next().is_none().then_some(mark)
+    }
+}
+
 macro_rules! saved_fields {
     ($($(#[$note:meta])* $name:ident: $type:ty = $default:expr,)*) => {
         #[derive(Clone, PartialEq, Debug)]
@@ -239,6 +260,12 @@ saved_fields! {
     arrived: bool = false,
     arrival_time: f32 = SliceTuning::default().arrival_delay,
     pending_noise: Option<[f32; 3]> = None,
+    /// What Daniel remembers: hiding places, doors as he saw them and when the last thing was thrown.
+    marks: Vec<SavedMark> = Vec::new(),
+    doors_seen: Vec<Option<bool>> = Vec::new(),
+    last_throw: Option<f32> = None,
+    /// The stage he has still to announce.
+    lesson: Option<usize> = None,
     daniel_active: bool = false,
     /// x, z and yaw.
     daniel: [f32; 3] = [MANAGER_ENTRY.x, MANAGER_ENTRY.z, MANAGER_YAW],

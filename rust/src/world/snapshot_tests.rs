@@ -37,6 +37,8 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         arrived,
         intro_sent,
         pending_noise,
+        memory,
+        later,
         // Never saved: built from the plan, the same every time.
         tuning: _,
         grid: _,
@@ -54,7 +56,8 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         fire_plan: _,
         exit: _,
         elevator: _,
-        // Never saved: lasts a few seconds.
+        // Never saved: lasts a few seconds, and he comes back patrolling.
+        chore: _,
         grace: _,
         grabbed_left: _,
         stagger_left: _,
@@ -64,7 +67,6 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         flight: _,
         speech: _,
         balloons: _,
-        later: _,
         cues: _,
         heartbeat_left: _,
         lamp_clock: _,
@@ -87,6 +89,11 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
     } = o;
     saved!(all, seed, elapsed, arrival_time, announced, arrived, intro_sent, visited);
     saved!(all, pending_noise.map(|p| [p.x, p.y, p.z]));
+    let (marks, doors_seen, last_throw) = memory.saved();
+    saved!(all, marks, doors_seen, last_throw);
+    // Of what is to come, only the lesson of a stage is kept.
+    let lesson = later.iter().any(|(_, later)| matches!(later, Later::Lesson(_)));
+    saved!(all, lesson);
     let doors: Vec<(bool, bool)> = doors
         .iter()
         .map(|door| {
@@ -209,6 +216,8 @@ fn busy_night() -> Office {
         o.finish_job(job);
     }
     o.sabotage.switches.off = [true; 3];
+    o.memory = Memory::restore(&[SavedMark { spot: 2, armed: true, seen: 390.0 }], &[Some(false), None, Some(true)], Some(380.0));
+    o.later = vec![(5.0, Later::Lesson(2))];
     o
 }
 

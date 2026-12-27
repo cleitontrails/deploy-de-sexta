@@ -21,8 +21,12 @@ pub fn every_pool() -> Vec<Pool> {
         HE_CATCHES,
         HE_FIGHTS,
         HE_FALLS,
+        HE_TAKES_NOTES,
+        HE_HATES_REWORK,
         FROM_THE_BOARD,
         FROM_THE_SYSTEM,
+        INVITE,
+        TICKET,
         OBJECTIVES,
         ENDINGS,
     ];

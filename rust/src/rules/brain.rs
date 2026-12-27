@@ -119,6 +119,8 @@ pub struct ManagerBrain {
     /// Reversed, so that the next one is popped from the end.
     pub search_queue: Vec<Vec3>,
     pub spot_to_inspect: Option<usize>,
+    /// Where to stand to look into the place he went back to, which may not be one of the `entrances`.
+    pub revisit_at: Option<Vec3>,
     pub inspect_time: f32,
     /// What he is investigating. Unknown when he was called away: then only what he senses counts.
     pub lead: Reason,
@@ -147,6 +149,7 @@ impl ManagerBrain {
             sees_player: false,
             search_queue: Vec::new(),
             spot_to_inspect: None,
+            revisit_at: None,
             inspect_time: 0.0,
             lead: Reason::Noise,
             lingers: false,
@@ -349,6 +352,7 @@ impl ManagerBrain {
             return;
         }
         if let Some(spot) = self.spot_to_inspect {
+            self.revisit_at = None;
             self.inspected_spot = Some(spot);
             self.spot_to_inspect = None;
             self.enter(Mood::Inspect);
@@ -371,7 +375,9 @@ impl ManagerBrain {
         match self.inspect_step {
             InspectStep::Warn => {
                 if self.inspect_time >= self.tuning.inspect_warning {
-                    if let Some(spot) = self.inspected_spot {
+                    if let Some(at) = self.revisit_at.take() {
+                        self.target = at;
+                    } else if let Some(spot) = self.inspected_spot {
                         self.target = self.entrances[spot];
                     }
                     self.enter_step(InspectStep::Walk)
@@ -405,6 +411,25 @@ impl ManagerBrain {
         self.inspect_step = next;
         self.inspect_time = 0.0;
         self.events.push(BrainEvent::Step(next))
+    }
+
+    /// Something that is not as he left it: he goes and looks, as after a noise.
+    pub fn go_check(&mut self, at: Vec3) {
+        self.lead = Reason::Unknown;
+        if self.mood != Mood::Investigate {
+            self.enter(Mood::Investigate)
+        }
+        self.target = at;
+        self.wait = self.tuning.investigate_wait;
+    }
+
+    /// Back to a place where he found somebody once, to look inside again.
+    pub fn revisit(&mut self, spot: usize, entrance: Vec3) {
+        self.inspected_spot = Some(spot);
+        self.revisit_at = Some(entrance);
+        self.spot_to_inspect = None;
+        self.search_queue.clear();
+        self.enter(Mood::Inspect)
     }
 
     /// A noise only gives away a place.

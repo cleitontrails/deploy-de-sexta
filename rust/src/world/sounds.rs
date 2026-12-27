@@ -73,6 +73,9 @@ pub const S_SAID: usize = 61;
 /// The music of the safe rooms.
 pub const S_SAFE: usize = 60;
 
+/// The hiss of the phone while he is near.
+pub const S_STATIC: usize = 63;
+
 /// At the instant the player is hurt.
 pub const S_HURT_GASP: usize = 56;
 /// The breath of whoever is hurt, one after the other so that it does not repeat.
@@ -100,7 +103,7 @@ pub fn murmur_of(who: Speaker, seconds: f32) -> usize {
 }
 
 /// Without a reach, it plays inside the player's head.
-pub const SOUNDS: [SoundSpec; 63] = [
+pub const SOUNDS: [SoundSpec; 64] = [
     spec("step_player_1", 10.0, 60.0),
     spec("step_player_2", 10.0, 60.0),
     spec("step_player_3", 10.0, 60.0),
@@ -165,6 +168,7 @@ pub const SOUNDS: [SoundSpec; 63] = [
     // Until a line is said, the files of the murmurs hold their places.
     spec("murmur_0a", 6.0, 30.0),
     spec("murmur_1a", 0.0, 0.0),
+    spec("phone_static", 0.0, 0.0),
 ];
 
 /// Which of the `CRACKLES` plays for the lamp at `at`, given the lamps that they still play for.
@@ -232,6 +236,7 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
             "hurt_breath_2",
             "hurt_breath_3",
             "fire_gasp",
+            "phone_static",
         ]
         "../../../assets/sounds/": [
             "elevator",

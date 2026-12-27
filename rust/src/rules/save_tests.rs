@@ -15,6 +15,10 @@ fn filled() -> Snapshot {
         chest: [None, Some(Carried { thing: Thing::Extinguisher, charge: 0.25 }), None, None, None, None, None, None],
         breakers: vec![SavedBreaker { dark_left: 3.0, rest_left: 8.0, is_powered: true }],
         pending_noise: Some([1.0, 0.0, 2.0]),
+        marks: vec![SavedMark { spot: 3, armed: true, seen: 12.5 }],
+        doors_seen: vec![None, Some(false), None, Some(true)],
+        last_throw: Some(9.0),
+        lesson: Some(2),
         ..Snapshot::default()
     }
 }

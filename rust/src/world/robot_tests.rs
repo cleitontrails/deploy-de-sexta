@@ -55,15 +55,14 @@ fn robot_cautious_plays_the_whole_night_and_leaves_in_16_of_48() {
 
 #[test]
 #[ignore = "lento: ./test.sh --tudo"]
-fn robot_running_with_the_light_on_is_often_caught() {
+fn robot_running_with_the_light_on_caught_in_half_or_more() {
     // Over 48 nights: with 8 of them, one point more on his round turned 5 captures into 3.
     let parts: Vec<Tally> = std::thread::scope(|all| {
         let parts: Vec<_> = (0..6).map(|i| all.spawn(move || play_seeds(1 + i * 8, 8 + i * 8, true, 400.0))).collect();
         parts.into_iter().map(|part| part.join().unwrap()).collect()
     });
     let caught: usize = parts.iter().map(|t| t.caught).sum();
-    // What it was before the safe rooms, when one grab was already forgiven.
-    assert!(caught >= 18, "{caught}");
+    assert!(caught >= 24, "{caught}");
 }
 
 /// By the key and the eyes, not by calling what the key does.

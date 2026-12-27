@@ -162,6 +162,7 @@ impl Office {
         let how = Exposure {
             chasing: self.daniel.active && self.daniel.brain.mood == Mood::Chase,
             flashlight_on: self.player.battery.is_on,
+            phone_only: self.player.battery.is_empty(),
             crouching: self.player.crouching,
             lit: self.player.lit,
             dark: self.player.dark,
@@ -171,14 +172,18 @@ impl Office {
 
     /// Daniel hears it if it reaches him.
     pub fn make_noise(&mut self, at: Vec3, radius: f32) {
-        // What sounds inside a safe room stays there.
-        if !self.daniel.active || radius <= 0.0 || haven_at(at).is_some() {
-            return;
-        }
-        let muffled = !line_clear(&self.solids, self.daniel.eye(), at.add(Vec3::Y), BLOCKS_BODY);
-        if can_hear(self.daniel.tuning, self.daniel.at, at, radius, muffled) {
+        if self.would_hear(at, radius) {
             self.daniel.noise = Some(at);
         }
+    }
+
+    pub fn would_hear(&self, at: Vec3, radius: f32) -> bool {
+        // What sounds inside a safe room stays there.
+        if !self.daniel.active || radius <= 0.0 || haven_at(at).is_some() {
+            return false;
+        }
+        let muffled = !line_clear(&self.solids, self.daniel.eye(), at.add(Vec3::Y), BLOCKS_BODY);
+        can_hear(self.daniel.tuning, self.daniel.at, at, radius, muffled)
     }
 
     pub fn tick_player(&mut self, delta: f32, c: Controls) {

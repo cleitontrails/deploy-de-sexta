@@ -216,7 +216,7 @@ impl Session {
         if self.is_saved_night && self.saved.is_some() {
             return self.load();
         }
-        let Some(point) = self.office.sabotage.checkpoint else {
+        let Some(point) = self.office.sabotage.checkpoint.clone() else {
             self.start_attempt();
             return;
         };

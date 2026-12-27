@@ -24,7 +24,16 @@ impl Office {
             let at = [flight.at.x, 0.0, flight.at.z];
             loose.push(SavedLoose { thing: flight.thing, at, yaw: 0.0, thrown: true, charge: 1.0 })
         }
+        let (marks, doors_seen, last_throw) = self.memory.saved();
+        let lesson = self.later.iter().find_map(|(_, later)| match later {
+            Later::Lesson(stage) => Some(*stage),
+            _ => None,
+        });
         Snapshot {
+            marks,
+            doors_seen,
+            last_throw,
+            lesson,
             seed: self.seed as u64,
             // Who counts it is the session.
             play_time: 0.0,
@@ -103,11 +112,15 @@ impl Office {
         (o.brewers.progress, o.brewers.rest_left) = (s.brewer_progress, s.brewer_rest);
         flags(&mut o.visited, &s.visited);
         (o.intro_sent, o.announced, o.arrived, o.arrival_time) = (s.intro_sent, s.announced, s.arrived, s.arrival_time);
+        o.memory = Memory::restore(&s.marks, &s.doors_seen, s.last_throw);
         o.pending_noise = s.pending_noise.map(|at| v3(at[0], at[1], at[2]));
         // What has happened is not told again.
         o.skip_news();
         o.haven = haven_at(o.player.at);
         o.begin();
+        if let Some(stage) = s.lesson.filter(|_| with_daniel) {
+            o.after(1.0, Later::Lesson(stage))
+        }
         if with_daniel && s.arrived && s.daniel_active {
             o.bring_him_back(v3(s.daniel[0], 0.0, s.daniel[1]), s.daniel[2])
         }

@@ -23,24 +23,27 @@ pub struct Passage {
 /// How far in front of the locker it is waited for the door, out of the arc it makes.
 const DOOR_ROOM: f32 = 0.2;
 /// How far the body goes down to fit under the top of a desk.
+#[allow(dead_code)] // Only the Bevy version draws the body.
 const DESK_SINK: f32 = 0.5;
 
 /// The body as somebody outside sees it. The rules go on by `player.at`; this is only what is drawn.
+#[allow(dead_code)] // Only the Bevy version draws the body.
 #[derive(Clone, Copy)]
 pub struct Figure {
     pub at: Vec3,
     pub yaw: f32,
     pub speed: f32,
     /// Low, for a desk.
-    #[allow(dead_code)] // Only the Bevy version draws the body.
     pub crouched: bool,
 }
 
+#[allow(dead_code)] // Only the Bevy version draws the body.
 /// The part of the way from `begin` to `end` that is done at `t`, at a steady pace.
 fn span(t: f32, begin: f32, end: f32) -> f32 {
     ((t - begin) / (end - begin)).clamp(0.0, 1.0)
 }
 
+#[allow(dead_code)] // Only the Bevy version draws the body.
 fn turned(from: f32, to: f32, part: f32) -> f32 {
     from + angle_difference(from, to) * part
 }
@@ -85,6 +88,7 @@ impl Office {
         }
     }
 
+    #[allow(dead_code)] // Only the Bevy version draws the body.
     /// Walks in facing the locker or the desk and turns round inside; comes out the same way, and in the
     /// third person ends up looking where it looked when it went in.
     pub fn figure(&self) -> Figure {

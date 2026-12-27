@@ -33,10 +33,10 @@ LOOPS = {
     "lamp_hum": ("ambiente/VHS Hum 166178__jacobzeier__vhs-hum.wav", 1.0, 6.0, 1.0),
     # A música das salas seguras: a gravação já foi feita para repetir.
     "save_room": ("musica/Save Room 263479__orangefreesounds__dreamy-melodic-synth-loop.wav", 0.0, None, 0.0),
+    "phone_static": ("ambiente/Tv Static 116395__funnyman374__tv-static.wav", 10.0, 6.0, 0.5),
 }
-
-# O que não substitui um som antigo sai no nível deste.
-LEVEL_AS = {"save_room": "ambient"}
+# O som que dá o nível a um loop novo, sem versão antiga.
+LEVEL_LIKE = {"phone_static": "server_hum", "save_room": "ambient"}
 
 # nome: (arquivo, início, duração máxima, fade final). O silêncio antes do ataque é cortado.
 SHOTS = {
@@ -191,7 +191,7 @@ def main() -> None:
     source = Path(sys.argv[1])
     OUT.mkdir(exist_ok=True)
     for name, (file, *how) in LOOPS.items():
-        save(name, close_seam(level(loop(source / file, *how), LEVEL_AS.get(name, name))), True)
+        save(name, close_seam(level(loop(source / file, *how), LEVEL_LIKE.get(name, name))), True)
     for name, (file, *how) in SHOTS.items():
         save(name, level(shot(source / file, *how), name), False)
     for name, (file, *how, reference) in LEO.items():

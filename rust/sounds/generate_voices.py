@@ -82,6 +82,12 @@ LINES = {
         "Just... one... more... minute...",
         "Monday... we'll... talk...",
     ],
+    "daniel_notes": [
+        ("I take notes on everything, Leo. Including where you like to hide.", 0.82),
+    ],
+    "daniel_rework": [
+        "Systematically speaking, the same trick twice is rework.",
+    ],
 }
 
 # Como o Leo atua em cada momento: a voz pedida ao modelo e a altura que ela deve ter, em hertz

@@ -31,6 +31,8 @@ pub const TAKES: &[(Pool, &[&[u8]])] = &[
     (HE_CATCHES, takes!("daniel_catches": 0 1 2)),
     (HE_FIGHTS, takes!("daniel_fights": 0 1 2)),
     (HE_FALLS, takes!("daniel_falls": 0 1)),
+    (HE_TAKES_NOTES, takes!("daniel_notes": 0)),
+    (HE_HATES_REWORK, takes!("daniel_rework": 0)),
 ];
 
 /// The recording of what somebody says, found by the words of the subtitle.

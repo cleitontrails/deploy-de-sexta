@@ -102,7 +102,7 @@ impl Job {
 }
 
 /// A partida no momento da última sabotagem, ou da abertura do estojo.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct Checkpoint {
     done: [bool; 4],
     progress: [f32; 4],
@@ -111,9 +111,11 @@ pub struct Checkpoint {
     yaw: f32,
     elapsed: f32,
     battery: Battery,
+    /// O que o gerente sabia.
+    memory: Memory,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 pub struct Sabotage {
     done: [bool; 4],
     progress: [f32; 4],
@@ -180,6 +182,7 @@ impl Office {
         if self.sabotage.is_done(job) {
             return;
         }
+        let stage = self.stage();
         self.sabotage.done[job.index()] = true;
         self.sabotage.progress[job.index()] = 1.0;
         if job == Job::Screen {
@@ -189,7 +192,9 @@ impl Office {
         self.sound(sound, job.stand().point(v3(0.0, 1.4, 0.0)), 6.0);
         self.apply_sabotage();
         self.loud_noise(job.stand().at);
-        self.after(EscalationTuning::default().vent_delay, Later::Vent);
+        // A new stage is announced; otherwise he only complains.
+        let next = if self.stage() > stage && self.stage() <= 2 { Later::Lesson(self.stage()) } else { Later::Vent };
+        self.after(EscalationTuning::default().vent_delay, next);
         if self.sabotage.opens_case() && self.mission.open_case() {
             self.notice("A caixa vermelha do corredor principal abriu.")
         }
@@ -258,6 +263,7 @@ impl Office {
             yaw: self.player.yaw,
             elapsed: self.elapsed,
             battery: self.player.battery,
+            memory: self.memory.clone(),
         })
     }
 
@@ -265,19 +271,21 @@ impl Office {
     pub fn resume(plan: &Plan, seed: usize, point: Checkpoint, with_daniel: bool) -> Office {
         let mut o = Office::new(plan, seed);
         o.with_daniel = with_daniel;
+        o.memory = point.memory.clone();
+        let (at, yaw, battery, elapsed) = (point.at, point.yaw, point.battery, point.elapsed);
         o.sabotage = Sabotage { done: point.done, progress: point.progress, switches: point.switches, checkpoint: Some(point) };
         o.apply_sabotage();
         if o.sabotage.opens_case() {
             o.mission.open_case();
         }
-        (o.player.at, o.player.yaw, o.player.battery) = (point.at, point.yaw, point.battery);
-        o.elapsed = point.elapsed;
+        (o.player.at, o.player.yaw, o.player.battery) = (at, yaw, battery);
+        o.elapsed = elapsed;
         // As mensagens do começo já foram lidas.
         o.intro_sent = 2;
         o.skip_news();
         o.begin();
         if with_daniel {
-            let gap = |p: &Vec3| flat_distance(*p, point.at);
+            let gap = |p: &Vec3| flat_distance(*p, at);
             let far = patrol_points().into_iter().max_by(|a, b| gap(a).total_cmp(&gap(b))).unwrap_or(MANAGER_ENTRY);
             o.director.begin_relief();
             o.summon(far, 0.0)

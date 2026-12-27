@@ -14,7 +14,10 @@ pub struct ManagerTuning {
     pub chase_vision_range: f32,
     pub vision_angle: f32,
     pub chase_vision_angle: f32,
+    /// Light that gets farther is seen from farther: the beam of the torch.
     pub flashlight_range_factor: f32,
+    /// With no battery left, the weak light of the phone.
+    pub phone_range_factor: f32,
     pub crouch_range_factor: f32,
     pub lit_range_factor: f32,
     /// Where a breaker put the lights out.
@@ -90,7 +93,8 @@ impl Default for ManagerTuning {
             chase_vision_range: 10.0,
             vision_angle: 100.0,
             chase_vision_angle: 200.0,
-            flashlight_range_factor: 1.4,
+            flashlight_range_factor: 2.1,
+            phone_range_factor: 1.4,
             crouch_range_factor: 0.5,
             lit_range_factor: 1.35,
             dark_range_factor: 0.5,
@@ -474,6 +478,28 @@ impl Default for LifeTuning {
             brew_noise_radius: 15.0,
             brew_rest_seconds: 240.0,
         }
+    }
+}
+
+/// What the sabotages teach him, and the hiss of the phone.
+#[derive(Clone, Copy)]
+pub struct StageTuning {
+    /// Passing this near a hiding place he remembers, he goes and looks.
+    pub revisit_radius: f32,
+    /// This much farther before the next pass counts.
+    pub rearm_margin: f32,
+    /// He forgets a hiding place this long after he last found somebody there.
+    pub mark_seconds: f32,
+    /// A second thing thrown within this long does not fool him.
+    pub trick_window: f32,
+    /// The phone starts to hiss at this distance, in a straight line, and is loudest at the other.
+    pub static_begins: f32,
+    pub static_full: f32,
+}
+
+impl Default for StageTuning {
+    fn default() -> StageTuning {
+        StageTuning { revisit_radius: 6.0, rearm_margin: 2.0, mark_seconds: 180.0, trick_window: 60.0, static_begins: 15.0, static_full: 4.0 }
     }
 }
 
