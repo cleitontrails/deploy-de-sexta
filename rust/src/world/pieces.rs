@@ -622,14 +622,15 @@ impl Mesh {
     /// the walls of glass.
     pub fn door_frame(&mut self, variant: u64) {
         let look = if variant == 1 { IRON } else { FRAME };
+        // Around the whole leaf: the top piece closes what is left up to the wall above.
         for side in [-1.0, 1.0] {
-            self.box_of(HERE, v3(0.1, 2.25, 0.27), v3(side * 0.645, 1.125, 0.0), look)
+            self.box_of(HERE, v3(0.1, DOOR_HEIGHT + 0.05, 0.27), v3(side * 0.645, (DOOR_HEIGHT + 0.05) * 0.5, 0.0), look)
         }
-        self.box_of(HERE, v3(1.39, 0.1, 0.27), v3(0.0, 2.25, 0.0), look);
+        self.box_of(HERE, v3(1.39, 0.1, 0.27), v3(0.0, DOOR_HEIGHT + 0.05, 0.0), look);
         if self.is_rich() {
             for z in [-0.136, 0.136] {
                 for (out, r) in [(0.605, 0.01), (0.68, 0.014)] {
-                    let top = out + 1.6;
+                    let top = DOOR_HEIGHT - 0.6 + out;
                     self.wire(HERE, &[(-out, 0.01, z), (-out, top, z)], r, 5, look);
                     self.wire(HERE, &[(out, 0.01, z), (out, top, z)], r, 5, look);
                     self.wire(HERE, &[(-out - r, top, z), (out + r, top, z)], r, 5, look)
@@ -643,9 +644,10 @@ impl Mesh {
     pub fn steel_frame(&mut self, variant: u64) {
         let half = variant as f32 * 0.01;
         for side in [-1.0, 1.0] {
-            self.box_of(HERE, v3(0.1, 2.25, 0.27), v3(side * (half + 0.045), 1.125, 0.0), IRON)
+            let post = v3(side * (half + 0.045), (DOOR_HEIGHT + 0.05) * 0.5, 0.0);
+            self.box_of(HERE, v3(0.1, DOOR_HEIGHT + 0.05, 0.27), post, IRON)
         }
-        self.box_of(HERE, v3(half * 2.0 + 0.19, 0.1, 0.27), v3(0.0, 2.25, 0.0), IRON)
+        self.box_of(HERE, v3(half * 2.0 + 0.19, 0.1, 0.27), v3(0.0, DOOR_HEIGHT + 0.05, 0.0), IRON)
     }
 
     pub fn exit_leaf(&mut self, at: Transform) {

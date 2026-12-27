@@ -24,6 +24,7 @@ mod fotos;
 mod gestos;
 mod interface;
 mod luzes;
+mod olhar;
 mod materiais;
 mod partida;
 #[cfg(test)]
@@ -32,6 +33,7 @@ mod passos;
 mod personagens;
 mod planos;
 mod porta;
+mod print;
 mod retro;
 mod som;
 mod terceira;
@@ -132,6 +134,7 @@ fn play() -> ExitCode {
     session.settings = settings;
     session.saved = path.as_deref().and_then(|path| jogo::load_game(&jogo::save_path(path)));
     let mut app = in_window(plan, session, PresentMode::AutoVsync, true);
+    app.insert_resource(print::Folder(path.as_deref().map(print::folder_beside)));
     app.insert_resource(partida::Kept(path));
     let ended = app.run();
     som::Sound::close();
@@ -242,7 +245,15 @@ fn build(plan: Plan, mut session: Session, window: Option<Window>) -> App {
     if std::env::var_os("DEPLOY_CONTA").is_some() {
         app.add_plugins(bevy::render::diagnostic::RenderDiagnosticsPlugin);
     }
-    app.init_resource::<terceira::Chase>().init_resource::<porta::Passage>();
+    app.init_resource::<terceira::Chase>().init_resource::<porta::Passage>().init_resource::<gestos::Lamp>().init_resource::<olhar::Look>();
+    app.add_systems(PreUpdate, olhar::restore).add_systems(
+        PostUpdate,
+        olhar::turn.after(bevy::app::AnimationSystems).before(TransformSystems::Propagate),
+    );
+    // Nas fotos, `DEPLOY_PRINTS` diz onde gravar; no jogo, `play` põe a pasta dos dados.
+    app.insert_resource(print::Folder(std::env::var_os("DEPLOY_PRINTS").map(PathBuf::from)))
+        .init_resource::<print::Notice>()
+        .add_systems(Update, print::take.after(Turn::Play).before(interface::draw));
     app.configure_sets(Update, (Turn::Read, Turn::Play, Turn::Show).chain())
         .add_systems(Startup, (luzes::raise, interface::raise, spawn_floor).after(camera::raise))
         .add_systems(PreUpdate, (receive_stock, personagens::receive_files))

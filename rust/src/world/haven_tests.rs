@@ -219,3 +219,16 @@ fn haven_the_chest_closes_when_its_owner_is_not_in_a_room() {
     stay(&mut o, 0.1);
     assert!(!o.chest.is_open);
 }
+
+/// A model is found by its name: with the name of another piece, the other piece was drawn here.
+#[test]
+fn haven_what_is_drawn_in_each_room_is_the_save_printer_with_its_lamp() {
+    let plan = empty_plan();
+    for stand in SAVE_SPOTS {
+        let pieces = plan.pieces.iter().filter(|p| flat_distance(p.at.translation, stand.at) < 0.1);
+        let top = pieces
+            .flat_map(|p| plan.models[p.model].mesh(FINE).vertices.iter().map(|v| p.at.transform_point3(v.at).y).collect::<Vec<_>>())
+            .fold(0.0_f32, f32::max);
+        assert!(top > 1.7, "{top}");
+    }
+}

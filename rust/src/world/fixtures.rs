@@ -58,18 +58,6 @@ impl Plan {
         self.panel(0.55, 0.32, TERMINAL.point(v3(0.0, 1.07, -0.112)), SCREEN_BLANK, TERMINAL.yaw, L_IT);
         self.light(TERMINAL.point(v3(0.0, 1.2, 0.4)), v3(0.5, 1.0, 0.7), 1.1, 3.2, L_IT);
         self.thing("interruptores", 0, PANEL.place(), L_OPEN, Mesh::switch_box);
-        self.write(
-            &names().meetings,
-            Lettering {
-                at: PANEL.point(v3(0.0, 1.9, 0.03)),
-                yaw: PANEL.yaw,
-                pixel: 0.022,
-                color: v3(0.95, 0.9, 0.7),
-                centered: true,
-                limit: 0.0,
-                layers: L_OPEN,
-            },
-        );
         for phone in PHONES {
             self.thing("telefone", 0, phone.place(), L_OPEN, Mesh::phone)
         }

@@ -592,6 +592,29 @@ impl Shots<'_> {
         self.office().without_daniel();
         self.session().hud = Hud::default();
         self.save("95-salvar-perto");
+        // As whoever comes in sees it.
+        for (name, from, stand) in [
+            ("95-salvar-porta-deposito", v3(9.55, 0.0, -29.0), SAVE_SPOTS[0]),
+            ("95-salvar-porta-despensa", v3(-32.5, 0.0, -132.3), SAVE_SPOTS[1]),
+        ] {
+            self.pose(from, stand.point(v3(0.0, 0.8, 0.3)), false);
+            self.office().without_daniel();
+            self.session().hud = Hud::default();
+            self.save(name);
+        }
+        // From the corridor: the wall over the doors and beside them.
+        let storage = v3(DOORS[1].0, 1.9, DOORS[1].1);
+        for (name, door) in [("99-porta-fora", false), ("99-porta-fora-aberta", true)] {
+            self.pose(storage.add(v3(-2.6, -1.9, 1.2)), storage, true);
+            self.office().without_daniel();
+            if door {
+                self.office().swing_door(1, true);
+                self.wait(90);
+                self.look(storage);
+            }
+            self.session().hud = Hud::default();
+            self.save(name);
+        }
         self.pose(v3(13.7, 0.0, -28.0), CHESTS[0].point(v3(0.0, 0.5, 0.3)), true);
         self.session().hud = Hud::default();
         let o = self.office();
@@ -682,7 +705,38 @@ impl Shots<'_> {
                 self.save(&format!("{name}-sai-{part}"));
             }
         }
-        // Atrás de um móvel: agachado a cabeça some, de pé aparece.
+        // A cabeça virada para um item no chão, de cada lado, e para o Daniel.
+        let at_head = v3(7.5, 0.0, -29.3);
+        for (name, item, daniel) in [
+            ("g-olha-nada", None, None),
+            ("g-olha-esquerda", Some(v3(-1.6, 0.9, -0.6)), None),
+            ("g-olha-direita", Some(v3(1.6, 0.9, -0.6)), None),
+            ("g-olha-daniel", None, Some(v3(-3.0, 0.0, -2.5))),
+        ] {
+            self.pose(at_head, at_head.add(v3(0.0, 1.4, -6.0)), true);
+            self.session().hud = Hud::default();
+            let o = self.office();
+            o.loose.clear();
+            o.pickups.truncate(1);
+            o.pickups[0].spot.at = at_head.add(item.unwrap_or(v3(0.0, 0.0, 40.0)));
+            if let Some(daniel) = daniel {
+                o.arrived = true;
+                o.daniel.pose.at = at_head.add(daniel);
+            }
+            eprintln!("{name}: {:?}", o.interest(None));
+            self.save(name);
+        }
+        // Agachado no aberto: parado e no meio de um passo.
+        let low = Controls { crouch: true, ..Controls::default() };
+        for (name, ahead) in [("g-agachado", 0.0), ("g-agachado-andando", 1.0)] {
+            self.pose(at, look, false);
+            for i in 0..90 {
+                self.office().tick(TICK, Controls { ahead: if i < 60 { 0.0 } else { ahead }, ..low });
+            }
+            self.session().hud = Hud::default();
+            self.save(name);
+        }
+        // Atrás de um móvel: parado e agachado a mesa esconde, de pé não.
         for (name, height) in [("g-atras-mesa", DESK_HEIGHT), ("g-atras-balcao", 0.96), ("g-atras-divisoria", 1.25)] {
             let found = self
                 .office()

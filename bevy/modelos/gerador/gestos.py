@@ -267,7 +267,7 @@ def drink(t):
 # ---------------------------------------------------------------- mancar (perna direita)
 
 # Metros por volta: os mesmos do jogo em passos.rs. O pé são recua a volta inteira de apoio; o ferido, pouco.
-LIMP_WALK, LIMP_RUN = 1.35, 2.2
+LIMP_WALK, LIMP_RUN = 1.75, 3.0
 
 
 def lead_of(clip):
@@ -285,8 +285,8 @@ def lead_of(clip):
 LEAD = {'mancando': lead_of('andando'), 'mancando_correndo': lead_of('correndo')}
 GAITS = {
     # metros, apoio (são, ferido), quando o ferido pisa, altura do quadril, tronco, arrasto
-    'mancando': dict(metres=LIMP_WALK, stance=(.70, .46), hurt_at=.54, hips=.905, lean=15, roll=9, lift=(.11, .035)),
-    'mancando_correndo': dict(metres=LIMP_RUN, stance=(.42, .28), hurt_at=.56, hips=.87, lean=24, roll=11,
+    'mancando': dict(metres=LIMP_WALK, stance=(.60, .46), hurt_at=.54, hips=.905, lean=15, roll=9, lift=(.11, .035)),
+    'mancando_correndo': dict(metres=LIMP_RUN, stance=(.32, .22), hurt_at=.54, hips=.87, lean=24, roll=11,
                               lift=(.20, .09)),
 }
 
@@ -410,6 +410,19 @@ def curled_up():
     under_desk(1.0)
 
 
+BREATH = 36  # poses de uma respiração: três segundos
+
+
+def breathing(i):
+    """Encolhido e parado, as costas sobem e descem um pouco."""
+    curled_up()
+    full = .5 - .5 * math.cos(math.tau * i / BREATH)
+    for bone, degrees in (('spine_01', -2.5), ('spine_03', -2.0), ('neck_01', 3.0)):
+        b = arm.pose.bones[bone]
+        b.matrix_basis = b.matrix_basis @ Matrix.Rotation(math.radians(degrees * full), 4, 'X')
+    update()
+
+
 # ---------------------------------------------------------------- os clips
 
 PATHS = 13
@@ -423,6 +436,7 @@ CLIPS = {
     'mancando': ([lambda i=i: limp('mancando', i / CYCLE) for i in range(CYCLE + 1)], LIMP_WALK),
     'mancando_correndo': ([lambda i=i: limp('mancando_correndo', i / CYCLE) for i in range(CYCLE + 1)], LIMP_RUN),
     'esconder': ([lambda i=i: under_desk(i / (PATHS + 3)) for i in range(PATHS + 4)], None),
+    'escondido': ([lambda i=i: breathing(i) for i in range(BREATH + 1)], None),
 }
 
 

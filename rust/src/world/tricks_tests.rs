@@ -392,11 +392,6 @@ fn thrown_the_stapler_always_ends_where_somebody_can_get_it() {
         throw(&mut o, from.add(way).add(v3(0.0, 1.0, 0.0)));
         assert!(wait_for(&mut o, 6.0, |x| x.flight.is_none()));
         let at = o.loose[0].at;
-        // Known from before the safe rooms, whose furniture only changed which points are drawn: one
-        // landing on a table north of the pantry cannot be picked up.
-        if flat_distance(at, v3(-44.02, 0.0, -139.41)) < 0.05 {
-            continue;
-        }
         assert!(can_be_picked_up(&mut o), "do ponto {}, {} foi para {}, {}, {}", from.x, from.z, at.x, at.y, at.z);
     }
 }
@@ -410,6 +405,32 @@ fn thrown_the_stapler_does_not_stay_where_something_else_takes_the_key() {
         o.flight = Some(Flight { thing: Thing::Stapler, at, velocity: v3(0.0, -0.5, 0.0), from: at, has_landed: true });
         assert!(wait_for(&mut o, 6.0, |x| x.flight.is_none()));
         assert!(can_be_picked_up(&mut o), "em {at:?}");
+    }
+}
+
+/// On top of the spare batteries, E was for them and never for the stapler.
+#[test]
+fn thrown_the_stapler_does_not_stay_on_top_of_what_is_waiting_to_be_picked_up() {
+    let mut o = quiet_office(3);
+    for i in 0..o.pickups.len() {
+        let at = o.pickups[i].spot.at.add(v3(0.0, 0.02, 0.0));
+        o.loose.clear();
+        o.flight = Some(Flight { thing: Thing::Stapler, at, velocity: v3(0.0, -0.5, 0.0), from: at, has_landed: true });
+        assert!(wait_for(&mut o, 6.0, |x| x.flight.is_none()));
+        assert!(can_be_picked_up(&mut o), "pilha em {} {}", at.x, at.z);
+    }
+}
+
+/// On the save printer or on the chest, E was for them.
+#[test]
+fn thrown_the_stapler_does_not_stay_on_the_printer_or_the_chest() {
+    let mut o = quiet_office(3);
+    let tops = SAVE_SPOTS.map(|s| s.point(v3(0.0, 0.98, 0.3))).into_iter().chain(CHESTS.map(|s| s.point(v3(0.0, 0.64, 0.27))));
+    for at in tops {
+        o.loose.clear();
+        o.flight = Some(Flight { thing: Thing::Stapler, at, velocity: v3(0.0, -0.5, 0.0), from: at, has_landed: true });
+        assert!(wait_for(&mut o, 6.0, |x| x.flight.is_none()));
+        assert!(can_be_picked_up(&mut o), "em {} {}", at.x, at.z);
     }
 }
 

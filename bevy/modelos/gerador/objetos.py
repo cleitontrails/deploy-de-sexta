@@ -95,6 +95,12 @@ def make(arm):
         # a lâmpada nas costas, na ponta de cima, fora dos dedos
         (lamp, box(centre - palm * (thick * .5) + thumb * (long * .38), axes, (.020, .020, .004))),
     ])
+    # de onde o jogo tira o facho da lanterna: um ponto sem malha, preso à mão, na lâmpada
+    point = bpy.data.objects.new('facho', None)
+    bpy.context.scene.collection.objects.link(point)
+    point.parent, point.parent_type, point.parent_bone = arm, 'BONE', 'hand_r'
+    bpy.context.view_layer.update()
+    point.matrix_world = arm.matrix_world @ Matrix.Translation(centre - palm * thick + thumb * (long * .38))
     # a caneca: de pé na direção do polegar, com a asa para os dedos
     _, fingers, palm, thumb = grip(head, 'l')
     centre = held(head, 'l', MUG_AT)

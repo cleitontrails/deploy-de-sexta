@@ -65,6 +65,14 @@ impl Screens {
         }
     }
 
+    /// O aviso do print, no alto e por cima de qualquer tela.
+    pub fn print_notice(&self, text: &str) {
+        let ui = &self.ui;
+        ui.in_middle(|| {
+            ui.text(text, 160.0, 14.0, 0.0, Anchor::Middle, 1.0, ink(0.86, 0.86, 0.8, 0.85));
+        })
+    }
+
     /// Enquanto o jogo se prepara; `part` vai de 0 a 1.
     pub fn loading(&self, part: f32) {
         let ui = &self.ui;

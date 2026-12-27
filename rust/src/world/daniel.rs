@@ -31,10 +31,13 @@ impl Default for Pose {
     }
 }
 
-/// How high the top of the head of the body is, from the floor: standing, crouched (the clips of `leo.glb`) and
-/// with the gun raised.
+/// How high the top of the head of the body is, from the floor, in the clips of `leo.glb`: standing, crouched
+/// and still (on one knee, under the top of a desk), crouched on the move, and with the gun raised.
 const HEAD_STANDING: f32 = 1.82;
-const HEAD_CROUCHED: f32 = 0.74;
+const HEAD_CROUCHED: f32 = 0.75;
+const HEAD_SNEAKING: f32 = 1.05;
+/// Slower than this the body is drawn still.
+const STILL_SPEED: f32 = 0.15;
 const HEAD_AIMING: f32 = 1.76;
 /// Up to how far from a body a piece of furniture still hides what is lower than it: looking down from his
 /// height, he would see over the top of anything, and crouching behind a desk would be of no use.
@@ -263,8 +266,10 @@ impl Office {
         let p = &self.player;
         let t = p.tuning;
         let up = ((p.height - t.crouch_height) / (t.stand_height - t.crouch_height)).clamp(0.0, 1.0);
+        let is_still = v3(p.velocity.x, 0.0, p.velocity.z).length() < STILL_SPEED;
+        let low = if is_still { HEAD_CROUCHED } else { HEAD_SNEAKING };
         // With the gun raised the body stands, crouched or not.
-        let top = if p.aiming { HEAD_AIMING } else { HEAD_CROUCHED.lerp(HEAD_STANDING, up) };
+        let top = if p.aiming { HEAD_AIMING } else { low.lerp(HEAD_STANDING, up) };
         p.at.add(v3(0.0, step_at(p.at) + top, 0.0))
     }
 

@@ -173,9 +173,6 @@ impl Plan {
         self.solid(v3(8.7, 0.65, -56.0), v3(0.34, 1.3, 0.36));
         self.thing("impressora", 0, placed_yaw(v3(8.6, 0.0, -97.5), -90.0), L_OPEN, Mesh::printer);
         self.solid(v3(8.6, 0.5, -97.5), v3(0.5, 1.0, 0.7));
-        for (x, z) in [(8.88, -27.3), (8.88, -10.0), (8.88, -96.0)] {
-            self.panel(1.1, 1.1, v3(x, 1.55, z), POSTER, -90.0, L_OPEN)
-        }
         self.thing("caixa da arma", 0, GUN_CASE.place(), L_OPEN, Mesh::gun_case);
         // Around the exit: the sign, the reader and their lights.
         self.panel(1.16, 0.46, EXIT.point(v3(0.0, DOOR_HEIGHT + 0.27, 0.115)), EXIT_SIGN, EXIT.yaw, L_OPEN);
@@ -269,7 +266,6 @@ impl Plan {
         }
         self.cabinet(v3(-24.4, 0.0, -0.5), 180.0, L_LEGAL);
         self.cabinet(v3(-20.0, 0.0, -0.5), 180.0, L_LEGAL);
-        self.panel(1.1, 1.1, v3(-29.88, 1.55, -3.0), POSTER, 90.0, L_LEGAL);
         self.plant(-15.6, -8.8, 1.3, L_LEGAL)
     }
 
@@ -300,7 +296,6 @@ impl Plan {
         for z in [-24.6_f32, -23.9, -23.2, -22.5] {
             self.cabinet(v3(15.65, 0.0, z), -90.0, L_HR)
         }
-        self.panel(1.1, 1.1, v3(15.95, 1.6, -18.0), POSTER, -90.0, L_HR);
         self.panel(1.6, 0.9, v3(12.5, 1.55, -25.88), WHITEBOARD, 0.0, L_HR);
         self.plant(15.5, -25.4, 1.3, L_HR);
         self.plant(9.6, -15.6, 1.0, L_HR);

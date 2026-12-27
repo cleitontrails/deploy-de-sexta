@@ -3428,6 +3428,7 @@ dependencies = [
 name = "nucleo"
 version = "0.9.1"
 dependencies = [
+ "libc",
  "png",
 ]
 

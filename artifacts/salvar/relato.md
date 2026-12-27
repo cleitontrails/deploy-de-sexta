@@ -8,7 +8,8 @@ as fotos são sobre `ce990a0`; depois da última junção (lanterna) rodei de no
 - **Salas seguras** (depósito e despensa): o Daniel não entra, não abre a porta delas, não vê, não ouve
   e não agarra quem está dentro. Se estava caçando, vai até a porta, espera 4 s e vai embora; enquanto o
   Leo estiver dentro, a ronda só se afasta.
-- **Ponto de salvar**: impressora matricial com formulário contínuo sob uma luminária âmbar. `E` salva.
+- **Ponto de salvar**: impressora matricial larga numa bancada, formulário de listras verdes em pé atrás e
+  descendo pela frente até uma pilha no chão, luminária âmbar por cima. `E` salva.
 - **Baú**: verde com cintas de latão, luz fria, 8 lugares, o mesmo nas duas salas.
 - **Arquivo** `save.cfg`, ao lado do `settings.cfg`, com `version=1`. Guarda o que o documento-mãe lista e
   também o que a parte 4b trouxe (o que o Daniel lembra e a fala de estágio pendente).
@@ -71,13 +72,39 @@ e `cargo build --release` passam. As fotos saem sem janela.
 - "Robô descuidado pego em metade ou mais": era 4 de 8 noites, agora 24 de 48. Mesma proporção, amostra
   maior.
 - Lista dos sons em loop e total de sons, por causa da música.
-- **Afrouxado:** em `thrown_the_stapler_always_ends_where_somebody_can_get_it`, um pouso fica de fora,
-  `(-44.02, -139.41)`, numa mesa ao norte da despensa. É um defeito anterior (reproduzi na base `669975a`);
-  as peças novas só mudaram os pontos sorteados. Vale uma correção à parte.
+## Acabamentos e pedidos depois da integração
+
+**Verificação desta rodada:** `./test.sh --tudo` em `rust/` com 370 testes e clippy limpos; em `bevy/`, clippy,
+50 + 352 testes (22 ignorados) e build. Os números dos robôs acima não foram medidos de novo.
+
+- **Print (F12)**, só na versão Bevy: PNG e `.txt` em `/home/leo/.config/deploy-de-sexta-bevy/prints/`.
+  O aviso "Print salvo" aparece depois da captura. Conferido sem janela com um F12 simulado; **a tecla com
+  janela de verdade não foi testada**.
+- **Vão acima das portas:** não era só o depósito. Os batentes tinham 2,25 m e as portas, 2,6 m. Corrigido nos
+  dois modelos de batente, que valem para as 25 portas (madeira e vidro), a saída e o elevador. Fotografei só a
+  do depósito (`99-porta-antes*.jpg`, `99-porta-depois*.jpg`).
+- **Impressora de salvar:** redesenhada. Ela usava o mesmo nome de modelo da impressora do escritório, e era
+  essa que aparecia nas salas seguras.
+- **Grampeador:** não pousa mais sobre as pilhas por pegar, a impressora ou o baú; o teste voltou ao rigor
+  anterior, sem exceção.
+
+### Texto no cenário
+
+Tirei: "Gestão de Projetos: tudo no prazo" (ao lado do depósito), "Gestão de Projetos: status?",
+"Convocações: dizer não é opção", os três quadros atrás deles e o letreiro "Convocações" sobre os
+interruptores.
+
+Depois, a pedido, saíram também o letreiro "EM CASO DE REUNIÃO" sobre a caixa da arma, os cartazes de piada
+("Férias", "Leia antes de assinar", "SGL: 0 dias sem deploy na sexta", "Pague aqui R$ 7,00") e os dois quadros
+de RH e jurídico que os seguravam.
+
+Ficou: o logo "Grupo Koch", as placas de saída e as telas (salas de vidro, telão, terminal e monitores), que
+**ainda mostram nomes de sistema**, inclusive "Gestão de Projetos". O teste
+`map_nothing_is_written_on_the_scenery_but_the_logo_and_the_screens` tem a lista fechada do que se escreve.
 
 ## Precisa do seu olho e do seu ouvido
 
-- A **impressora** de longe lê-se mais como uma folha clara sob luz âmbar do que como impressora.
+- A **impressora** nova, de longe (`95-salvar-porta-*.jpg`, `95-salvar-perto.jpg`): se já se lê como impressora.
 - A **música**: se o trecho agrada e se o volume está bom contra o ambiente.
 - A posição das peças, principalmente a impressora do depósito, no canto junto à porta.
 - A tela do baú é só texto, sem as miniaturas da mochila.

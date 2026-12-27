@@ -45,6 +45,10 @@ const FAR: f32 = 24.0;
 /// No retrô em terceira pessoa, a luz sai à frente do corpo e mais fraca: de trás, as costas estouram em branco.
 const CHASE_BACK: f32 = -0.3;
 const CHASE_GAIN: f32 = 0.9;
+/// Saindo do celular: um pouco à frente dele, para o aparelho não tapar, e com a sombra começando perto. O corpo
+/// de quem joga não faz sombra (`personagens.rs`).
+const PHONE_CLEAR: f32 = 0.06;
+const PHONE_NEAR: f32 = 0.1;
 /// O pouco que se vê de um esconderijo, sem lanterna.
 const HIDDEN_GLOW: f32 = 1.2;
 const BODY_GLOW: f32 = 0.45;
@@ -140,6 +144,8 @@ pub fn point_torch(
     mut torch: Single<(&mut SpotLight, &mut Transform), (With<Torch>, Without<Beam>)>,
     mut beam: Single<(&mut SpotLight, &mut Transform), (With<Beam>, Without<Torch>)>,
     mut bounce: Single<(&mut PointLight, &mut Transform), (With<Bounce>, Without<Torch>, Without<Beam>)>,
+    lamp: Res<crate::gestos::Lamp>,
+    places: Query<&GlobalTransform>,
 ) {
     let camera = &now.camera;
     let (eye, ahead, right) = (vec(camera.eye), vec(camera.ahead()), vec(camera.right()));
@@ -166,6 +172,21 @@ pub fn point_torch(
     // A ponta do facho junta poeira acesa: em terceira pessoa, ela não pode ficar na nuca.
     if third {
         beam.1.translation = eye - ahead * CHASE_BACK
+    }
+    // Com o celular na mão, o facho desenhado sai dele, e acaba onde acabava.
+    let phone = lamp.from.and_then(|e| places.get(e).ok()).filter(|_| chase.active && lamp.weight > 0.0);
+    if let Some(phone) = phone {
+        let from = phone.translation() + ahead * PHONE_CLEAR;
+        let carry = |light: &mut SpotLight, place: &mut Transform| {
+            let moved = place.translation.lerp(from, lamp.weight) - place.translation;
+            place.translation += moved;
+            light.range = (light.range - moved.dot(ahead)).max(0.0);
+        };
+        let (light, place) = &mut *torch;
+        carry(light, place);
+        let (light, place) = &mut *beam;
+        carry(light, place);
+        torch.0.shadow_map_near_z = torch.0.shadow_map_near_z.lerp(PHONE_NEAR, lamp.weight);
     }
     bounce.0.intensity = camera.torch * if third { BOUNCE_GAIN * 0.8 } else { BOUNCE_GAIN };
     bounce.1.translation = eye - ahead * if third { CHASE_BACK } else { 0.8 };

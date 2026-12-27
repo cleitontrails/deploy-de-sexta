@@ -126,7 +126,7 @@ impl Office {
 
     /// Whether the player sees what they are looking at: with the flashlight, by the light around it or
     /// because it shines by itself.
-    fn is_seen(&self, target: Target, p: Vec3) -> bool {
+    pub(crate) fn is_seen(&self, target: Target, p: Vec3) -> bool {
         #[cfg(test)]
         if self.sees_in_the_dark {
             return true;

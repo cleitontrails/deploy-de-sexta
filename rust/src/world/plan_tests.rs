@@ -439,3 +439,46 @@ fn map_the_canteen_has_two_ways_through_each_division() {
         assert_eq!(ways + usize::from(wide > 1.0), 2, "divisória em {x}");
     }
 }
+
+/// Everything written on the scenery: the company's name and what the screens show. A new sign or poster
+/// has to be asked for, and then listed here. The exit signs are pictures, not writing.
+#[test]
+fn map_nothing_is_written_on_the_scenery_but_the_logo_and_the_screens() {
+    let n = names();
+    let (deploy, projects, meetings, access) = (&n.deploy_system, &n.projects, &n.meetings, &n.access);
+    let mut allowed = vec![
+        n.company_long.clone(),
+        format!("{deploy} 500"),
+        format!("{projects}\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta"),
+        format!("{projects}\nATRASADO\nsem dono"),
+        "rolling".to_string(),
+        format!("{deploy}\nERRO 500"),
+        format!("{projects}\n1 pendência"),
+        format!("{projects}\natrasado"),
+        format!("{meetings}\n9 não lidas"),
+        format!("{projects}\nvencido"),
+        format!("{access}\n47 alertas"),
+        "Contrato\nminuta 38".to_string(),
+    ];
+    // An empty one is a screen of code.
+    let mut written: Vec<String> = empty_plan().written.iter().filter(|t| !t.is_empty()).cloned().collect();
+    allowed.sort();
+    written.sort();
+    assert_eq!(written, allowed);
+}
+
+/// A frame lower than the door left a hole between it and the wall above, and crossed the leaf.
+#[test]
+fn every_door_frame_goes_around_the_door_and_up_to_the_wall_above_it() {
+    let plan = empty_plan();
+    let frames: Vec<_> = plan.models.iter().filter(|m| m.name.starts_with("batente")).collect();
+    assert_eq!(frames.len(), 4, "wood, glass, exit and elevator");
+    for model in frames {
+        let mesh = model.mesh(FINE);
+        let top = mesh.vertices.iter().map(|v| v.at.y).fold(0.0_f32, f32::max);
+        assert!(top >= DOOR_HEIGHT + 0.05, "{} stops at {top}", model.name);
+        // In the middle of the opening there is nothing below the top of the door.
+        let crossing = mesh.vertices.iter().filter(|v| v.at.x.abs() < 0.5).map(|v| v.at.y).fold(f32::MAX, f32::min);
+        assert!(crossing >= DOOR_HEIGHT - 0.01, "{} crosses the leaf at {crossing}", model.name);
+    }
+}
