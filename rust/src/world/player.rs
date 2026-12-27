@@ -237,6 +237,7 @@ impl Office {
         } else if c.use_held && self.player.spot.is_none() {
             self.hold_target(delta)
         }
+        self.settle_act();
         if self.player.spot.is_some() || self.player.passage.is_some() {
             if c.fire_pressed && self.showdown.is_on() {
                 self.notice("Saia para atirar.")
@@ -364,10 +365,6 @@ pub fn item_name(item: Item) -> String {
 }
 
 impl Office {}
-
-pub fn hold_prompt(what: &str, progress: f32) -> String {
-    if progress <= 0.0 { format!("[E] Segure: {what}") } else { format!("[E] Segure: {what} {}%", ((progress * 100.0) as usize)) }
-}
 
 impl Office {
     /// What E does right now, or nothing.

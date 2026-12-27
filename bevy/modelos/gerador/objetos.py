@@ -10,6 +10,11 @@ from mathutils import Matrix, Vector as V
 # No eixo da mão: ao longo dos dedos, para fora da palma e na direção do polegar.
 PHONE_AT = (.085, .030, .045)
 MUG_AT = (.085, .050, .010)
+CARD_AT = (.185, .012, .030)
+KEY_AT = (.190, .010, .025)
+FUSE_AT = (.165, .020, .030)
+BAR_AT = (.090, .030, .000)  # o pé de cabra, na mão direita
+TANK_AT = (.090, .030, .000)  # a alça do extintor, na esquerda
 PHONE = (.074, .150, .012)  # largura, comprimento, espessura
 
 
@@ -112,4 +117,57 @@ def make(arm):
         (china, tube(centre, axes, .042, .105)),
         (coffee, tube(centre + thumb * .0535, axes, .034, .002)),
         (china, box(centre - fingers * .055, axes, (.012, .014, .062))),
+    ])
+
+    # --- o que as ações demoradas põem na mão (rust/src/world/acts.rs)
+    # o crachá: a face virada para fora da palma, a tira azul em cima
+    centre = held(head, 'l', CARD_AT)
+    axes = (fingers, palm, thumb)
+    plastic = material('plastico', (.62, .62, .58), glow=.05)
+    stripe = material('tira', (.05, .12, .22))
+    thing(arm, 'cracha', 'hand_l', [
+        (plastic, box(centre, axes, (.086, .005, .056))),
+        (stripe, box(centre + thumb * .018, axes, (.087, .007, .012))),
+    ])
+    # a chave: para a frente dos dedos, com o dente para baixo
+    centre = held(head, 'l', KEY_AT)
+    brass = material('latao', (.42, .30, .10), glow=.04)
+    thing(arm, 'chave', 'hand_l', [
+        (brass, box(centre - fingers * .012, axes, (.030, .006, .034))),
+        (brass, box(centre + fingers * .028, axes, (.056, .007, .009))),
+        (brass, box(centre + fingers * .044 - thumb * .009, axes, (.018, .005, .012))),
+    ])
+    # o fusível: um cartucho com as duas pontas de metal
+    centre = held(head, 'l', FUSE_AT)
+    along = (thumb, palm, fingers)
+    paper = material('papelao', (.40, .25, .12))
+    metal = material('metal', (.40, .40, .38))
+    thing(arm, 'fusivel', 'hand_l', [
+        (paper, tube(centre, along, .020, .070)),
+        (metal, tube(centre + fingers * .042, along, .021, .018)),
+        (metal, tube(centre - fingers * .042, along, .021, .018)),
+    ])
+    # o extintor: a alça na mão, o cilindro pendurado e o bico para a frente
+    centre = held(head, 'l', TANK_AT)
+    along = (fingers, palm, thumb)
+    red = material('vermelho', (.38, .03, .02), glow=.03)
+    black = material('borracha', (.03, .03, .03))
+    thing(arm, 'extintor', 'hand_l', [
+        (red, tube(centre - thumb * .27, along, .072, .36, 10)),
+        (red, tube(centre - thumb * .075, along, .045, .04, 10)),
+        (metal, box(centre - thumb * .035, axes, (.05, .035, .05))),
+        (black, box(centre + thumb * .012, axes, (.14, .022, .014))),
+        (black, box(centre + fingers * .10 - thumb * .035, axes, (.15, .024, .024))),
+        (black, tube(centre + fingers * .20 - thumb * .035, (thumb, palm, fingers), .030, .07)),
+    ])
+    # o pé de cabra: a mão direita no meio dele, a unha para o lado do polegar
+    _, fingers, palm, thumb = grip(head, 'r')
+    centre = held(head, 'r', BAR_AT)
+    axes = (fingers, palm, thumb)
+    iron = material('ferro', (.30, .05, .03))
+    thing(arm, 'pe_de_cabra', 'hand_r', [
+        (iron, tube(centre + thumb * .05, axes, .014, .62, 6)),
+        (iron, box(centre + thumb * .375 + fingers * .012, axes, (.030, .032, .05))),
+        (metal, box(centre + thumb * .405 + fingers * .022, axes, (.010, .036, .06))),
+        (iron, box(centre - thumb * .27 + fingers * .03, axes, (.08, .024, .024))),
     ])

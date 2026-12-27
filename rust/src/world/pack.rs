@@ -222,7 +222,9 @@ impl Office {
         }
         self.pack.foam.retain(|p| p.age < 0.9);
         let Some(slot) = self.pack.hand.filter(|_| sprays) else {
-            self.pack.is_spraying = false;
+            if std::mem::replace(&mut self.pack.is_spraying, false) {
+                self.hush_spray()
+            }
             return;
         };
         let Some(Some(held)) = self.pack.slots.get_mut(slot) else { return };
@@ -233,6 +235,7 @@ impl Office {
             return;
         }
         held.charge = (held.charge - delta / SPRAY_SECONDS).max(0.0);
+        let is_last = held.charge <= 0.0;
         if !self.pack.is_spraying {
             self.pack.is_spraying = true;
             self.pack.spray_clock = 0.0
@@ -242,20 +245,34 @@ impl Office {
         let every = |seconds: f32| before == 0.0 || (before / seconds) as usize != ((before + delta) / seconds) as usize;
         let gaze = self.player.gaze();
         if every(0.4) {
-            self.sound(S_SPRAY, self.eye().add(gaze.scale(0.5)), 0.0);
             self.make_noise(self.player.at, 5.0)
+        }
+        self.cues.push(Cue::Keep { id: S_SPRAY, at: self.eye().add(gaze.scale(0.5)), db: 0.0 });
+        if is_last {
+            self.hush_spray()
         }
         if every(0.05) && self.pack.foam.len() < PUFFS {
             let right = v3(-forward_of(self.player.yaw).z, 0.0, forward_of(self.player.yaw).x);
             let mut stray = || self.rng.range_f32(-0.6, 0.6);
             let stray = v3(stray(), stray(), stray());
-            let at = self.eye().add(gaze.scale(0.6)).add(right.scale(0.14)).sub(v3(0.0, 0.14, 0.0));
+            let at = if self.assisted {
+                // Do bico, na mão esquerda.
+                self.player.at.add(forward_of(self.player.yaw).scale(0.72)).sub(right.scale(0.15)).add(v3(0.0, 1.06, 0.0))
+            } else {
+                self.eye().add(gaze.scale(0.6)).add(right.scale(0.14)).sub(v3(0.0, 0.14, 0.0))
+            };
             // At the foot of the flames, when there are any.
             let way = self.burning_ahead().map_or(gaze, |(_, foot)| foot.add(v3(0.0, 0.4, 0.0)).sub(at).normalize_or_zero());
             let velocity = way.scale(6.5).add(stray);
             self.pack.foam.push(Puff { at, velocity, age: 0.0 })
         }
         self.soak_fire(delta)
+    }
+
+    /// O jato para e a válvula estala.
+    fn hush_spray(&mut self) {
+        self.cues.push(Cue::Stop(S_SPRAY));
+        self.sting(S_SWITCH, -8.0)
     }
 
     /// The nearest burning piece of the floor in front, and where to aim: where it begins, but never at the player's own feet.

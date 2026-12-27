@@ -138,7 +138,7 @@ impl Interface {
                 self.fill(left, y, 136.0, 12.0, if chosen { ink(0.24, 0.25, 0.2, 1.0) } else { ink(0.09, 0.1, 0.1, 1.0) });
                 let (text, color) = match carried {
                     Some(c) if c.thing == Thing::Extinguisher => {
-                        (format!("Extintor {:.0}%", (c.charge * 100.0).ceil()), if chosen { yellow } else { pale })
+                        (format!("Extintor {}", tank_left(c.charge)), if chosen { yellow } else { pale })
                     }
                     Some(c) => (capital(c.thing.name()), if chosen { yellow } else { pale }),
                     None => ("-".to_string(), ink(0.4, 0.4, 0.38, 1.0)),
@@ -175,7 +175,7 @@ impl Interface {
                 format!("{}: [R] arremessa", capital(thing.name()))
             }
             Some(Carried { thing: Thing::Extinguisher, charge }) => {
-                format!("Extintor {:.0}%: Espaço apaga", (charge * 100.0).ceil())
+                format!("Extintor {}: Espaço apaga", tank_left(charge))
             }
             Some(Carried { thing: Thing::Coffee, .. }) => "Café: Espaço bebe".to_string(),
             Some(Carried { thing: Thing::Fuse, .. }) => "Fusível: [E] no disjuntor".to_string(),
@@ -187,5 +187,15 @@ impl Interface {
         // Above the bar of the heat.
         let top = if o.fire.is_some() { 208.0 } else { 220.0 };
         self.text(&text, left, top, 0.0, Anchor::Left, 1.0, ink(0.86, 0.86, 0.8, 1.0));
+    }
+}
+
+/// Quanto resta no extintor, como quem o balança: sem número.
+fn tank_left(charge: f32) -> &'static str {
+    match charge {
+        c if c <= 0.0 => "vazio",
+        c if c < 0.25 => "no fim",
+        c if c < 0.7 => "pela metade",
+        _ => "cheio",
     }
 }

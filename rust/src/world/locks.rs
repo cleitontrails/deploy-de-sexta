@@ -148,7 +148,8 @@ impl Office {
             return false;
         }
         self.unlock_door(i);
-        self.sound(S_KEY, at, 2.0);
+        let click = if bolt_of(i) == Bolt::Badge { S_CARD_DONE } else { S_LOCK_DONE };
+        self.sound(click, at.add(Vec3::Y), 2.0);
         true
     }
 
@@ -173,7 +174,7 @@ impl Office {
         if self.is_locked_to_player(i) {
             let bolt = bolt_of(i);
             return match bolt {
-                _ if d.his_lock => "[E] segure: destrancar com o crachá".to_string(),
+                _ if d.his_lock => "[E] Segure: destrancar com o crachá".to_string(),
                 Bolt::Badge if self.pockets.opens(bolt) => "[E] Passar o crachá provisório".to_string(),
                 Bolt::Badge => "Trancada: só com crachá".to_string(),
                 Bolt::Electronic => "Trancada: fechadura eletrônica".to_string(),
@@ -194,11 +195,15 @@ impl Office {
             return;
         }
         self.unlocking += delta;
-        if self.unlocking >= UNLOCK_SECONDS {
+        let at = self.doors[i].spot.at.add(Vec3::Y);
+        if self.unlocking < UNLOCK_SECONDS {
+            self.keep_doing(Act::Card, Target::Door(i), self.unlocking / UNLOCK_SECONDS, at)
+        } else {
+            self.finish_act();
             self.unlocking = 0.0;
             self.doors[i].his_lock = false;
             self.doors[i].tried = false;
-            self.sound(S_KEY, self.doors[i].spot.at, 2.0)
+            self.sound(S_CARD_DONE, at, 2.0)
         }
     }
 
@@ -280,10 +285,10 @@ impl Office {
                 self.notice("Emperrado. Só com alguma alavanca.");
                 return;
             }
-            self.sound(S_LOCKER, at, 8.0);
+            self.sound(S_PRY_DONE, at, 6.0);
             self.make_noise(at, PRY_NOISE)
         } else {
-            self.sound(S_LOCKER, at, 0.0)
+            self.sound(S_DRAWER_DONE, at, 0.0)
         }
         self.stashes[i] = true;
         if i == ST_SERVERS {
@@ -367,6 +372,14 @@ pub enum LockPart {
     Card,
     Key,
     Plan,
+    /// A alavanca de um disjuntor.
+    Lever,
+    /// A maçaneta de uma porta, dos dois lados.
+    Handle,
+    /// A caneca, o fio de café e a luz de uma cafeteira ligada.
+    Mug,
+    Coffee,
+    CoffeeLight,
 }
 
 /// A altura das luzes das portas, e a que o modelo da luz já traz.
@@ -396,7 +409,10 @@ impl Office {
                 all.push((lamp, frame.mul(placed_yaw(at, 0.0)), 1.6))
             }
             if door.locked && bolt_of(i) == Bolt::Bar {
-                let at = v3(0.0, 1.05, 0.1 * door.inside);
+                // Sai dos suportes para cima e para quem a tira.
+                let done = self.doing_at(Target::Door(i)).filter(|now| now.act == Act::Bar).map_or(0.0, |now| now.done);
+                let (up, out) = (eased(done, 0.35, 0.75), eased(done, 0.6, 1.0));
+                let at = v3(0.0, 1.05 + 0.2 * up, (0.1 + 0.16 * out) * door.inside);
                 all.push((LockPart::Bar, placed_yaw(spot.at, spot.yaw).mul(placed_yaw(at, 0.0)), 1.0))
             }
         }
@@ -404,11 +420,17 @@ impl Office {
             let is_open = self.stashes[i];
             let front = stash.stand.place();
             if i == ST_DRAWER {
-                let out = if is_open { DRAWER_OUT } else { 0.0 };
+                let pulled = self.doing_at(Target::Stash(i)).map_or(0.0, |now| eased(now.done, 0.4, 1.0));
+                let out = if is_open { DRAWER_OUT } else { DRAWER_OUT * pulled };
                 all.push((LockPart::Drawer, front.mul(placed_yaw(v3(0.0, DRAWER_HEIGHT, 0.315 + out), 0.0)), 1.0))
             } else {
                 // Fechada, a folha está torta: emperrou.
-                let (turn, tilt) = if is_open { (-112.0, 0.0) } else { (-4.0, 2.5) };
+                // Forçada, ela cede aos trancos, cada um um pouco mais, e volta quase tudo.
+                let pried = self.doing_at(Target::Stash(i)).map_or(0.0, |now| {
+                    let heave = (now.done * 3.0).fract();
+                    now.done * 6.0 + 7.0 * eased(heave, 0.35, 0.6) * (1.0 - eased(heave, 0.7, 0.9))
+                });
+                let (turn, tilt) = if is_open { (-112.0, 0.0) } else { (-4.0 - pried, 2.5) };
                 let hinge = front.mul(placed(v3(-0.39, 0.88, 0.29), v3(0.0, turn, tilt)));
                 all.push((LockPart::StashDoor, hinge, 1.0))
             }
@@ -425,6 +447,11 @@ impl Office {
         if let Some(at) = self.find_at(Find::Plan) {
             all.push((LockPart::Plan, placed_yaw(at, PLAN_TURN), 2.2))
         }
+        for (i, door) in self.doors.iter().enumerate().filter(|(_, door)| !door.spot.is_glass) {
+            let axis = v3(DOOR_WIDTH * 0.5 + HANDLE_X, DOOR_HEIGHT * 0.5 - 0.01, 0.0);
+            all.push((LockPart::Handle, door.leaf().mul(placed(axis, v3(0.0, 0.0, self.handle_turn(i)))), 1.0))
+        }
+        all.extend(self.act_parts());
         all
     }
 }

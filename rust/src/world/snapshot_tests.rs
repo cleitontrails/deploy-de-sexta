@@ -76,6 +76,7 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         grip: _,
         breath_left: _,
         working: _,
+        acting: _,
         flight: _,
         // Never saved: the panel on screen, closed when the game comes back, and what it sounds.
         panel: _,

@@ -161,8 +161,8 @@ pub struct Actor {
     arms: gestos::Arms,
     /// Os grupos de ossos que os passos largaram para um gesto.
     taken: u64,
-    /// O celular e a caneca, presos às mãos no arquivo.
-    props: [Option<Entity>; 2],
+    /// O que ele segura nos gestos, preso às mãos no arquivo.
+    props: [Option<Entity>; gestos::PROPS.len()],
     /// A lâmpada do celular.
     lamp: Option<Entity>,
 }
@@ -394,7 +394,8 @@ pub fn direct(
             for (i, name) in crate::passos::CLIPS.into_iter().enumerate() {
                 let Some((node, seconds)) = rig.clips.get(name).copied() else { continue };
                 let animation = player.play(node);
-                animation.set_repeat(RepeatAnimation::Forever).set_weight(gait.weights[i]);
+                // Com um resto de peso, o braço em que a ação não mexe continua com a pose dos passos.
+                animation.set_repeat(RepeatAnimation::Forever).set_weight(gait.weights[i] * hands.steps.max(0.0005));
                 // Parado e agachado ficam numa pose só: sem respiração.
                 let at = if crate::passos::Gait::is_step(i) {
                     gait.held_phase(speed)
@@ -417,7 +418,7 @@ pub fn direct(
             // Um arquivo sem os gestos não larga osso nenhum.
             let taken = if gestos::CLIPS.iter().all(|(name, _)| rig.clips.contains_key(*name)) { hands.taken() } else { 0 };
             leave_to_gesture(&mut graphs, rig, &mut actor.taken, taken);
-            for (prop, shown) in actor.props.into_iter().zip([hands.phone, hands.cup]) {
+            for (prop, shown) in actor.props.into_iter().zip(hands.props) {
                 if let Some(prop) = prop {
                     commands.entity(prop).insert(if shown { Visibility::Inherited } else { Visibility::Hidden });
                 }
@@ -464,7 +465,7 @@ pub fn direct(
             arms: default(),
             // O grafo é de todos os corpos e guarda o que o anterior largou: a máscara é escrita de novo.
             taken: u64::MAX,
-            props: [None; 2],
+            props: [None; gestos::PROPS.len()],
             lamp: None,
         };
         let actor = commands.spawn((actor, cue.root, Visibility::default(), ChildOf(*floor))).id();

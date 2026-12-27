@@ -32,6 +32,18 @@ Crédito exigido (CC BY), sons cortados e com volume ajustado:
 - roganderrick, https://freesound.org/s/260434/ (CC BY 3.0): `mug_break`
 - fartbiscuit1700, https://freesound.org/s/322477/ (CC BY 3.0): `stapler_drop`
 
+As ações que levam tempo (trechos cortados, filtrados e misturados):
+
+- subtletransmissions, https://freesound.org/s/496221/ (CC BY 3.0): `brew`
+- InspectorJ, https://freesound.org/s/421184/ (CC BY 4.0): `brew`
+- julius_galla, https://freesound.org/s/421641/ (CC BY 4.0): `key_work`
+- vitawrap, https://freesound.org/s/345675/ (CC BY 4.0): `bar_done`, `pry_done`
+- MrAuralization, https://freesound.org/s/320845/ (CC BY 4.0): `fuse_work`
+- NemoDaedalus, https://freesound.org/s/60453/ (CC BY 4.0): `print_work`
+- flag2, https://freesound.org/s/63318/ (CC BY 4.0): `print_done`
+
+Os demais trechos dessas ações são CC0 e estão em `docs/audios.md`.
+
 O chiado do celular:
 
 - DiArchangeli, https://freesound.org/s/116395/ (CC0, sem crédito exigido): `phone_static`

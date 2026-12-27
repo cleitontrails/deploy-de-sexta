@@ -65,7 +65,8 @@ pub const S_VICTORY: usize = 51;
 pub const S_FIRE: usize = 52;
 pub const S_SPRAY: usize = 53;
 pub const S_GULP: usize = 54;
-pub const S_KEY: usize = 55;
+/// A fechadura que cedeu à chave.
+pub const S_LOCK_DONE: usize = 55;
 
 /// One mouth for the recorded lines of each voice, Daniel and the player: the recording changes with the line.
 pub const S_SAID: usize = 61;
@@ -75,6 +76,26 @@ pub const S_SAFE: usize = 60;
 
 /// The hiss of the phone while he is near.
 pub const S_STATIC: usize = 63;
+
+/// O que as mãos fazem, em `acts.rs`: enquanto dura e no fim. Feitos por `tools/audios_acoes.py`.
+pub const S_BREW: usize = 64;
+pub const S_BREW_DONE: usize = 65;
+pub const S_CARD_WORK: usize = 66;
+pub const S_CARD_DONE: usize = 67;
+pub const S_KEY_WORK: usize = 68;
+pub const S_BAR_WORK: usize = 69;
+pub const S_BAR_DONE: usize = 70;
+pub const S_LEVER_WORK: usize = 71;
+pub const S_LEVER_DONE: usize = 72;
+pub const S_FUSE_WORK: usize = 73;
+pub const S_FUSE_DONE: usize = 74;
+pub const S_DRAWER_WORK: usize = 75;
+pub const S_DRAWER_DONE: usize = 76;
+pub const S_PRY_WORK: usize = 77;
+pub const S_PRY_DONE: usize = 78;
+pub const S_SEARCH_WORK: usize = 79;
+pub const S_PRINT_WORK: usize = 80;
+pub const S_PRINT_DONE: usize = 81;
 
 /// At the instant the player is hurt.
 pub const S_HURT_GASP: usize = 56;
@@ -103,7 +124,7 @@ pub fn murmur_of(who: Speaker, seconds: f32) -> usize {
 }
 
 /// Without a reach, it plays inside the player's head.
-pub const SOUNDS: [SoundSpec; 64] = [
+pub const SOUNDS: [SoundSpec; 82] = [
     spec("step_player_1", 10.0, 60.0),
     spec("step_player_2", 10.0, 60.0),
     spec("step_player_3", 10.0, 60.0),
@@ -157,9 +178,9 @@ pub const SOUNDS: [SoundSpec; 64] = [
     spec("body_fall", 9.0, 40.0),
     spec("victory", 0.0, 0.0),
     spec("fire", 6.0, 26.0),
-    spec("spray", 4.0, 16.0),
+    spec("spray_loop", 4.0, 16.0),
     spec("gulp", 0.0, 0.0),
-    spec("key", 3.0, 9.0),
+    spec("lock_done", 4.0, 16.0),
     spec("hurt_gasp", 0.0, 0.0),
     spec("hurt_breath_2", 0.0, 0.0),
     spec("hurt_breath_3", 0.0, 0.0),
@@ -169,6 +190,24 @@ pub const SOUNDS: [SoundSpec; 64] = [
     spec("murmur_0a", 6.0, 30.0),
     spec("murmur_1a", 0.0, 0.0),
     spec("phone_static", 0.0, 0.0),
+    spec("brew", 6.0, 26.0),
+    spec("brew_done", 7.0, 30.0),
+    spec("card_work", 3.0, 10.0),
+    spec("card_done", 4.0, 16.0),
+    spec("key_work", 3.0, 10.0),
+    spec("bar_work", 3.0, 12.0),
+    spec("bar_done", 5.0, 22.0),
+    spec("lever_work", 4.0, 14.0),
+    spec("lever_done", 6.0, 26.0),
+    spec("fuse_work", 3.0, 10.0),
+    spec("fuse_done", 6.0, 24.0),
+    spec("drawer_work", 3.0, 12.0),
+    spec("drawer_done", 4.0, 14.0),
+    spec("pry_work", 5.0, 22.0),
+    spec("pry_done", 7.0, 30.0),
+    spec("search_work", 3.0, 10.0),
+    spec("print_work", 4.0, 14.0),
+    spec("print_done", 4.0, 14.0),
 ];
 
 /// Which of the `CRACKLES` plays for the lamp at `at`, given the lamps that they still play for.
@@ -227,7 +266,6 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
             "body_fall",
             "gun_hit",
             "gun_shot",
-            "key",
             "mug_break",
             "stapler_drop",
             "victory",
@@ -237,6 +275,26 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
             "hurt_breath_3",
             "fire_gasp",
             "phone_static",
+            "brew",
+            "brew_done",
+            "card_work",
+            "card_done",
+            "key_work",
+            "lock_done",
+            "bar_work",
+            "bar_done",
+            "lever_work",
+            "lever_done",
+            "fuse_work",
+            "fuse_done",
+            "drawer_work",
+            "drawer_done",
+            "pry_work",
+            "pry_done",
+            "search_work",
+            "print_work",
+            "print_done",
+            "spray_loop",
         ]
         "../../../assets/sounds/": [
             "elevator",
@@ -257,7 +315,6 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
             "murmur_1b",
             "murmur_1c",
             "fire",
-            "spray",
             "gulp",
         ]
     }

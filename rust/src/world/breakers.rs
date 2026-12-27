@@ -81,7 +81,7 @@ impl Office {
         if self.takes_fuse(i) {
             self.spend_held();
             self.breakers[i] = Breaker { is_powered: true, ..Breaker::default() };
-            self.sound(S_SWITCH, at, 4.0);
+            self.sound(S_FUSE_DONE, at, 4.0);
             self.make_noise(s.breaker.at, self.tuning.breaker_noise);
             return;
         }
@@ -93,7 +93,7 @@ impl Office {
         let t = self.tuning;
         let rest_left = if b.is_powered { t.fused_breaker_rest } else { t.breaker_rest };
         self.breakers[i] = Breaker { dark_left: t.breaker_seconds, rest_left, ..b };
-        self.sound(S_SWITCH, at, 4.0);
+        self.sound(S_LEVER_DONE, at, 4.0);
         self.make_noise(s.breaker.at, t.breaker_noise);
         self.on_blackout(i)
     }

@@ -66,6 +66,35 @@ As quatro respirações saem da mesma gravação, um pouco mais grave e mais rá
 
 Se o `hurt_gasp` tiver de sair antes de publicar, dá para fazer o grito com um trecho do próprio `Bunny Breath` (CC0): troque a linha dele em `LEO` por `(RESPIRA, 10.9, 11.65, 0.9, 1.1, 5000, 0.01, 0.25, "body_fall")`.
 
+## Ações que levam tempo (2026-12-27)
+
+Gerados por `python3 tools/audios_acoes.py <pasta audios>`: o som que toca enquanto a ação dura (`_work`, `brew`, `spray_loop`) e o do fim (`_done`). Largar a ação corta o primeiro na hora e o segundo não toca. As licenças foram lidas nas páginas do freesound em 27/12/2026. **Ninguém ouviu**: os trechos foram escolhidos por nome, forma de onda e espectro.
+
+| Som | No jogo | Arquivos de origem (em `audios/`) | Origem | Licença |
+| --- | --- | --- | --- | --- |
+| `brew` | Cafeteira passando o café (dura a ação) | `ambiente/Boiler Room Machinery 496221__subtletransmissions__machinery-whine.wav`<br>`sfx/agua/Splash 421184__inspectorj__water-pouring-a.wav`<br>`sfx/portas_e_moveis/drawer close 260218__laura222__drawer.wav`<br>`sfx/madeira_vidro_metal/Button Metal Press 254713__greekirish__projector-button-push.wav`<br>calculado no script | [subtletransmissions](https://freesound.org/s/496221/)<br>[InspectorJ](https://freesound.org/s/421184/)<br>[laura222](https://freesound.org/s/260218/)<br>[greekirish](https://freesound.org/s/254713/)<br>projeto | CC BY 3.0<br>CC BY 4.0<br>CC0<br>CC0<br>do projeto |
+| `brew_done` | Cafeteira terminando: engasgo, vapor e três bipes | `sfx/madeira_vidro_metal/Button Metal Press 254713__greekirish__projector-button-push.wav`<br>calculado no script | [greekirish](https://freesound.org/s/254713/)<br>projeto | CC0<br>do projeto |
+| `card_work` | Crachá no leitor | calculado no script | projeto | do projeto |
+| `card_done` | Leitor aceitando e trinco | `sfx/portas_e_moveis/Unlocked 397314__designdean__double-door-lock.wav`<br>calculado no script | [designdean](https://freesound.org/s/397314/)<br>projeto | CC0<br>do projeto |
+| `key_work` | Chave na fechadura | `sfx/portas_e_moveis/Key Unlock 119918__ftpalad__keys-unlocking-door.wav`<br>`sfx/objetos_e_interface/Lock jiggle 421641__julius-galla__pick-a-lock-actions.wav` | [ftpalad](https://freesound.org/s/119918/)<br>[julius_galla](https://freesound.org/s/421641/) | CC0<br>CC BY 4.0 |
+| `lock_done` | Clique da fechadura | `sfx/portas_e_moveis/Unlocked 397314__designdean__double-door-lock.wav`<br>`sfx/madeira_vidro_metal/Switch Statium Lights 131599__modulationstation__kill-switch-large-breaker-switch.wav` | [designdean](https://freesound.org/s/397314/)<br>[modulationstation](https://freesound.org/s/131599/) | CC0<br>CC0 |
+| `bar_work` | Erguendo a barra da porta corta-fogo | `sfx/portas_e_moveis/Metal Locker Distant 359135__theminkman__metal-object-movement.wav`<br>`sfx/portas_e_moveis/Faucet Turn 165107__abolla__squeaky-iron-door.wav` | [theminkman](https://freesound.org/s/359135/)<br>[abolla](https://freesound.org/s/165107/) | CC0<br>CC0 |
+| `bar_done` | Barra solta | `sfx/portas_e_moveis/Gate Locked 516009__wesleyextreme-gamer__gate-locked.wav`<br>`sfx/armas/Crowbar Open 345675__vitawrap__crowbar-hit.wav` | [WesleyExtreme_Gamer](https://freesound.org/s/516009/)<br>[vitawrap](https://freesound.org/s/345675/) | CC0<br>CC BY 4.0 |
+| `lever_work` | Alavanca do disjuntor descendo | `sfx/portas_e_moveis/Faucet Turn 165107__abolla__squeaky-iron-door.wav`<br>`sfx/portas_e_moveis/Metal Locker Distant 359135__theminkman__metal-object-movement.wav` | [abolla](https://freesound.org/s/165107/)<br>[theminkman](https://freesound.org/s/359135/) | CC0<br>CC0 |
+| `lever_done` | Estalo da alavanca | `sfx/madeira_vidro_metal/Switch Statium Lights 131599__modulationstation__kill-switch-large-breaker-switch.wav`<br>calculado no script | [modulationstation](https://freesound.org/s/131599/)<br>projeto | CC0<br>do projeto |
+| `fuse_work` | Fusível entrando | `sfx/objetos_e_interface/Vhs insert 320845__mrauralization__vhs-cassette-insert.wav` | [MrAuralization](https://freesound.org/s/320845/) | CC BY 4.0 |
+| `fuse_done` | Fusível encaixado e corrente voltando | `sfx/madeira_vidro_metal/Button Metal Press 254713__greekirish__projector-button-push.wav`<br>calculado no script | [greekirish](https://freesound.org/s/254713/)<br>projeto | CC0<br>do projeto |
+| `drawer_work` | Gaveta correndo | `sfx/portas_e_moveis/drawer open 260218__laura222__drawer.wav` | [laura222](https://freesound.org/s/260218/) | CC0 |
+| `drawer_done` | Gaveta no fim do curso | `sfx/portas_e_moveis/drawer open 260218__laura222__drawer.wav` | [laura222](https://freesound.org/s/260218/) | CC0 |
+| `pry_work` | Pé de cabra: três trancos | `sfx/armas/Crowbar pry 438345__craigsmith__g26-26-crowbar-prying-squeaky-wood (1).wav`<br>`sfx/portas_e_moveis/Metal Locker Distant 359135__theminkman__metal-object-movement.wav` | [craigsmith](https://freesound.org/s/438345/)<br>[theminkman](https://freesound.org/s/359135/) | CC0<br>CC0 |
+| `pry_done` | Porta do armário cedendo | `sfx/armas/Crowbar Open 345675__vitawrap__crowbar-hit.wav`<br>`sfx/portas_e_moveis/Metal Locker Distant 359135__theminkman__metal-object-movement.wav` | [vitawrap](https://freesound.org/s/345675/)<br>[theminkman](https://freesound.org/s/359135/) | CC BY 4.0<br>CC0 |
+| `search_work` | Revistando o corpo | `sfx/passos_e_movimento/Change Clothes 263039__tee-hee-tummy-tums__zipper.wav`<br>calculado no script | [Tee_Hee_Tummy_Tums](https://freesound.org/s/263039/)<br>projeto | CC0<br>do projeto |
+| `print_work` | Impressora puxando o papel (salvar) | `sfx/objetos_e_interface/Projector 60453__nemodaedalus__8mmprojector-start-run-stop-18fps.wav`<br>`sfx/madeira_vidro_metal/Button Metal Press 254713__greekirish__projector-button-push.wav`<br>calculado no script | [NemoDaedalus](https://freesound.org/s/60453/)<br>[greekirish](https://freesound.org/s/254713/)<br>projeto | CC BY 4.0<br>CC0<br>do projeto |
+| `print_done` | Folha pronta (salvar) | `sfx/objetos_e_interface/Turn page 63318__flag2__page-turn-please-turn-over-pto-paper-turn-over.wav`<br>calculado no script | [flag2](https://freesound.org/s/63318/)<br>projeto | CC BY 4.0<br>do projeto |
+| `spray_loop` | Extintor (enquanto se segura) | calculado no script | projeto | do projeto |
+
+`key` e `spray` saíram das versões em Rust e Bevy, no lugar deles tocam `key_work` com `lock_done` e `spray_loop`. Os arquivos ficaram.
+
 ## Mantidos
 
 Todos gerados pelos scripts do repositório.
@@ -82,7 +111,6 @@ Todos gerados pelos scripts do repositório.
 | `rollback_done` | Sabotagem concluída | os bipes de vitória do material destoam |
 | `typing` | Digitação | só há som de lápis |
 | `fire` | Fogo (loop) | não há fogo |
-| `spray` | Extintor | só há borrifador de mão |
 | `gulp` | Gole de café | não há gole |
 | `murmur_0a`, `0b`, `0c` | Resmungos do Daniel | pedido: manter em português |
 | `murmur_1a`, `1b`, `1c` | Resmungos do Leo | pedido: manter em português |

@@ -89,6 +89,10 @@ struct Movers {
     blood_pool: GpuMesh,
     bullet_hole: GpuMesh,
     breaker_on: GpuMesh,
+    breaker_lever: GpuMesh,
+    door_handle: GpuMesh,
+    coffee_stream: GpuMesh,
+    coffee_light: GpuMesh,
     breaker_off: GpuMesh,
     batteries: GpuMesh,
     glint_paper: GpuMesh,
@@ -283,6 +287,10 @@ fn build_movers(detail: u8) -> Movers {
         blood_drop: made(&|m| m.blood_drop(HERE)),
         blood_pool: made(&|m| m.blood_pool(HERE)),
         bullet_hole: made(&|m| m.bullet_hole(HERE)),
+        breaker_lever: made(&|m| m.breaker_lever()),
+        door_handle: made(&|m| m.door_handle()),
+        coffee_stream: made(&|m| m.coffee_stream()),
+        coffee_light: made(&|m| m.coffee_light()),
         breaker_on: made(&|m| m.pilot_light(HERE, v3(0.35, 1.0, 0.45))),
         breaker_off: made(&|m| m.pilot_light(HERE, v3(1.0, 0.25, 0.15))),
         batteries: made(&|m| m.batteries(HERE)),
@@ -871,6 +879,11 @@ impl Renderer {
                 LockPart::Card => m.badge,
                 LockPart::Key => m.things[Thing::Key as usize],
                 LockPart::Plan => m.fallen_plan,
+                LockPart::Lever => m.breaker_lever,
+                LockPart::Handle => m.door_handle,
+                LockPart::Mug => m.things[Thing::Coffee as usize],
+                LockPart::Coffee => m.coffee_stream,
+                LockPart::CoffeeLight => m.coffee_light,
             };
             self.mover(mesh, at, glow);
         }

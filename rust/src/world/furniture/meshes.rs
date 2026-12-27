@@ -497,6 +497,9 @@ impl Mesh {
             11,
             stuff(T_LEAF, v3(0.4, 0.3, 0.25), 3.0),
         );
+        // O bico, para fora: a caneca enche embaixo dele.
+        self.soft(HERE, v3(0.06, 0.035, 0.13), v3(0.0, 0.315, 0.205), 0.01, PLASTIC_DARK);
+        self.box_of(HERE, v3(0.14, 0.008, 0.12), v3(0.0, 0.004, 0.23), IRON);
         self.cup(placed_yaw(v3(0.3, 0.0, 0.05), 40.0), CERAMIC)
     }
 

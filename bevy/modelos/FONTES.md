@@ -94,6 +94,11 @@ de antes.
 - `gerador/leo.py`: o `agachado` (um joelho no chão, topo da cabeça a 75 cm) e o `agachado_andando` (105 cm). A regra
   de visão conta com essa altura (`HEAD_CROUCHED`, em `rust/src/world/daniel.rs`).
 
+Ações que levam tempo (2026-12-27), também só por código: `cafe`, `cracha`, `chave`, `barra`, `alavanca`, `fusivel`,
+`gaveta`, `pe_de_cabra`, `revistar`, `imprimir` e `extintor`, em `gestos.py`, com o `cracha`, a `chave`, o `fusivel`, o
+`pe_de_cabra` e o `extintor` de `objetos.py`. O clip não tem duração própria no jogo: anda com o progresso da ação
+(`rust/src/world/acts.rs`). Prévias de frente e de lado: `-P gerador/gestos.py -- pasta [clips]`.
+
 Para refazer o `leo.glb` (por exemplo, depois de juntar dois ramos que o mudaram), de `bevy/modelos/`:
 
 ```sh

@@ -5,6 +5,8 @@ use crate::prelude::*;
 
 pub const DOOR_WIDTH: f32 = 1.2;
 pub const DOOR_HEIGHT: f32 = 2.6;
+/// Do meio de uma folha até o eixo da maçaneta, para longe das dobradiças.
+pub const HANDLE_X: f32 = 0.48;
 pub const DESK_WIDTH: f32 = 1.4;
 pub const DESK_DEPTH: f32 = 0.75;
 pub const DESK_HEIGHT: f32 = 0.76;
@@ -490,7 +492,8 @@ impl Mesh {
     pub fn breaker_box(&mut self, _: u64) {
         self.soft(HERE, v3(0.42, 0.6, 0.08), v3(0.0, 1.45, 0.04), 0.02, METAL);
         self.box_of(HERE, v3(0.34, 0.4, 0.02), v3(0.0, 1.4, 0.085), IRON);
-        self.block(HERE, v3(0.07, 0.2, 0.05), v3(0.0, 1.4, 0.12), v3(0.85, 0.16, 0.1), PAINT, v3(14.0, 0.0, 0.0));
+        // A alavanca é à parte, porque se mexe: `breaker_lever`. Aqui fica o rasgo em que ela corre.
+        self.box_of(HERE, v3(0.06, 0.2, 0.004), v3(0.0, 1.4, 0.096), HOLE);
         self.box_of(HERE, v3(0.44, 0.06, 0.01), v3(0.0, 1.1, 0.03), stuff(T_PLAIN, v3(0.85, 0.7, 0.1), 2.0));
         let plate = at_point(HERE, 0.0, 1.4, 0.095);
         self.corner_screws(plate, (0.34, 0.4), 0.02, 0.008);
@@ -579,15 +582,20 @@ impl Mesh {
         for turn in [0.0, 180.0] {
             let side = middle.mul(placed_yaw(NONE, turn));
             self.face_with(at_point(side, 0.0, 0.0, 0.0235), w, h, leaf);
-            let x = if turn == 0.0 { 0.48 } else { -0.48 };
-            let s = if turn == 0.0 { 1.0 } else { -1.0 };
+            let x = if turn == 0.0 { HANDLE_X } else { -HANDLE_X };
             self.box_of(side, v3(0.05, 0.2, 0.014), v3(x, -0.04, 0.03), IRON);
-            let lever = [(x, 0.0, 0.03), (x, 0.0, 0.07), (x - 0.03 * s, 0.0, 0.085), (x - 0.13 * s, -0.015, 0.08)];
-            self.wire(side, &lever, 0.012, 6, stuff(T_METAL, v3(1.3, 1.2, 1.0), 2.0));
             self.finer_door(side, x)
         }
         for y in [0.25, 1.1, 1.95] {
             self.hinge(at_point(at, 0.012, y, 0.026), 0.1, 0.009)
+        }
+    }
+
+    /// As duas maçanetas de uma folha, com o eixo na origem: à parte, porque giram.
+    pub fn door_handle(&mut self) {
+        for s in [1.0, -1.0] {
+            let lever = [(0.0, 0.0, 0.03), (0.0, 0.0, 0.07), (-0.03, 0.0, 0.085), (-0.13, -0.015, 0.08)];
+            self.wire(HERE, &lever.map(|(x, y, z)| (x, y, z * s)), 0.012, 6, stuff(T_METAL, v3(1.3, 1.2, 1.0), 2.0))
         }
     }
 
