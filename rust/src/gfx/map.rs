@@ -79,10 +79,25 @@ pub fn placed_names(font: &Font, map: &PhoneMap, view: &MapView) -> Vec<(String,
     map.named.iter().copied().filter_map(fits).collect()
 }
 
-/// O nome que ficaria debaixo da seta do jogador sobe para cima dela.
-fn clear_of_arrow((px, py): (f32, f32), x: f32, y: f32, width: f32, height: f32) -> f32 {
-    let is_under = (px - x).abs() < width * 0.5 + ARROW && py + ARROW > y && py - ARROW < y + height;
-    if is_under { py - ARROW - height } else { y }
+/// Para onde vai o nome que ficaria debaixo da seta do jogador: para cima ou para baixo dela, onde não caia
+/// sobre outro nome nem saia do quadro. Sem lugar, fica onde está.
+fn clear_of_arrow((px, py): (f32, f32), own: usize, names: &[Area], frame: Area) -> Option<f32> {
+    let name = names[own];
+    let is_under = (px - name.x - name.width * 0.5).abs() < name.width * 0.5 + ARROW
+        && py + ARROW > name.z
+        && py - ARROW < name.z + name.depth;
+    let free = |y: &f32| {
+        *y >= frame.z
+            && y + name.depth <= frame.z + frame.depth
+            && names.iter().enumerate().all(|(i, other)| {
+                i == own
+                    || other.x + other.width <= name.x
+                    || name.x + name.width <= other.x
+                    || other.z + other.depth <= *y
+                    || y + name.depth <= other.z
+            })
+    };
+    is_under.then(|| [py - ARROW - name.depth, py + ARROW].into_iter().find(free)).flatten()
 }
 
 /// Metade do tamanho da seta, de perto.
@@ -169,9 +184,16 @@ impl Interface {
             self.map_door(&view, *door)
         }
         let (px, py) = view.to_screen(at);
-        for (text, x, y) in placed_names(&self.font, &map, &view) {
-            let size = self.font.layout(&text, 0.0, true);
-            let y = clear_of_arrow((px, py), x, y, size.width, size.height);
+        let names = placed_names(&self.font, &map, &view);
+        let boxes: Vec<Area> = names
+            .iter()
+            .map(|(text, x, y)| {
+                let size = self.font.layout(text, 0.0, true);
+                Area { x: x - size.width * 0.5, z: *y, width: size.width, depth: size.height }
+            })
+            .collect();
+        for (i, (text, x, mut y)) in names.into_iter().enumerate() {
+            y = clear_of_arrow((px, py), i, &boxes, view.frame).unwrap_or(y);
             self.text(&text, x, y, 0.0, Anchor::Middle, 1.0, shade(NAME_INK));
         }
         for (place, symbol) in &map.symbols {

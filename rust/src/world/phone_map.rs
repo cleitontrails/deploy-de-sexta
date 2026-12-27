@@ -87,7 +87,10 @@ pub struct MapDoor {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Symbol {
     /// Uma sabotagem, feita ou por fazer.
-    Job { job: Job, done: bool },
+    Job {
+        job: Job,
+        done: bool,
+    },
     /// Impressora que salva e baú.
     Save,
     Exit,
@@ -105,7 +108,7 @@ pub struct PhoneMap {
 }
 
 /// O nome de uma zona no mapa, do mais completo ao mais curto. Vazio: não se escreve. As salas com o
-/// número pintado na porta têm o mesmo número aqui.
+/// número na plaquinha da porta têm o mesmo número aqui.
 pub fn map_labels(zone: usize) -> Vec<String> {
     let all = |names: &[&str]| names.iter().map(|n| n.to_string()).collect();
     match zone {

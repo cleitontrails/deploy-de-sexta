@@ -563,15 +563,20 @@ pub struct Lettering {
 
 impl Plan {
     pub fn write(&mut self, text: &str, how: Lettering) {
+        self.write_with(text, how, INK)
+    }
+
+    /// Como `write`, com outra tinta.
+    pub fn write_with(&mut self, text: &str, how: Lettering, ink: Look) {
         #[cfg(test)]
         self.written.push(text.to_string());
         let i = self.chunk(how.layers, how.at, Reach::Always);
-        self.chunks[i].mesh.write(&self.font, text, how)
+        self.chunks[i].mesh.write(&self.font, text, how, ink)
     }
 }
 
 impl Mesh {
-    pub fn write(&mut self, font: &Font, text: &str, how: Lettering) {
+    pub fn write(&mut self, font: &Font, text: &str, how: Lettering, ink: Look) {
         let layout = font.layout(text, how.limit / how.pixel, how.centered);
         let place = placed_yaw(how.at, how.yaw);
         let left: f32 = if how.centered { layout.width * -0.5 } else { 0.0 };
@@ -586,7 +591,7 @@ impl Mesh {
                 Vec2::new(g.x / FONT_WIDTH, g.y / FONT_HEIGHT),
                 Vec2::new((g.x + g.width) / FONT_WIDTH, (g.y + g.height) / FONT_HEIGHT),
                 how.color,
-                INK,
+                ink,
             )
         }
     }
@@ -618,7 +623,8 @@ impl Plan {
         let pale = v3(0.75, 0.92, 1.0);
         let red = v3(1.0, 0.42, 0.36);
         let n = names();
-        let plain = Lettering { at: Vec3::ZERO, yaw: 0.0, pixel: 0.0095, color: pale, centered: true, limit: 0.0, layers: L_OPEN };
+        let plain =
+            Lettering { at: Vec3::ZERO, yaw: 0.0, pixel: 0.0095, color: pale, centered: true, limit: 0.0, layers: L_OPEN };
         self.room_numbers(plain);
         // On the screens of two of the glass rooms.
         self.write(
@@ -693,27 +699,60 @@ impl Plan {
     }
 }
 
-impl Plan {
-    /// O número de cada sala de vidro ao lado da porta dela, por fora e à altura dos olhos: o mesmo do mapa
-    /// do celular. As pistas dos papéis o citam.
-    fn room_numbers(&mut self, plain: Lettering) {
-        let rooms = |zone: usize| (Z_HALL_1..Z_ROOM_1 + 10).contains(&zone);
-        for door in self.doors.clone() {
-            let normal = turn_y(v3(0.0, 0.0, 1.0), radians(door.yaw));
-            for side in [-1.0_f32, 1.0] {
-                let Some(zone) = zone_of(door.at.sub(normal.scale(side * 0.8))).filter(|z| rooms(*z)) else { continue };
-                if zone_of(door.at.add(normal.scale(side * 0.8))).is_some_and(rooms) {
-                    continue;
-                }
-                // Do lado do trinco: a folha aberta não o tapa.
-                let beside = turn_y(v3(DOOR_WIDTH * 0.5 + 0.4, 0.0, 0.0), radians(door.yaw));
-                let at = door.at.add(beside).add(normal.scale(side * 0.14)).add(v3(0.0, 1.75, 0.0));
-                let yaw = door.yaw + if side < 0.0 { 180.0 } else { 0.0 };
-                self.write(
-                    &zone_number(zone).to_string(),
-                    Lettering { at, yaw, pixel: 0.04, color: v3(1.0, 0.7, 0.15), ..plain },
-                );
+/// Largura e altura da plaquinha do número de uma sala, em metros.
+pub const PLATE_SIZE: (f32, f32) = (0.15, 0.1);
+
+/// A plaquinha de uma sala de vidro, ao lado do batente da porta dela.
+#[derive(Clone, Copy)]
+pub struct RoomPlate {
+    pub zone: usize,
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub door: Vec3,
+    /// O meio da placa.
+    pub at: Vec3,
+    pub yaw: f32,
+}
+
+/// Por fora de cada sala de vidro e do lado do trinco, onde a folha aberta não a tapa.
+pub fn room_plates(doors: &[DoorSpot]) -> Vec<RoomPlate> {
+    let rooms = |zone: usize| (Z_HALL_1..Z_ROOM_1 + 10).contains(&zone);
+    let mut plates = Vec::new();
+    for door in doors {
+        let normal = turn_y(v3(0.0, 0.0, 1.0), radians(door.yaw));
+        for side in [-1.0_f32, 1.0] {
+            let Some(zone) = zone_of(door.at.sub(normal.scale(side * 0.8))).filter(|z| rooms(*z)) else { continue };
+            if zone_of(door.at.add(normal.scale(side * 0.8))).is_some_and(rooms) {
+                continue;
             }
+            let beside = turn_y(v3(DOOR_WIDTH * 0.5 + 0.22, 0.0, 0.0), radians(door.yaw));
+            let at = door.at.add(beside).add(normal.scale(side * 0.135)).add(v3(0.0, 1.58, 0.0));
+            let yaw = door.yaw + if side < 0.0 { 180.0 } else { 0.0 };
+            plates.push(RoomPlate { zone, door: door.at, at, yaw });
+        }
+    }
+    plates
+}
+
+impl Plan {
+    /// O número de cada sala de vidro, o mesmo do mapa do celular; as pistas dos papéis o citam. Placa suja e
+    /// gasta, que só se lê de perto e com luz.
+    fn room_numbers(&mut self, plain: Lettering) {
+        for plate in room_plates(&self.doors) {
+            let front = turn_y(v3(0.0, 0.0, 1.0), radians(plate.yaw));
+            let across = turn_y(v3(1.0, 0.0, 0.0), radians(plate.yaw));
+            let (width, height) = PLATE_SIZE;
+            self.panel(width, height, plate.at, PLATE_METAL, plate.yaw, plain.layers);
+            // A sujeira junta embaixo, cada placa de um jeito; e os dois parafusos.
+            let lean = (zone_number(plate.zone) % 5) as f32 * 0.012 - 0.024;
+            let grime = plate.at.add(front.scale(0.001)).add(across.scale(lean)).add(v3(0.0, -height * 0.39, 0.0));
+            self.panel(width * 0.6, height * 0.16, grime, PLATE_GRIME, plate.yaw, plain.layers);
+            for side in [-1.0_f32, 1.0] {
+                let screw = plate.at.add(front.scale(0.002)).add(across.scale(side * (width * 0.5 - 0.012)));
+                self.panel(0.008, 0.008, screw, PLATE_GRIME, plate.yaw, plain.layers);
+            }
+            let at = plate.at.add(front.scale(0.003));
+            let how = Lettering { at, yaw: plate.yaw, pixel: 0.0095, color: v3(0.05, 0.04, 0.03), ..plain };
+            self.write_with(&zone_number(plate.zone).to_string(), how, PLATE_INK);
         }
     }
 }

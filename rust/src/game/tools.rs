@@ -484,7 +484,9 @@ impl Shots<'_> {
         self.save("c-nevoa-regiao");
         self.office().player.handset.whole_floor = true;
         self.save("c-nevoa-andar");
-        for (page, name) in [(PhonePage::Messages, "mensagens"), (PhonePage::Clues, "pistas"), (PhonePage::Objectives, "objetivos")] {
+        for (page, name) in
+            [(PhonePage::Messages, "mensagens"), (PhonePage::Clues, "pistas"), (PhonePage::Objectives, "objetivos")]
+        {
             self.office().player.handset = Handset { page, ..Handset::held(1.0) };
             self.save(&format!("c-pagina-{name}-vazia"));
         }
@@ -630,11 +632,24 @@ impl Shots<'_> {
         self.office().player.at = region.center;
         self.save("99-mapa-com-marca-perto");
         self.office().player.handset = Handset::default();
-        // O número ao lado da porta de uma sala de vidro.
-        self.pose(v3(2.6, 0.0, -96.4), v3(2.6, 1.75, -94.1), true);
-        self.office().without_daniel();
-        self.session().hud = Hud::default();
-        self.save("99-numero-da-sala");
+        // A plaquinha da sala 4, que dá para o corredor principal: de perto e de longe, com e sem a lanterna.
+        let spots: Vec<DoorSpot> = self.office().doors.iter().map(|d| d.spot).collect();
+        let plate = room_plates(&spots).into_iter().find(|p| zone_number(p.zone) == 4).expect("há a sala 4");
+        for (name, off, aim, torch) in [
+            ("encostado", v3(0.6, 0.0, 0.25), v3(0.0, 0.0, 0.0), true),
+            ("perto", v3(0.9, 0.0, 0.9), v3(0.0, 0.0, -0.8), true),
+            ("perto-apagada", v3(0.9, 0.0, 0.9), v3(0.0, 0.0, -0.8), false),
+            ("longe", v3(0.9, 0.0, 5.0), v3(0.0, 0.0, -0.8), true),
+        ] {
+            let stand = plate.at.add(off);
+            let aim = plate.at.add(aim);
+            self.pose(v3(stand.x, 0.0, stand.z), aim, torch);
+            self.office().without_daniel();
+            self.wait(40);
+            self.look(aim);
+            self.session().hud = Hud::default();
+            self.save(&format!("99-plaquinha-{name}"));
+        }
     }
 
     /// The movements of the hands and of the body, picture by picture.

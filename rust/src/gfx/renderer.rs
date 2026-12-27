@@ -1067,7 +1067,7 @@ impl Renderer {
                 if b.text.is_empty() {
                     return None;
                 }
-                let mesh = rl::owned_by(Owner::Look, || made(FINE, |m| m.write(&self.font, &b.text, b.how)));
+                let mesh = rl::owned_by(Owner::Look, || made(FINE, |m| m.write(&self.font, &b.text, b.how, INK)));
                 self.written.push(Written { board, text: b.text, mesh });
                 Some(self.written.len() - 1)
             });
