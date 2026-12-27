@@ -162,9 +162,9 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 
 ## O andar
 
-O mapa do jogador é uma planta de papel (`src/world/paper_map.rs` e `src/gfx/paper.rs`). As paredes saem de `WALLS` e `DOORS`: mudou o andar, mudou a planta. Ela começa só com o impresso; o Leo anota à mão o que descobre: X na porta que tentou e continua trancada, laço com o nome no painel que viu, visto no que fez, `?` onde procurar um papel pedido. O que ele descobriu antes de achá-la já aparece anotado. As letras vêm de `assets/fonts/papel/`, geradas por `tools/generate_paper_letters.py`.
+O mapa do jogador é uma planta de papel (`src/world/paper_map.rs` e `src/gfx/paper.rs`). As paredes saem de `WALLS` e `DOORS`: mudou o andar, mudou a planta. Ela começa só com o impresso; o Leo anota à mão o que descobre: X na porta que tentou e continua trancada, seta dupla na que atravessou, sombreado a lápis na sala em que entrou, dois riscos na que revistou e não tem mais nada, visto no objetivo feito, `?` onde procurar um papel pedido. Os quatro objetivos vêm circulados desde o começo, e o próximo passo leva marca-texto. O que ele descobriu antes de achá-la já aparece anotado. As letras vêm de `assets/fonts/papel/`, geradas por `tools/generate_paper_letters.py`.
 
-A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte para cima: recepção, auditório, dez salas de vidro, três salas grandes, copa, cozinha e despensa (desenho v2, ajustado depois de jogar), além das mesas, da TI, do jurídico, do RH e dos banheiros. Testes comparam o andar construído com o desenho e conferem que se chega a pé a todos os lugares. Nenhuma mesa nem setor tem nome escrito no cenário. O mapa do celular mostra só as áreas já visitadas, com os nomes, onde você está e para onde olha, e rola quando o andar não cabe nele; no incêndio, também o trecho que fecha o caminho.
+A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte para cima: três atos separados por portas corta-fogo (desenho v5). Ao sul, as mesas, o RH, a TI, o jurídico, o depósito e o banheiro; no centro, a recepção, os servidores e o auditório; ao norte, cinco salas de vidro, a copa, a cozinha e a despensa. Testes comparam o andar construído com o desenho e conferem que se chega a pé a todos os lugares. Nenhuma mesa nem setor tem nome escrito no cenário. O mapa do celular mostra só as áreas já visitadas, com os nomes, onde você está e para onde olha, e rola quando o andar não cabe nele; no incêndio, também o trecho que fecha o caminho.
 
 ## A missão
 
@@ -183,7 +183,7 @@ O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que 
 
 ## Alas e trancas
 
-O andar abre aos poucos. O crachá do Leo está bloqueado: apagar o ponto imprime um crachá provisório, que abre o corta-fogo do corredor principal. Derrubar a rede solta as fechaduras eletrônicas da ala norte e do fundo. Duas portas são barradas e abrem só por um lado (atalhos de volta). O depósito e a despensa pedem chave, e o pé de cabra, que fica no depósito, força os armários emperrados. Toda porta com tranca tem uma luz: vermelha trancada, verde destrancada. Do estágio 1 em diante o Daniel tranca os corta-fogo atrás de si (segurar `E` destranca). Detalhes e planta em [`docs/superpowers/specs/2026-12-27-alas-e-trancas-design.md`](../docs/superpowers/specs/2026-12-27-alas-e-trancas-design.md).
+O andar abre aos poucos. O crachá do Leo está bloqueado: apagar o ponto imprime um crachá provisório, que abre o corta-fogo do corredor principal. Derrubar a rede solta as fechaduras eletrônicas da ala norte. Duas portas são barradas e abrem só por um lado (atalhos de volta). O depósito e a despensa pedem chave, e o pé de cabra, que fica no depósito, força os armários emperrados. Toda porta com tranca tem uma luz: vermelha trancada, verde destrancada. Do estágio 1 em diante o Daniel tranca os corta-fogo atrás de si (segurar `E` destranca). Detalhes e planta em [`docs/superpowers/specs/2026-12-27-alas-e-trancas-design.md`](../docs/superpowers/specs/2026-12-27-alas-e-trancas-design.md).
 
 ## O Daniel por estágios
 
@@ -221,7 +221,7 @@ São quatro espaços. Lanterna, celular e o que é da missão ficam nos bolsos. 
 | Extintor | apaga um trecho do fogo, até o que fecha o caminho | 6 s de carga; 1,4 s por trecho, que volta a queimar depois de 12 s |
 | Fusível | no disjuntor, religa as luzes do setor: você enxerga sem lanterna, e o Daniel enxerga você melhor | uma vez |
 | Café | devolve metade da vida, deixa 18% mais rápido por 10 s e vira caneca, que se arremessa | 1,4 s para beber; são quatro no andar |
-| Chave | abre o banheiro feminino e a sala 1; vai direto para o bolso | não se gasta |
+| Chave | abre a sala 1; vai direto para o bolso | não se gasta |
 | Pé de cabra | força armário ou gaveta emperrada | faz barulho; o Daniel ouve |
 | Caneca e grampeador | arremessar | ver abaixo |
 
@@ -231,7 +231,7 @@ O que é largado fica no chão, ao alcance, e o Daniel não recolhe. Atrás das 
 
 O depósito (sul) e a despensa (fundo), trancados à chave até ela ser achada, são salas seguras: o Daniel não entra, não vê nem ouve quem está dentro e desiste na porta, onde espera 4 segundos antes de ir embora. Em cada uma há uma impressora matricial, que salva a partida com `E`, e um baú de 8 lugares, o mesmo nas duas (`W`/`S` escolhe, `A`/`D` troca de lado, `E` passa a coisa, `B` fecha). Depois de pegar a arma não se salva mais.
 
-O salvamento é o `save.cfg`, ao lado do `settings.cfg`. O título ganha **Continuar**, e ficar sem vida volta ao último salvamento da partida. Um campo novo no estado da partida precisa ser classificado em `src/world/snapshot_tests.rs` (salvo ou não) para o teste compilar.
+O salvamento é o `save.cfg`, ao lado do `settings.cfg`. Um salvamento do andar antigo é recusado com um aviso no título. O título ganha **Continuar**, e ficar sem vida volta ao último salvamento da partida. Um campo novo no estado da partida precisa ser classificado em `src/world/snapshot_tests.rs` (salvo ou não) para o teste compilar.
 
 ## As falas
 
@@ -286,8 +286,8 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 
 - **Captura:** não há ponto de controle. Ser pego recomeça a partida do zero: missão, itens, portas, ajudas e o tempo da tela final.
 - **Missão e final:** só se sai depois de derrubar o Daniel e fugir do incêndio.
-- **Fuga:** correr não cansa. Na perseguição, o Daniel para 0,4 s antes de correr, corre a 3,8 m/s (o jogador, a 4,6), enxerga até 10 m e desiste 2,5 s depois de perder você de vista. Nos testes, quem reage, sai da vista e se esconde escapa em cerca de metade das vezes; correr em linha reta quase nunca salva, e ficar parado ou andar dá sempre captura. O café acelera 18% por 10 s.
-- **Andar:** é outro, feito a partir de uma planta aprovada, com 41 áreas em 98,5 m por 153 m.
+- **Fuga:** correr não cansa. Na perseguição, o Daniel para 0,4 s antes de correr, corre a 3,8 m/s (o jogador, a 4,6), enxerga até 10 m e desiste 1,8 s depois de perder você de vista. Nos testes, quem reage, sai da vista e se esconde escapa em cerca de metade das vezes; correr em linha reta quase nunca salva, e ficar parado ou andar dá sempre captura. O café acelera 18% por 10 s.
+- **Andar:** é outro, feito a partir de uma planta aprovada, com 26 áreas em 54 m por 73,5 m.
 - **Celular e mochila:** só existem aqui.
 - **Despistar:** arremesso, porta batida, disjuntores e qualquer mesa como esconderijo só existem aqui.
 - **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,9 m em vez de 7,5 (10,5 m sem pilha); a tela não diz a distância. A bateria dura 300 s (eram 170).

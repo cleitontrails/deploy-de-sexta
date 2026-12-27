@@ -32,10 +32,15 @@ impl Office {
 
     /// O que `E` usa na terceira pessoa.
     pub fn near_target(&self) -> Option<Target> {
-        self.within_hand()
-            .into_iter()
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(target, _)| target)
+        let hand = self.within_hand();
+        let nearest = hand.iter().min_by(|a, b| a.1.total_cmp(&b.1)).map(|(target, _)| *target)?;
+        if !matches!(nearest, Target::Door(_)) {
+            return Some(nearest);
+        }
+        // Duas portas no mesmo canto, como a do crachá e a do depósito: vale a que está à frente.
+        let turn = |i: usize| angle_difference(self.player.yaw, self.yaw_to(self.doors[i].spot.at)).abs();
+        let doors = hand.iter().filter_map(|(target, _)| if let Target::Door(i) = target { Some(*i) } else { None });
+        doors.min_by(|a, b| turn(*a).total_cmp(&turn(*b))).map(Target::Door)
     }
 
     /// O que a mão alcança, e quanto falta andar até cada coisa.
@@ -215,6 +220,17 @@ mod tests {
         assert!(!o.pickups[0].taken);
         o.tick_player(STEP, press());
         assert!(o.pickups[0].taken)
+    }
+
+    #[test]
+    fn of_two_doors_in_a_corner_the_one_ahead_is_used() {
+        let mut o = office();
+        o.sees_in_the_dark = true;
+        o.player.at = v3(8.2, 0.0, -29.5);
+        for i in [D_STORAGE, crate::world::locks::D_FIRE_SOUTH] {
+            o.player.yaw = o.yaw_to(o.doors[i].spot.at);
+            assert_eq!(o.near_target(), Some(Target::Door(i)));
+        }
     }
 
     #[test]

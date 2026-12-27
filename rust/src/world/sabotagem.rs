@@ -17,6 +17,9 @@ pub enum Job {
 }
 
 pub const JOBS: [Job; 4] = [Job::Power, Job::Network, Job::Mail, Job::Screen];
+/// Na ordem em que o andar se abre: o crachá do ponto abre o centro, a rede abre o norte e lá está o quadro
+/// geral. O telão é o que sobra.
+pub const JOBS_IN_ORDER: [Job; 4] = [Job::Mail, Job::Network, Job::Power, Job::Screen];
 /// Quantas destravam o estojo; o quadro geral tem de ser uma delas.
 pub const JOBS_TO_ARM: usize = 3;
 
@@ -114,9 +117,9 @@ impl Sabotage {
         self.is_done(Job::Power) && self.count() >= JOBS_TO_ARM
     }
 
-    /// A que o andar pede agora: o crachá do ponto abre o centro, a rede abre o norte e lá está o quadro geral.
+    /// A que o andar pede agora.
     pub fn next(&self) -> Option<Job> {
-        [Job::Mail, Job::Network, Job::Power].into_iter().find(|job| !self.is_done(*job))
+        JOBS_IN_ORDER.into_iter().take(JOBS_TO_ARM).find(|job| !self.is_done(*job))
     }
 
     /// Quantas ainda faltam para isso.
@@ -256,8 +259,8 @@ impl Office {
         let line = |i| line_of(OBJECTIVES, i).to_string();
         match self.mission.step() {
             Goal::Sabotage => {
-                let left: Vec<&str> = JOBS.into_iter().filter(|job| !self.sabotage.is_done(*job)).map(Job::place).collect();
-                // O quadro geral vem primeiro na lista, enquanto falta.
+                let left: Vec<&str> =
+                    JOBS_IN_ORDER.into_iter().filter(|job| !self.sabotage.is_done(*job)).map(Job::place).collect();
                 let must = if self.sabotage.is_done(Job::Power) { "" } else { "o quadro geral é obrigatório; " };
                 format!("Sabote o {} ({must}faltam {}): {}.", names().manager, self.sabotage.still_needed(), left.join(", "))
             }

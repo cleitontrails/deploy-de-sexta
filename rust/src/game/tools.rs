@@ -80,6 +80,9 @@ impl Shots<'_> {
 
     fn floor(&mut self) {
         self.save("01-titulo");
+        self.session().has_old_save = true;
+        self.save("01-titulo-com-partida-antiga");
+        self.session().has_old_save = false;
         self.pose(START_AT, v3(-9.0, 1.1, -37.0), false);
         self.save("02-inicio");
         self.pose(v3(-9.0, 0.0, -35.0), EXIT.point(v3(0.4, 1.4, 0.0)), true);
@@ -116,14 +119,15 @@ impl Shots<'_> {
             shots.session().hud = Hud::default();
             shots.save(name)
         };
-        for (name, i) in [("t-deposito", D_STORAGE), ("t-cracha", D_FIRE_SOUTH), ("t-eletronica", D_ROOM_5)] {
+        // A do crachá e a do depósito dividem um canto: de longe, só a outra estaria ao alcance.
+        for (name, i, far) in [("t-deposito", D_STORAGE, 1.0), ("t-cracha", D_FIRE_SOUTH, 1.0), ("t-eletronica", D_ROOM_5, 2.0)] {
             self.pose(START_AT, START_AT, true);
             let outside = self.office().doors[i].inside;
             let side = if outside != 0.0 { -outside } else { 1.0 };
-            door(self, &format!("{name}-trancada"), i, side, 2.0);
+            door(self, &format!("{name}-trancada"), i, side, far);
             self.office().unlock_door(i);
             self.office().swing_door(i, true);
-            door(self, &format!("{name}-destrancada"), i, side, 2.0);
+            door(self, &format!("{name}-destrancada"), i, side, far);
         }
         for (name, (i, x, z)) in ["t-atalho-recepcao", "t-atalho-noroeste"].into_iter().zip(BARS) {
             self.pose(START_AT, START_AT, true);

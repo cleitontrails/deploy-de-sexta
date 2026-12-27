@@ -588,7 +588,7 @@ impl Session {
 
     /// What is left of each sabotage.
     pub fn jobs_text(&self) -> String {
-        JOBS.map(|job| self.office.job_status(job)).join("\n")
+        JOBS_IN_ORDER.map(|job| self.office.job_status(job)).join("\n")
     }
 }
 

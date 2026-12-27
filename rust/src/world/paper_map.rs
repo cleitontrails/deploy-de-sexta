@@ -215,7 +215,13 @@ impl Office {
     /// sabotagens ele conhece desde o começo da noite. O lápis vem primeiro, para a tinta ficar por cima.
     pub fn plan_notes(&self) -> Vec<Note> {
         let flagged = |flags: &[bool]| flags.iter().enumerate().filter(|(_, on)| **on).map(|(i, _)| i).collect::<Vec<_>>();
-        let mut all: Vec<Note> = flagged(&self.visited).into_iter().map(Note::Been).collect();
+        // O corredor principal atravessa as três alas: sombreado inteiro, diria que ele já foi até o fim.
+        let been = flagged(&self.visited).into_iter().filter(|zone| *zone != Z_MAIN_CORRIDOR);
+        let mut all: Vec<Note> = been.map(Note::Been).collect();
+        // O palco é parte do auditório: em branco, pareceria um lugar por ver.
+        if self.visited[Z_AUDITORIUM] && !self.visited[Z_STAGE] {
+            all.push(Note::Been(Z_STAGE))
+        }
         all.extend(flagged(&self.searched).into_iter().map(Note::Searched));
         for (i, door) in self.doors.iter().enumerate() {
             let is_shut = door.locked || door.his_lock;
@@ -227,7 +233,8 @@ impl Office {
         }
         let next = self.sabotage.next();
         all.extend(JOBS.map(|job| Note::Job { job, done: self.sabotage.is_done(job), next: next == Some(job) }));
-        all.extend(self.marks().into_iter().map(|(clue, _)| Note::Wanted(clue)));
+        let is_open = |clue: &Clue| !self.sabotage.is_done(clue.job());
+        all.extend(self.marks().into_iter().map(|(clue, _)| clue).filter(is_open).map(Note::Wanted));
         all.extend((0..HAVEN_ZONES.len()).filter(|i| self.visited[HAVEN_ZONES[*i]]).map(Note::Save));
         if self.mission.case_open && self.showdown.stage == Stage::Peace {
             all.push(Note::Gun)

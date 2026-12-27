@@ -23,7 +23,8 @@ const fn shot(name: &'static str, (x, z, width, depth): (f32, f32, f32, f32), ey
 
 /// A tabela: área (canto, largura e fundo, como em `ZONES`) e câmera (x, altura, z). O teto está a 4,2.
 pub const SHOTS: [Shot; 4] = [
-    shot("entrada", (-15.0, -40.5, 21.0, 10.0), (4.5, 3.4, -31.1)),
+    // Até o elevador: mais a oeste, junto da escada, quem joga sumiria na névoa.
+    shot("entrada", (-8.5, -40.5, 14.5, 10.0), (4.5, 3.4, -31.1)),
     // Só um trecho dele: inteiro, são 61 m, e a névoa fecha antes dos 15.
     shot("corredor principal", (6.0, -24.0, 3.0, 12.0), (8.3, 3.4, -11.5)),
     shot("sala de vidro", (-15.0, -56.5, 10.5, 9.0), (-5.1, 3.4, -48.0)),
