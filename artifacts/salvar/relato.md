@@ -1,6 +1,7 @@
 # Salvar e salas seguras (parte 3): relato
 
-Branch `leonardoksn/salvar`, com a `terceira-pessoa` juntada até `ce990a0`. Sem push.
+Branch `leonardoksn/salvar`, com a `terceira-pessoa` juntada até `0b25d6a`. Sem push. Os números dos robôs e
+as fotos são sobre `ce990a0`; depois da última junção (lanterna) rodei de novo testes, clippy e build.
 
 ## O que foi feito
 
