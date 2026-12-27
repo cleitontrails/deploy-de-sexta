@@ -151,7 +151,15 @@ fn layers_backpack_chest_panels_and_papers() {
     for thing in [Thing::Extinguisher, Thing::Key, Thing::Coffee, Thing::Fuse] {
         s.session.office.stow(Carried { thing, charge: 0.6 });
     }
+    for find in FINDS {
+        s.session.office.pockets.take(find);
+    }
+    s.session.office.take_gun();
+    s.session.office.mission.has_badge = true;
     s.check("mochila");
+    // Sem ninguém falando, a linha dos bolsos aparece.
+    s.session.hud = Hud::default();
+    s.check("mochila com os bolsos cheios");
     s.session.office.pack.is_open = false;
     s.session.office.chest.is_open = true;
     s.check("baú");

@@ -55,18 +55,30 @@ fn phone_map_begins_with_the_outline_and_fills_with_what_is_visited() {
 }
 
 #[test]
-fn phone_map_tells_open_shut_and_locked_doors_apart() {
+fn phone_map_tells_open_shut_locked_unlocked_and_barred_doors_apart() {
     let mut o = night();
+    o.set_locks();
     o.visited = [true; ZONES.len()];
-    let i = D_HALL_3;
-    let state = |o: &Office| o.door_state(i);
-    o.doors[i].is_open = false;
-    o.doors[i].needs_key = false;
-    assert!(state(&o) == DoorState::Closed);
-    o.doors[i].needs_key = true;
-    assert!(state(&o) == DoorState::Locked);
+    let state = |o: &Office, i: usize| o.door_state(i);
+    // Sem tranca nenhuma.
+    let free = (0..o.doors.len()).find(|i| bolt_of(*i) == Bolt::Free).expect("há porta comum");
+    o.doors[free].is_open = false;
+    assert!(state(&o, free) == DoorState::Closed);
+    // Com tranca: trancada, depois destrancada, depois aberta.
+    let i = D_STORAGE;
+    assert!(state(&o, i) == DoorState::Locked);
+    o.unlock_door(i);
+    assert!(state(&o, i) == DoorState::Unlocked);
     o.doors[i].is_open = true;
-    assert!(state(&o) == DoorState::Open);
+    assert!(state(&o, i) == DoorState::Open);
+    // O atalho barrado, até se tirar a barra; e a que o Daniel trancou.
+    o.doors[D_RECEPTION].is_open = false;
+    o.doors[D_FIRE_SOUTH].is_open = false;
+    assert!(state(&o, D_RECEPTION) == DoorState::Barred);
+    o.unlock_door(D_RECEPTION);
+    assert!(state(&o, D_RECEPTION) == DoorState::Unlocked);
+    o.doors[D_FIRE_SOUTH].his_lock = true;
+    assert!(state(&o, D_FIRE_SOUTH) == DoorState::Locked);
     let spot = o.doors[i].spot.at;
     assert!(o.phone_map().doors.iter().any(|d| d.at == spot && d.state == DoorState::Open));
 }

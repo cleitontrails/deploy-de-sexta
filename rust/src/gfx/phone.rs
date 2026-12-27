@@ -207,7 +207,14 @@ impl Interface {
             self.sign(sign, x, y);
             self.text(name, x + 8.0, y - 7.0, 0.0, Anchor::Left, 1.0, dim());
         }
-        let doors = [(DoorState::Closed, "porta"), (DoorState::Open, "aberta"), (DoorState::Locked, "trancada")];
+        // "liberada" é a destrancada: a palavra inteira não cabe na coluna.
+        let doors = [
+            (DoorState::Closed, "porta"),
+            (DoorState::Unlocked, "liberada"),
+            (DoorState::Open, "aberta"),
+            (DoorState::Locked, "trancada"),
+            (DoorState::Barred, "barrada"),
+        ];
         for (i, (state, name)) in doors.into_iter().enumerate() {
             let (x, y) = at(signs.len() + i);
             let view = MapView { scale: REGION_SCALE, center: (0.0, 0.0), frame: Area { x, z: y, width: 0.0, depth: 0.0 } };

@@ -73,7 +73,12 @@ pub struct MapWall {
 pub enum DoorState {
     Open,
     Closed,
+    /// Tinha tranca e está solta.
+    Unlocked,
+    /// Trancada, por chave, crachá, fechadura ou pelo Daniel.
     Locked,
+    /// Atalho com a barra passada do outro lado.
+    Barred,
 }
 
 #[derive(Clone, Copy)]
@@ -152,7 +157,9 @@ impl Office {
         let door = &self.doors[i];
         match () {
             () if door.is_open => DoorState::Open,
-            () if door.needs_key => DoorState::Locked,
+            () if door.locked && bolt_of(i) == Bolt::Bar => DoorState::Barred,
+            () if door.locked || door.his_lock => DoorState::Locked,
+            () if bolt_of(i) != Bolt::Free => DoorState::Unlocked,
             () => DoorState::Closed,
         }
     }

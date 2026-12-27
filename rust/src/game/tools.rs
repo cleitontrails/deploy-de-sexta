@@ -573,6 +573,32 @@ impl Shots<'_> {
         self.save("c-mapa-com-fogo");
         self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
         self.office().without_daniel();
+        // As trancas: uma já destrancada, o atalho barrado, a chave e o crachá nos bolsos; e a chave dos símbolos.
+        self.office().visited = [true; ZONES.len()];
+        self.office().unlock_door(D_STORAGE);
+        self.office().pockets.take(Find::StorageKey);
+        self.office().pockets.take(Find::Card);
+        self.session().hud = Hud::default();
+        for (at, name) in [(D_STORAGE, "deposito"), (D_RECEPTION, "recepcao"), (D_FIRE_WEST, "noroeste")] {
+            self.office().player.at = self.office().doors[at].spot.at.add(v3(2.5, 0.0, 3.0));
+            self.office().player.handset = Handset::held(1.0);
+            self.save(&format!("c-trancas-{name}"));
+        }
+        self.office().player.handset.whole_floor = true;
+        self.save("c-trancas-andar");
+        let last = self.office().page_entries(PhonePage::Objectives).len() - 1;
+        self.office().player.handset = Handset { page: PhonePage::Objectives, scroll: last, ..Handset::held(1.0) };
+        self.save("c-trancas-simbolos");
+        self.office().player.handset = Handset::default();
+        self.office().pack = Pack { is_open: true, ..Pack::default() };
+        for find in FINDS {
+            self.office().pockets.take(find);
+        }
+        self.office().mission.has_badge = true;
+        self.save("c-trancas-bolsos");
+        self.office().pack = Pack::default();
+        self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
+        self.office().without_daniel();
         // A mensagem chega com o mapa aberto, junto de um aviso e de uma legenda.
         self.office().player.handset = Handset::held(1.0);
         self.office().post(Mail::new("Diretoria", line_of(FROM_THE_BOARD, 0), About::News));

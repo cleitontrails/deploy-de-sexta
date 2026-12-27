@@ -13,6 +13,7 @@ pub enum Sign {
     Exit,
     Wanted,
     Lock,
+    Bar,
 }
 
 impl Sign {
@@ -24,6 +25,7 @@ impl Sign {
             Sign::Exit => ["...#...", "...##..", "######.", "#######", "######.", "...##..", "...#..."],
             Sign::Wanted => [".####..", "##..##.", "....##.", "...##..", "..##...", ".......", "..##..."],
             Sign::Lock => [".......", "..###..", ".#...#.", ".#####.", ".##.##.", ".#####.", "......."],
+            Sign::Bar => [".......", "#.....#", "#######", "#.#.#.#", "#######", "#.....#", "......."],
         }
     }
 
@@ -33,6 +35,7 @@ impl Sign {
             Sign::Done | Sign::Exit => (0.35, 0.9, 0.45),
             Sign::Save => (0.92, 0.94, 0.9),
             Sign::Lock => (1.0, 0.32, 0.25),
+            Sign::Bar => (1.0, 0.55, 0.2),
         }
     }
 }
@@ -42,6 +45,7 @@ const FLOOR: (f32, f32, f32) = (0.13, 0.19, 0.2);
 const WALL_INK: (f32, f32, f32) = (0.8, 0.83, 0.74);
 const GLASS_INK: (f32, f32, f32) = (0.28, 0.6, 0.66);
 const DOOR_INK: (f32, f32, f32) = (0.82, 0.58, 0.3);
+const FREED_INK: (f32, f32, f32) = (0.35, 0.9, 0.45);
 const NAME_INK: (f32, f32, f32) = (0.62, 0.72, 0.7);
 
 fn shade((r, g, b): (f32, f32, f32)) -> Color {
@@ -131,12 +135,20 @@ impl Interface {
         self.fill(x.min(to_x) - half, y.min(to_y) - half, (to_x - x).abs() + thick, (to_y - y).abs() + thick, color)
     }
 
-    /// Fechada: uma barra no vão. Aberta: o vão livre e a folha em L. Trancada: barra vermelha com cadeado.
+    /// Fechada: uma barra no vão. Aberta: o vão livre e a folha em L. Destrancada: barra verde. Trancada: barra
+    /// vermelha com cadeado. Atalho barrado: barra laranja com a tranca atravessada.
     pub fn map_door(&self, view: &MapView, door: MapDoor) {
         let (x, y) = view.to_screen(door.at);
         if view.scale < REGION_SCALE {
-            if door.state == DoorState::Locked {
-                self.fill(x - 1.0, y - 1.0, 3.0, 3.0, shade(Sign::Lock.color()))
+            // No andar inteiro, um ponto da cor do estado; a porta comum não se marca.
+            let dot = match door.state {
+                DoorState::Locked => Some(Sign::Lock.color()),
+                DoorState::Barred => Some(Sign::Bar.color()),
+                DoorState::Unlocked => Some(FREED_INK),
+                DoorState::Open | DoorState::Closed => None,
+            };
+            if let Some(color) = dot {
+                self.fill(x - 1.0, y - 1.0, 3.0, 3.0, shade(color))
             }
             return;
         }
@@ -155,6 +167,11 @@ impl Interface {
         match door.state {
             DoorState::Open => bar(jamb, across, half * 2.0, 1.0, shade(DOOR_INK)),
             DoorState::Closed => bar(jamb, along, half * 2.0 + 1.0, 3.0, shade(DOOR_INK)),
+            DoorState::Unlocked => bar(jamb, along, half * 2.0 + 1.0, 3.0, shade(FREED_INK)),
+            DoorState::Barred => {
+                bar(jamb, along, half * 2.0 + 1.0, 3.0, shade(Sign::Bar.color()));
+                self.sign(Sign::Bar, x, y)
+            }
             DoorState::Locked => {
                 bar(jamb, along, half * 2.0 + 1.0, 3.0, shade(Sign::Lock.color()));
                 self.sign(Sign::Lock, x, y)
