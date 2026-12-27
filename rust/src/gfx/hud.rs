@@ -40,7 +40,7 @@ impl Hud {
             Cue::Line { who, text, seconds, subtitle: true } => self.say(who.name(), text, *seconds),
             Cue::Notice(text) => {
                 self.notice.clone_from(text);
-                self.notice_left = 2.5;
+                self.notice_left = reading_seconds(text).max(2.5);
             }
             Cue::Message { sender, text, urgent } => {
                 self.sender.clone_from(sender);

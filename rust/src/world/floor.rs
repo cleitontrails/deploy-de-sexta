@@ -87,6 +87,17 @@ pub const ZONES: [Zone; 41] = [
 ];
 
 // The places of `ZONES` that the code calls by name.
+/// The zones by their numbers. The small rooms come first, so that room 6 is number 6.
+pub const ORDER: [usize; ZONES.len()] = [
+    30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 27, 28, 29, 6, 7, 8, 9, 14, 16, 17, 15, 19, 18, 20, 21, 22, 23, 24, 25, 26, 0, 1, 2,
+    3, 4, 5, 10, 11, 12, 13, 40,
+];
+
+/// The number of each zone, on the map of the phone and painted by the doors of the glass rooms.
+pub fn zone_number(zone: usize) -> usize {
+    ORDER.iter().position(|z| *z == zone).unwrap_or(0) + 1
+}
+
 pub const Z_CENTRE_DESKS: usize = 0;
 pub const Z_WEST_DESKS: usize = 1;
 pub const Z_EAST_DESKS: usize = 2;

@@ -39,6 +39,9 @@ pub enum Shape {
     LockBar,
     Drawer,
     StashDoor,
+    /// O lampejo de um papel e o das outras coisas que se pegam.
+    GlintPaper,
+    GlintItem,
     /// O que rola pelo chão: quem o move é a física de quem desenha.
     Litter(Litter),
     /// Do catálogo: pessoas, telas, luzinhas, chamas e balões.
@@ -142,6 +145,8 @@ impl Shape {
             LockBar,
             Drawer,
             StashDoor,
+            GlintPaper,
+            GlintItem,
         ];
         all.extend((0..THINGS.len()).map(Thing));
         all.extend(self::Litter::ALL.map(Shape::Litter));
@@ -176,6 +181,8 @@ impl Shape {
             Shape::PanelTube => m.lamp_tube(here, false),
             Shape::StripTube => m.lamp_tube(here, true),
             Shape::Paper => sheet_of_paper(&mut m),
+            Shape::GlintPaper => m.glint(here, GLINT_PAPER),
+            Shape::GlintItem => m.glint(here, GLINT_ITEM),
             Shape::Note => m.clue_sheet(here, false),
             Shape::PostIt => m.clue_sheet(here, true),
             Shape::LockBar => m.lock_bar(),
@@ -280,6 +287,8 @@ pub fn shown(o: &Office, scene: &mut Scene, papers: &[Paper]) -> Vec<Shown> {
         all.push(Shown { glow, ..one(shape, at) })
     }
     loose_things(o, &mut all);
+    let glint = |g: Glint| one(if g.is_clue { Shape::GlintPaper } else { Shape::GlintItem }, g.place());
+    all.extend(o.glints().into_iter().map(glint));
     showdown(o, &mut all);
     scene.view = None;
     o.set_scene(scene);

@@ -130,6 +130,8 @@ fn options_the_file_is_written_read_back_and_nothing_breaks_without_it() {
 fn pause_time_stops_and_messages_notices_and_the_objective_wait() {
     let mut s = playing_session();
     s.office.intro_sent = 2;
+    // Sem quem toque os sons, o aviso do começo ficaria na fila e voltaria a cada quadro.
+    s.office.cues.clear();
     s.hud.take(&Cue::Message { sender: "Portaria".to_string(), text: "Teste".to_string(), urgent: false }, 3.0);
     s.hud.take(&Cue::Notice("Teste".to_string()), 3.0);
     run_for(&mut s, 1.0);

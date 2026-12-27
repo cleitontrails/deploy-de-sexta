@@ -11,3 +11,6 @@ export_credentials.cfg
 
 # Saídas geradas (screenshots etc.)
 artifacts/
+
+# cache de ferramenta
+.serena/

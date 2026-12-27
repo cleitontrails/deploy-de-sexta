@@ -85,6 +85,9 @@ mod puzzles;
 mod puzzles_tests;
 #[cfg(test)]
 mod reach_tests;
+mod search;
+#[cfg(test)]
+mod search_tests;
 #[cfg(test)]
 mod through_wall_tests;
 #[cfg(test)]
@@ -147,6 +150,7 @@ pub use pieces::*;
 pub use plan::*;
 pub use player::*;
 pub use puzzles::*;
+pub use search::*;
 pub use sabotagem::*;
 pub use scenery::*;
 pub use script::*;

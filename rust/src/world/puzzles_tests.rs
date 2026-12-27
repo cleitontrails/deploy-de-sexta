@@ -30,6 +30,7 @@ fn read_all(o: &mut Office) {
 
 /// Um toque que erra: o `E` do terminal com os zeros, ou a alavanca fora de hora.
 fn err_once(o: &mut Office) {
+    o.briefing = false;
     let first = o.puzzles.solutions.breakers[0] as usize;
     o.puzzles.cursor = (first + 1) % LEVERS;
     o.tick(STEP, controls_of(Press::Use));
@@ -182,12 +183,13 @@ fn puzzle_the_papers_say_the_answers() {
         assert!(lines[1].ends_with(&(s.breakers[2 * i + 1] + 1).to_string()));
     }
     // Nenhum nome de setor nas pistas de onde procurar.
+    let o = new_office(1);
     for clue in CLUES {
-        let said = clue_hint(clue).to_uppercase();
+        let said = o.clue_place(clue).hint.to_uppercase();
         for zone in ZONES {
             assert!(!said.contains(zone.name), "{clue:?}: {}", zone.name);
         }
-        for word in ["RH", " TI", "JURÍDICO", "AUDITÓRIO", "SALA"] {
+        for word in ["RH ", " TI ", "JURÍDICO", "AUDITÓRIO"] {
             assert!(!said.contains(word), "{clue:?}: {word}");
         }
     }

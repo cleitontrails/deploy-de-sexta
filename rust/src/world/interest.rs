@@ -9,6 +9,8 @@ use crate::prelude::*;
 /// Até onde uma coisa puxa o olhar, e até onde o Daniel puxa.
 pub const INTEREST_REACH: f32 = 4.0;
 pub const INTEREST_DANIEL: f32 = 12.0;
+/// Um papel por ler puxa de mais longe.
+pub const INTEREST_PAPER: f32 = 6.0;
 /// Quanto para cada lado da frente do corpo, em radianos (80°): o pescoço nunca vira para trás.
 pub const INTEREST_SIDE: f32 = 1.40;
 /// Só troca de ponto quando o outro está isto mais perto; o ponto já escolhido vale um pouco além dos limites.
@@ -57,7 +59,11 @@ impl Office {
             let edge = v3(p.at.x.clamp(b.lo.x, b.hi.x), at.y, p.at.z.clamp(b.lo.z, b.hi.z));
             let interest = Interest::Thing(target);
             let keep = before == Some(interest);
-            let Some(gap) = look(at, edge, INTEREST_REACH, keep) else { continue };
+            let reach = match target {
+                Target::Clue(clue) if !self.puzzles.has_read(clue) => INTEREST_PAPER,
+                _ => INTEREST_REACH,
+            };
+            let Some(gap) = look(at, edge, reach, keep) else { continue };
             let score = if keep { gap - STICK } else { gap };
             if best.is_none_or(|(least, ..)| score < least) && self.is_seen(target, at) {
                 best = Some((score, interest, at));

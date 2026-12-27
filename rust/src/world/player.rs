@@ -539,7 +539,7 @@ impl Office {
             }
         }
         for clue in CLUES {
-            if self.is_clue_out(clue) && flat_distance(self.player.at, self.clue_place(clue).at) < 5.0 {
+            if self.is_clue_out(clue) && flat_distance(self.player.at, self.clue_place(clue).at) < INTEREST_PAPER + 1.0 {
                 boxes.push((Target::Clue(clue), self.clue_box(clue)))
             }
         }

@@ -25,6 +25,8 @@ pub struct Handset {
     /// 0 in the pocket, 1 in front of the eyes.
     pub raise: f32,
     pub page: PhonePage,
+    /// Em qual tela da página de pistas.
+    pub clue_screen: usize,
     /// The flashlight comes back on when the hand is free.
     pub relight: bool,
 }
@@ -46,6 +48,11 @@ impl Handset {
 }
 
 impl Office {
+    /// Só há o que mostrar depois do primeiro papel lido ou pedido.
+    pub fn has_clue_page(&self) -> bool {
+        self.puzzles.read.contains(&true) || self.puzzles.wanted.contains(&true)
+    }
+
     pub fn take_phone_out(&mut self) {
         let hand = &mut self.player.handset;
         hand.is_out = true;
@@ -79,11 +86,15 @@ impl Office {
             c.run = false;
             let shoots = c.fire_pressed && self.showdown.is_on();
             if c.fire_pressed && !shoots && self.player.handset.is_out {
+                let more =
+                    self.player.handset.page == PhonePage::Clues && self.player.handset.clue_screen + 1 < clue_screens(self);
+                let has_clues = self.has_clue_page();
+                self.player.handset.clue_screen = if more { self.player.handset.clue_screen + 1 } else { 0 };
                 let page = &mut self.player.handset.page;
                 *page = match *page {
+                    PhonePage::Clues if more => PhonePage::Clues,
                     PhonePage::Map => PhonePage::Notes,
-                    // Só há o que mostrar depois do primeiro papel.
-                    PhonePage::Notes if self.puzzles.read.contains(&true) => PhonePage::Clues,
+                    PhonePage::Notes if has_clues => PhonePage::Clues,
                     _ => PhonePage::Map,
                 };
                 self.sting(S_FLASHLIGHT, -14.0)

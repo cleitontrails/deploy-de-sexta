@@ -14,12 +14,6 @@ pub const MAP_BOTTOM: f32 = 150.0;
 const NAME_HEIGHT: f32 = 12.0;
 /// How many places are named under the plan.
 pub const NAMED: usize = 3;
-/// The zones by their numbers. The small rooms come first, so that room 6 is number 6.
-const ORDER: [usize; ZONES.len()] = [
-    30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 27, 28, 29, 6, 7, 8, 9, 14, 16, 17, 15, 19, 18, 20, 21, 22, 23, 24, 25, 26, 0, 1, 2,
-    3, 4, 5, 10, 11, 12, 13, 40,
-];
-
 /// The line of the floor at the top of the strip.
 fn north_edge(player: Vec3) -> f32 {
     let tall = (MAP_BOTTOM - MAP_TOP) / SCALE;
@@ -35,11 +29,6 @@ fn west_edge(player: Vec3) -> f32 {
 /// In the screen of the phone, with the player where they are.
 pub fn on_map(at: Vec3, player: Vec3) -> (f32, f32) {
     (((at.x - west_edge(player)) * SCALE).round(), ((at.z - north_edge(player)) * SCALE).round() + MAP_TOP)
-}
-
-/// The number of each zone.
-pub fn zone_number(zone: usize) -> usize {
-    ORDER.iter().position(|z| *z == zone).unwrap_or(0) + 1
 }
 
 /// The piece of the floor whose flames close the way out.
@@ -147,6 +136,7 @@ impl Interface {
             let (x, y) = on_map(middle, at);
             self.text(&zone_number(zone).to_string(), x, y - 6.0, 0.0, Anchor::Middle, 1.0, pale);
         }
+        self.draw_marks_on_map(o);
         self.draw_player_on_map(o);
         // Over what of the plan goes past the strip.
         let (width, height) = PHONE_SCREEN;
@@ -158,6 +148,44 @@ impl Interface {
         for (i, zone) in named_zones(o).into_iter().enumerate() {
             let color = if closed == Some(zone) { ink(1.0, 0.55, 0.15, 1.0) } else { pale };
             self.text(&name_on_map(zone), 1.0, MAP_BOTTOM + 1.0 + NAME_HEIGHT * i as f32, 0.0, Anchor::Left, 1.0, color);
+        }
+    }
+
+    /// Onde procurar os papéis pedidos: o contorno da sala ou do círculo, piscando. Fora da tela, um
+    /// ponto na beirada do lado em que fica.
+    fn draw_marks_on_map(&self, o: &Office) {
+        let at = o.player.at;
+        let bright = 0.7 + 0.3 * (o.elapsed * 4.0).sin();
+        let gold = ink(1.0, 0.75, 0.2, bright.clamp(0.0, 1.0));
+        for (_, region) in o.marks() {
+            let (x, y) = on_map(region.center, at);
+            let inside = (0.0..PHONE_SCREEN.0).contains(&x) && (MAP_TOP..MAP_BOTTOM).contains(&y);
+            if !inside {
+                let (x, y) = (x.clamp(3.0, PHONE_SCREEN.0 - 4.0), y.clamp(MAP_TOP + 3.0, MAP_BOTTOM - 4.0));
+                self.fill(x - 3.0, y - 3.0, 7.0, 7.0, ink(0.0, 0.0, 0.0, 1.0));
+                self.fill(x - 2.0, y - 2.0, 5.0, 5.0, gold);
+                continue;
+            }
+            if region.round {
+                let radius = region.area.width * 0.5 * SCALE;
+                for k in 0..24 {
+                    let turn = k as f32 * TAU / 24.0;
+                    self.fill((x + radius * turn.cos()).floor() - 1.0, (y + radius * turn.sin()).floor() - 1.0, 2.0, 2.0, gold)
+                }
+            } else {
+                let (left, top) = on_map(v3(region.area.x, 0.0, region.area.z), at);
+                let (width, height) = (region.area.width * SCALE, region.area.depth * SCALE);
+                for (bx, by, bw, bh) in [
+                    (left, top, width, 2.0),
+                    (left, top + height - 2.0, width, 2.0),
+                    (left, top, 2.0, height),
+                    (left + width - 2.0, top, 2.0, height),
+                ] {
+                    self.fill(bx, by, bw, bh, gold)
+                }
+            }
+            // Acima do número da sala.
+            self.text("?", x, y - 17.0, 0.0, Anchor::Middle, 1.0, gold);
         }
     }
 

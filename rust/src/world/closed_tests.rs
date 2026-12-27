@@ -113,6 +113,10 @@ fn closed_no_clue_and_no_panel_has_anything_built_over_it() {
     let grid = empty_plan().navigation();
     for (name, at) in places {
         for a in &mine {
+            // O primeiro papel da noite está pregado, de propósito, na divisória em frente do começo.
+            if name.starts_with("papel MailStart") && a.holds(v3(at.x, 0.0, -28.0)) {
+                continue;
+            }
             let near = v3(at.x.clamp(a.x, a.x + a.width), 0.0, at.z.clamp(a.z, a.z + a.depth));
             assert!(flat_distance(at, near) > 0.4, "{name}: coisa em {}, {}", a.x, a.z);
         }
