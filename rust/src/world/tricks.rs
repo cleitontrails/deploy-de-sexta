@@ -281,7 +281,13 @@ impl Office {
                 // Standing or crouching.
                 for height in [how.stand_height, how.crouch_height] {
                     let eye = stand.add(v3(0.0, height - how.eye_offset, 0.0));
-                    if !is_taken && eye.distance(aim) < how.use_reach && line_clear(&self.solids, eye, aim, BLOCKS_BODY) {
+                    // Os olhos e a mão: atrás de um móvel baixo se vê o que o braço não pega.
+                    let case = Solid::centered(at.add(v3(0.0, 0.08, 0.0)), v3(0.3, 0.26, 0.3), 0);
+                    if !is_taken
+                        && eye.distance(aim) < how.use_reach
+                        && line_clear(&self.solids, eye, aim, BLOCKS_BODY)
+                        && self.near_from(stand, eye, case.lo, case.hi, crate::world::assist::ITEM_REACH).is_some()
+                    {
                         stands += 1;
                         if stands >= 6 {
                             return at;

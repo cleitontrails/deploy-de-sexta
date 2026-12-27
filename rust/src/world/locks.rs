@@ -104,10 +104,14 @@ impl Office {
     }
 
     /// O alarme de incêndio solta tudo: o Daniel pode cair em qualquer lugar, com o crachá.
+    /// O alarme de incêndio: tudo destrava, e a porta de vidro da recepção, que é automática, abre.
     pub fn release_all(&mut self) {
         for door in &mut self.doors {
             door.locked = false;
             door.his_lock = false;
+        }
+        if !self.doors[D_RECEPTION].is_open {
+            self.swing_door(D_RECEPTION, true)
         }
         self.refresh_his_way()
     }
@@ -254,6 +258,7 @@ impl Office {
         match STASHES[i].is_jammed {
             false => "[E] Abrir a gaveta".to_string(),
             true if self.held() == Some(Thing::Crowbar) => "[E] Forçar com o pé de cabra".to_string(),
+            true if i == ST_HR => "Armário emperrado: há um papel preso na fresta".to_string(),
             true => "Armário emperrado".to_string(),
         }
     }
@@ -358,7 +363,9 @@ impl Office {
             let lamp = if door.locked || door.his_lock { LockPart::Red } else { LockPart::Green };
             for face in [0.0, 180.0] {
                 let frame = placed_yaw(spot.at, spot.yaw + face);
-                let at = v3(DOOR_WIDTH * 0.5 + 0.12, LAMP_HEIGHT - LAMP_OF_THE_MODEL, 0.06);
+                // O batente vermelho das corta-fogo sobressai da parede: a luz vai por cima dele.
+                let out = if i >= FIRE_DOORS { 0.155 } else { 0.06 };
+                let at = v3(DOOR_WIDTH * 0.5 + 0.12, LAMP_HEIGHT - LAMP_OF_THE_MODEL, out);
                 all.push((lamp, frame.mul(placed_yaw(at, 0.0)), 1.6))
             }
             if door.locked && bolt_of(i) == Bolt::Bar {

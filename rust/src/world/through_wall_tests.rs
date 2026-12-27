@@ -91,7 +91,7 @@ fn leaks_of(o: &mut Office) -> Vec<String> {
         for i in -12..=12 {
             for k in -12..=12 {
                 let at = v3(center.x + i as f32 * 0.2, 0.0, center.z + k as f32 * 0.2);
-                if !can_stand(&o, at) || !walled_off(&o, at, center, own) {
+                if !can_stand(o, at) || !walled_off(o, at, center, own) {
                     continue;
                 }
                 o.player.at = at;

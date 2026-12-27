@@ -218,6 +218,9 @@ pub struct SliceTuning {
     pub arrival_delay: f32,
     /// From the phone message until he steps out.
     pub elevator_lead: f32,
+    /// Quanto o primeiro barulho alto ainda deixa antes de o elevador abrir. O elevador fica ao lado dos
+    /// servidores, que são o destino de quem acabou de apagar o ponto: sem isto ele sai na cara de quem chega.
+    pub elevator_hurry: f32,
     pub intro_message_delay: f32,
     pub message_seconds: f32,
     pub exit_unlock_seconds: f32,
@@ -265,6 +268,7 @@ impl Default for SliceTuning {
         SliceTuning {
             arrival_delay: 75.0,
             elevator_lead: 4.0,
+            elevator_hurry: 19.0,
             intro_message_delay: 2.0,
             message_seconds: 7.0,
             exit_unlock_seconds: 0.8,

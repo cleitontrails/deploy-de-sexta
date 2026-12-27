@@ -553,7 +553,7 @@ impl Office {
         } else if self.with_daniel {
             self.pending_noise = Some(at);
             if !self.announced {
-                self.arrival_time = self.arrival_time.min(self.elapsed + 1.0);
+                self.arrival_time = self.arrival_time.min(self.elapsed + self.tuning.elevator_hurry);
             }
         }
     }

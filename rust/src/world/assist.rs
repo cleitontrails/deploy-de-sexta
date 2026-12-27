@@ -18,11 +18,14 @@ const TRACK: f32 = 14.0;
 impl Office {
     /// Quanto falta andar no chão até a caixa, se não há parede no meio.
     fn near(&self, lo: Vec3, hi: Vec3, reach: f32) -> Option<f32> {
-        let at = self.player.at;
+        self.near_from(self.player.at, self.eye(), lo, hi, reach)
+    }
+
+    /// O mesmo, de um lugar em que quem joga não está.
+    pub(crate) fn near_from(&self, at: Vec3, eye: Vec3, lo: Vec3, hi: Vec3, reach: f32) -> Option<f32> {
         let edge = v3(at.x.clamp(lo.x, hi.x), (lo.y + hi.y) * 0.5, at.z.clamp(lo.z, hi.z));
         let gap = v3(edge.x - at.x, 0.0, edge.z - at.z).length();
         // Um pouco antes da caixa: ela encosta na própria parede, ou na própria folha da porta.
-        let eye = self.eye();
         let short = edge.lerp(eye, (0.3 / edge.distance(eye).max(0.3)).min(1.0));
         (gap < reach && line_clear(&self.solids, eye, short, BLOCKS_BODY)).then_some(gap)
     }

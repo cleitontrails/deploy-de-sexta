@@ -10,10 +10,16 @@ consulta e podem mudar.
 |---|---|---|
 | Sul (z > -68) | TI, jurídico, depósito, RH, baias, vestiários, banheiros do sul | começo |
 | Centro (-68 a -104) | recepção, escada, elevador, servidores, auditório, salas de vidro 1 e 2 | crachá |
-| Norte (salas de vidro 3 a 10 e os três corredores de sala) | as 11 salas de pedaços | rede |
+| Norte (salas de vidro 3 a 10 e os três corredores de sala, a oeste, de z -97 a -133) | os pedaços da ordem dos disjuntores | rede |
 | Fundo (além de -104) | copa, cozinha, despensa, quadro geral | rede |
 
+Das cinco portas corta-fogo, três viraram fronteira ou atalho (z -68, z -104 e a do noroeste). As de
+z -30,5 e do corredor oeste sul (z -20) continuam livres: ali só dividiriam a ala do começo.
+
 ![Planta com as alas e as trancas](2026-12-27-alas-e-trancas-planta.png)
+
+Na planta, sobre as portas: amarelo é crachá, roxo é fechadura eletrônica, vermelho é chave e laranja é
+porta barrada. Os quadrados azuis são a gaveta e os armários.
 
 Nenhuma parede nem mobília de lugar mudou. Entraram três móveis com tranca (um gaveteiro já existente no
 jurídico passa a abrir; um armário emperrado no RH e outro nos servidores), chaves, o pé de cabra e as
@@ -36,7 +42,7 @@ luzes das portas.
 - Destrancada, a porta fica destrancada. Por dentro, porta de chave abre sem ela.
 - Atalho barrado: uma barra atravessada na folha diz qual lado abre.
 - Toda porta com tranca tem uma luz dos dois lados: vermelha trancada, verde destrancada. Nenhuma placa.
-- Pegar a arma solta todas as trancas (o alarme de incêndio): o Daniel pode cair em qualquer lugar.
+- Pegar a arma solta todas as trancas (o alarme de incêndio), e a porta de vidro da recepção abre: o Daniel pode cair em qualquer lugar.
 
 ## Bolsos
 
@@ -65,7 +71,7 @@ provisório, que se pega com `E`.
 | fim da senha do ponto | armário do jurídico | armário emperrado do RH |
 | diagrama da rede | mesa da TI | estante da TI |
 | post-it | auditório | igual |
-| ordem dos disjuntores | 3 de 12 salas | 3 das 11 salas do norte |
+| ordem dos disjuntores | 3 de 12 salas | 3 das 11 salas da ala norte |
 
 ## Daniel
 
@@ -83,3 +89,19 @@ provisório, que se pega com `E`.
   trancas novas abertas.
 - O ponto, a rede e a energia passam a ser na prática obrigatórios; o telão continua opcional. A regra de
   três sabotagens não muda.
+
+## Medições (48 noites por robô)
+
+| | antes | com as trancas | sem o Daniel trancar |
+|---|---|---|---|
+| cauteloso: vitórias | 37 | 44 | 47 |
+| cauteloso: tempo médio da vitória | 528 s | 487 s | 488 s |
+| descuidado: vitórias | 19 | 0 | 0 |
+
+- O robô sabe onde tudo está: quem joga pela primeira vez vai demorar mais.
+- O Daniel trancou 61 portas em 48 noites e o robô destrancou 60: cerca de uma espera de 2,5 s por noite.
+  `HE_LOCKS_DOORS` ficou ligada.
+- O descuidado morre nos servidores: apagar o ponto traz o Daniel na hora, pelo elevador ao lado. Com a
+  chegada variando de 45 a 150 s ele venceu 1 de 48 (antes, 18).
+- Fuga, medida no meio da noite (com crachá e rede): foge 54% (antes 56%), só corre 64% (69%), bate portas
+  60% (65%), com café 73% (77%). Com todas as portas trancadas cairia para 44%, 52% e 50%.
