@@ -93,7 +93,7 @@ impl Default for ManagerTuning {
             chase_vision_range: 10.0,
             vision_angle: 100.0,
             chase_vision_angle: 200.0,
-            flashlight_range_factor: 2.1,
+            flashlight_range_factor: 1.45,
             phone_range_factor: 1.4,
             crouch_range_factor: 0.5,
             lit_range_factor: 1.35,
