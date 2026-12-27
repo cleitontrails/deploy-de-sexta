@@ -721,6 +721,16 @@ impl Shots<'_> {
                 self.session().hud = Hud::default();
                 self.save(&format!("{name}-em-pe-{n}"));
             }
+            // Nas salas seguras, também junto da impressora e do baú.
+            if let Some(i) = HAVEN_ZONES.iter().position(|haven| *haven == zone) {
+                self.pose(spot(0.5, 0.5), spot(0.5, 0.0), true);
+                let beside = SAVE_SPOTS[i].at.lerp(CHESTS[i].at, 0.5);
+                let at = self.office().grid.nearest_point(beside);
+                self.office().player.at = at;
+                self.wait(30);
+                self.session().hud = Hud::default();
+                self.save(&format!("{name}-em-pe-salvar"));
+            }
         }
         // Escondido: o primeiro de cada tipo em cada sala fechada, e um de cada fora delas.
         self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), false);

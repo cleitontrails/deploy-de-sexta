@@ -242,7 +242,12 @@ pub fn look(
     let (mut at, mut fog, film, taa, camera, mut projection) = eyes.into_inner();
     if let Some(size) = camera.physical_target_size().filter(|size| size.min_element() > 0) {
         view.0 = Frame::of(size.x as f32, size.y as f32);
-        let fov = field_of_view(view.0, size.y as f32);
+        let mut fov = field_of_view(view.0, size.y as f32);
+        // Um plano fixo pode pedir a lente mais aberta.
+        if chase.active && chase.half_of_shot > crate::planos::HALF_FRAME {
+            let aspect = (size.x as f32 / size.y as f32).max(1.0);
+            fov = fov.max(2.0 * (chase.half_of_shot.tan() / aspect).atan())
+        }
         if let Projection::Perspective(lens) = &mut *projection
             && lens.fov != fov
         {

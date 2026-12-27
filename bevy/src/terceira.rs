@@ -64,6 +64,10 @@ pub struct Chase {
     pub hiding: bool,
     /// Num plano fixo, até onde ele precisa ver; fora dele, zero.
     pub reach_of_shot: f32,
+    /// E o meio quadro que ele pede, para a lente abrir.
+    pub half_of_shot: f32,
+    /// A porta que ele mostra, para ela não sumir no escuro.
+    pub door_of_shot: Option<Vec3>,
     yaw: f32,
     /// De 0 a 1, quanto ela está no enquadramento de quem mira.
     aim: f32,
@@ -92,6 +96,8 @@ impl Default for Chase {
             instant: false,
             hiding: false,
             reach_of_shot: 0.0,
+            half_of_shot: 0.0,
+            door_of_shot: None,
             yaw: 0.0,
             aim: 0.0,
             peek: 0.0,
@@ -212,11 +218,21 @@ pub fn follow(
     // Mirando e no agarrão, volta às costas: é preciso ver os dois.
     let still = chase.fixed.step(o).filter(|_| !o.player.aiming && o.grabbed_left <= 0.0);
     chase.reach_of_shot = still.map_or(0.0, |still| still.reach);
+    chase.half_of_shot = still.map_or(0.0, |still| still.half);
+    chase.door_of_shot = still.and_then(|still| still.door).map(vec);
     if let Some(still) = still {
         chase.cut.rest();
         chase.staged = 1.0;
         chase.eye = vec(still.eye);
-        let look = still.look.map_or(head - Vec3::Y * 0.4, vec);
+        // Seguindo o Leo, sem perder o que o plano guarda.
+        let look = still.look.map_or_else(
+            || {
+                let way = jogo::forward_of(still.yaw_to(o.player.at));
+                let far = jogo::flat_distance(still.eye, o.player.at);
+                Vec3::new(still.eye.x + way.x * far, head.y - 0.4, still.eye.z + way.z * far)
+            },
+            vec,
+        );
         chase.ahead = (look - chase.eye).normalize_or(ahead);
         return;
     }
@@ -287,7 +303,6 @@ pub fn steer(
     chase: Res<Chase>,
     now: Res<Match>,
     passage: Res<Passage>,
-    keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time<Real>>,
     mut entered: ResMut<crate::entrada::Entered>,
     mut held: Local<Option<(Vec2, f32)>>,
@@ -351,7 +366,6 @@ mod tests {
             .insert_resource(now)
             .insert_resource(entered)
             .insert_resource(Time::<Real>::default())
-            .insert_resource(ButtonInput::<KeyCode>::default())
             .init_resource::<Passage>()
             .add_systems(Update, steer);
         app.update();

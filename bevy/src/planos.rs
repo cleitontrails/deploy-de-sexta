@@ -127,12 +127,24 @@ impl Cut {
 const HIGH: f32 = 2.9;
 const INSET: f32 = 0.7;
 /// Escondido, o que ela fica das paredes da sala, no mínimo.
-const WALL_ROOM: f32 = 0.45;
+const WALL_ROOM: f32 = 0.3;
 /// Uma sala mais comprida do que isto tem mais de um plano, e só se troca passando tanto da divisa.
 const SPAN: f32 = 7.5;
 const PAST: f32 = 0.5;
 /// Até este ângulo entre o esconderijo e a porta, os dois cabem no quadro.
 const BOTH: f32 = 1.55;
+/// Para um armário, com a lente aberta.
+const BOTH_WIDE: f32 = 1.8;
+/// Meio quadro para cada lado numa tela 4:3, com a lente de sempre e uma folga na borda, em radianos.
+pub const HALF_FRAME: f32 = 0.72;
+/// E o mais que um plano abre a lente para caber o que precisa.
+const WIDEST_HALF: f32 = 0.9;
+/// Fora de uma sala, até onde uma porta ainda entra no plano do esconderijo.
+const DOOR_NEARBY: f32 = 9.0;
+/// Mais longe do que isto, a porta vira um ponto no escuro: melhor ver bem quem está escondido.
+const DOOR_LEGIBLE: f32 = 12.0;
+/// Até onde uma coisa na frente da lente ainda atrapalha, em metros.
+const CROWD: f32 = 2.0;
 /// A lente fica pelo menos isto do vão de uma porta.
 const CLEAR_OF_DOOR: f32 = 1.6;
 
@@ -143,6 +155,24 @@ pub struct Still {
     pub look: Option<jogo::Vec3>,
     /// Quantos metros do olho o plano precisa deixar ver: a névoa não pode fechar antes.
     pub reach: f32,
+    /// Nas salas seguras, a impressora e o baú: o giro não os deixa sair do quadro.
+    pub keep: Option<[jogo::Vec3; 2]>,
+    /// A porta que o plano mostra, para quem ilumina.
+    pub door: Option<jogo::Vec3>,
+    /// O meio quadro que o plano pede, numa tela 4:3: acima do normal, a lente abre.
+    pub half: f32,
+}
+
+impl Still {
+    /// Para que ponto do chão virar a fim de seguir quem está em `at`, sem perder o que se quer no quadro.
+    pub fn yaw_to(&self, at: jogo::Vec3) -> f32 {
+        let toward = |to: jogo::Vec3| jogo::yaw_of(jogo::v3(to.x - self.eye.x, 0.0, to.z - self.eye.z));
+        let wanted = toward(at);
+        let Some([a, b]) = self.keep else { return wanted };
+        let middle = toward(a) + jogo::angle_difference(toward(a), toward(b)) * 0.5;
+        let slack = (self.half - jogo::angle_difference(toward(a), toward(b)).abs() * 0.5).max(0.0);
+        middle + jogo::angle_difference(middle, wanted).clamp(-slack, slack)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -205,13 +235,17 @@ pub fn regions(area: jogo::Area) -> Vec<jogo::Area> {
 }
 
 /// Pontos encostados nas paredes da sala: os cantos, os meios e os quartos.
-fn perimeter(a: jogo::Area, height: f32) -> impl Iterator<Item = jogo::Vec3> {
-    let (x0, x1, z0, z1) = (a.x + INSET, a.x + a.width - INSET, a.z + INSET, a.z + a.depth - INSET);
+fn perimeter(a: jogo::Area, height: f32, inset: f32) -> impl Iterator<Item = jogo::Vec3> {
+    let (x0, x1, z0, z1) = (a.x + inset, a.x + a.width - inset, a.z + inset, a.z + a.depth - inset);
     (0..=4).flat_map(move |i| {
         let t = i as f32 / 4.0;
         let (x, z) = (x0 + (x1 - x0) * t, z0 + (z1 - z0) * t);
         [jogo::v3(x, height, z0), jogo::v3(x, height, z1), jogo::v3(x0, height, z), jogo::v3(x1, height, z)]
     })
+}
+
+fn on_top(b: jogo::Solid) -> jogo::Vec3 {
+    jogo::Vec3 { y: b.hi.y + 0.1, ..b.lo.lerp(b.hi, 0.5) }
 }
 
 /// A lente não pode ficar dentro de um móvel nem colada nele.
@@ -231,22 +265,76 @@ fn sees(o: &jogo::Office, eye: jogo::Vec3, at: jogo::Vec3) -> bool {
     jogo::line_clear(&o.solids, eye, at, WALLS)
 }
 
-/// As portas da sala, num ponto um pouco para dentro dela: o próprio batente tapa o meio do vão.
-fn doors_of(o: &jogo::Office, zone: usize) -> Vec<jogo::Vec3> {
+/// Uma porta, vista de um dos lados dela: o meio do vão e pontos espalhados pela folha. O batente e as
+/// divisórias tapam uns e não outros.
+#[derive(Clone, Copy)]
+struct Doorway {
+    middle: jogo::Vec3,
+    leaf: [jogo::Vec3; 9],
+}
+
+fn doorway(door: &jogo::Door, side: f32) -> Doorway {
+    let at = |along: f32, y: f32| jogo::Vec3 { y, ..porta::beside(door, along, side * 0.35) };
+    let leaf = std::array::from_fn(|i| at([-0.45, 0.0, 0.45][i % 3], [0.6, 1.3, 2.0][i / 3]));
+    Doorway { middle: at(0.0, 1.3), leaf }
+}
+
+impl Doorway {
+    /// Basta ver um pedaço dela.
+    fn shown(&self, o: &jogo::Office, eye: jogo::Vec3) -> bool {
+        self.leaf.iter().filter(|at| sees(o, eye, **at)).count() >= 2
+    }
+}
+
+/// As portas da sala, pelo lado de dentro.
+fn doors_of(o: &jogo::Office, zone: usize) -> Vec<Doorway> {
     let inside = |door: &jogo::Door| {
         [-1.0_f32, 1.0].into_iter().find(|side| porta::room_of(porta::beside(door, 0.0, side * 0.8)) == Some(zone))
     };
+    o.doors.iter().filter_map(|door| inside(door).map(|side| doorway(door, side))).collect()
+}
+
+/// Fora de sala, a porta mais perto de quem se esconde.
+fn door_nearby(o: &jogo::Office, at: jogo::Vec3) -> Option<Doorway> {
+    let side = |door: &jogo::Door| {
+        let far = |side: f32| jogo::flat_distance(porta::beside(door, 0.0, side * 0.35), at);
+        if far(1.0) < far(-1.0) { 1.0 } else { -1.0 }
+    };
     o.doors
         .iter()
-        .filter_map(|door| inside(door).map(|side| jogo::Vec3 { y: 1.3, ..porta::beside(door, 0.0, side * 0.35) }))
-        .collect()
+        .map(|door| doorway(door, side(door)))
+        .filter(|way| jogo::flat_distance(way.middle, at) < DOOR_NEARBY)
+        .min_by(|a, b| jogo::flat_distance(a.middle, at).total_cmp(&jogo::flat_distance(b.middle, at)))
+}
+
+/// Quanto do quadro uma parede ou um móvel colados na lente tomariam, de 0 a 1.
+fn crowded(o: &jogo::Office, eye: jogo::Vec3, toward: jogo::Vec3) -> f32 {
+    let yaw = jogo::yaw_of(jogo::v3(toward.x - eye.x, 0.0, toward.z - eye.z));
+    let slope = (toward.y - eye.y) / jogo::flat_distance(eye, toward).max(0.5);
+    let (mut hit, mut rays) = (0, 0);
+    for side in [-0.75_f32, -0.55, -0.3, 0.0, 0.3, 0.55, 0.75] {
+        for rise in [-0.3_f32, 0.0, 0.3] {
+            let ahead = jogo::forward_of(yaw + side);
+            // O que se quer ver não conta como obstáculo.
+            let far = (jogo::flat_distance(eye, toward) - 0.7).clamp(0.5, CROWD);
+            let to = jogo::v3(eye.x + ahead.x * far, eye.y + (slope + rise) * far, eye.z + ahead.z * far);
+            hit += usize::from(!sees(o, eye, to));
+            rays += 1;
+        }
+    }
+    hit as f32 / rays as f32
 }
 
 /// Para cada região da sala, o canto ou a parede de onde mais se vê dela.
 fn room_views(o: &jogo::Office, zone: usize) -> Vec<(jogo::Area, Still)> {
     let room = jogo::ZONES[zone].area;
     let doors = doors_of(o, zone);
+    let safe = jogo::HAVEN_ZONES.iter().position(|haven| *haven == zone);
+    // O ponto logo acima de cada uma: o meio delas fica dentro da própria caixa.
+    let kept = safe.map(|i| [jogo::printer_box(i), jogo::chest_box(i)].map(on_top));
     let view = |area: jogo::Area| {
+        // Só o plano do canto onde elas ficam tem de guardar as duas.
+        let keep = kept.filter(|things| things.iter().any(|at| holds(area, *at, 1.0)));
         let mut spots = Vec::new();
         let mut x = area.x + 0.4;
         while x < area.x + area.width {
@@ -261,21 +349,46 @@ fn room_views(o: &jogo::Office, zone: usize) -> Vec<(jogo::Area, Still)> {
             x += 0.6
         }
         let middle = jogo::v3(area.x + area.width * 0.5, 0.0, area.z + area.depth * 0.5);
+        let half = if keep.is_some() { WIDEST_HALF } else { HALF_FRAME };
+        let still = |eye: jogo::Vec3| Still { eye, look: None, reach: 0.0, keep, door: None, half };
         let score = |eye: jogo::Vec3| {
+            // Virando para cada lugar da sala: quanto dela fica à vista com as duas coisas no quadro.
+            let flat = |to: jogo::Vec3| jogo::yaw_of(jogo::v3(to.x - eye.x, 0.0, to.z - eye.z));
+            let held = keep.map_or(0.0, |things| {
+                let apart = jogo::angle_difference(flat(things[0]), flat(things[1])).abs();
+                // À vista de verdade, e não bem embaixo da lente, onde ficariam fora do quadro.
+                let inside =
+                    spots.iter().filter(|at| jogo::angle_difference(still(eye).yaw_to(**at), flat(**at)).abs() < half).count();
+                let seen = things.iter().filter(|at| sees(o, eye, **at) && jogo::flat_distance(eye, **at) > 2.6).count();
+                let fits = if apart < half * 2.0 && seen == 2 {
+                    300.0
+                } else {
+                    120.0 * seen as f32 - 200.0 * (apart - half * 2.0).max(0.0)
+                };
+                fits + 500.0 * inside as f32 / spots.len().max(1) as f32
+            });
             let part = |height: f32| {
                 let seen = spots.iter().filter(|at| sees(o, eye, jogo::Vec3 { y: height, ..**at })).count();
                 seen as f32 / spots.len().max(1) as f32
             };
             // Bem em cima de quem passa, só se vê o alto da cabeça.
             let under = spots.iter().filter(|at| jogo::flat_distance(eye, **at) < 1.6).count() as f32;
-            let door = doors.iter().any(|door| sees(o, eye, *door));
+            let door = doors.iter().any(|door| door.shown(o, eye));
             100.0 * part(1.4) + 50.0 * part(0.9) - 40.0 * under / spots.len().max(1) as f32
                 + 3.0 * jogo::flat_distance(eye, middle).min(6.0)
                 + if door { 8.0 } else { 0.0 }
-                - if doors.iter().any(|door| jogo::flat_distance(eye, *door) < CLEAR_OF_DOOR) { 15.0 } else { 0.0 }
+                - if doors.iter().any(|door| jogo::flat_distance(eye, door.middle) < CLEAR_OF_DOOR) { 15.0 } else { 0.0 }
+                - 260.0 * crowded(o, eye, jogo::Vec3 { y: 1.0, ..middle })
+                + held
         };
-        let best =
-            perimeter(room, HIGH).filter(|eye| is_free(o, *eye)).map(|eye| (score(eye), eye)).max_by(|a, b| a.0.total_cmp(&b.0));
+        // Para caber impressora e baú, só do fundo do canto.
+        let tight = if keep.is_some() { WALL_ROOM } else { INSET };
+        let best = [tight, INSET, 1.5]
+            .into_iter()
+            .flat_map(|inset| perimeter(room, HIGH, inset))
+            .filter(|eye| is_free(o, *eye))
+            .map(|eye| (score(eye), eye))
+            .max_by(|a, b| a.0.total_cmp(&b.0));
         let eye = best.map_or(jogo::Vec3 { y: HIGH, ..middle }, |(_, eye)| eye);
         let corners = [
             (area.x, area.z),
@@ -284,7 +397,7 @@ fn room_views(o: &jogo::Office, zone: usize) -> Vec<(jogo::Area, Still)> {
             (area.x + area.width, area.z),
         ];
         let reach = corners.iter().map(|(x, z)| jogo::flat_distance(eye, jogo::v3(*x, 0.0, *z))).fold(0.0, f32::max);
-        (area, Still { eye, look: None, reach })
+        (area, Still { reach, ..still(eye) })
     };
     regions(room).into_iter().map(view).collect()
 }
@@ -311,15 +424,32 @@ pub fn hideout_view(o: &jogo::Office, i: usize) -> Still {
     let body = if place.low { jogo::Vec3 { y: 0.45, ..inside } } else { mouth(o, i, 1.1) };
     let around: [jogo::Vec3; 3] = if place.low { [0.45, 0.6, 0.25] } else { [1.1, 1.5, 0.6] }.map(|height| mouth(o, i, height));
     let room = porta::room_of(place.entrance);
-    let doors = room.map_or(Vec::new(), |zone| doors_of(o, zone));
+    let mut doors = room.map_or_else(|| door_nearby(o, body).into_iter().collect(), |zone| doors_of(o, zone));
+    doors.retain(|door| jogo::flat_distance(door.middle, body) < DOOR_LEGIBLE);
     let from = jogo::Vec3 { y: 1.4, ..place.entrance };
     let flat = |eye: jogo::Vec3, at: jogo::Vec3| jogo::yaw_of(jogo::v3(at.x - eye.x, 0.0, at.z - eye.z));
-    let apart = |eye: jogo::Vec3, door: jogo::Vec3| jogo::angle_difference(flat(eye, body), flat(eye, door)).abs();
-    let heights = [1.5, 2.1, 2.9];
-    let ring = heights.into_iter().flat_map(move |height| {
-        [1.8_f32, 2.4, 3.2, 4.0, 5.0, 6.5].into_iter().flat_map(move |far| {
-            (0..24).map(move |turn| {
-                let ahead = jogo::forward_of(turn as f32 * std::f32::consts::TAU / 24.0);
+    let apart = |eye: jogo::Vec3, door: &Doorway| jogo::angle_difference(flat(eye, body), flat(eye, door.middle)).abs();
+    // A porta que se pode enquadrar junto, se houver: a mais perto do corpo no quadro.
+    // Embaixo da mesa basta o meio do vão; do armário, qualquer pedaço da folha.
+    let (both, margin, step) = if place.low { (BOTH, 0.45, 0.35) } else { (BOTH_WIDE, WALL_ROOM, 0.25) };
+    let framed = |eye: jogo::Vec3| {
+        doors
+            .iter()
+            .filter(|door| jogo::flat_distance(eye, door.middle) > CLEAR_OF_DOOR)
+            .filter(|door| if place.low { sees(o, eye, door.middle) } else { door.shown(o, eye) })
+            .min_by(|a, b| apart(eye, a).total_cmp(&apart(eye, b)))
+    };
+    // No corredor, de cima só se vê o alto dos armários: a câmera fica na altura dos olhos.
+    let heights: &[f32] = if room.is_none() && !place.low { &[1.8, 2.1] } else { &[1.5, 2.1, 2.9] };
+    let ring = heights.iter().flat_map(move |&height| {
+        let (radii, turns): (&[f32], u32) = if place.low {
+            (&[1.8, 2.4, 3.2, 4.0, 5.0, 6.5], 24)
+        } else {
+            (&[1.8, 2.2, 2.6, 2.9, 3.2, 3.6, 4.0, 4.5, 5.0, 6.5], 48)
+        };
+        radii.iter().flat_map(move |&far| {
+            (0..turns).map(move |turn| {
+                let ahead = jogo::forward_of(turn as f32 * std::f32::consts::TAU / turns as f32);
                 jogo::v3(body.x + ahead.x * far, height, body.z + ahead.z * far)
             })
         })
@@ -327,45 +457,59 @@ pub fn hideout_view(o: &jogo::Office, i: usize) -> Still {
     // Numa sala, também ela inteira: às vezes só de um canto se vê o vão e a porta juntos.
     let across = room.into_iter().flat_map(move |zone| {
         let a = jogo::ZONES[zone].area;
-        let steps = |length: f32| (0..).map(|i| WALL_ROOM + i as f32 * 0.35).take_while(move |t| *t <= length - WALL_ROOM);
-        heights.into_iter().flat_map(move |height| {
+        let steps = move |length: f32| (0..).map(move |i| margin + i as f32 * step).take_while(move |t| *t <= length - margin);
+        heights.iter().flat_map(move |&height| {
             steps(a.width).flat_map(move |x| steps(a.depth).map(move |z| jogo::v3(a.x + x, height, a.z + z)))
         })
     });
     // Embaixo da mesa se olha mais de baixo, para o tampo não esconder o vão.
-    let level = if place.low { 1.6 } else { 2.1 };
+    let level = if place.low || room.is_none() { 1.6 } else { 2.1 };
     // O alto do móvel: mesmo sem a boca à vista, dá para saber onde se está.
     let top = jogo::Vec3 { y: if place.low { 1.0 } else { 2.15 }, ..inside };
+    // De que lado da boca se olha: de frente é zero.
+    let aside = |eye: jogo::Vec3| jogo::angle_difference(flat(body, eye), flat(inside, place.entrance)).abs();
     let score = |eye: jogo::Vec3| {
         let seen = around.iter().filter(|at| sees(o, eye, **at)).count() as f32;
-        let door = doors
-            .iter()
-            .filter(|door| jogo::flat_distance(eye, **door) > CLEAR_OF_DOOR && sees(o, eye, **door))
-            .map(|door| if apart(eye, *door) < BOTH { 60.0 } else { 3.0 })
-            .fold(0.0, f32::max);
+        // Os dois quanto mais juntos no quadro, melhor.
+        let door = framed(eye).map_or(0.0, |door| {
+            let apart = apart(eye, door);
+            let extra = if place.low { 0.0 } else { 40.0 * (apart - 0.9).max(0.0) };
+            // Do armário, a porta vem antes de ver a grade inteira.
+            let worth = if place.low { 60.0 } else { 90.0 };
+            if apart < both { worth - extra } else { 3.0 }
+        });
         let far = jogo::flat_distance(eye, body);
         // No vão de uma porta, o batente e a folha tapariam os lados.
-        let jamb = doors.iter().any(|door| jogo::flat_distance(eye, *door) < CLEAR_OF_DOOR);
-        // De frente para a boca do esconderijo é que se entende o que é.
-        let facing = jogo::angle_difference(flat(body, eye), flat(inside, place.entrance)).cos();
-        10.0 * seen + door + 6.0 * facing + if sees(o, eye, top) { 12.0 } else { 0.0 }
-            - 1.0 * (far - 3.5).abs()
+        let jamb = doors.iter().any(|door| jogo::flat_distance(eye, door.middle) < CLEAR_OF_DOOR);
+        let common = 10.0 * seen + door + if sees(o, eye, top) { 12.0 } else { 0.0 }
             - 2.0 * (eye.y - level).abs()
-            - if jamb { 12.0 } else { 0.0 }
+            - if jamb { 12.0 } else { 0.0 };
+        if place.low {
+            common + if seen > 0.0 { 100.0 } else { 0.0 } + 6.0 * aside(eye).cos() - (far - 3.5).abs()
+        } else {
+            // Antes de tudo, quem está dentro tem de aparecer: de lado, a grade fecha.
+            let shown = seen > 0.0 && aside(eye) < 1.25;
+            common + if shown { 100.0 } else { 0.0 } - 10.0 * aside(eye) - 3.0 * (far - 3.2).abs() - 50.0 * crowded(o, eye, body)
+        }
     };
+    // Do corredor, um armário visto de muito perto toma a tela.
+    let close = if room.is_none() && !place.low { 2.6 } else { 1.7 };
+    let distant = if room.is_none() && !place.low { 3.6 } else { f32::INFINITY };
     let best = ring
         .chain(across)
         // Do mesmo lado das paredes que quem se esconde.
-        .filter(|eye| porta::room_of(*eye) == room && is_free(o, *eye) && sees(o, from, *eye))
+        .filter(|eye| porta::room_of(*eye) == room && is_free(o, *eye))
+        // Dentro de uma sala as divisórias não separam; fora dela, é o que garante o mesmo lado das paredes.
+        .filter(|eye| (!place.low && room.is_some()) || sees(o, from, *eye))
         // Encostada numa parede da sala, a parede tomaria um lado do quadro.
         .filter(|eye| {
             room.is_none_or(|zone| {
                 let a = jogo::ZONES[zone].area;
-                (eye.x - a.x).min(a.x + a.width - eye.x).min(eye.z - a.z).min(a.z + a.depth - eye.z) >= WALL_ROOM - 0.01
+                (eye.x - a.x).min(a.x + a.width - eye.x).min(eye.z - a.z).min(a.z + a.depth - eye.z) >= margin - 0.01
             })
         })
         // Nunca colada no corpo.
-        .filter(|eye| jogo::flat_distance(*eye, body) >= 1.7)
+        .filter(|eye| (close..=distant).contains(&jogo::flat_distance(*eye, body)))
         .map(|eye| (score(eye), eye))
         .max_by(|a, b| a.0.total_cmp(&b.0));
     let eye = best.map_or(jogo::Vec3 { y: 2.6, ..place.entrance }, |(_, eye)| eye);
@@ -374,20 +518,26 @@ pub fn hideout_view(o: &jogo::Office, i: usize) -> Still {
         let flat = jogo::flat_distance(eye, at).max(0.01);
         (jogo::v3((at.x - eye.x) / flat, 0.0, (at.z - eye.z) / flat), (at.y - eye.y) / flat)
     };
-    let door = doors
-        .iter()
-        .find(|door| jogo::flat_distance(eye, **door) > CLEAR_OF_DOOR && sees(o, eye, **door) && apart(eye, **door) < BOTH);
+    let door = framed(eye).filter(|door| apart(eye, door) < both).map(|door| door.middle);
     let (mut ahead, mut slope) = toward(body);
+    let mut half = HALF_FRAME;
     if let Some(door) = door {
-        let (other, rise) = toward(*door);
-        let both = ahead.add(other);
+        let (other, rise) = toward(door);
+        let between = jogo::angle_difference(flat(eye, body), flat(eye, door)).abs();
+        // Embaixo da mesa fica ao meio; o armário fica mais para dentro do quadro, sem a porta sair dele.
+        if !place.low {
+            half = (between * 0.5 + 0.08).clamp(HALF_FRAME, WIDEST_HALF);
+        }
+        let share = if place.low { 0.5 } else { ((half - 0.04) / between.max(0.01)).clamp(0.5, 0.62) };
+        let both = ahead.scale(share).add(other.scale(1.0 - share));
         ahead = both.scale(1.0 / jogo::v3(0.0, 0.0, 0.0).distance(both).max(0.01));
-        slope = (slope + rise) * 0.5;
+        let lean = if place.low { 0.5 } else { 0.75 };
+        slope = slope * lean + rise * (1.0 - lean);
     }
     let way = jogo::Vec3 { y: slope, ..ahead };
     let look = jogo::v3(eye.x + way.x, eye.y + way.y, eye.z + way.z);
-    let reach = eye.distance(*door.unwrap_or(&body)) + 1.0;
-    Still { eye, look: Some(look), reach }
+    let reach = eye.distance(door.unwrap_or(body)) + 1.0;
+    Still { eye, look: Some(look), reach, keep: None, door, half }
 }
 
 #[cfg(test)]
@@ -548,6 +698,37 @@ mod tests {
     }
 
     #[test]
+    fn in_a_safe_room_the_printer_and_the_chest_stay_in_the_frame_with_leo() {
+        let o = floor();
+        for (i, zone) in jogo::HAVEN_ZONES.into_iter().enumerate() {
+            let things = [jogo::printer_box(i), jogo::chest_box(i)].map(on_top);
+            let (area, still) = room_views(&o, zone).into_iter().find(|(_, still)| still.keep.is_some()).expect("um plano");
+            let flat = |at: jogo::Vec3| jogo::yaw_of(jogo::v3(at.x - still.eye.x, 0.0, at.z - still.eye.z));
+            for thing in things {
+                let at = thing;
+                assert!(
+                    sees(&o, still.eye, at) && jogo::flat_distance(still.eye, at) > 2.6,
+                    "sala {zone}: {thing:?} tapado ou embaixo da lente"
+                )
+            }
+            let (mut x, mut kept, mut all) = (area.x + 0.5, 0, 0);
+            while x < area.x + area.width {
+                let mut z = area.z + 0.5;
+                while z < area.z + area.depth {
+                    let at = jogo::v3(x, 0.0, z);
+                    let way = still.yaw_to(at);
+                    let inside = |to: jogo::Vec3| jogo::angle_difference(way, flat(to)).abs() <= still.half + 0.01;
+                    assert!(things.iter().all(|thing| inside(*thing)), "sala {zone}: impressora ou baú fora com o Leo em {at:?}");
+                    (kept, all) = (kept + usize::from(inside(at)), all + 1);
+                    z += 0.5
+                }
+                x += 0.5
+            }
+            assert!(kept * 10 >= all * 9, "sala {zone}: o Leo no quadro em {kept} de {all}")
+        }
+    }
+
+    #[test]
     fn whoever_hides_is_seen_from_outside_and_from_afar_with_the_door_of_the_room() {
         let o = floor();
         let (mut desks, mut with_door, mut in_rooms) = (0, 0, 0);
@@ -562,13 +743,16 @@ mod tests {
                 desks += usize::from(![0.45, 0.6, 0.25].iter().any(|y| sees(&o, still.eye, mouth(&o, i, *y))));
             }
             if let Some(zone) = porta::room_of(place.entrance).filter(|zone| porta::has_passage(*zone)) {
+                if doors_of(&o, zone).iter().all(|door| jogo::flat_distance(door.middle, body) >= DOOR_LEGIBLE) {
+                    continue;
+                }
                 in_rooms += 1;
                 let look = still.look.unwrap();
                 let flat = |at: jogo::Vec3| jogo::yaw_of(jogo::v3(at.x - still.eye.x, 0.0, at.z - still.eye.z));
                 // Meio quadro para cada lado, numa tela larga.
-                let framed = |at: jogo::Vec3| jogo::angle_difference(flat(look), flat(at)).abs() < 0.78;
+                let framed = |at: jogo::Vec3| jogo::angle_difference(flat(look), flat(at)).abs() <= still.half.max(0.78);
                 let shown = framed(if place.low { body } else { mouth(&o, i, 1.1) })
-                    && doors_of(&o, zone).iter().any(|door| sees(&o, still.eye, *door) && framed(*door));
+                    && doors_of(&o, zone).iter().any(|door| door.shown(&o, still.eye) && framed(door.middle));
                 with_door += usize::from(shown);
             }
         }

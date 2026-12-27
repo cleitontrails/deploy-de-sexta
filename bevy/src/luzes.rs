@@ -51,6 +51,8 @@ const PHONE_CLEAR: f32 = 0.06;
 const PHONE_NEAR: f32 = 0.1;
 /// O pouco que se vê de um esconderijo, sem lanterna.
 const HIDDEN_GLOW: f32 = 1.2;
+/// E o que se põe na porta que o plano mostra, para ela não sumir ao longe.
+const DOOR_GLOW: f32 = 1.6;
 const BODY_GLOW: f32 = 0.45;
 
 #[derive(Component)]
@@ -64,6 +66,9 @@ pub struct Beam;
 
 #[derive(Component)]
 pub struct Bounce;
+
+#[derive(Component)]
+pub struct DoorGlow;
 
 /// As lâmpadas do teto com sombra: um cone bem aberto, com uma vista só em vez das seis de uma luz pontual.
 #[derive(Component)]
@@ -105,6 +110,7 @@ pub fn raise(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
     let beam = SpotLight { color: TORCH_COLOR, intensity: 0.0, shadow_maps_enabled: true, ..default() };
     commands.spawn((Beam, beam, VolumetricLight));
     commands.spawn((Bounce, PointLight { color: TORCH_COLOR, intensity: 0.0, range: BOUNCE_RANGE, ..default() }));
+    commands.spawn((DoorGlow, PointLight { color: TORCH_COLOR, intensity: 0.0, range: BOUNCE_RANGE, ..default() }));
 }
 
 /// O desenho do facho: miolo forte, borda macia e um anel mais escuro.
@@ -144,6 +150,7 @@ pub fn point_torch(
     mut torch: Single<(&mut SpotLight, &mut Transform), (With<Torch>, Without<Beam>)>,
     mut beam: Single<(&mut SpotLight, &mut Transform), (With<Beam>, Without<Torch>)>,
     mut bounce: Single<(&mut PointLight, &mut Transform), (With<Bounce>, Without<Torch>, Without<Beam>)>,
+    mut door: Single<(&mut PointLight, &mut Transform), (With<DoorGlow>, Without<Bounce>, Without<Torch>, Without<Beam>)>,
     lamp: Res<crate::gestos::Lamp>,
     places: Query<&GlobalTransform>,
 ) {
@@ -201,6 +208,11 @@ pub fn point_torch(
         let at = crate::materiais::vec(now.camera.eye);
         bounce.1.translation = at + (chase.eye - at).normalize_or_zero() * 1.0
     }
+    let shown = chase.door_of_shot.filter(|_| chase.active && chase.hiding);
+    door.0.intensity = if shown.is_some() { DOOR_GLOW } else { 0.0 };
+    if let Some(at) = shown {
+        door.1.translation = at + (chase.eye - at).normalize_or_zero() * 0.6 + Vec3::Y * 0.7
+    }
 }
 
 fn point_light(light: &jogo::Light, casts: bool, is_soft: bool) -> PointLight {
@@ -257,7 +269,10 @@ pub fn light_up(
     now: Res<Match>,
     grade: Res<Grade>,
     mut lamps: ResMut<Lamps>,
-    mut points: Query<(&mut PointLight, &mut Transform, &mut Visibility), (Without<Bounce>, Without<SpotLight>)>,
+    mut points: Query<
+        (&mut PointLight, &mut Transform, &mut Visibility),
+        (Without<Bounce>, Without<DoorGlow>, Without<SpotLight>),
+    >,
     mut shafts: Query<(&mut SpotLight, &mut Transform, &mut Visibility), (Without<Torch>, Without<Beam>, With<VolumetricLight>)>,
     mut ceiling: Query<
         (&mut SpotLight, &mut Transform, &mut Visibility),
