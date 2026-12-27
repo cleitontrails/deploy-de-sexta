@@ -61,7 +61,6 @@ impl Office {
     /// Nome e andamento do trabalho demorado, se ainda há o que fazer nele.
     fn work_of(&self, target: Target) -> Option<(String, f32)> {
         match target {
-            Target::Task(job) if !self.sabotage.is_done(job) => Some((job.verb().to_string(), self.sabotage.progress(job))),
             Target::Brewer(i) if self.brewers.is_ready(i) => Some(("fazer um café".to_string(), self.brewers.progress[i])),
             _ => None,
         }
@@ -89,10 +88,8 @@ impl Office {
             self.working = None;
             return c;
         }
-        match target {
-            Target::Task(job) => self.hold_job(job, delta),
-            Target::Brewer(i) => self.hold_brewer(i, delta),
-            _ => {}
+        if let Target::Brewer(i) = target {
+            self.hold_brewer(i, delta)
         }
         self.player.velocity = Vec3::ZERO;
         Controls { ahead: 0.0, right: 0.0, run: false, ..c }
@@ -175,11 +172,12 @@ mod tests {
         Controls { use_pressed: true, ..Controls::default() }
     }
 
-    fn before_the_desk() -> Office {
+    fn before_the_machine() -> Office {
         let mut o = office();
-        o.player.at = Errand::Task(Job::Mail).stand(&o);
-        // De costas para ele.
-        o.player.yaw = yaw_of(o.player.at.sub(MAIL_DESK.at));
+        let at = BREWERS[0];
+        o.player.at = o.grid.nearest_point(v3(at.x, 0.0, at.z - 0.9));
+        // De costas para ela.
+        o.player.yaw = yaw_of(o.player.at.sub(at));
         o
     }
 
@@ -197,20 +195,20 @@ mod tests {
 
     #[test]
     fn one_press_starts_the_work_and_holds_the_player_and_another_lets_go() {
-        let mut o = before_the_desk();
+        let mut o = before_the_machine();
         let stood = o.player.at;
         o.tick_player(STEP, press());
         for _ in 0..30 {
             o.tick_player(STEP, Controls { ahead: 1.0, ..Controls::default() });
         }
-        let done = o.sabotage.progress(Job::Mail);
+        let done = o.brewers.progress[0];
         assert!(done > 0.0 && o.player.at.distance(stood) < 0.01);
         o.tick_player(STEP, press());
         for _ in 0..30 {
             o.tick_player(STEP, Controls { ahead: 1.0, ..Controls::default() });
         }
         assert!(o.working.is_none() && o.player.at.distance(stood) > 0.2);
-        assert_eq!(o.sabotage.progress(Job::Mail), done)
+        assert_eq!(o.brewers.progress[0], done)
     }
 
     #[test]

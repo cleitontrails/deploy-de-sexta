@@ -455,7 +455,8 @@ impl Office {
         self.player.pitch = to_him.y.atan2(to_him.x.hypot(to_him.z));
         self.player.battery.turn_off();
         // In the hand, it would cover half of him.
-        self.player.handset = Handset::default()
+        self.player.handset = Handset::default();
+        self.close_panel()
     }
 }
 

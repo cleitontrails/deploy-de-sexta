@@ -32,6 +32,9 @@ pub enum Shape {
     PanelTube,
     StripTube,
     Paper,
+    /// Um papel com pista, e o post-it.
+    Note,
+    PostIt,
     /// O que rola pelo chão: quem o move é a física de quem desenha.
     Litter(Litter),
     /// Do catálogo: pessoas, telas, luzinhas, chamas e balões.
@@ -130,6 +133,8 @@ impl Shape {
             PanelTube,
             StripTube,
             Paper,
+            Note,
+            PostIt,
         ];
         all.extend((0..THINGS.len()).map(Thing));
         all.extend(self::Litter::ALL.map(Shape::Litter));
@@ -164,6 +169,8 @@ impl Shape {
             Shape::PanelTube => m.lamp_tube(here, false),
             Shape::StripTube => m.lamp_tube(here, true),
             Shape::Paper => sheet_of_paper(&mut m),
+            Shape::Note => m.clue_sheet(here, false),
+            Shape::PostIt => m.clue_sheet(here, true),
             Shape::Litter(litter) => litter.build(&mut m),
             Shape::Prop(_) => return None,
         }
@@ -242,6 +249,10 @@ pub fn shown(o: &Office, scene: &mut Scene, papers: &[Paper]) -> Vec<Shown> {
     let mut all = Vec::with_capacity(512);
     all.extend(papers.iter().map(|p| one(Shape::Paper, placed(p.at, p.turn))));
     openings(o, &mut all);
+    for clue in CLUES {
+        let shape = if clue == Clue::PostIt { Shape::PostIt } else { Shape::Note };
+        all.push(Shown { glow: 1.8, ..one(shape, o.clue_place(clue).place()) })
+    }
     for lamp in &o.lamps {
         let shape = if lamp.spot.strip { Shape::StripTube } else { Shape::PanelTube };
         all.push(Shown { shape, at: placed_yaw(lamp.spot.at, 0.0), glow: lamp.level * (0.25 + lamp.spot.energy * 0.6) })

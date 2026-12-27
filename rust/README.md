@@ -136,17 +136,18 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | Shift, dos dois lados | correr |
 | Ctrl, dos dois lados, ou C | agachar: um toque abaixa e outro levanta, ou segurando (em Opções) |
 | Botão direito do mouse, com a arma, em terceira pessoa | mirar: trava no Daniel se o vê, anda devagar, de lado e de ré |
-| E | usar portas, esconderijos, computador, totem, ramais e disjuntores; guardar na mochila o que está solto; passar para a próxima fala; confirmar nos menus |
+| E | usar portas, esconderijos, computador, totem, ramais e disjuntores; abrir os painéis e ler os papéis; guardar na mochila o que está solto; passar para a próxima fala; confirmar nos menus |
 | Ctrl ou C + E | entrar embaixo de qualquer mesa |
 | Botão esquerdo do mouse | usar o que está na mão: borrifar o extintor (segurando), beber o café, arremessar a caneca ou o grampeador |
 | R | arremessar a caneca ou o grampeador; na mochila, largar no chão |
 | Botão esquerdo do mouse, com a arma do final | atirar, fora do esconderijo; aí só R arremessa |
 | Q | bater a porta aberta ao lado, sem precisar olhar para ela |
 | F | lanterna |
-| Tab | tirar o celular do bolso e guardar; com ele na mão, o clique troca entre mapa e notas. O jogo continua: anda-se devagar, sem correr e sem lanterna |
+| Tab | tirar o celular do bolso e guardar; com ele na mão, o clique passa por mapa, notas e, depois do primeiro papel, pistas. O jogo continua: anda-se devagar, sem correr e sem lanterna |
 | B | abrir e fechar a mochila; o jogo continua |
 | 1 a 4 | pôr na mão o que está naquele espaço, ou guardar |
-| Esc | pausa; fecha as opções |
+| Esc | sai do painel aberto; pausa; fecha as opções |
+| WASD ou setas, com um painel aberto | escolher no painel; `E` age. O jogo continua |
 | Setas, WASD ou mouse | escolher nos menus e mover as barras das opções |
 
 ## Despistar o Daniel
@@ -164,7 +165,13 @@ A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte par
 
 ## A missão
 
-1. Sabotar o que o Daniel usa: três das quatro, com o quadro geral obrigatoriamente entre elas: desligar o quadro geral (parede oeste da copa), derrubar a rede (servidores), apagar ponto e e-mail (relógio de ponto da recepção) e desligar o telão (auditório).
+1. Sabotar o que o Daniel usa: três das quatro, com o quadro geral obrigatoriamente entre elas. Cada uma é um painel em close, com o tempo correndo, e a resposta está em papéis pelo andar, sorteada a cada partida:
+   - quadro geral (parede oeste da copa): subir as alavancas na ordem rasgada em três pedaços;
+   - rede (servidores): ligar os cabos como no diagrama;
+   - ponto e e-mail (relógio de ponto da recepção): senha partida em dois papéis;
+   - telão (auditório): senha num post-it.
+
+   Errar faz o mesmo barulho de uma sabotagem. Os detalhes estão em [`docs/superpowers/specs/2026-12-26-puzzles-design.md`](../docs/superpowers/specs/2026-12-26-puzzles-design.md).
 2. A caixa vermelha do corredor principal abre: pegar a pistola e derrubar o Daniel.
 3. Pegar o crachá no bolso dele. O escritório começa a pegar fogo.
 4. Correr até a escada, ao lado da Recepção, e usar o crachá. É o único final.

@@ -1,5 +1,5 @@
 //! As quatro sabotagens contra o gerente: o que já foi feito, o que cada uma tira dele, a abertura do
-//! estojo e o ponto de controle. Só regras, sem desenho.
+//! estojo e o ponto de controle. Como se faz cada uma está em `puzzles.rs`. Só regras, sem desenho.
 
 use crate::prelude::*;
 
@@ -19,8 +19,6 @@ pub enum Job {
 pub const JOBS: [Job; 4] = [Job::Power, Job::Network, Job::Mail, Job::Screen];
 /// Quantas destravam o estojo; o quadro geral tem de ser uma delas.
 pub const JOBS_TO_ARM: usize = 3;
-/// Até onde se ouve o telão apagando.
-const SWITCH_NOISE: f32 = 9.0;
 
 /// Na parede oeste da copa, no fim do andar.
 pub const POWER_BOARD: Stand = Stand { at: Vec3 { x: -71.49, y: 0.0, z: -144.0 }, yaw: 90.0 };
@@ -32,9 +30,6 @@ pub const MAIL_DESK: Stand = Stand { at: Vec3 { x: -10.2, y: 0.0, z: -73.89 }, y
 const MIDDLE: Vec3 = Vec3 { x: -7.5, y: 0.0, z: -72.0 };
 
 pub struct SabotageTuning {
-    pub power_seconds: f32,
-    pub network_seconds: f32,
-    pub mail_seconds: f32,
     /// Sem o telão ele anda a esta fração.
     pub slow: f32,
     /// Sem o ponto ele descansa tantas vezes mais.
@@ -44,27 +39,7 @@ pub struct SabotageTuning {
     pub inspect_radius: f32,
 }
 
-pub const SABOTAGE: SabotageTuning = SabotageTuning {
-    power_seconds: 6.0,
-    network_seconds: 10.0,
-    mail_seconds: 8.0,
-    slow: 0.85,
-    rest: 2.0,
-    inspect_chance: 0.1,
-    inspect_radius: 1.0,
-};
-
-impl SabotageTuning {
-    /// De uma tarefa; o telão são botões.
-    pub fn seconds(&self, job: Job) -> f32 {
-        match job {
-            Job::Power => self.power_seconds,
-            Job::Network => self.network_seconds,
-            Job::Mail => self.mail_seconds,
-            Job::Screen => 0.0,
-        }
-    }
-}
+pub const SABOTAGE: SabotageTuning = SabotageTuning { slow: 0.85, rest: 2.0, inspect_chance: 0.1, inspect_radius: 1.0 };
 
 impl Job {
     pub fn index(self) -> usize {
@@ -83,10 +58,10 @@ impl Job {
     /// O que se faz, no texto do `E`.
     pub fn verb(self) -> &'static str {
         match self {
-            Job::Power => "desligar o quadro geral",
-            Job::Network => "derrubar a rede",
-            Job::Mail => "apagar ponto e e-mail",
-            Job::Screen => "desligar o telão",
+            Job::Power => "abrir o quadro geral",
+            Job::Network => "abrir o painel de rede",
+            Job::Mail => "usar o terminal do ponto",
+            Job::Screen => "usar o teclado do telão",
         }
     }
 
@@ -105,8 +80,7 @@ impl Job {
 #[derive(Clone, Copy)]
 pub struct Checkpoint {
     done: [bool; 4],
-    progress: [f32; 4],
-    switches: Switches,
+    puzzles: Puzzles,
     at: Vec3,
     yaw: f32,
     elapsed: f32,
@@ -116,20 +90,12 @@ pub struct Checkpoint {
 #[derive(Clone, Copy, Default)]
 pub struct Sabotage {
     done: [bool; 4],
-    progress: [f32; 4],
-    /// Os botões do painel do telão.
-    pub switches: Switches,
     pub checkpoint: Option<Checkpoint>,
 }
 
 impl Sabotage {
     pub fn is_done(&self, job: Job) -> bool {
         self.done[job.index()]
-    }
-
-    /// De 0 a 1, guardado quando se larga.
-    pub fn progress(&self, job: Job) -> f32 {
-        self.progress[job.index()]
     }
 
     pub fn count(&self) -> usize {
@@ -148,43 +114,12 @@ impl Sabotage {
 }
 
 impl Office {
-    pub fn hold_job(&mut self, job: Job, delta: f32) {
-        if job == Job::Screen || self.sabotage.is_done(job) {
-            return;
-        }
-        let at = job.stand().point(Vec3::Y);
-        self.cues.push(Cue::Keep { id: S_TYPING, at, db: -6.0 });
-        let progress = &mut self.sabotage.progress[job.index()];
-        *progress = (*progress + delta / SABOTAGE.seconds(job)).min(1.0);
-        if *progress >= 1.0 {
-            self.cues.push(Cue::Stop(S_TYPING));
-            self.finish_job(job)
-        }
-    }
-
-    pub fn use_switch(&mut self, i: usize) {
-        let at = PANEL.point(v3(0.0, 1.4, 0.0));
-        if !self.sabotage.switches.switch_off(i) {
-            return;
-        }
-        if self.sabotage.switches.is_over() {
-            self.finish_job(Job::Screen)
-        } else {
-            self.sound(S_SWITCH, at, 0.0);
-            self.make_noise(PANEL.at, SWITCH_NOISE)
-        }
-    }
-
     /// Feita: o efeito, o barulho que o traz e o ponto de controle.
     pub fn finish_job(&mut self, job: Job) {
         if self.sabotage.is_done(job) {
             return;
         }
         self.sabotage.done[job.index()] = true;
-        self.sabotage.progress[job.index()] = 1.0;
-        if job == Job::Screen {
-            self.sabotage.switches.off = [true; 3];
-        }
         let sound = if job == Job::Screen { S_MEETING_OFF } else { S_ROLLBACK_DONE };
         self.sound(sound, job.stand().point(v3(0.0, 1.4, 0.0)), 6.0);
         self.apply_sabotage();
@@ -239,11 +174,9 @@ impl Office {
     }
 
     pub fn keep_checkpoint(&mut self) {
-        let s = &self.sabotage;
         self.sabotage.checkpoint = Some(Checkpoint {
-            done: s.done,
-            progress: s.progress,
-            switches: s.switches,
+            done: self.sabotage.done,
+            puzzles: self.puzzles,
             at: self.player.at,
             yaw: self.player.yaw,
             elapsed: self.elapsed,
@@ -255,7 +188,8 @@ impl Office {
     pub fn resume(plan: &Plan, seed: usize, point: Checkpoint, with_daniel: bool) -> Office {
         let mut o = Office::new(plan, seed);
         o.with_daniel = with_daniel;
-        o.sabotage = Sabotage { done: point.done, progress: point.progress, switches: point.switches, checkpoint: Some(point) };
+        o.sabotage = Sabotage { done: point.done, checkpoint: Some(point) };
+        o.puzzles = point.puzzles;
         o.apply_sabotage();
         if o.sabotage.opens_case() {
             o.mission.open_case();
@@ -295,10 +229,12 @@ impl Office {
     /// Uma linha por sabotagem, na pausa.
     pub fn job_status(&self, job: Job) -> String {
         let name = capital(job.place());
-        match (self.sabotage.is_done(job), job) {
-            (true, _) => format!("{name}: feito."),
-            (false, Job::Screen) => format!("{name}: {} de 3 botões.", 3 - self.sabotage.switches.remaining()),
-            (false, _) => format!("{name}: {}%.", (self.sabotage.progress(job) * 100.0) as usize),
+        let p = &self.puzzles;
+        match job {
+            _ if self.sabotage.is_done(job) => format!("{name}: feito."),
+            Job::Power => format!("{name}: {} de {LEVERS} alavancas.", p.flipped),
+            Job::Network => format!("{name}: {} de {CABLES} cabos.", p.cables.iter().flatten().count()),
+            Job::Mail | Job::Screen => format!("{name}: pede a senha."),
         }
     }
 }

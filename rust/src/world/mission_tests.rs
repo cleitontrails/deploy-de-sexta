@@ -200,9 +200,11 @@ pub fn leave_now(o: &mut Office) {
 #[test]
 fn mission_three_sabotages_the_shooting_and_the_way_out() {
     let mut o = quiet_office(3);
-    for e in [Errand::Task(Job::Power), Errand::Task(Job::Network), Errand::Task(Job::Mail), Errand::Gun] {
-        assert!(do_it(&mut o, e, 120.0), "{e:?}");
+    for job in [Job::Power, Job::Network, Job::Mail] {
+        read_for(&mut o, job);
+        assert!(do_it(&mut o, Errand::Task(job), 240.0), "{job:?}");
     }
+    assert!(do_it(&mut o, Errand::Gun, 120.0));
     // Out of the elevator, where it ends.
     o.daniel.at = v3(7.4, 0.0, -36.0);
     o.daniel.pose.at = o.daniel.at;

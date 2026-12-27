@@ -514,6 +514,7 @@ pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i
         pack_pressed: presses.has(&[KEY_B]),
         slot_pressed: (0..PACK_SLOTS).find(|slot| presses.has(&[KEY_1 + *slot as i32])),
         step: i32::from(presses.has(&[KEY_D, KEY_RIGHT])) - i32::from(presses.has(&[KEY_A, KEY_LEFT])),
+        lift: i32::from(presses.has(&[KEY_S, KEY_DOWN])) - i32::from(presses.has(&[KEY_W, KEY_UP])),
         turn: -moved.0 * slope,
         tilt: -moved.1 * slope,
     }

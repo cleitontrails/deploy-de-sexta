@@ -32,8 +32,10 @@ pub struct Controls {
     pub pack_pressed: bool,
     /// Of the backpack, by the keys of the numbers.
     pub slot_pressed: Option<usize>,
-    /// To the slot on the left or on the right, with the backpack open.
+    /// To the slot on the left or on the right, with the backpack or a panel open.
     pub step: i32,
+    /// Up (-1) or down (1), with a panel open.
+    pub lift: i32,
     pub turn: f32,
     pub tilt: f32,
 }
@@ -58,6 +60,7 @@ impl Default for Controls {
             pack_pressed: false,
             slot_pressed: None,
             step: 0,
+            lift: 0,
             turn: 0.0,
             tilt: 0.0,
         }
@@ -182,6 +185,7 @@ impl Office {
 
     pub fn tick_player(&mut self, delta: f32, c: Controls) {
         self.player.battery.tick(delta);
+        let c = self.tick_panel(delta, c);
         let c = self.tick_pack(delta, c);
         let c = self.tick_handset(delta, c);
         let mut c = self.tick_work(delta, c);
@@ -346,7 +350,7 @@ impl Office {
         if let Some(work) = self.work_prompt() {
             return work;
         }
-        if self.player.passage.is_some() || self.pack.is_open {
+        if self.player.passage.is_some() || self.pack.is_open || self.panel.is_some() {
             return String::new();
         }
         if self.player.spot.is_some() {
@@ -379,13 +383,10 @@ impl Office {
                 format!("[E] {what}")
             }
             Target::Reader => "[E] Usar leitor".to_string(),
-            Target::Task(job) => hold_prompt(job.verb(), self.sabotage.progress(job)),
+            Target::Task(job) => format!("[E] {}", capital(job.verb())),
+            Target::Clue(Clue::PostIt) => "[E] Ler o post-it".to_string(),
+            Target::Clue(_) => "[E] Ler o papel".to_string(),
             Target::Brewer(i) => self.brewer_prompt(i),
-            Target::Switch(i) => match i {
-                0 => "[E] Desligar projetor 1".to_string(),
-                1 => "[E] Desligar projetor 2".to_string(),
-                _ => "[E] Desligar telão".to_string(),
-            },
             Target::Gun => format!("[E] Pegar a arma e enfrentar {}", names().manager),
             Target::Body => "[E] Pegar o crachá no bolso dele".to_string(),
             Target::Loose(i) if self.pack.count() == PACK_SLOTS => format!("Mochila cheia: {}", self.loose[i].thing.name()),
@@ -520,25 +521,26 @@ impl Office {
     /// The boxes of the rescue that answer right now.
     pub fn fixtures_to_use(&self) -> Vec<(Target, Solid)> {
         let mut boxes: Vec<(Target, Solid)> = Vec::new();
-        for job in [Job::Power, Job::Network, Job::Mail] {
+        for job in JOBS {
             let stand = job.stand();
             if self.player.at.distance(stand.at) < 5.0 && !self.sabotage.is_done(job) {
                 let size = if job == Job::Mail { v3(1.2, 0.6, 0.7) } else { v3(0.9, 0.8, 0.3) };
-                let center = if job == Job::Mail { v3(0.0, 1.0, 0.0) } else { v3(0.0, 1.4, 0.1) };
+                let center = match job {
+                    Job::Mail => v3(0.0, 1.0, 0.0),
+                    Job::Screen => v3(0.0, 1.45, 0.1),
+                    _ => v3(0.0, 1.4, 0.1),
+                };
                 boxes.push((Target::Task(job), stand.case(size, center)))
+            }
+        }
+        for clue in CLUES {
+            if flat_distance(self.player.at, self.clue_place(clue).at) < 5.0 {
+                boxes.push((Target::Clue(clue), self.clue_box(clue)))
             }
         }
         for (i, at) in BREWERS.iter().enumerate() {
             if self.player.at.distance(*at) < 5.0 {
                 boxes.push((Target::Brewer(i), Office::brewer_box(i)))
-            }
-        }
-        if self.player.at.distance(PANEL.at) < 5.0 {
-            for i in 0..3 {
-                if self.sabotage.switches.off[i] {
-                    continue;
-                }
-                boxes.push((Target::Switch(i), PANEL.case(v3(0.26, 0.6, 0.2), v3(-0.27 + 0.27 * (i as f32), 1.45, 0.1))))
             }
         }
         if self.is_gun_offered() {
@@ -557,10 +559,8 @@ impl Office {
         let Some(target) = self.target() else {
             return;
         };
-        match target {
-            Target::Task(job) => self.hold_job(job, delta),
-            Target::Brewer(i) => self.hold_brewer(i, delta),
-            _ => {}
+        if let Target::Brewer(i) = target {
+            self.hold_brewer(i, delta)
         }
     }
 
@@ -587,9 +587,10 @@ impl Office {
             Target::Reader => self.use_reader(),
             Target::Gun => self.take_gun(),
             Target::Body => self.take_badge(),
-            Target::Switch(i) => self.use_switch(i),
+            Target::Task(job) => self.open_panel(job),
+            Target::Clue(clue) => self.read_clue(clue),
             // The work itself is in `hold_target`.
-            Target::Task(_) | Target::Brewer(_) => {}
+            Target::Brewer(_) => {}
         }
     }
 

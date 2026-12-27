@@ -1,0 +1,271 @@
+//! Os puzzles no andar: onde estão os papéis, o painel que se abre em close e o que cada toque nele
+//! provoca. As regras de cada painel estão em `rules/puzzle.rs`.
+
+use crate::prelude::*;
+
+/// Quanto o painel fica vermelho depois de um erro.
+pub const ALARM_SECONDS: f32 = 0.9;
+
+/// O que está em close: um painel de sabotagem ou um papel.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Panel {
+    Job(Job),
+    Clue(Clue),
+}
+
+/// Onde um papel está.
+#[derive(Clone, Copy, Debug)]
+pub struct CluePlace {
+    pub at: Vec3,
+    /// Em graus: para onde ele olha, na parede, ou como caiu sobre a mesa.
+    pub turn: f32,
+    pub flat: bool,
+    /// Onde ficar, no chão, para ler.
+    pub front: Vec3,
+}
+
+fn on_table(x: f32, top: f32, z: f32, turn: f32, front: (f32, f32)) -> CluePlace {
+    CluePlace { at: v3(x, top + 0.006, z), turn, flat: true, front: v3(front.0, 0.0, front.1) }
+}
+
+fn on_wall(x: f32, y: f32, z: f32, turn: f32, front: (f32, f32)) -> CluePlace {
+    CluePlace { at: v3(x, y, z), turn, flat: false, front: v3(front.0, 0.0, front.1) }
+}
+
+/// As salas de vidro que abrem sem chave: as pequenas da segunda em diante e as três grandes.
+pub fn piece_zone(room: u8) -> usize {
+    match room as usize {
+        i @ 0..9 => Z_ROOM_2 + i,
+        i => Z_HALL_1 + i - 9,
+    }
+}
+
+/// Lugares provisórios, todos abertos: veja a spec dos puzzles.
+pub fn clue_place(clue: Clue, rooms: [u8; 3]) -> CluePlace {
+    match clue {
+        // A bancada das máquinas velhas, na TI.
+        Clue::MailStart => on_table(-19.95, 0.76, -10.42, 8.0, (-19.95, -11.1)),
+        // Vai para o armário do pé de cabra quando ele existir.
+        Clue::MailEnd => on_wall(-29.97, 1.35, -3.2, 90.0, (-29.1, -3.2)),
+        // A mesa das quatro telas; vai para a estante.
+        Clue::Diagram => on_table(-22.5, 0.62, -21.75, -12.0, (-22.5, -20.9)),
+        // A parede do palco.
+        Clue::PostIt => on_wall(12.55, 1.45, -84.88, 0.0, (12.55, -84.0)),
+        Clue::Order1 | Clue::Order2 | Clue::Order3 => {
+            let piece = clue.piece().expect("é um dos três");
+            let zone = piece_zone(rooms[piece]);
+            let a = ZONES[zone].area;
+            // Na ponta sul de uma mesa comprida, longe das cadeiras.
+            let (x, z, south) = if (Z_HALL_1..=Z_HALL_3).contains(&zone) {
+                (a.x + 5.6, a.z + 6.5 + 2.45, 1.1)
+            } else {
+                (a.x + if a.width > 10.0 { 5.0 } else { 4.5 }, a.z + 4.5 + 1.9, 1.1)
+            };
+            on_table(x, 0.76, z, 25.0 * piece as f32 - 20.0, (x, z + south))
+        }
+    }
+}
+
+/// O que está escrito no papel.
+pub fn clue_text(clue: Clue, s: &Solutions) -> (&'static str, Vec<String>) {
+    let t = s.terminal;
+    let lines = |all: &[&str]| all.iter().map(|line| line.to_string()).collect::<Vec<_>>();
+    match clue {
+        Clue::MailStart => (
+            "ACESSO DO PONTO",
+            vec!["A senha nova começa com".to_string(), format!("{} {} _ _", t[0], t[1]), "O fim ficou com as pastas.".into()],
+        ),
+        Clue::MailEnd => ("...E O RESTO", vec!["A senha termina com".to_string(), format!("_ _ {} {}", t[2], t[3])]),
+        Clue::Diagram => ("LIGAÇÃO DOS CABOS", lines(&["Não troquem de porta."])),
+        Clue::Order1 | Clue::Order2 | Clue::Order3 => {
+            let piece = clue.piece().expect("é um dos três");
+            // Sem "1ª": a fonte dos painéis não tem o ordinal.
+            let line = |i: usize| {
+                let which = ["Primeira", "Segunda", "Terceira", "Quarta", "Quinta", "Sexta"][i];
+                format!("{which}: alavanca {}", s.breakers[i] + 1)
+            };
+            let title = ["ORDEM DO QUADRO 1/3", "ORDEM DO QUADRO 2/3", "ORDEM DO QUADRO 3/3"][piece];
+            (title, vec![line(piece * 2), line(piece * 2 + 1)])
+        }
+        Clue::PostIt => ("TELÃO", vec![s.keypad.map(|d| d.to_string()).join(" "), "NÃO APAGAR".into()]),
+    }
+}
+
+/// Onde procurar, pelo que se vê no andar; nunca pelo nome do setor.
+pub fn clue_hint(clue: Clue) -> &'static str {
+    match clue {
+        Clue::MailStart => "Metade está na bancada das máquinas velhas.",
+        Clue::MailEnd => "A outra metade, onde as pastas sobem até o teto.",
+        Clue::Diagram => "O desenho ficou na mesa das quatro telas, junto dos livros.",
+        Clue::Order1 | Clue::Order2 | Clue::Order3 => "A ordem foi rasgada em três: mesas compridas atrás de vidro.",
+        Clue::PostIt => "Colaram um papel amarelo na parede do palco.",
+    }
+}
+
+/// Os controles de um toque.
+pub fn controls_of(press: Press) -> Controls {
+    let c = Controls::default();
+    match press {
+        Press::Left => Controls { step: -1, ..c },
+        Press::Right => Controls { step: 1, ..c },
+        Press::Up => Controls { lift: -1, ..c },
+        Press::Down => Controls { lift: 1, ..c },
+        Press::Use => Controls { use_pressed: true, ..c },
+    }
+}
+
+impl CluePlace {
+    /// Onde desenhar: o modelo é feito de pé, virado para +Z.
+    pub fn place(&self) -> Transform {
+        placed(self.at, v3(if self.flat { -90.0 } else { 0.0 }, self.turn, 0.0))
+    }
+}
+
+impl Mesh {
+    /// Um papel com pista: maior e mais claro que o lixo do chão, com as linhas escritas.
+    pub fn clue_sheet(&mut self, at: Transform, post_it: bool) {
+        let (width, height, tint) =
+            if post_it { (0.16, 0.16, v3(1.0, 0.82, 0.2)) } else { (0.24, 0.33, v3(0.96, 0.94, 0.84)) };
+        self.panel(at.mul(placed_yaw(v3(0.0, 0.0, 0.004), 0.0)), width, height, Look { tint, ..SHEET });
+        // A tarja vermelha separa a pista dos papéis de enfeite das mesas.
+        if !post_it {
+            let band = v3(0.0, height * 0.39, 0.007);
+            self.panel(at.mul(placed_yaw(band, 0.0)), width * 0.9, height * 0.12, Look { tint: v3(0.85, 0.1, 0.08), ..SHEET });
+        }
+        for i in 0..4 {
+            let y = height * (0.21 - 0.15 * i as f32);
+            let line = width * if i == 3 { 0.4 } else { 0.68 };
+            let start = v3((line - width * 0.68) * 0.5, y, 0.006);
+            self.panel(at.mul(placed_yaw(start, 0.0)), line, height * 0.035, Look { tint: v3(0.08, 0.08, 0.14), ..SHEET });
+        }
+    }
+}
+
+impl Office {
+    pub fn clue_place(&self, clue: Clue) -> CluePlace {
+        clue_place(clue, self.puzzles.solutions.rooms)
+    }
+
+    /// A caixa que `E` pega.
+    pub fn clue_box(&self, clue: Clue) -> Solid {
+        let p = self.clue_place(clue);
+        if p.flat {
+            Solid::centered(p.at.add(v3(0.0, 0.05, 0.0)), v3(0.45, 0.2, 0.45), 0)
+        } else {
+            Solid::turned(p.at, radians(p.turn), v3(0.0, 0.0, 0.05), v3(0.4, 0.45, 0.12), 0)
+        }
+    }
+
+    pub fn open_panel(&mut self, job: Job) {
+        if self.sabotage.is_done(job) {
+            return;
+        }
+        self.puzzles.rest_hand();
+        self.panel = Some(Panel::Job(job));
+        self.panel_alarm = 0.0;
+        self.working = None;
+        self.sting(S_FLASHLIGHT, -12.0)
+    }
+
+    /// Ler é guardar: daí em diante está no celular.
+    pub fn read_clue(&mut self, clue: Clue) {
+        if !self.puzzles.has_read(clue) {
+            self.puzzles.read_clue(clue);
+            self.notice("Anotado no celular, em Pistas.")
+        }
+        self.panel = Some(Panel::Clue(clue));
+        self.working = None;
+        self.sting(S_PICKUP, -6.0)
+    }
+
+    pub fn close_panel(&mut self) {
+        if self.panel.take().is_some() {
+            self.puzzles.holding = None;
+        }
+    }
+
+    pub fn press_panel(&mut self, job: Job, press: Press) {
+        let at = job.stand().point(v3(0.0, 1.4, 0.1));
+        if job == Job::Mail {
+            self.typing_left = 0.35;
+        }
+        match self.puzzles.press(job, press) {
+            Outcome::Nothing => self.sting(S_FLASHLIGHT, -22.0),
+            Outcome::Step => self.sound(S_SWITCH, at, -6.0),
+            Outcome::Solved => {
+                self.close_panel();
+                self.finish_job(job)
+            }
+            Outcome::Wrong => {
+                self.panel_alarm = ALARM_SECONDS;
+                self.puzzle_noise = Some(job.stand().at);
+                self.sound(S_DENIED, at, 4.0);
+                self.loud_noise(job.stand().at)
+            }
+        }
+    }
+
+    /// Com o painel aberto as teclas são dele: sobram o agachar e a lanterna. O andar não espera.
+    pub fn tick_panel(&mut self, delta: f32, c: Controls) -> Controls {
+        self.panel_alarm = (self.panel_alarm - delta).max(0.0);
+        self.typing_left = (self.typing_left - delta).max(0.0);
+        if self.typing_left > 0.0 {
+            self.cues.push(Cue::Keep { id: S_TYPING, at: Job::Mail.stand().point(Vec3::Y), db: -8.0 })
+        }
+        let Some(panel) = self.panel else {
+            return c;
+        };
+        // O celular e a mochila tomam o lugar dele.
+        if c.phone_pressed || c.pack_pressed || self.player.spot.is_some() {
+            self.close_panel();
+            return c;
+        }
+        match panel {
+            Panel::Clue(_) if c.use_pressed => self.close_panel(),
+            Panel::Clue(_) => {}
+            Panel::Job(job) => {
+                let presses = [
+                    (c.step < 0, Press::Left),
+                    (c.step > 0, Press::Right),
+                    (c.lift < 0, Press::Up),
+                    (c.lift > 0, Press::Down),
+                    (c.use_pressed, Press::Use),
+                ];
+                for (_, press) in presses.into_iter().filter(|(is_pressed, _)| *is_pressed) {
+                    if self.panel.is_some() {
+                        self.press_panel(job, press)
+                    }
+                }
+            }
+        }
+        Controls {
+            ahead: 0.0,
+            right: 0.0,
+            run: false,
+            aim: false,
+            use_pressed: false,
+            use_held: false,
+            throw_pressed: false,
+            fire_pressed: false,
+            fire_held: false,
+            slam_pressed: false,
+            slot_pressed: None,
+            step: 0,
+            lift: 0,
+            turn: 0.0,
+            tilt: 0.0,
+            ..c
+        }
+    }
+
+    /// O toque que daria quem leu os papéis, para quem joga sozinho.
+    pub fn known_press(&self) -> Option<Press> {
+        let Some(Panel::Job(job)) = self.panel else {
+            return None;
+        };
+        if !self.puzzles.knows(job) {
+            return None;
+        }
+        self.puzzles.next_press(job, &self.puzzles.solutions)
+    }
+}

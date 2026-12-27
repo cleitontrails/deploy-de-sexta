@@ -14,6 +14,8 @@ pub enum PhonePage {
     #[default]
     Map,
     Notes,
+    /// O que os papéis lidos disseram.
+    Clues,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -70,7 +72,12 @@ impl Office {
             let shoots = c.fire_pressed && self.showdown.is_on();
             if c.fire_pressed && !shoots && self.player.handset.is_out {
                 let page = &mut self.player.handset.page;
-                *page = if *page == PhonePage::Map { PhonePage::Notes } else { PhonePage::Map };
+                *page = match *page {
+                    PhonePage::Map => PhonePage::Notes,
+                    // Só há o que mostrar depois do primeiro papel.
+                    PhonePage::Notes if self.puzzles.read.contains(&true) => PhonePage::Clues,
+                    _ => PhonePage::Map,
+                };
                 self.sting(S_FLASHLIGHT, -14.0)
             }
             if c.light_pressed {

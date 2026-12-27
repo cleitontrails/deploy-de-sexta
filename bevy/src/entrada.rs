@@ -35,6 +35,7 @@ pub fn controls(keys: &ButtonInput<KeyCode>, mouse: &ButtonInput<MouseButton>, m
         pack_pressed: keys.just_pressed(KeyB),
         slot_pressed: SLOTS.iter().position(|key| keys.just_pressed(*key)),
         step: i32::from(keys.any_just_pressed([KeyD, ArrowRight])) - i32::from(keys.any_just_pressed([KeyA, ArrowLeft])),
+        lift: i32::from(keys.any_just_pressed([KeyS, ArrowDown])) - i32::from(keys.any_just_pressed([KeyW, ArrowUp])),
         turn: -moved.x * slope,
         tilt: -moved.y * slope,
     }

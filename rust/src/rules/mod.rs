@@ -9,7 +9,6 @@ mod director;
 #[cfg(test)]
 mod director_tests;
 mod endings;
-mod jobs;
 mod life;
 #[cfg(test)]
 mod life_tests;
@@ -18,6 +17,9 @@ mod pace;
 #[cfg(test)]
 mod pace_tests;
 mod patrol;
+mod puzzle;
+#[cfg(test)]
+mod puzzle_tests;
 #[cfg(test)]
 mod rescue_tests;
 #[cfg(test)]
@@ -32,11 +34,11 @@ pub use brain::*;
 pub use detection::*;
 pub use director::*;
 pub use endings::*;
-pub use jobs::*;
 pub use life::*;
 pub use mission::*;
 pub use pace::*;
 pub use patrol::*;
+pub use puzzle::*;
 pub use settings::*;
 pub use tuning::*;
 

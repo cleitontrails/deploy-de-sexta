@@ -39,10 +39,16 @@ impl Interface {
         match page {
             PhonePage::Map => self.paint_map(o),
             PhonePage::Notes => self.paint_notes(o),
+            PhonePage::Clues => self.paint_clues(o),
         }
         self.fill(0.0, 0.0, WIDTH, 12.0, ink(0.1, 0.16, 0.2, 1.0));
         self.text(&phone_clock(o.elapsed), 3.0, 0.0, 0.0, Anchor::Left, 1.0, grey);
-        let (name, other) = if page == PhonePage::Map { ("Mapa", "notas") } else { ("Notas", "mapa") };
+        let (name, other) = match page {
+            PhonePage::Map => ("Mapa", "notas"),
+            PhonePage::Notes if o.puzzles.read.contains(&true) => ("Notas", "pistas"),
+            PhonePage::Notes => ("Notas", "mapa"),
+            PhonePage::Clues => ("Pistas", "mapa"),
+        };
         self.text(name, WIDTH - 20.0, 0.0, 0.0, Anchor::Middle, 1.0, pale);
         self.fill(0.0, HINT_TOP, WIDTH, HEIGHT - HINT_TOP, ink(0.1, 0.16, 0.2, 1.0));
         self.text(&format!("Clique: {other}"), WIDTH * 0.5, HINT_TOP - 1.0, 0.0, Anchor::Middle, 1.0, grey);
@@ -67,6 +73,21 @@ impl Interface {
         for (heading, text) in notes(o) {
             y += self.text(&heading, 4.0, y, NOTE_WIDTH, Anchor::Left, 1.0, cold);
             y += self.text(&text, 4.0, y, NOTE_WIDTH, Anchor::Left, 1.0, pale) + NOTE_GAP;
+        }
+    }
+
+    /// O que se leu, junto: cada senha e a ordem com os buracos do que falta.
+    fn paint_clues(&self, o: &Office) {
+        let cold = ink(0.55, 0.85, 0.95, 1.0);
+        let pale = ink(0.86, 0.86, 0.8, 1.0);
+        let mut y = NOTES_TOP;
+        for (heading, text) in clue_notes(&o.puzzles) {
+            y += self.text(&heading, 4.0, y, NOTE_WIDTH, Anchor::Left, 1.0, cold);
+            y += self.text(&text, 4.0, y, NOTE_WIDTH, Anchor::Left, 1.0, pale) + NOTE_GAP;
+        }
+        if o.puzzles.has_read(Clue::Diagram) {
+            y += self.text("Cabos", 4.0, y, NOTE_WIDTH, Anchor::Left, 1.0, cold);
+            self.draw_diagram(&o.puzzles.solutions, 8.0, y + 2.0, NOTE_WIDTH - 8.0, 11.0);
         }
     }
 
@@ -132,6 +153,25 @@ pub fn notes(o: &Office) -> Vec<(String, String)> {
     // The last messages read, the newest first: as many as fit under the objective.
     for (sender, text) in o.speech.read.iter().rev().take(KEPT_MESSAGES) {
         all.push((sender.clone(), text.clone()))
+    }
+    all
+}
+
+/// As linhas da página de pistas, sem o desenho dos cabos.
+pub fn clue_notes(p: &Puzzles) -> Vec<(String, String)> {
+    let mut all = Vec::new();
+    let digit = |clue, d: u8| if p.has_read(clue) { d.to_string() } else { "_".to_string() };
+    if p.has_read(Clue::MailStart) || p.has_read(Clue::MailEnd) {
+        let word = |i: usize| digit(if i < 2 { Clue::MailStart } else { Clue::MailEnd }, p.solutions.terminal[i]);
+        all.push(("Senha do ponto".to_string(), [0, 1, 2, 3].map(word).join(" ")))
+    }
+    if p.has_read(Clue::PostIt) {
+        all.push(("Senha do telão".to_string(), p.solutions.keypad.map(|d| d.to_string()).join(" ")))
+    }
+    let pieces = [Clue::Order1, Clue::Order2, Clue::Order3];
+    if pieces.iter().any(|clue| p.has_read(*clue)) {
+        let lever = |i: usize| digit(pieces[i / 2], p.solutions.breakers[i] + 1);
+        all.push(("Ordem das alavancas".to_string(), [0, 1, 2, 3, 4, 5].map(lever).join(" ")))
     }
     all
 }

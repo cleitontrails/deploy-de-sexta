@@ -13,6 +13,7 @@ mod letters;
 mod loading;
 mod map;
 mod pack_screen;
+mod panel;
 mod packed;
 #[cfg(test)]
 mod packed_tests;

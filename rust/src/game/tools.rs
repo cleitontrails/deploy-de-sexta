@@ -485,6 +485,64 @@ impl Shots<'_> {
         self.office().player.handset = Handset::default();
     }
 
+    /// The four panels, the papers where they lie, one of them in close and the page of the phone.
+    fn puzzles(&mut self) {
+        for (i, job) in JOBS.into_iter().enumerate() {
+            self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
+            let front = Errand::Task(job).stand(self.office());
+            let aim = Errand::Task(job).aim(self.office());
+            self.pose(front, aim, true);
+            self.office().without_daniel();
+            self.office().open_panel(job);
+            self.wait(2);
+            self.session().hud = Hud::default();
+            let name = ["disjuntores", "cabos", "terminal", "teclado"][i];
+            self.save(&format!("90-painel-{name}"));
+            // Com algo feito e com os papéis lidos.
+            for clue in CLUES {
+                self.office().puzzles.read_clue(clue);
+            }
+            let presses = match job {
+                Job::Power => 6,
+                Job::Network => 9,
+                Job::Mail => 8,
+                Job::Screen => 5,
+            };
+            for _ in 0..presses {
+                if let Some(press) = self.office().known_press() {
+                    self.office().press_panel(job, press);
+                }
+            }
+            self.pass_cues();
+            self.session().hud = Hud::default();
+            self.save(&format!("90-painel-{name}-meio"));
+        }
+        for clue in CLUES {
+            let name = format!("{clue:?}").to_lowercase();
+            self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
+            let front = Errand::Read(clue).stand(self.office());
+            let at = self.office().clue_place(clue).at;
+            self.pose(front, at, true);
+            self.office().without_daniel();
+            self.wait(20);
+            self.look(at);
+            self.session().hud = Hud::default();
+            self.save(&format!("91-lugar-{name}"));
+            self.office().read_clue(clue);
+            self.pass_cues();
+            self.session().hud = Hud::default();
+            self.save(&format!("92-papel-{name}"));
+        }
+        self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
+        for clue in CLUES {
+            self.office().puzzles.read_clue(clue);
+        }
+        self.session().hud = Hud::default();
+        self.office().player.handset = Handset { page: PhonePage::Clues, ..Handset::held(1.0) };
+        self.save("93-pistas-no-celular");
+        self.office().player.handset = Handset::default();
+    }
+
     /// The movements of the hands and of the body, picture by picture.
     fn movements(&mut self) {
         self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
@@ -707,6 +765,7 @@ impl Game {
         shots.fire();
         shots.map();
         shots.movements();
+        shots.puzzles();
         shots.menus();
         shots.far_away();
         shots.all_saved

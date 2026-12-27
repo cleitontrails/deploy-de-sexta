@@ -123,9 +123,10 @@ pub enum Target {
     Place(usize),
     Item(usize),
     Reader,
-    /// A sabotage that is done with the key.
+    /// Um papel com pista.
+    Clue(Clue),
+    /// O painel de uma sabotagem.
     Task(Job),
-    Switch(usize),
     Loose(usize),
     Breaker(usize),
     /// A coffee machine.
@@ -191,6 +192,16 @@ pub struct Office {
     /// The zones the player has been in, for the map.
     pub visited: [bool; ZONES.len()],
     pub sabotage: Sabotage,
+    /// As soluções, o que já foi mexido e os papéis lidos.
+    pub puzzles: Puzzles,
+    /// O que está em close, se algo está.
+    pub panel: Option<Panel>,
+    /// Enquanto o painel fica vermelho.
+    pub panel_alarm: f32,
+    /// Enquanto se ouve digitar no terminal.
+    pub typing_left: f32,
+    /// Onde foi o último erro num painel.
+    pub puzzle_noise: Option<Vec3>,
     pub speech: Speech,
     pub balloons: Vec<Balloons>,
     pub later: Vec<(f32, Later)>,
@@ -309,6 +320,11 @@ impl Office {
             mission: Mission::default(),
             visited: [false; ZONES.len()],
             sabotage: Sabotage::default(),
+            puzzles: Puzzles::new(seed),
+            panel: None,
+            panel_alarm: 0.0,
+            typing_left: 0.0,
+            puzzle_noise: None,
             later: Vec::new(),
             with_daniel: true,
             pending_noise: None,
