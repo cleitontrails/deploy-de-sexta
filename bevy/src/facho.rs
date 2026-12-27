@@ -53,7 +53,7 @@ impl Material for Mask {
     }
 
     fn alpha_mode(&self) -> AlphaMode {
-        AlphaMode::Blend
+        AlphaMode::Premultiplied
     }
 
     /// Antes de tudo o que é transparente: a poeira e o vidro vêm por cima.
