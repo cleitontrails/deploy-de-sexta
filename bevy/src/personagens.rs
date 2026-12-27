@@ -160,6 +160,8 @@ pub struct Actor {
     taken: u64,
     /// O celular e a caneca, presos às mãos no arquivo.
     props: [Option<Entity>; 2],
+    /// A lâmpada do celular.
+    lamp: Option<Entity>,
 }
 
 impl Actor {
@@ -260,7 +262,11 @@ pub fn direct(
     mut actors: Query<(Entity, &mut Actor, &mut Transform)>,
     mut players: Query<&mut AnimationPlayer>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
+    mut lamp: ResMut<gestos::Lamp>,
 ) {
+    if !chase.active {
+        lamp.weight = 0.0;
+    }
     let mut cues = cues(now.office());
     if chase.active {
         cues.push(player_cue(now.office()));
@@ -359,6 +365,7 @@ pub fn direct(
                     }
                     leave_to_gesture(&mut graphs, rig, &mut actor.taken, 0);
                     actor.arms = default();
+                    lamp.weight = 0.0;
                     player.play(node).set_weight(1.0).pause().seek_to(held_at(elapsed, seconds));
                 }
                 continue;
@@ -376,6 +383,7 @@ pub fn direct(
             let mut arms = actor.arms;
             let hands = arms.step(now.office(), time.delta_secs(), chase.instant);
             actor.arms = arms;
+            (lamp.from, lamp.weight) = (actor.lamp, hands.play[0].map_or(0.0, |(at, weight)| at * weight));
             if !is_new_pose {
                 continue;
             }
@@ -453,6 +461,7 @@ pub fn direct(
             arms: default(),
             taken: 0,
             props: [None; 2],
+            lamp: None,
         };
         let actor = commands.spawn((actor, cue.root, Visibility::default(), ChildOf(*floor))).id();
         // Os arquivos olham para -Z, como tudo no jogo.
@@ -528,6 +537,9 @@ fn find_player(
             if let Some(i) = gestos::PROPS.iter().position(|prop| *prop == name.as_str()) {
                 commands.entity(part).insert(Visibility::Hidden);
                 actor.props[i] = Some(part);
+            }
+            if name.as_str() == gestos::LAMP {
+                actor.lamp = Some(part);
             }
         }
     }

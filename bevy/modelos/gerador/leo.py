@@ -871,11 +871,12 @@ for name in sorted(a.name for a in bpy.data.actions if a.name != 'agachar' and n
 animation.action = None
 for pb in arm.pose.bones:
     pb.matrix_basis = Matrix.Identity(4)
-for track in animation.nla_tracks:
-    track.mute = False
-# Depois das contas com a malha do corpo: o celular e a caneca, presos às mãos.
+# Depois das contas com a malha do corpo: o celular e a caneca, presos às mãos. Com o esqueleto em repouso,
+# antes de as trilhas voltarem.
 if name_of == 'leo':
     sys.path.insert(0, here)
     import objetos
     objetos.make(arm)
+for track in animation.nla_tracks:
+    track.mute = False
 bpy.ops.export_scene.gltf(filepath=target, export_format='GLB', export_extras=True, export_animation_mode='ACTIONS')

@@ -3,6 +3,7 @@
 //! mandar no grupo que o gesto usa. O celular e a caneca vêm presos às mãos no `leo.glb` e só aparecem no gesto.
 
 use bevy::animation::graph::AnimationMask;
+use bevy::prelude::*;
 use nucleo::prelude as jogo;
 
 const RIGHT_ARM: u32 = 0;
@@ -18,6 +19,16 @@ pub const CLIPS: [(&str, AnimationMask); 3] =
 
 /// Os nomes das coisas na mão, no arquivo: o celular e a caneca.
 pub const PROPS: [&str; 2] = ["celular", "caneca"];
+/// O ponto do arquivo de onde sai o facho: a lâmpada do celular.
+pub const LAMP: &str = "facho";
+
+/// De onde sai o facho desenhado. As regras de alcance e de visão continuam partindo dos olhos.
+#[derive(Resource, Default)]
+pub struct Lamp {
+    pub from: Option<Entity>,
+    /// De 0, dos olhos como sempre, a 1, da mão: o braço da lanterna sobe e o facho vai junto.
+    pub weight: f32,
+}
 
 /// Segundos para o braço subir com a lanterna, e para descer.
 const AIM_LIGHT: f32 = 0.4;
