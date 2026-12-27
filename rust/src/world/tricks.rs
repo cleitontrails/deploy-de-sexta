@@ -252,7 +252,11 @@ impl Office {
             let mut closed = (0..self.closed_hideouts).map(|i| self.closed_hideout_box(i));
             closed.any(|b| p.x > b.lo.x && p.x < b.hi.x && p.z > b.lo.z && p.z < b.hi.z)
         };
-        let is_taken = taken(at);
+        // And on top of something still waiting to be picked up, for that.
+        let is_on_pickup = self.pickups.iter().any(|p| {
+            !p.taken && flat_distance(p.spot.at, at) < 0.45 && (p.spot.at.y - at.y).abs() < 0.4
+        });
+        let is_taken = taken(at) || is_on_pickup;
         // Two metres around, in cells.
         let around = 10;
         let mut beside: Option<Vec3> = None;
