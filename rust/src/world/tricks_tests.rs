@@ -390,7 +390,21 @@ fn thrown_the_stapler_always_ends_where_somebody_can_get_it() {
         assert!(wait_for(&mut o, 6.0, |x| x.flight.is_none()));
         let at = o.loose[0].at;
         assert!(can_be_picked_up(&mut o), "do ponto {}, {} foi para {}, {}, {}", from.x, from.z, at.x, at.y, at.z);
+        assert!(hand_gets_it(&mut o), "a mão, do ponto {}, {}: foi para {}, {}, {}", from.x, from.z, at.x, at.y, at.z);
     }
+}
+
+/// The same in third person, where it is the hand and not the eyes that reaches.
+fn hand_gets_it(o: &mut Office) -> bool {
+    let at = o.loose[0].at;
+    let cells = (0..o.grid.open.len()).filter(|&c| o.grid.open[c] && flat_distance(o.grid.center(c), at) < 1.9);
+    o.assisted = true;
+    let found = cells.map(|c| o.grid.center(c)).collect::<Vec<_>>().into_iter().any(|stand| {
+        o.player.at = stand;
+        o.within_hand().iter().any(|(t, _)| *t == Target::Loose(0))
+    });
+    o.assisted = false;
+    found
 }
 
 /// Against the front of a closed desk and on top of the panel, E was always for them.
@@ -428,6 +442,32 @@ fn thrown_the_stapler_does_not_stay_on_the_printer_or_the_chest() {
         o.flight = Some(Flight { thing: Thing::Stapler, at, velocity: v3(0.0, -0.5, 0.0), from: at, has_landed: true });
         assert!(wait_for(&mut o, 6.0, |x| x.flight.is_none()));
         assert!(can_be_picked_up(&mut o), "em {} {}", at.x, at.z);
+    }
+}
+
+/// The middle of the wide tables is where eyes reach and a short hand did not.
+#[test]
+fn thrown_the_stapler_on_the_middle_of_a_wide_table_is_within_the_hand() {
+    let mut o = quiet_office(3);
+    for zone in (Z_ROOM_1..Z_ROOM_1 + 10).chain(Z_HALL_1..=Z_HALL_3) {
+        let a = ZONES[zone].area;
+        let (x, z) = match zone {
+            Z_HALL_1..=Z_HALL_3 => (a.x + 7.0, a.z + 6.5),
+            _ => (a.x + if a.width > 10.0 { 5.0 } else { 4.5 }, a.z + 4.5),
+        };
+        let at = v3(x, 0.9, z);
+        o.loose.clear();
+        o.flight = Some(Flight { thing: Thing::Stapler, at, velocity: v3(0.0, -0.5, 0.0), from: at, has_landed: true });
+        assert!(wait_for(&mut o, 6.0, |o| o.flight.is_none()));
+        let landed = o.loose[0].at;
+        o.assisted = true;
+        let gets_it = (0..400).any(|k| {
+            let away = v3(0.0, 0.0, 0.9 + (k / 40) as f32 * 0.1);
+            o.player.at = o.grid.nearest_point(v3(landed.x, 0.0, landed.z).add(turn_y(away, (k % 40) as f32 * TAU / 40.0)));
+            o.within_hand().iter().any(|(t, _)| *t == Target::Loose(0))
+        });
+        o.assisted = false;
+        assert!(gets_it, "mesa da zona {zone}: caiu em {} {} {}", landed.x, landed.y, landed.z);
     }
 }
 
