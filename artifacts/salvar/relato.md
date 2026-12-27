@@ -94,12 +94,13 @@ Tirei: "Gestão de Projetos: tudo no prazo" (ao lado do depósito), "Gestão de 
 "Convocações: dizer não é opção", os três quadros atrás deles e o letreiro "Convocações" sobre os
 interruptores.
 
-Ficou:
-- Logo "Grupo Koch" e placas de saída.
-- Cartazes de piada: "Férias: só em sexta sem deploy", "Leia antes de assinar", "SGL: 0 dias sem deploy na
-  sexta", "EM CASO DE REUNIÃO" e "Pague aqui R$ 7,00" no totem.
-- Telas (salas de vidro, telão, terminal e monitores). **Elas ainda mostram nomes de sistema**, inclusive
-  "Gestão de Projetos"; se isso também soar como setor, troco.
+Depois, a pedido, saíram também o letreiro "EM CASO DE REUNIÃO" sobre a caixa da arma, os cartazes de piada
+("Férias", "Leia antes de assinar", "SGL: 0 dias sem deploy na sexta", "Pague aqui R$ 7,00") e os dois quadros
+de RH e jurídico que os seguravam.
+
+Ficou: o logo "Grupo Koch", as placas de saída e as telas (salas de vidro, telão, terminal e monitores), que
+**ainda mostram nomes de sistema**, inclusive "Gestão de Projetos". O teste
+`map_nothing_is_written_on_the_scenery_but_the_logo_and_the_screens` tem a lista fechada do que se escreve.
 
 ## Precisa do seu olho e do seu ouvido
 

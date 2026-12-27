@@ -39,7 +39,7 @@ fn every_primitive_faces_outwards() {
     case.block(turned, v3(2.5, 1.0, 0.3), v3(0.1, 0.2, 0.3), WHITE, PAINT, v3(0.0, 45.0, 0.0));
     assert!(faces_out(&case) && case.indices.len() > 36);
     let mut panel = Mesh::default();
-    panel.panel(turned, 1.0, 2.0, POSTER);
+    panel.panel(turned, 1.0, 2.0, WHITEBOARD);
     assert!(faces_out(&panel));
     let mut leaf = Mesh::default();
     leaf.leaf(turned, 0.5, 0.2, 0.1, WHITE);
