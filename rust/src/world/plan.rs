@@ -611,9 +611,8 @@ impl Plan {
     pub fn texts(&mut self) {
         let pale = v3(0.75, 0.92, 1.0);
         let red = v3(1.0, 0.42, 0.36);
-        let ink = v3(0.1, 0.12, 0.2);
         let n = names();
-        let plain = Lettering { at: Vec3::ZERO, yaw: 0.0, pixel: 0.0095, color: ink, centered: true, limit: 0.0, layers: L_OPEN };
+        let plain = Lettering { at: Vec3::ZERO, yaw: 0.0, pixel: 0.0095, color: pale, centered: true, limit: 0.0, layers: L_OPEN };
         // On the screens of two of the glass rooms.
         self.write(
             &format!("{} 500", n.deploy_system),
@@ -630,27 +629,12 @@ impl Plan {
             &format!("{}\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta", n.projects),
             Lettering { at: v3(-3.15, 1.9, -88.76), yaw: -90.0, pixel: 0.0142, color: pale, centered: false, ..plain },
         );
-        // Posters.
-        for (text, x, z, yaw, layers) in [
-            ("Férias:\nsó em sexta\nsem deploy".to_string(), 15.86, -18.0, -90.0, L_HR),
-            ("Leia antes\nde assinar".to_string(), -29.86, -3.0, 90.0, L_LEGAL),
-        ] {
-            self.write(&text, Lettering { at: v3(x, 1.5, z), yaw, pixel: 0.016, layers, ..plain })
-        }
         // Big, with a light of its own to be read through the fog.
         self.write(
             &n.company_long,
             Lettering { at: LOGO.point(v3(0.0, 1.55, 0.0)), yaw: LOGO.yaw, pixel: 0.11, color: pale, ..plain },
         );
         self.light(LOGO.point(v3(0.0, 2.9, 1.4)), v3(0.55, 0.7, 1.0), 1.0, 5.5, L_OPEN);
-        self.write(
-            &format!("{}:\n0 dias sem deploy\nna sexta", n.deploy_system),
-            Lettering { at: v3(0.6, 1.5, -0.02), yaw: 180.0, pixel: 0.03, color: v3(0.55, 0.3, 0.26), ..plain },
-        );
-        self.write(
-            "Pague aqui\nR$ 7,00",
-            Lettering { at: MARKET_TOTEM.point(v3(0.0, 1.36, 0.012)), yaw: MARKET_TOTEM.yaw, color: v3(0.6, 1.0, 0.8), ..plain },
-        );
         // Lit monitors; an empty text is a screen of code, and only some give light.
         let monitors: [(String, bool); 12] = [
             (format!("{}\nATRASADO\nsem dono", n.projects), true),
