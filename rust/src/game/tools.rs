@@ -706,6 +706,47 @@ impl Shots<'_> {
     }
 
     /// Os gestos do corpo, e quem se esconde atrás e embaixo dos móveis. Depois de tudo, pelo mesmo motivo.
+    /// Cada sala fechada: em pé em dois lugares e escondido em cada tipo de esconderijo; e um de cada fora delas.
+    fn rooms(&mut self) {
+        let is_closed = |i: usize| ZONES[i].is_room && !has_glass(i);
+        for zone in (0..ZONES.len()).filter(|i| is_closed(*i)) {
+            let a = ZONES[zone].area;
+            let name = format!("sala-{zone:02}-{}", ZONES[zone].name.to_lowercase().replace(' ', "-"));
+            let spot = |fx: f32, fz: f32| v3(a.x + a.width * fx, 0.0, a.z + a.depth * fz);
+            for (n, (fx, fz)) in [(0.35, 0.3), (0.65, 0.75)].into_iter().enumerate() {
+                self.pose(spot(0.5, 0.5), spot(0.5, 0.0), true);
+                let at = self.office().grid.nearest_point(spot(fx, fz));
+                self.office().player.at = at;
+                self.wait(30);
+                self.session().hud = Hud::default();
+                self.save(&format!("{name}-em-pe-{n}"));
+            }
+        }
+        // Escondido: o primeiro de cada tipo em cada sala fechada, e um de cada fora delas.
+        self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), false);
+        let mut seen = Vec::new();
+        let mut wanted = Vec::new();
+        for (i, hideout) in self.office().hideouts.iter().enumerate() {
+            let place = hideout.place;
+            let room = zone_of(place.entrance).filter(|zone| is_closed(*zone));
+            if !seen.contains(&(room, place.low)) {
+                seen.push((room, place.low));
+                let kind = if place.low { "mesa" } else { "armario" };
+                let room = room.map_or("fora".to_string(), |z| format!("{z:02}-{}", ZONES[z].name.to_lowercase()));
+                wanted.push((i, format!("sala-{}-escondido-{kind}", room.replace(' ', "-"))));
+            }
+        }
+        for (i, name) in wanted {
+            self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), false);
+            self.office().player.at = self.office().hideouts[i].place.entrance;
+            self.wait(5);
+            self.office().start_hiding(i);
+            self.wait(90);
+            self.session().hud = Hud::default();
+            self.save(&name);
+        }
+    }
+
     fn gestures(&mut self) {
         let (at, look) = (v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0));
         for (name, torch, raise, drinking, hurt) in [
@@ -943,6 +984,7 @@ impl Game {
         shots.menus();
         shots.far_away();
         shots.gestures();
+        shots.rooms();
         shots.havens();
         shots.all_saved
     }
