@@ -32,12 +32,14 @@ Refazer o aparelho, o mapa e a regra do que pode cobrir o quê. O jogo não paus
 | │ 3  │ 4  │          |   trancada = barra vermelha com cadeado
 | └─▬──┴──╲─┘   ▲      |   você = seta amarela
 |   RECEPÇÃO    [S]    |
-| Z andar  C centrar   |
+| Z zoom   X centro    |
 ```
 - Dois zooms: **região** (4,5 pontos por metro, ~32 x 33 m) e **andar** (o andar inteiro).
-- Setas rolam; `C` volta ao jogador; `Z` troca o zoom. WASD continua andando.
+- Setas rolam; `X` volta ao jogador; `Z` troca o zoom. WASD continua andando.
 - Névoa: desde o começo, o contorno do andar. Sala visitada ganha chão, paredes, portas,
   nome e o que há nela. Porta trancada vista fica marcada.
+- Portas com tranca: vermelha com cadeado (trancada, também a que o Daniel trancou), verde (liberada),
+  laranja com a tranca atravessada (atalho barrado). No zoom do andar, um ponto da mesma cor.
 - Símbolos: sabotagem por fazer (âmbar) e feita (verde riscado), salvar, saída, papel a
   procurar (contorno ou círculo âmbar com "?"), fogo. **O Daniel não aparece**: o chiado já
   avisa e um ponto no mapa tiraria o medo.
@@ -72,7 +74,7 @@ mapa. Setas rolam.
 ## Teclas
 
 `Tab` tira/guarda, `Espaço` (ou clique) passa a página, setas rolam (mapa e listas), `Z`
-zoom, `C` centrar. Com o celular na mão as setas não andam; WASD anda.
+zoom, `X` centrar. Com o celular na mão as setas não andam; WASD anda.
 
 ## Plano
 
@@ -83,3 +85,8 @@ zoom, `C` centrar. Com o celular na mão as setas não andam; WASD anda.
 4. `world/phone_map.rs` (o que mostrar), `gfx/map.rs` e `gfx/phone.rs` (como pintar).
 5. Geometria do aparelho (`hands.rs`), coluna da camada 2 (`interface.rs`).
 6. Teclas nas duas versões; fotos em `artifacts/celular/`; relato.
+
+## Plaquinhas
+
+O número grande que brilhava ao lado das salas de vidro virou uma placa de 15 x 10 cm, a 1,58 m, do
+lado de fora e junto do batente, suja e sem luz própria: lê-se de perto com a lanterna.
