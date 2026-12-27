@@ -4,6 +4,8 @@ use crate::camera::Onto;
 use crate::partida::Match;
 use bevy::app::SubApps;
 use bevy::asset::RenderAssetUsages;
+use bevy::input::ButtonState;
+use bevy::input::keyboard::{Key, KeyboardInput};
 use bevy::prelude::*;
 use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
@@ -133,6 +135,16 @@ impl Studio {
         std::mem::swap(&mut self.world().resource_mut::<Match>().session, session)
     }
 
+    /// Aperta F12 como o teclado faria, e espera a placa entregar o print.
+    fn press_print(&mut self) {
+        for state in [ButtonState::Pressed, ButtonState::Released] {
+            let (key_code, logical_key) = (KeyCode::F12, Key::F12);
+            let window = Entity::PLACEHOLDER;
+            self.world().write_message(KeyboardInput { key_code, logical_key, state, text: None, repeat: false, window });
+            (0..self.settle).for_each(|_| self.frame())
+        }
+    }
+
     fn preparing(&self) -> usize {
         self.apps.main.world().resource::<crate::interface::Preparing>().0.load(Ordering::Relaxed)
     }
@@ -199,6 +211,9 @@ impl Palco for Studio {
                 (0..studio.settle).for_each(|_| studio.frame())
             }
             drawn = studio.meshes();
+            if studio.still && std::env::var_os("DEPLOY_PRINTS").is_some() {
+                studio.press_print()
+            }
             if studio.still
                 && let Some(pixels) = studio.read_back()
             {

@@ -606,7 +606,8 @@ pub const LIT_SLOTS: [Slot; 12] = [
 pub const LOGO: Stand = Stand { at: Vec3 { x: 6.11, y: 0.0, z: -77.0 }, yaw: 90.0 };
 
 impl Plan {
-    /// Few and short: they have to be read at 320x240. No desk or sector is named on the floor.
+    /// Few and short: they have to be read at 320x240. No desk or sector is named on the floor, and what
+    /// sounds like one is said only by the screens.
     pub fn texts(&mut self) {
         let pale = v3(0.75, 0.92, 1.0);
         let red = v3(1.0, 0.42, 0.36);
@@ -631,9 +632,6 @@ impl Plan {
         );
         // Posters.
         for (text, x, z, yaw, layers) in [
-            (format!("{}:\ntudo no prazo", n.projects), 8.86, -27.3, -90.0, L_OPEN),
-            (format!("{}:\nstatus?", n.projects), 8.86, -10.0, -90.0, L_OPEN),
-            (format!("{}:\ndizer não é opção", n.meetings), 8.86, -96.0, -90.0, L_OPEN),
             ("Férias:\nsó em sexta\nsem deploy".to_string(), 15.86, -18.0, -90.0, L_HR),
             ("Leia antes\nde assinar".to_string(), -29.86, -3.0, 90.0, L_LEGAL),
         ] {

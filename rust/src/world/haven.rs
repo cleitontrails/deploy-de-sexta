@@ -18,6 +18,15 @@ pub const CHESTS: [Stand; 2] = [
 /// This far inside the walls one is safe: in the doorway, not yet.
 const INSET: f32 = 0.1;
 
+/// What `E` aims at.
+pub fn printer_box(i: usize) -> Solid {
+    SAVE_SPOTS[i].case(v3(1.14, 1.3, 0.8), v3(0.0, 0.72, 0.4))
+}
+
+pub fn chest_box(i: usize) -> Solid {
+    CHESTS[i].case(v3(0.96, 0.75, 0.62), v3(0.0, 0.38, 0.31))
+}
+
 /// Where one is safe.
 pub fn haven_at(at: Vec3) -> Option<usize> {
     HAVEN_ZONES.iter().position(|zone| {
@@ -165,43 +174,68 @@ impl Office {
     }
 }
 
-const PAPER: Look = Look { tint: v3(0.8, 0.79, 0.7), glow: WHITE, energy: 0.06, ..PAINT };
-const BEIGE: Look = Look { tint: v3(0.42, 0.4, 0.32), ..PAINT };
+const PAPER: Look = Look { tint: v3(0.66, 0.65, 0.56), glow: WHITE, energy: 0.05, ..PAINT };
+/// The green bars of the continuous paper.
+const BAR: Look = Look { tint: v3(0.2, 0.46, 0.26), glow: WHITE, energy: 0.05, ..PAINT };
+const BEIGE: Look = Look { tint: v3(0.68, 0.64, 0.5), glow: WHITE, energy: 0.07, ..PAINT };
 const BLACK_PLASTIC: Look = Look { tint: v3(0.08, 0.08, 0.08), ..PAINT };
 const CHEST_GREEN: Look = Look { tint: v3(0.12, 0.3, 0.18), glow: WHITE, energy: 0.04, ..PAINT };
 const BRASS: Look = Look { tint: v3(0.95, 0.7, 0.24), glow: WHITE, energy: 0.14, ..PAINT };
 
 impl Mesh {
-    /// An old dot-matrix printer on a small table, with the continuous paper down to the floor and an
-    /// amber lamp over it. The wall is at z = 0.
+    /// A wide dot-matrix printer on a low bench: the sheet of continuous paper standing out of it, the
+    /// strip that comes down to a pile on the floor and a lamp high enough to light all of it. The wall
+    /// is at z = 0.
     pub fn save_printer(&mut self, _: u64) {
-        for (x, z) in [(-0.34_f32, 0.08_f32), (0.34, 0.08), (-0.34, 0.5), (0.34, 0.5)] {
-            self.box_of(HERE, v3(0.045, 0.7, 0.045), v3(x, 0.35, z), IRON)
+        for (x, z) in [(-0.5_f32, 0.08_f32), (0.5, 0.08), (-0.5, 0.52), (0.5, 0.52)] {
+            self.box_of(HERE, v3(0.06, 0.58, 0.06), v3(x, 0.29, z), IRON)
         }
-        self.box_of(HERE, v3(0.76, 0.04, 0.52), v3(0.0, 0.72, 0.29), WOOD_DARK);
-        self.soft(HERE, v3(0.6, 0.19, 0.34), v3(0.0, 0.84, 0.27), 0.03, BEIGE);
-        self.box_of(HERE, v3(0.46, 0.012, 0.13), v3(0.0, 0.937, 0.25), BLACK_PLASTIC);
-        // The roller behind, with a knob at each end: what says it is a printer.
-        self.wire(HERE, &[(-0.36, 0.95, 0.15), (0.36, 0.95, 0.15)], 0.032, 8, BLACK_PLASTIC);
-        for x in [-0.37_f32, 0.37] {
-            self.ball(placed_yaw(v3(x, 0.95, 0.15), 0.0), v3(0.07, 0.1, 0.1), 8, BLACK_PLASTIC)
-        }
-        // The sheet that stands out of it, and the narrow strip that falls to the floor in folds.
-        self.box_of(HERE, v3(0.3, 0.22, 0.004), v3(0.0, 1.08, 0.14), PAPER);
-        self.box_of(HERE, v3(0.2, 0.005, 0.16), v3(-0.1, 0.94, 0.48), PAPER);
-        self.box_of(HERE, v3(0.2, 0.7, 0.004), v3(-0.1, 0.59, 0.565), PAPER);
-        for i in 0..5 {
-            let shift = if i % 2 == 0 { 0.025 } else { -0.025 };
-            self.box_of(HERE, v3(0.24, 0.022, 0.2), v3(-0.1, 0.015 + 0.024 * i as f32, 0.6 + shift), PAPER)
+        self.box_of(HERE, v3(1.1, 0.05, 0.56), v3(0.0, 0.6, 0.3), WOOD_DARK);
+        // The machine: low and wide, the smoked cover over the head and the thick roller behind.
+        self.soft(HERE, v3(0.92, 0.24, 0.42), v3(0.0, 0.75, 0.29), 0.04, BEIGE);
+        self.box_of(HERE, v3(0.72, 0.05, 0.2), v3(0.0, 0.885, 0.32), BLACK_PLASTIC);
+        self.wire(HERE, &[(-0.5, 0.91, 0.15), (0.5, 0.91, 0.15)], 0.045, 8, BLACK_PLASTIC);
+        for x in [-0.51_f32, 0.51] {
+            self.wire(HERE, &[(x - 0.04, 0.91, 0.15), (x + 0.04, 0.91, 0.15)], 0.085, 10, BLACK_PLASTIC)
         }
         let green = Look { tint: v3(0.2, 1.0, 0.4), glow: WHITE, energy: 0.9, ..PAINT };
-        self.box_of(HERE, v3(0.03, 0.015, 0.012), v3(0.22, 0.86, 0.445), green);
-        // The lamp: an arm from the wall and a shade with the bulb showing.
-        self.wire(HERE, &[(-0.32, 0.74, 0.1), (-0.32, 1.45, 0.08), (-0.1, 1.55, 0.22)], 0.014, 6, IRON);
-        let shade = placed(v3(-0.08, 1.46, 0.24), v3(0.0, 0.0, 0.0));
-        self.turned(shade, &[(0.13, 0.0), (0.05, 0.12), (0.001, 0.125)], 12, IRON);
-        let bulb = Look { tint: v3(1.0, 0.72, 0.28), glow: WHITE, energy: 1.0, ..PAINT };
-        self.ball(placed_yaw(v3(-0.08, 1.45, 0.24), 0.0), v3(0.1, 0.07, 0.1), 9, bulb)
+        for x in [0.3_f32, 0.37] {
+            self.box_of(HERE, v3(0.04, 0.025, 0.012), v3(x, 0.77, 0.502), green)
+        }
+        // The sheet that stands behind.
+        self.box_of(HERE, v3(0.62, 0.46, 0.004), v3(0.0, 1.17, 0.12), PAPER);
+        for row in 0..3 {
+            self.box_of(HERE, v3(0.54, 0.06, 0.004), v3(0.0, 1.02 + 0.14 * row as f32, 0.125), BAR)
+        }
+        // Out over the front, to one side, down to the floor.
+        self.box_of(HERE, v3(0.36, 0.005, 0.24), v3(-0.22, 0.913, 0.5), PAPER);
+        self.box_of(HERE, v3(0.36, 0.82, 0.004), v3(-0.22, 0.505, 0.62), PAPER);
+        for row in 0..5 {
+            self.box_of(HERE, v3(0.3, 0.07, 0.004), v3(-0.22, 0.18 + 0.16 * row as f32, 0.625), BAR)
+        }
+        // The pile it folds into.
+        for i in 0..7 {
+            let shift = if i % 2 == 0 { 0.03 } else { -0.03 };
+            let look = if i % 2 == 0 { PAPER } else { BAR };
+            self.box_of(HERE, v3(0.42, 0.028, 0.3), v3(-0.22, 0.015 + 0.03 * i as f32, 0.74 + shift), look)
+        }
+        // The holes along both edges, which say continuous paper.
+        for x in [-0.285_f32, 0.285] {
+            for i in 0..8 {
+                self.box_of(HERE, v3(0.022, 0.022, 0.004), v3(x, 0.97 + 0.055 * i as f32, 0.127), BLACK_PLASTIC)
+            }
+        }
+        for x in [-0.375_f32, -0.065] {
+            for i in 0..13 {
+                self.box_of(HERE, v3(0.022, 0.022, 0.004), v3(x, 0.13 + 0.06 * i as f32, 0.628), BLACK_PLASTIC)
+            }
+        }
+        // The lamp: an arm from the wall over everything, the bulb showing under the shade.
+        self.wire(HERE, &[(0.5, 0.62, 0.06), (0.5, 1.72, 0.06), (0.26, 1.82, 0.42)], 0.018, 6, IRON);
+        let shade = placed(v3(0.24, 1.72, 0.45), v3(0.0, 0.0, 0.0));
+        self.turned(shade, &[(0.18, 0.0), (0.07, 0.15), (0.001, 0.155)], 12, IRON);
+        let bulb = Look { tint: v3(1.0, 0.76, 0.34), glow: WHITE, energy: 1.0, ..PAINT };
+        self.ball(placed_yaw(v3(0.24, 1.71, 0.45), 0.0), v3(0.13, 0.08, 0.13), 9, bulb)
     }
 
     /// A trunk with a rounded lid, two brass bands and the latch. The wall is at z = 0.
@@ -226,9 +260,10 @@ impl Plan {
     /// In each safe room: the printer with its amber light and the chest under a cold one.
     pub fn havens(&mut self) {
         for stand in SAVE_SPOTS {
-            self.thing("impressora", 0, stand.place(), L_STORAGE, Mesh::save_printer);
-            self.solids.push(Solid::turned(stand.at, radians(stand.yaw), v3(0.0, 0.5, 0.3), v3(0.76, 1.0, 0.55), ON_WORLD));
-            self.light(stand.point(v3(-0.08, 1.35, 0.45)), v3(1.0, 0.66, 0.22), 1.5, 3.4, L_STORAGE)
+            self.thing("impressora de salvar", 0, stand.place(), L_STORAGE, Mesh::save_printer);
+            self.solids.push(Solid::turned(stand.at, radians(stand.yaw), v3(0.0, 0.5, 0.3), v3(1.1, 1.0, 0.56), ON_WORLD));
+            // Well in front of the paper that comes down, or its face would be dark.
+            self.light(stand.point(v3(0.0, 1.55, 1.05)), v3(1.0, 0.7, 0.32), 1.7, 3.6, L_STORAGE)
         }
         for stand in CHESTS {
             self.thing("baú", 0, stand.place(), L_STORAGE, Mesh::save_chest);

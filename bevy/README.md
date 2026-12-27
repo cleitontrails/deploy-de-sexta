@@ -63,8 +63,15 @@ dos planos está em `src/planos.rs`.
 
 Cruzar a porta aberta de uma sala de paredes opacas (depósito, RH, banheiros, servidores e despensa) corta a cena; onde há parede de vidro não há corte, porque já se vê o que está dentro. No corte, escurece, soa a porta e a imagem volta do outro lado, com a câmera do mesmo lado de quem joga. O jogo para durante o corte e o gerente leva 1,2 s para poder pegar alguém. As regras estão em `src/porta.rs`.
 
+## Print
+
+`F12` grava a tela em qualquer momento, sem pausar, em `prints/` ao lado do `settings.cfg` e do `save.cfg`
+(no Linux, `~/.config/deploy-de-sexta-bevy/prints/`), com um `.txt` de mesmo nome dizendo onde e como a partida
+estava.
+
 ## Para experimentar
 
+- `DEPLOY_PRINTS=pasta`: nas fotos, aperta `F12` antes de cada uma e grava ali.
 - `DEPLOY_GRAFICOS=leve|baixa|media|alta`: a qualidade nas fotos e medições. `troca` passa por todas.
 - `DEPLOY_TELA=1920x1080`: o tamanho das imagens sem janela.
 - `DEPLOY_JANELA=1`: `janela` não ocupa a tela inteira.
