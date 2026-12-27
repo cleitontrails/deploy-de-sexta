@@ -224,6 +224,9 @@ fn light_the_screen_tells_how_far_the_player_is_seen() {
     o.tick(STEP, Controls { light_pressed: true, ..Controls::default() });
     let on = o.seen_from();
     assert!(off == o.daniel.tuning.vision_range && on > off * 1.35);
+    // The fire door north of the aisle is nearer than the farthest of the two places.
+    let fire = FIRE_DOORS;
+    o.set_door(fire, true);
     for (gap, seen) in [(on - 0.6, true), (on + 0.6, false)] {
         o.summon(AISLE.add(v3(0.0, 0.0, -gap)), PI);
         o.daniel.sees_player = false;

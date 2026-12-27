@@ -30,7 +30,7 @@ fn senses_a_closed_door_blocks_sight_and_through_the_open_one_he_sees_the_player
 
 #[test]
 fn glass_he_sees_through_it_does_not_catch_through_it_and_walks_around_by_the_door() {
-    let mut o = face_off(v3(5.62, 0.0, -88.2), v3(6.55, 0.0, -88.2), PI * 0.5);
+    let mut o = face_off(v3(5.62, 0.0, -99.0), v3(6.55, 0.0, -99.0), PI * 0.5);
     assert!(o.daniel.at.distance(o.player.at) < o.daniel.brain.tuning.catch_distance);
     assert!(wait_for(&mut o, 3.0, |x| x.daniel.brain.mood == Mood::Chase));
     stay(&mut o, 0.7);
@@ -43,7 +43,7 @@ fn glass_he_sees_through_it_does_not_catch_through_it_and_walks_around_by_the_do
 fn glass_doors_he_sees_through_them_shut_and_nothing_else_goes_through() {
     let o = quiet_office(3);
     let glass: Vec<usize> = (0..o.doors.len()).filter(|i| o.doors[*i].spot.is_glass).collect();
-    assert!(glass == [0, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], "{glass:?}");
+    assert!(glass == [0, 6, 7, 11, 14, 15, 18, 19, 21, 23], "{glass:?}");
     for i in 0..o.doors.len() {
         let mut o = quiet_office(3);
         o.set_door(i, false);
@@ -66,7 +66,7 @@ fn glass_doors_he_sees_through_them_shut_and_nothing_else_goes_through() {
 fn glass_with_his_back_turned_it_protects_who_is_right_behind_it() {
     for glass in [true, false] {
         let yaw = if glass { -PI * 0.5 } else { PI * 0.5 };
-        let mut o = face_off(v3(if glass { 5.6 } else { 7.55 }, 0.0, -88.2), v3(6.6, 0.0, -88.2), yaw);
+        let mut o = face_off(v3(if glass { 5.6 } else { 7.55 }, 0.0, -99.0), v3(6.6, 0.0, -99.0), yaw);
         o.check_sight(STEP);
         let senses = o.sense();
         assert!(senses.can_see_player != glass && senses.too_close != glass);

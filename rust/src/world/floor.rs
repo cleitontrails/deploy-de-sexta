@@ -373,7 +373,7 @@ pub const D_PANTRY: usize = 24;
 
 /// Where it is, whether its wall runs along Z, the side to which it opens and whether it starts open.
 /// The doors of the stairs and of the elevator have rules of their own.
-pub const DOORS: [(f32, f32, bool, f32, bool); 25] = [
+pub const DOORS: [(f32, f32, bool, f32, bool); 30] = [
     (-15.0, -2.5, true, -1.0, false),
     (9.0, -29.0, true, 1.0, false),
     (9.0, -20.5, true, 1.0, false),
@@ -399,7 +399,16 @@ pub const DOORS: [(f32, f32, bool, f32, bool); 25] = [
     (-16.0, -113.5, true, -1.0, false),
     (-16.0, -126.5, true, -1.0, false),
     (-32.5, -133.0, false, 1.0, true),
+    // The fire doors that cut the long corridors, shut and never locked: see `FIRE_DOORS`.
+    (7.5, -30.5, false, 1.0, false),
+    (7.5, -68.0, false, 1.0, false),
+    (7.5, -104.0, false, 1.0, false),
+    (-13.5, -20.0, false, 1.0, false),
+    (-14.0, -115.0, false, 1.0, false),
 ];
+
+/// Of `DOORS`, the first of the fire doors; they go to the end.
+pub const FIRE_DOORS: usize = 25;
 
 // --- Walls
 #[derive(Clone, Copy, PartialEq)]
@@ -410,25 +419,32 @@ pub enum Kind {
     Glass,
     /// Glass with the blinds shut: it hides as a wall does.
     Blind,
+    /// Frosted glass: it hides as a wall does, and the room behind it is gone into through the dark.
+    Frosted,
+    /// Of bare concrete, across a corridor, around a fire door.
+    Fire,
 }
 
 /// Whether it runs along Z, on which line, from where to where and what it is made of.
-pub const WALLS: [(bool, f32, f32, f32, Kind); 71] = [
+pub const WALLS: [(bool, f32, f32, f32, Kind); 87] = [
     (true, -71.5, -153.0, -133.0, Kind::Window),
     (false, -153.0, -71.5, -5.0, Kind::Window),
     (false, -153.0, -5.0, 9.0, Kind::Wall),
     (true, 9.0, -153.0, -133.0, Kind::Wall),
     (false, -133.0, -71.5, -30.0, Kind::Wall),
     (false, -133.0, -30.0, -16.0, Kind::Glass),
-    (false, -133.0, -12.0, 6.0, Kind::Glass),
+    (false, -133.0, -12.0, -3.0, Kind::Glass),
+    (false, -133.0, -3.0, 6.0, Kind::Frosted),
     (true, -51.0, -133.0, -124.0, Kind::Wall),
     (false, -124.0, -51.0, -30.0, Kind::Wall),
     (true, -30.0, -133.0, -124.0, Kind::Wall),
     (true, -30.0, -124.0, -94.0, Kind::Window),
     (false, -94.0, -30.0, -16.0, Kind::Wall),
-    (false, -120.0, -30.0, -16.0, Kind::Glass),
-    (false, -107.0, -30.0, -16.0, Kind::Glass),
-    (true, -16.0, -133.0, -94.0, Kind::Glass),
+    (false, -120.0, -30.0, -16.0, Kind::Frosted),
+    (false, -107.0, -30.0, -16.0, Kind::Frosted),
+    (true, -16.0, -133.0, -120.0, Kind::Glass),
+    (true, -16.0, -120.0, -107.0, Kind::Frosted),
+    (true, -16.0, -107.0, -94.0, Kind::Glass),
     (true, -15.0, -94.0, -68.0, Kind::Wall),
     (false, -78.0, -19.0, -15.0, Kind::Wall),
     (false, -71.0, -19.0, -15.0, Kind::Wall),
@@ -439,23 +455,31 @@ pub const WALLS: [(bool, f32, f32, f32, Kind); 71] = [
     (false, -9.5, -30.0, -15.0, Kind::Glass),
     (true, -15.0, -20.0, 0.0, Kind::Glass),
     (false, 0.0, -30.0, 16.0, Kind::Wall),
-    (true, -12.0, -133.0, -97.0, Kind::Glass),
+    (true, -12.0, -133.0, -124.0, Kind::Glass),
+    (true, -12.0, -124.0, -115.0, Kind::Frosted),
+    (true, -12.0, -115.0, -106.0, Kind::Glass),
+    (true, -12.0, -106.0, -97.0, Kind::Frosted),
     (false, -94.0, -16.0, -15.0, Kind::Wall),
     (true, -12.0, -85.0, -80.5, Kind::Wall),
     (true, -12.0, -78.0, -74.0, Kind::Wall),
-    (true, 6.0, -133.0, -97.0, Kind::Glass),
-    (true, 6.0, -94.0, -85.0, Kind::Glass),
+    (true, 6.0, -133.0, -124.0, Kind::Frosted),
+    (true, 6.0, -124.0, -115.0, Kind::Glass),
+    (true, 6.0, -115.0, -106.0, Kind::Frosted),
+    (true, 6.0, -106.0, -97.0, Kind::Glass),
+    (true, 6.0, -94.0, -85.0, Kind::Frosted),
     (true, 6.0, -80.5, -73.5, Kind::Wall),
-    (true, -3.0, -133.0, -97.0, Kind::Glass),
-    (true, -4.5, -94.0, -85.0, Kind::Glass),
-    (false, -124.0, -12.0, 6.0, Kind::Glass),
-    (false, -115.0, -12.0, 6.0, Kind::Glass),
-    (false, -106.0, -12.0, 6.0, Kind::Glass),
-    (false, -97.0, -12.0, 6.0, Kind::Glass),
-    (false, -94.0, -15.0, 6.0, Kind::Glass),
+    (true, -3.0, -133.0, -97.0, Kind::Frosted),
+    (true, -4.5, -94.0, -85.0, Kind::Frosted),
+    (false, -124.0, -12.0, 6.0, Kind::Frosted),
+    (false, -115.0, -12.0, 6.0, Kind::Frosted),
+    (false, -106.0, -12.0, 6.0, Kind::Frosted),
+    (false, -97.0, -12.0, -3.0, Kind::Frosted),
+    (false, -97.0, -3.0, 6.0, Kind::Glass),
+    (false, -94.0, -15.0, -4.5, Kind::Glass),
+    (false, -94.0, -4.5, 6.0, Kind::Frosted),
     (false, -85.0, -15.0, -12.0, Kind::Glass),
     (false, -85.0, -12.0, -2.5, Kind::Wall),
-    (false, -85.0, -2.5, 6.0, Kind::Glass),
+    (false, -85.0, -2.5, 6.0, Kind::Frosted),
     (false, -85.0, 9.0, 27.0, Kind::Wall),
     (false, -80.5, -12.0, -2.5, Kind::Wall),
     (true, -2.5, -85.0, -80.5, Kind::Wall),
@@ -485,6 +509,11 @@ pub const WALLS: [(bool, f32, f32, f32, Kind); 71] = [
     (false, -13.0, 9.0, 16.0, Kind::Wall),
     (false, -7.5, 9.0, 16.0, Kind::Wall),
     (false, -2.0, 9.0, 16.0, Kind::Wall),
+    (false, -30.5, 6.0, 9.0, Kind::Fire),
+    (false, -68.0, 6.0, 9.0, Kind::Fire),
+    (false, -104.0, 6.0, 9.0, Kind::Fire),
+    (false, -20.0, -15.0, -12.0, Kind::Fire),
+    (false, -115.0, -16.0, -12.0, Kind::Fire),
 ];
 
 /// Whether some side of the place is a wall of glass: from outside one already sees what is in it. The
@@ -551,6 +580,9 @@ impl Plan {
         for (at, yaw, half, layers) in [(EXIT_AT, EXIT.yaw, 60, L_STAIRS), (ELEVATOR_AT, ELEVATOR.yaw, 70, L_CABIN)] {
             self.thing("batente de aço", half, placed_yaw(at, yaw), layers | L_OPEN, Mesh::steel_frame)
         }
+        for &(x, z, vertical, _, _) in &DOORS[FIRE_DOORS..] {
+            self.fire_frame(v3(x, 0.0, z), if vertical { 90.0 } else { 0.0 })
+        }
         for (x, z, vertical, to, starts_open) in DOORS {
             let place = placed_yaw(v3(x, 0.0, z), if vertical { 90.0 } else { 0.0 });
             let layers = [0.6, -0.6].map(|off| zone_of(place.transform_point3(v3(0.0, 0.0, off))).map_or(L_OPEN, layers_of));
@@ -563,6 +595,24 @@ impl Plan {
                 starts_open,
                 is_glass,
             })
+        }
+    }
+
+    /// The red jambs and lintel on both faces of a fire door, so that it is told from the others.
+    fn fire_frame(&mut self, at: Vec3, yaw: f32) {
+        let place = placed_yaw(at, yaw);
+        for face in [-0.165_f32, 0.165] {
+            let off = place.transform_point3(v3(0.0, 0.0, face)).sub(at);
+            let layers = zone_of(at.add(off.scale(3.0))).map_or(L_OPEN, layers_of);
+            let top = v3(DOOR_WIDTH + 0.34, 0.16, 0.03);
+            let jamb = v3(0.16, DOOR_HEIGHT, 0.03);
+            let parts = [(top, v3(0.0, DOOR_HEIGHT + 0.08, face))]
+                .into_iter()
+                .chain([-1.0_f32, 1.0].map(|side| (jamb, v3(side * (DOOR_WIDTH * 0.5 + 0.09), DOOR_HEIGHT * 0.5, face))));
+            for (size, center) in parts {
+                let i = self.chunk(layers, at, Reach::Always);
+                self.chunks[i].mesh.box_of(place, size, center, FIRE_RED)
+            }
         }
     }
 
@@ -593,6 +643,8 @@ impl Plan {
                 let look = match kind {
                     Kind::Window if sides.contains(&None) => NIGHT_WINDOW,
                     Kind::Blind => BLINDS,
+                    Kind::Fire => CONCRETE,
+                    Kind::Frosted => FROSTED,
                     _ => ZONES[zone].wall,
                 };
                 if sides[side].is_none() {
@@ -601,6 +653,13 @@ impl Plan {
                 self.pierced(vertical, line + off, from, to, &inside, look, layers_of(zone))
             }
             self.hide(vertical, middle_line, from, to, inside.clone());
+            if kind == Kind::Frosted {
+                let mut cursor = from;
+                for (start, end) in inside.iter().map(|g| (g.from, g.to)).chain([(to, to)]) {
+                    self.profiles(vertical, line, cursor, start, lit);
+                    cursor = end;
+                }
+            }
             // The threshold covers the thickness of both leaves.
             for g in inside {
                 let sill = if vertical {
@@ -610,6 +669,17 @@ impl Plan {
                 };
                 self.slab(sill, 0.004, WOOD_DARK, lit | L_OPEN, false)
             }
+        }
+    }
+
+    /// The profiles of a run of frosted glass, in the pieces in which its wall was built.
+    fn profiles(&mut self, vertical: bool, line: f32, from: f32, to: f32, layers: u32) {
+        let pieces = ((to - from) / CHUNK).ceil().max(1.0);
+        let length = (to - from) / pieces;
+        for i in 0..pieces as usize {
+            let along = from + length * (i as f32 + 0.5);
+            let center = if vertical { v3(line, HEIGHT * 0.5, along) } else { v3(along, HEIGHT * 0.5, line) };
+            self.glass_frame(center, length, HEIGHT, vertical, layers, 2.0 * WALL + 0.04)
         }
     }
 
