@@ -50,15 +50,3 @@ fn orders_the_four_sabotages_in_any_order_open_the_case_and_lead_out() {
         assert!(has_won(&o));
     }
 }
-
-#[test]
-fn orders_the_switches_of_the_screen_in_any_order() {
-    let plan = empty_plan();
-    for order in orders_of(3) {
-        let mut o = floor_alone(plan);
-        for i in &order {
-            o.use_switch(*i)
-        }
-        assert!(o.sabotage.is_done(Job::Screen));
-    }
-}

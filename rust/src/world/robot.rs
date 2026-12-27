@@ -8,6 +8,8 @@ pub const HEARING: f32 = 15.0;
 
 /// Coming closer than this, it is time to hide.
 pub const EARLY: f32 = 11.0;
+/// Quanto demora para ler um papel.
+const READING_SECONDS: f32 = 3.0;
 
 pub struct Robot {
     pub careless: bool,
@@ -80,7 +82,7 @@ impl Robot {
 
     pub fn step(&mut self, o: &mut Office) {
         o.tick(STEP_SECONDS, self.keys);
-        self.keys = Controls { turn: 0.0, tilt: 0.0, use_pressed: false, light_pressed: false, ..self.keys };
+        self.keys = Controls { turn: 0.0, tilt: 0.0, use_pressed: false, light_pressed: false, step: 0, lift: 0, ..self.keys };
         if o.daniel.active {
             self.quietest = self.quietest.max(o.director.quiet_time);
         }
@@ -236,10 +238,18 @@ impl Robot {
         let Some(job) = self.order.iter().copied().find(|job| !o.sabotage.is_done(*job)) else {
             return;
         };
-        if job == Job::Screen {
-            self.screen_off(o)
+        if let Some(clue) = o.puzzles.missing(job) {
+            // Os três pedaços, o mais perto primeiro.
+            let here = o.player.at;
+            let gap = |c: &Clue| flat_distance(o.clue_place(*c).front, here);
+            let clue = CLUES
+                .into_iter()
+                .filter(|c| c.job() == job && !o.puzzles.has_read(*c))
+                .min_by(|a, b| gap(a).total_cmp(&gap(b)))
+                .unwrap_or(clue);
+            self.read(o, clue)
         } else if self.travel(o, Errand::Task(job).stand(o), 0.35) {
-            self.hold_until(o, Errand::Task(job))
+            self.solve(o, job)
         }
         // That was heard on the whole floor: away from there.
         if o.running && !self.careless && o.daniel.active && o.sabotage.is_done(job) {
@@ -247,15 +257,19 @@ impl Robot {
         }
     }
 
-    fn screen_off(&mut self, o: &mut Office) {
-        if !self.travel(o, PANEL.point(v3(0.0, 0.0, 1.1)), 0.35) {
+    /// Vai até o papel, lê com calma e fecha.
+    pub fn read(&mut self, o: &mut Office, clue: Clue) {
+        if !self.travel(o, Errand::Read(clue).stand(o), 0.35) {
             return;
         }
-        for i in 0..3 {
-            if o.running && !o.sabotage.switches.off[i] {
-                self.use_it(o, Errand::Switch(i).aim(o))
+        self.use_it(o, Errand::Read(clue).aim(o));
+        for _ in 0..(READING_SECONDS / STEP_SECONDS) as usize {
+            if !o.running || o.panel.is_none() || self.is_in_danger(o) || self.is_chased(o) {
+                break;
             }
+            self.step(o)
         }
+        o.close_panel()
     }
 
     /// Gets to the gun, calling him away from the door first, and shoots until somebody falls.
@@ -285,22 +299,28 @@ impl Robot {
         }
     }
 
-    /// Crouches when he is heard, lets go when he comes near.
-    pub fn hold_until(&mut self, o: &mut Office, e: Errand) {
+    /// Abre o painel e toca nele; agacha quando o ouve e larga quando ele chega perto.
+    pub fn solve(&mut self, o: &mut Office, job: Job) {
         // Standing still: any approach is towards here.
         self.cursor = self.way.len();
-        self.look(o, e.aim(o));
-        self.step(o);
-        self.keys.use_pressed = true;
-        for _ in 0..1800 {
-            if !o.running || e.is_done(o) || self.is_in_danger(o) || self.is_chased(o) {
+        self.use_it(o, Errand::Task(job).aim(o));
+        let mut wait = 0.0;
+        for _ in 0..3600 {
+            if !o.running || o.panel != Some(Panel::Job(job)) || self.is_in_danger(o) || self.is_chased(o) {
                 break;
             }
             self.keys.crouch = !self.careless && self.hears(o);
-            self.look(o, e.aim(o));
-            self.keys.use_held = true;
+            wait -= STEP_SECONDS;
+            if wait <= 0.0
+                && let Some(press) = o.known_press()
+            {
+                wait = PRESS_PACE;
+                let c = controls_of(press);
+                (self.keys.step, self.keys.lift, self.keys.use_pressed) = (c.step, c.lift, c.use_pressed);
+            }
             self.step(o)
         }
+        o.close_panel();
         self.release();
         if !o.running || self.careless {
             return;

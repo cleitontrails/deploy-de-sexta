@@ -47,8 +47,12 @@ impl Office {
             life: self.life.quarters,
             case_open: self.mission.case_open,
             jobs_done: JOBS.map(|job| self.sabotage.is_done(job)),
-            jobs_progress: JOBS.map(|job| self.sabotage.progress(job)),
-            switches_off: self.sabotage.switches.off,
+            clues_read: self.puzzles.read,
+            terminal: self.puzzles.terminal,
+            typed: self.puzzles.typed,
+            typed_len: self.puzzles.typed_len,
+            cables: self.puzzles.cables,
+            flipped: self.puzzles.flipped,
             doors_open: self.doors.iter().map(|d| d.is_open).collect(),
             doors_locked: self.doors.iter().map(|d| d.needs_key).collect(),
             pickups_taken: self.pickups.iter().map(|p| p.taken).collect(),
@@ -78,7 +82,15 @@ impl Office {
     pub fn restore(plan: &Plan, s: &Snapshot, with_daniel: bool) -> Office {
         let mut o = Office::new(plan, s.seed as usize);
         o.with_daniel = with_daniel;
-        o.restore_jobs(s.jobs_done, s.jobs_progress, s.switches_off);
+        // Um arquivo mexido à mão não pode levar os painéis para fora deles.
+        let q = &mut o.puzzles;
+        q.read = s.clues_read;
+        q.terminal = s.terminal.map(|digit| digit % 10);
+        q.typed = s.typed.map(|digit| digit % 10);
+        q.typed_len = s.typed_len.min(CODE - 1);
+        q.cables = s.cables.map(|port| port.filter(|port| usize::from(*port) < CABLES));
+        q.flipped = s.flipped.min(LEVERS);
+        o.restore_jobs(s.jobs_done);
         o.mission.case_open = s.case_open;
         o.elapsed = s.elapsed;
         let p = &mut o.player;

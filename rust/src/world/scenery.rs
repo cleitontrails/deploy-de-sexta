@@ -164,21 +164,23 @@ impl Office {
         }
     }
 
-    /// The big screen, the projectors and the switches that turn them off.
+    /// The big screen, the projectors and the keypad that turns them off.
     fn set_screens(&self, all: &mut Scene) {
-        let off = self.sabotage.switches.off;
+        if self.sabotage.is_done(Job::Screen) {
+            return;
+        }
         let screen = WALL_SCREEN.point(v3(0.0, 1.55, 0.065));
-        if !off[2] && all.open(screen, 5.0, 40.0) {
+        if all.open(screen, 5.0, 40.0) {
             all.put(P_BIG_SCREEN, placed_yaw(screen, WALL_SCREEN.yaw));
         }
-        for (i, x) in [1.42, -1.58].into_iter().enumerate() {
+        for x in [1.42, -1.58] {
             let at = WALL_SCREEN.point(v3(x, HEIGHT - 0.36, 4.03));
-            if !off[i] && all.open(at, 0.2, 21.0) {
+            if all.open(at, 0.2, 21.0) {
                 all.put(P_LENS, placed_yaw(at, WALL_SCREEN.yaw + 180.0));
             }
         }
-        if !self.sabotage.switches.is_over() && all.open(PANEL.point(v3(0.0, 1.6, 0.08)), 0.5, 21.0) {
-            for i in (0..3).filter(|i| !off[*i]) {
+        if all.open(PANEL.point(v3(0.0, 1.6, 0.08)), 0.5, 21.0) {
+            for i in 0..3 {
                 all.put(P_SWITCH_LAMP, PANEL.place().mul(placed_yaw(v3(-0.27 + 0.27 * i as f32, 1.62, 0.085), 0.0)));
             }
         }
@@ -204,9 +206,8 @@ impl Office {
     }
 
     fn lights_of_things(&self, all: &mut Vec<Light>) {
-        let left = (self.sabotage.switches.remaining() as f32) / 3.0;
-        if left > 0.0 {
-            all.push(glow_at(WALL_SCREEN.point(v3(0.0, 1.5, 1.8)), v3(0.4, 0.62, 1.0), 1.5 * left, 7.5, L_OPEN))
+        if !self.sabotage.is_done(Job::Screen) {
+            all.push(glow_at(WALL_SCREEN.point(v3(0.0, 1.5, 1.8)), v3(0.4, 0.62, 1.0), 1.5, 7.5, L_OPEN))
         }
         let tree: f32 = if is_first_string(self.elapsed, TREE_SWAP) { 1.3 } else { 1.066 };
         all.push(glow_at(TREE_AT.add(v3(-0.9, 1.5, 0.5)), v3(1.0, 0.62, 0.28), tree * 0.4, 6.5, L_OPEN));
@@ -249,8 +250,8 @@ impl Office {
         [
             round(LOG_SECONDS),
             round(TV_SECONDS),
-            usize::from(self.sabotage.switches.off[2]),
-            (self.sabotage.progress(Job::Network) * 100.0) as usize + usize::from(self.sabotage.is_done(Job::Network)),
+            usize::from(self.sabotage.is_done(Job::Screen)),
+            self.puzzles.cables.iter().flatten().count() + CABLES * usize::from(self.sabotage.is_done(Job::Network)),
         ]
     }
 
@@ -260,7 +261,7 @@ impl Office {
         let red = v3(1.0, 0.42, 0.36);
         let pale = v3(0.75, 0.92, 1.0);
         let t = self.elapsed;
-        let on = !self.sabotage.switches.off[2];
+        let on = !self.sabotage.is_done(Job::Screen);
         let n = names();
         let calling = format!("> avisando {}", n.manager);
         let log = rolling(
@@ -326,7 +327,7 @@ impl Office {
         if self.sabotage.is_done(Job::Network) {
             return "concluído".to_string();
         }
-        let percent = (self.sabotage.progress(Job::Network) * 100.0) as usize;
-        if percent == 0 { "pronto".to_string() } else { format!("{percent}%") }
+        let plugged = self.puzzles.cables.iter().flatten().count();
+        if plugged == 0 { "pronto".to_string() } else { format!("{plugged}/{CABLES}") }
     }
 }

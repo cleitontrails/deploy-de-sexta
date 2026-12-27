@@ -220,7 +220,10 @@ impl Session {
             self.start_attempt();
             return;
         };
+        // O que o jogador leu continua lido: ele não esquece por ter sido pego.
+        let read = self.office.puzzles.read;
         self.office = Office::resume(&self.plan, self.seed, point, self.with_daniel);
+        self.office.puzzles.read = read;
         self.enter_match()
     }
 
@@ -330,7 +333,9 @@ impl Session {
     /// One frame.
     pub fn advance(&mut self, delta: f32, input: Input) {
         if self.screen == Screen::Playing {
-            if input.escape && (self.office.pack.is_open || self.office.chest.is_open) {
+            if input.escape && self.office.panel.is_some() {
+                self.office.close_panel()
+            } else if input.escape && (self.office.pack.is_open || self.office.chest.is_open) {
                 self.office.pack.is_open = false;
                 self.office.chest.is_open = false
             } else if input.escape || !input.focused {
@@ -481,6 +486,7 @@ impl Session {
             pack_pressed: controls.pack_pressed || self.pending.pack_pressed,
             slot_pressed: controls.slot_pressed.or(self.pending.slot_pressed),
             step: controls.step + self.pending.step,
+            lift: controls.lift + self.pending.lift,
             turn: controls.turn * self.settings.mouse_sensitivity + self.pending.turn,
             tilt: controls.tilt * self.settings.mouse_sensitivity + self.pending.tilt,
             ..controls
@@ -504,6 +510,7 @@ impl Session {
                 pack_pressed: false,
                 slot_pressed: None,
                 step: 0,
+                lift: 0,
                 turn: 0.0,
                 tilt: 0.0,
                 ..c
