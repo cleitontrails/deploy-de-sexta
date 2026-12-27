@@ -135,14 +135,14 @@ impl Plan {
         // Lying along it, hips against the drawers.
         self.covers
             .push(Stand { at: place.transform_point3(v3(0.16, 0.0, -0.05)), yaw: if slot.side > 0 { 90.0 } else { 270.0 } });
-        let mut pushed = place.mul(placed_yaw(v3(-0.06, 0.0, back), turn));
-        // Pushed in where the street is already narrowed.
-        if closed::crowds(tall, pushed.translation) {
-            pushed = place.mul(placed_yaw(v3(-0.06, 0.0, 0.34), turn));
+        let pushed = place.mul(placed_yaw(v3(-0.06, 0.0, back), turn));
+        // Where the street is already narrowed the chair was taken away: pushed under the desk it closed
+        // the mouth of the hiding place from whoever looks.
+        if !closed::crowds(tall, pushed.translation) {
+            let variant = (turn.abs() * 7.0) as u64 % 5;
+            self.thing("cadeira", variant.saturating_sub(2), pushed, layers, Mesh::chair);
+            self.solid(pushed.translation.add(v3(0.0, 0.475, 0.0)), v3(0.4, 0.95, 0.4))
         }
-        let variant = (turn.abs() * 7.0) as u64 % 5;
-        self.thing("cadeira", variant.saturating_sub(2), pushed, layers, Mesh::chair);
-        self.solid(pushed.translation.add(v3(0.0, 0.475, 0.0)), v3(0.4, 0.95, 0.4))
     }
 
     fn exit_sign(&mut self, at: Vec3, yaw: f32) {
