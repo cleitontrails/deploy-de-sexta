@@ -1,16 +1,13 @@
-//! The canteen in three parts again, games, counters and tables, with two ways through each division.
+//! The canteen in two parts, games and tables, with one wide way through the division.
 
 use super::*;
 
 /// Of each tall shelf, from its west face to the east one.
 pub const SHELF_THICK: f32 = 0.6;
 
-/// The two divisions: where the west face of each is and the north and south ends of its shelves. Between
-/// them are the passages, two in each, out of line with the ones of the other.
-pub const DIVISIONS: [(f32, [(f32, f32); 3]); 2] = [
-    (-51.9, [(-153.0, -149.5), (-146.5, -140.0), (-137.0, -133.0)]),
-    (-30.4, [(-153.0, -147.5), (-144.5, -138.5), (-135.5, -133.0)]),
-];
+/// The division between the games and the tables: where the west face of its shelves is, and the north and
+/// south ends of each. Between the two is the way through.
+pub const DIVISIONS: [(f32, [(f32, f32); 2]); 1] = [(-19.0, [(-81.0, -76.0), (-73.5, -68.5)])];
 
 impl Plan {
     pub(super) fn divide_the_canteen(&mut self) {

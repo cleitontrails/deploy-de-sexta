@@ -443,7 +443,7 @@ mod tests {
         let (_, mut s) = session();
         s.start_attempt();
         assert!(foes(&s.office).is_empty());
-        s.office.summon(v3(7.5, 0.0, -30.0), 0.0);
+        s.office.summon(v3(7.5, 0.0, -27.5), 0.0);
         assert!(foes(&s.office).len() == 1)
     }
 

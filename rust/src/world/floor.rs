@@ -7,9 +7,7 @@ pub const L_IT: u32 = 4;
 pub const L_LEGAL: u32 = 8;
 pub const L_STORAGE: u32 = 16;
 pub const L_HR: u32 = 32;
-pub const L_ACCESSIBLE: u32 = 64;
-pub const L_WOMEN: u32 = 1 << 10;
-pub const L_MEN: u32 = 1 << 11;
+pub const L_BATHROOM: u32 = 1 << 10;
 pub const L_AUDITORIUM: u32 = 1 << 12;
 
 /// A part of the floor with a name.
@@ -42,121 +40,81 @@ const fn zone(
 /// on the paper plan and in the objectives. None of them is written anywhere on the floor.
 /// The ones inside another come before it: the servers and the elevator before the reception, the stage
 /// before the auditorium.
-pub const ZONES: [Zone; 41] = [
-    zone("MESAS DO CENTRO", (-12.0, -68.0, 18.0, 68.0), CARPET, L_OPEN, WALL_WHITE, false),
-    zone("MESAS OESTE", (-30.0, -68.0, 15.0, 45.0), CARPET, L_OPEN, WALL_WHITE, false),
-    zone("MESAS LESTE", (9.0, -68.0, 18.0, 37.5), CARPET, L_OPEN, WALL_WHITE, false),
-    zone("CORREDOR PRINCIPAL", (6.0, -133.0, 3.0, 133.0), PLANKS, L_OPEN, WALL_WHITE, false),
-    zone("CORREDOR OESTE", (-15.0, -68.0, 3.0, 68.0), PLANKS, L_OPEN, WALL_WHITE, false),
-    zone("CORREDOR DO MEIO", (-12.0, -97.0, 18.0, 3.0), PLANKS, L_OPEN, WALL_WHITE, false),
-    zone("SALA DA TI", (-30.0, -23.0, 15.0, 13.5), CARPET, L_IT, WALL_MEETING, false),
-    zone("JURÍDICO", (-30.0, -9.5, 15.0, 9.5), DARK_PARQUET, L_LEGAL, PANELLING, true),
+pub const ZONES: [Zone; 26] = [
+    // Ato 1, o bloco sul.
+    zone("MESAS DO INÍCIO", (-12.0, -30.5, 18.0, 10.0), CARPET, L_OPEN, WALL_WHITE, false),
+    zone("MESAS DO SUL", (-12.0, -20.5, 18.0, 13.0), CARPET, L_OPEN, WALL_WHITE, false),
+    zone("CORREDOR PRINCIPAL", (6.0, -68.5, 3.0, 61.0), PLANKS, L_OPEN, WALL_WHITE, false),
+    zone("CORREDOR OESTE", (-15.0, -30.5, 3.0, 23.0), PLANKS, L_OPEN, WALL_WHITE, false),
+    zone("CORREDOR DO MEIO", (-12.0, -59.5, 18.0, 3.0), PLANKS, L_OPEN, WALL_WHITE, false),
+    zone("SALA DA TI", (-30.0, -30.5, 15.0, 13.5), CARPET, L_IT, WALL_MEETING, false),
+    zone("JURÍDICO", (-30.0, -17.0, 15.0, 9.5), DARK_PARQUET, L_LEGAL, PANELLING, true),
     zone("DEPÓSITO", (9.0, -30.5, 7.0, 4.5), CONCRETE, L_STORAGE, CONCRETE, true),
     zone("RH", (9.0, -26.0, 7.0, 11.0), CARPET, L_HR, WALL_OFFICE, true),
-    zone("ARMÁRIOS DO MEIO", (9.0, -15.0, 7.0, 2.0), CONCRETE, L_OPEN, WALL_WHITE, false),
-    zone("BANHEIRO FEMININO", (9.0, -13.0, 7.0, 5.5), TILES, L_WOMEN, TILE_WALL, true),
-    zone("BANHEIRO MASCULINO", (9.0, -7.5, 7.0, 5.5), TILES, L_MEN, TILE_WALL, true),
-    zone("ARMÁRIOS DO SUL", (9.0, -2.0, 7.0, 2.0), CONCRETE, L_OPEN, WALL_WHITE, false),
-    zone("SERVIDORES", (-12.0, -85.0, 9.5, 4.5), TILES, L_SERVERS, CONCRETE, true),
-    zone("ELEVADOR", (-12.0, -78.0, 3.5, 4.0), METAL, L_CABIN, METAL, false),
-    zone("RECEPÇÃO", (-15.0, -85.0, 21.0, 17.0), PARQUET, L_OPEN, WALL_WHITE, false),
-    zone("ESCADA", (-19.0, -78.0, 4.0, 7.0), CONCRETE, L_STAIRS, CONCRETE, false),
-    zone("PALANQUE", (12.0, -84.0, 12.0, 3.5), DARK_PARQUET, L_AUDITORIUM, WALL_MEETING, false),
-    zone("AUDITÓRIO", (9.0, -85.0, 18.0, 17.0), CARPET, L_AUDITORIUM, WALL_MEETING, true),
-    zone("ÁREA ABERTA", (9.0, -103.0, 3.0, 18.0), PLANKS, L_OPEN, WALL_WHITE, false),
-    zone("BANHEIRO FEMININO NORTE", (12.0, -91.5, 15.0, 6.5), TILES, L_WOMEN, TILE_WALL, true),
-    zone("BANHEIRO MASCULINO NORTE", (12.0, -98.0, 15.0, 6.5), TILES, L_MEN, TILE_WALL, true),
-    zone("BANHEIRO ACESSÍVEL", (12.0, -103.0, 15.0, 5.0), TILES, L_ACCESSIBLE, TILE_WALL, true),
-    zone("COPA", (-71.5, -153.0, 66.5, 20.0), TILES, L_OPEN, WALL_WHITE, false),
-    zone("COZINHA", (-5.0, -153.0, 14.0, 20.0), TILES, L_OPEN, TILE_WALL, false),
-    zone("DESPENSA", (-51.0, -133.0, 21.0, 9.0), CONCRETE, L_STORAGE, CONCRETE, true),
-    zone("SALA GRANDE 1", (-30.0, -107.0, 14.0, 13.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA GRANDE 2", (-30.0, -120.0, 14.0, 13.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA GRANDE 3", (-30.0, -133.0, 14.0, 13.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA 1", (-15.0, -94.0, 10.5, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA 2", (-4.5, -94.0, 10.5, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA 3", (-12.0, -106.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA 4", (-3.0, -106.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA 5", (-12.0, -115.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA 6", (-3.0, -115.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA 7", (-12.0, -124.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA 8", (-3.0, -124.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA 9", (-12.0, -133.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("SALA 10", (-3.0, -133.0, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
-    zone("CORREDOR NOROESTE", (-16.0, -133.0, 4.0, 39.0), PLANKS, L_OPEN, WALL_WHITE, false),
+    zone("ARMÁRIOS", (9.0, -15.0, 7.0, 2.0), CONCRETE, L_OPEN, WALL_WHITE, false),
+    zone("BANHEIRO", (9.0, -13.0, 7.0, 5.5), TILES, L_BATHROOM, TILE_WALL, true),
+    // Ato 2, o miolo.
+    zone("SERVIDORES", (-12.0, -47.5, 9.5, 4.5), TILES, L_SERVERS, CONCRETE, true),
+    zone("ELEVADOR", (-12.0, -40.5, 3.5, 4.0), METAL, L_CABIN, METAL, false),
+    zone("RECEPÇÃO", (-15.0, -47.5, 21.0, 17.0), PARQUET, L_OPEN, WALL_WHITE, false),
+    zone("ESCADA", (-19.0, -40.5, 4.0, 7.0), CONCRETE, L_STAIRS, CONCRETE, false),
+    zone("PALANQUE", (11.0, -46.5, 11.0, 3.5), DARK_PARQUET, L_AUDITORIUM, WALL_MEETING, false),
+    zone("AUDITÓRIO", (9.0, -47.5, 15.0, 14.0), CARPET, L_AUDITORIUM, WALL_MEETING, true),
+    // Ato 3, o norte.
+    zone("COPA", (-30.0, -81.0, 29.0, 12.5), TILES, L_OPEN, WALL_WHITE, false),
+    zone("COZINHA", (-1.0, -81.0, 10.0, 12.5), TILES, L_OPEN, TILE_WALL, false),
+    zone("DESPENSA", (9.0, -77.0, 7.0, 7.0), CONCRETE, L_STORAGE, CONCRETE, true),
+    zone("SALA 1", (-15.0, -56.5, 10.5, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 2", (-4.5, -56.5, 10.5, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 3", (-12.0, -68.5, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 4", (-3.0, -68.5, 9.0, 9.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("SALA 5", (-30.0, -68.5, 14.0, 12.0), CARPET, L_OPEN, WALL_WHITE, true),
+    zone("CORREDOR NOROESTE", (-16.0, -68.5, 4.0, 12.0), PLANKS, L_OPEN, WALL_WHITE, false),
 ];
 
 // The places of `ZONES` that the code calls by name.
-/// The zones by their numbers. The small rooms come first, so that room 6 is number 6.
-pub const ORDER: [usize; ZONES.len()] = [
-    30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 27, 28, 29, 6, 7, 8, 9, 14, 16, 17, 15, 19, 18, 20, 21, 22, 23, 24, 25, 26, 0, 1, 2,
-    3, 4, 5, 10, 11, 12, 13, 40,
-];
+/// The zones by their numbers. The glass rooms come first, so that room 5 is number 5.
+pub const ORDER: [usize; ZONES.len()] =
+    [20, 21, 22, 23, 24, 5, 6, 7, 8, 11, 13, 14, 12, 16, 15, 17, 18, 19, 10, 0, 1, 2, 3, 4, 9, 25];
 
 /// The number of each zone, on the paper plan and painted by the doors of the glass rooms.
 pub fn zone_number(zone: usize) -> usize {
     ORDER.iter().position(|z| *z == zone).unwrap_or(0) + 1
 }
 
-pub const Z_CENTRE_DESKS: usize = 0;
-pub const Z_WEST_DESKS: usize = 1;
-pub const Z_EAST_DESKS: usize = 2;
-pub const Z_MAIN_CORRIDOR: usize = 3;
-pub const Z_WEST_CORRIDOR: usize = 4;
-pub const Z_MIDDLE_CORRIDOR: usize = 5;
-/// The west corridor north of the glass rooms, wider than the one to the south.
-pub const Z_NORTH_WEST_CORRIDOR: usize = 40;
-pub const Z_IT: usize = 6;
-pub const Z_LEGAL: usize = 7;
+/// The work room where the night begins, and the one to the south of it.
+pub const Z_START_DESKS: usize = 0;
+pub const Z_SOUTH_DESKS: usize = 1;
+pub const Z_MAIN_CORRIDOR: usize = 2;
+pub const Z_WEST_CORRIDOR: usize = 3;
+pub const Z_MIDDLE_CORRIDOR: usize = 4;
+pub const Z_IT: usize = 5;
+pub const Z_LEGAL: usize = 6;
+pub const Z_STORAGE: usize = 7;
+pub const Z_HR: usize = 8;
+pub const Z_LOCKERS: usize = 9;
+pub const Z_BATHROOM: usize = 10;
+pub const Z_SERVERS: usize = 11;
+pub const Z_ELEVATOR: usize = 12;
+pub const Z_RECEPTION: usize = 13;
+pub const Z_STAIRS: usize = 14;
+pub const Z_STAGE: usize = 15;
+pub const Z_AUDITORIUM: usize = 16;
+pub const Z_CANTEEN: usize = 17;
+pub const Z_KITCHEN: usize = 18;
+pub const Z_PANTRY: usize = 19;
+pub const Z_ROOM_1: usize = 20;
+pub const Z_ROOM_2: usize = 21;
+pub const Z_ROOM_3: usize = 22;
 #[allow(dead_code)]
-pub const Z_STORAGE: usize = 8;
-pub const Z_HR: usize = 9;
-pub const Z_LOCKERS_NORTH: usize = 10;
-pub const Z_WOMEN: usize = 11;
-pub const Z_MEN: usize = 12;
-pub const Z_LOCKERS_SOUTH: usize = 13;
-pub const Z_SERVERS: usize = 14;
-pub const Z_ELEVATOR: usize = 15;
-pub const Z_RECEPTION: usize = 16;
-pub const Z_STAIRS: usize = 17;
-pub const Z_STAGE: usize = 18;
-pub const Z_AUDITORIUM: usize = 19;
-pub const Z_FOYER: usize = 20;
-pub const Z_WOMEN_NORTH: usize = 21;
-pub const Z_MEN_NORTH: usize = 22;
-#[allow(dead_code)]
-pub const Z_ACCESSIBLE: usize = 23;
-pub const Z_CANTEEN: usize = 24;
-pub const Z_KITCHEN: usize = 25;
-#[allow(dead_code)]
-pub const Z_PANTRY: usize = 26;
-pub const Z_HALL_1: usize = 27;
-#[allow(dead_code)]
-pub const Z_HALL_2: usize = 28;
-#[allow(dead_code)]
-pub const Z_HALL_3: usize = 29;
-pub const Z_ROOM_1: usize = 30;
-#[allow(dead_code)]
-pub const Z_ROOM_2: usize = 31;
-#[allow(dead_code)]
-pub const Z_ROOM_3: usize = 32;
-#[allow(dead_code)]
-pub const Z_ROOM_4: usize = 33;
-#[allow(dead_code)]
-pub const Z_ROOM_5: usize = 34;
-#[allow(dead_code)]
-pub const Z_ROOM_6: usize = 35;
-#[allow(dead_code)]
-pub const Z_ROOM_7: usize = 36;
-#[allow(dead_code)]
-pub const Z_ROOM_8: usize = 37;
-#[allow(dead_code)]
-pub const Z_ROOM_9: usize = 38;
-#[allow(dead_code)]
-pub const Z_ROOM_10: usize = 39;
+pub const Z_ROOM_4: usize = 23;
+/// The big one, with the two long tables.
+pub const Z_ROOM_5: usize = 24;
+/// The west corridor beside the glass rooms, wider than the one to the south.
+pub const Z_NORTH_WEST_CORRIDOR: usize = 25;
 
-/// Of `ZONES`: the small glass rooms are from this one on.
-pub const SMALL_ROOMS: usize = Z_ROOM_1;
+/// Of `ZONES`: the glass rooms, with their number by the door.
+pub const GLASS_ROOMS: std::ops::Range<usize> = Z_ROOM_1..Z_ROOM_5 + 1;
 
 pub fn zone_of(at: Vec3) -> Option<usize> {
     ZONES.iter().position(|z| z.area.holds(at))
@@ -171,7 +129,7 @@ const SHORT_WORDS: [&str; 5] = ["DA", "DAS", "DE", "DO", "E"];
 
 /// The name of a zone as it is written in a sentence. The glass rooms go by the number at their doors.
 pub fn place_name(zone: usize) -> String {
-    if (Z_HALL_1..Z_ROOM_1 + 10).contains(&zone) {
+    if GLASS_ROOMS.contains(&zone) {
         return format!("Sala {}", zone_number(zone));
     }
     let word = |w: &str| match w {
@@ -188,19 +146,18 @@ const fn inside(zone: usize) -> Area {
 }
 
 // What is left of the rooms inside their walls.
-pub const WOMEN: Area = inside(Z_WOMEN);
-pub const MEN: Area = inside(Z_MEN);
+pub const BATHROOM: Area = inside(Z_BATHROOM);
 pub const SERVERS: Area = inside(Z_SERVERS);
 
 /// The corridor beside the mark of the start, which falls on the chairs.
 pub const START_AT: Vec3 = Vec3 { x: -3.0, y: 0.0, z: -25.5 };
 /// The door to the stairs, west of the reception; its front is the inside of the building.
-pub const EXIT: Stand = Stand { at: Vec3 { x: -15.0, y: 0.0, z: -74.5 }, yaw: 90.0 };
+pub const EXIT: Stand = Stand { at: Vec3 { x: -15.0, y: 0.0, z: -37.0 }, yaw: 90.0 };
 pub const EXIT_AT: Vec3 = EXIT.at;
 /// In the east face of its block, facing the reception.
-pub const ELEVATOR: Stand = Stand { at: Vec3 { x: -8.5, y: 0.0, z: -76.0 }, yaw: 90.0 };
+pub const ELEVATOR: Stand = Stand { at: Vec3 { x: -8.5, y: 0.0, z: -38.5 }, yaw: 90.0 };
 pub const ELEVATOR_AT: Vec3 = ELEVATOR.at;
-pub const MANAGER_ENTRY: Vec3 = Vec3 { x: -9.9, y: 0.0, z: -76.0 };
+pub const MANAGER_ENTRY: Vec3 = Vec3 { x: -9.9, y: 0.0, z: -38.5 };
 /// Coming out of the elevator, to the east.
 pub const MANAGER_YAW: f32 = -std::f32::consts::FRAC_PI_2;
 /// The height of the stage: only drawn, and under the feet of whoever walks on it.
@@ -245,53 +202,21 @@ impl Island {
     }
 }
 
-/// The open floor in the middle, to the east and to the west, the IT room and the legal department.
-pub const ISLANDS: [Island; 41] = [
-    island(-10.5, -4.5, 6, 2),
-    island(-10.5, -9.5, 6, 2),
+/// The two work rooms from the south to the north, the IT room and the legal department.
+pub const ISLANDS: [Island; 9] = [
     island(-10.5, -14.5, 6, 2),
     island(-10.5, -19.5, 6, 2),
     island(-10.5, -24.5, 6, 2),
     island(-10.5, -29.5, 6, 2),
-    island(-10.5, -34.5, 6, 2),
-    island(-10.5, -39.5, 6, 2),
-    island(-10.5, -44.5, 6, 2),
-    island(-10.5, -49.5, 6, 2),
-    island(-10.5, -54.5, 6, 2),
-    island(-10.5, -59.5, 6, 2),
-    island(-10.5, -64.5, 6, 2),
-    island(10.5, -34.5, 6, 2),
-    island(10.5, -39.5, 6, 2),
-    island(10.5, -44.5, 6, 2),
-    island(10.5, -49.5, 6, 2),
-    island(10.5, -54.5, 6, 2),
-    island(10.5, -59.5, 6, 2),
-    island(10.5, -64.5, 6, 2),
-    island(-28.5, -29.5, 2, 2),
-    island(-21.5, -29.5, 2, 2),
-    island(-28.5, -34.5, 2, 2),
-    island(-21.5, -34.5, 2, 2),
-    island(-28.5, -39.5, 2, 2),
-    island(-21.5, -39.5, 2, 2),
-    island(-28.5, -44.5, 2, 2),
-    island(-21.5, -44.5, 2, 2),
-    island(-28.5, -49.5, 2, 2),
-    island(-21.5, -49.5, 2, 2),
-    island(-28.5, -54.5, 2, 2),
-    island(-21.5, -54.5, 2, 2),
-    island(-28.5, -59.5, 2, 2),
-    island(-21.5, -59.5, 2, 2),
-    island(-28.5, -64.5, 2, 2),
-    island(-21.5, -64.5, 2, 2),
-    island(-27.5, -14.5, 4, 2),
-    island(-28.5, -19.5, 3, 2),
-    island(-19.0, -19.5, 1, 1),
-    island(-28.5, -6.5, 2, 2),
-    island(-21.5, -6.5, 2, 2),
+    island(-27.5, -22.0, 4, 2),
+    island(-28.5, -27.0, 3, 2),
+    island(-19.0, -27.0, 1, 1),
+    island(-28.5, -14.0, 2, 2),
+    island(-21.5, -14.0, 2, 2),
 ];
 /// Of `ISLANDS`: where the ones of the IT room and of the legal department begin.
-pub const IT_ISLANDS: usize = 36;
-pub const LEGAL_ISLANDS: usize = 39;
+pub const IT_ISLANDS: usize = 4;
+pub const LEGAL_ISLANDS: usize = 7;
 
 /// A place at a desk, counted from the west; side 1 has the chair to the south, side -1 to the north.
 #[derive(Clone, Copy, PartialEq)]
@@ -332,126 +257,63 @@ pub const D_STORAGE: usize = 1;
 #[allow(dead_code)]
 pub const D_HR: usize = 2;
 #[allow(dead_code)]
-pub const D_WOMEN: usize = 3;
+pub const D_BATHROOM: usize = 3;
 #[allow(dead_code)]
-pub const D_MEN: usize = 4;
+pub const D_SERVERS: usize = 4;
 #[allow(dead_code)]
-pub const D_SERVERS: usize = 5;
+pub const D_RECEPTION: usize = 5;
 #[allow(dead_code)]
-pub const D_RECEPTION: usize = 6;
+pub const D_AUDITORIUM: usize = 6;
 #[allow(dead_code)]
-pub const D_AUDITORIUM: usize = 7;
+pub const D_ROOM_1: usize = 7;
 #[allow(dead_code)]
-pub const D_WOMEN_NORTH: usize = 8;
+pub const D_ROOM_2: usize = 8;
 #[allow(dead_code)]
-pub const D_MEN_NORTH: usize = 9;
+pub const D_ROOM_3: usize = 9;
 #[allow(dead_code)]
-pub const D_ACCESSIBLE: usize = 10;
+pub const D_ROOM_4: usize = 10;
 #[allow(dead_code)]
-pub const D_ROOM_1: usize = 11;
+pub const D_ROOM_5: usize = 11;
 #[allow(dead_code)]
-pub const D_ROOM_2: usize = 12;
-#[allow(dead_code)]
-pub const D_ROOM_3: usize = 13;
-#[allow(dead_code)]
-pub const D_ROOM_4: usize = 14;
-#[allow(dead_code)]
-pub const D_ROOM_5: usize = 15;
-#[allow(dead_code)]
-pub const D_ROOM_6: usize = 16;
-#[allow(dead_code)]
-pub const D_ROOM_7: usize = 17;
-#[allow(dead_code)]
-pub const D_ROOM_8: usize = 18;
-#[allow(dead_code)]
-pub const D_ROOM_9: usize = 19;
-#[allow(dead_code)]
-pub const D_ROOM_10: usize = 20;
-#[allow(dead_code)]
-pub const D_HALL_1: usize = 21;
-#[allow(dead_code)]
-pub const D_HALL_2: usize = 22;
-#[allow(dead_code)]
-pub const D_HALL_3: usize = 23;
-#[allow(dead_code)]
-pub const D_PANTRY: usize = 24;
+pub const D_PANTRY: usize = 12;
 
 /// Where it is, whether its wall runs along Z, the side to which it opens and whether it starts open.
 /// The doors of the stairs and of the elevator have rules of their own.
-pub const DOORS: [(f32, f32, bool, f32, bool); 63] = [
-    (-15.0, -2.5, true, -1.0, false),
+pub const DOORS: [(f32, f32, bool, f32, bool); 23] = [
+    (-15.0, -10.0, true, -1.0, false),
     (9.0, -29.0, true, 1.0, false),
     (9.0, -20.5, true, 1.0, false),
     (10.5, -13.0, false, 1.0, false),
-    (10.5, -2.0, false, -1.0, false),
-    (-5.5, -80.5, false, -1.0, false),
-    (-10.5, -68.0, false, -1.0, false),
-    (9.0, -83.0, true, 1.0, false),
-    (12.0, -88.0, true, 1.0, false),
-    (12.0, -94.5, true, 1.0, false),
-    (12.0, -100.5, true, 1.0, false),
-    (-7.5, -94.0, false, 1.0, false),
-    (1.5, -94.0, false, 1.0, false),
-    (-12.0, -101.5, true, 1.0, false),
-    (6.0, -101.5, true, -1.0, false),
-    (-12.0, -110.5, true, 1.0, false),
-    (6.0, -110.5, true, -1.0, false),
-    (-12.0, -119.5, true, 1.0, false),
-    (6.0, -119.5, true, -1.0, false),
-    (-12.0, -128.5, true, 1.0, false),
-    (6.0, -128.5, true, -1.0, false),
-    (-16.0, -100.5, true, -1.0, false),
-    (-16.0, -113.5, true, -1.0, false),
-    (-16.0, -126.5, true, -1.0, false),
-    (-32.5, -133.0, false, 1.0, false),
-    // The fire doors that cut the long corridors, shut and never locked: see `FIRE_DOORS`.
-    (7.5, -30.5, false, 1.0, false),
-    (7.5, -68.0, false, 1.0, false),
-    (7.5, -104.0, false, 1.0, false),
-    (-13.5, -20.0, false, 1.0, false),
-    (-14.0, -115.0, false, 1.0, false),
-    // Of the work rooms, open or shut as the night draws them: see `ROOM_DOORS`.
-    (6.0, -5.5, true, -1.0, false),
-    (6.0, -15.5, true, -1.0, false),
-    (6.0, -25.5, true, -1.0, false),
-    (6.0, -35.5, true, -1.0, false),
-    (6.0, -45.5, true, -1.0, false),
-    (6.0, -60.5, true, -1.0, false),
-    (-12.0, -5.5, true, 1.0, false),
-    (-12.0, -15.5, true, 1.0, false),
-    (-12.0, -24.0, true, 1.0, false),
-    (-12.0, -35.5, true, 1.0, false),
-    (-12.0, -50.5, true, 1.0, false),
-    (-12.0, -60.5, true, 1.0, false),
-    (9.0, -35.5, true, 1.0, false),
+    (-5.5, -43.0, false, -1.0, false),
+    // At the north end of the west corridor, barred from the reception.
+    (-13.5, -30.5, false, -1.0, false),
     (9.0, -45.5, true, 1.0, false),
-    (9.0, -60.5, true, 1.0, false),
-    (26.2, -40.5, false, 1.0, false),
-    (9.75, -55.5, false, 1.0, false),
-    (-15.0, -21.5, true, -1.0, false),
-    (-15.0, -24.0, true, -1.0, false),
-    (-15.0, -40.5, true, -1.0, false),
-    (-15.0, -50.5, true, -1.0, false),
-    (-15.0, -60.5, true, -1.0, false),
-    (-17.0, -23.0, false, 1.0, false),
-    (-29.25, -35.5, false, 1.0, false),
-    (-15.75, -45.5, false, 1.0, false),
-    (-22.5, -55.5, false, 1.0, false),
+    (-7.5, -56.5, false, 1.0, false),
+    (1.5, -56.5, false, 1.0, false),
+    (-12.0, -64.0, true, 1.0, false),
+    (6.0, -64.0, true, -1.0, false),
+    (-16.0, -62.5, true, -1.0, false),
+    (9.0, -72.0, true, 1.0, false),
+    // The fire doors, one for each act: the badge, the network and the bar. See `FIRE_DOORS`.
+    (7.5, -30.5, false, 1.0, false),
+    (7.5, -47.5, false, 1.0, false),
+    (-14.0, -68.5, false, 1.0, false),
+    // Of the work rooms, open or shut as the night draws them: see `ROOM_DOORS`.
+    (6.0, -25.5, true, -1.0, false),
+    (6.0, -15.5, true, -1.0, false),
+    (-12.0, -24.0, true, 1.0, false),
+    (-12.0, -15.5, true, 1.0, false),
+    (-15.0, -29.0, true, -1.0, false),
     // Between the legal department and IT.
-    (-17.0, -9.5, false, 1.0, false),
-    // Across the corridors, between the rooms.
-    (7.5, -11.0, false, 1.0, false),
-    (7.5, -49.0, false, 1.0, false),
-    (-13.5, -37.5, false, 1.0, false),
-    (-13.5, -52.5, false, 1.0, false),
-    (7.5, -86.0, false, 1.0, false),
-    (7.5, -118.5, false, 1.0, false),
+    (-17.0, -17.0, false, 1.0, false),
+    // From the main corridor to the kitchen.
+    (7.5, -68.5, false, 1.0, false),
 ];
 
-/// Of `DOORS`, the first of the fire doors; they go to the end.
-pub const FIRE_DOORS: usize = 25;
+/// Of `DOORS`, the first of the fire doors; they go up to the ones of the work rooms.
+pub const FIRE_DOORS: usize = 13;
 /// Of `DOORS`, the ones of the work rooms, after the fire doors.
-pub const ROOM_DOORS: std::ops::Range<usize> = 30..57;
+pub const ROOM_DOORS: std::ops::Range<usize> = 16..22;
 
 // --- Walls
 #[derive(Clone, Copy, PartialEq)]
@@ -471,118 +333,71 @@ pub enum Kind {
 }
 
 /// Whether it runs along Z, on which line, from where to where and what it is made of.
-pub const WALLS: [(bool, f32, f32, f32, Kind); 109] = [
-    (true, -71.5, -153.0, -133.0, Kind::Window),
-    (false, -153.0, -71.5, -5.0, Kind::Window),
-    (false, -153.0, -5.0, 9.0, Kind::Wall),
-    (true, 9.0, -153.0, -133.0, Kind::Wall),
-    (false, -133.0, -71.5, -30.0, Kind::Wall),
-    (false, -133.0, -30.0, -16.0, Kind::Glass),
-    (false, -133.0, -12.0, -3.0, Kind::Glass),
-    (false, -133.0, -3.0, 6.0, Kind::Frosted),
-    (true, -51.0, -133.0, -124.0, Kind::Wall),
-    (false, -124.0, -51.0, -30.0, Kind::Wall),
-    (true, -30.0, -133.0, -124.0, Kind::Wall),
-    (true, -30.0, -124.0, -94.0, Kind::Window),
-    (false, -94.0, -30.0, -16.0, Kind::Wall),
-    (false, -120.0, -30.0, -16.0, Kind::Frosted),
-    (false, -107.0, -30.0, -16.0, Kind::Frosted),
-    (true, -16.0, -133.0, -120.0, Kind::Glass),
-    (true, -16.0, -120.0, -107.0, Kind::Frosted),
-    (true, -16.0, -107.0, -94.0, Kind::Glass),
-    (true, -15.0, -94.0, -68.0, Kind::Wall),
-    (false, -78.0, -19.0, -15.0, Kind::Wall),
-    (false, -71.0, -19.0, -15.0, Kind::Wall),
-    (true, -19.0, -78.0, -71.0, Kind::Wall),
-    (false, -68.0, -30.0, -15.0, Kind::Wall),
-    (true, -30.0, -68.0, -23.0, Kind::Window),
-    (true, -30.0, -23.0, 0.0, Kind::Wall),
-    (false, -9.5, -30.0, -15.0, Kind::Frosted),
-    (true, -15.0, -20.0, 0.0, Kind::Glass),
-    (false, 0.0, -30.0, 16.0, Kind::Wall),
-    (true, -12.0, -133.0, -124.0, Kind::Glass),
-    (true, -12.0, -124.0, -115.0, Kind::Frosted),
-    (true, -12.0, -115.0, -106.0, Kind::Glass),
-    (true, -12.0, -106.0, -97.0, Kind::Frosted),
-    (false, -94.0, -16.0, -15.0, Kind::Wall),
-    (true, -12.0, -85.0, -80.5, Kind::Wall),
-    (true, -12.0, -78.0, -74.0, Kind::Wall),
-    (true, 6.0, -133.0, -124.0, Kind::Frosted),
-    (true, 6.0, -124.0, -115.0, Kind::Glass),
-    (true, 6.0, -115.0, -106.0, Kind::Frosted),
-    (true, 6.0, -106.0, -97.0, Kind::Glass),
-    (true, 6.0, -94.0, -85.0, Kind::Frosted),
-    (true, 6.0, -80.5, -73.5, Kind::Wall),
-    (true, -3.0, -133.0, -97.0, Kind::Frosted),
-    (true, -4.5, -94.0, -85.0, Kind::Frosted),
-    (false, -124.0, -12.0, 6.0, Kind::Frosted),
-    (false, -115.0, -12.0, 6.0, Kind::Frosted),
-    (false, -106.0, -12.0, 6.0, Kind::Frosted),
-    (false, -97.0, -12.0, -3.0, Kind::Frosted),
-    (false, -97.0, -3.0, 6.0, Kind::Glass),
-    (false, -94.0, -15.0, -4.5, Kind::Glass),
-    (false, -94.0, -4.5, 6.0, Kind::Frosted),
-    (false, -85.0, -15.0, -12.0, Kind::Glass),
-    (false, -85.0, -12.0, -2.5, Kind::Wall),
-    (false, -85.0, -2.5, 6.0, Kind::Frosted),
-    (false, -85.0, 9.0, 27.0, Kind::Wall),
-    (false, -80.5, -12.0, -2.5, Kind::Wall),
-    (true, -2.5, -85.0, -80.5, Kind::Wall),
-    (false, -78.0, -12.0, -8.5, Kind::Wall),
-    (false, -74.0, -12.0, -8.5, Kind::Wall),
-    (true, -8.5, -78.0, -74.0, Kind::Wall),
-    (false, -68.0, -12.0, 6.0, Kind::Glass),
-    // The end of the west corridor.
-    (false, -68.0, -15.0, -12.0, Kind::Wall),
-    (true, 9.0, -133.0, -103.0, Kind::Wall),
-    (true, 9.0, -103.0, -87.0, Kind::Wall),
-    (true, 9.0, -85.0, -68.0, Kind::Glass),
-    (true, 9.0, -30.5, -26.0, Kind::Wall),
-    (true, 9.0, -26.0, -15.0, Kind::Blind),
-    (true, 9.0, -13.0, -2.0, Kind::Wall),
-    (false, -103.0, 9.0, 27.0, Kind::Wall),
-    (true, 12.0, -103.0, -85.0, Kind::Wall),
-    (true, 27.0, -103.0, -85.0, Kind::Wall),
-    (false, -98.0, 12.0, 27.0, Kind::Wall),
-    (false, -91.5, 12.0, 27.0, Kind::Wall),
-    (false, -68.0, 9.0, 27.0, Kind::Frosted),
-    (true, 27.0, -85.0, -68.0, Kind::Glass),
-    (true, 27.0, -68.0, -30.5, Kind::Window),
+pub const WALLS: [(bool, f32, f32, f32, Kind); 64] = [
+    (true, -30.0, -81.0, -68.5, Kind::Window),
+    (false, -81.0, -30.0, -1.0, Kind::Window),
+    (false, -81.0, -1.0, 9.0, Kind::Wall),
+    (true, 9.0, -81.0, -47.5, Kind::Wall),
+    (false, -77.0, 9.0, 16.0, Kind::Wall),
+    (false, -70.0, 9.0, 16.0, Kind::Wall),
+    (true, 16.0, -77.0, -70.0, Kind::Wall),
+    (false, -68.5, -30.0, -16.0, Kind::Wall),
+    (false, -68.5, -16.0, -12.0, Kind::Fire),
+    (false, -68.5, -12.0, -3.0, Kind::Glass),
+    (false, -68.5, -3.0, 6.0, Kind::Frosted),
+    (false, -68.5, 6.0, 9.0, Kind::Wall),
+    (true, -30.0, -68.5, -56.5, Kind::Window),
+    (false, -56.5, -30.0, -15.0, Kind::Wall),
+    (true, -16.0, -68.5, -56.5, Kind::Frosted),
+    (true, -12.0, -68.5, -59.5, Kind::Frosted),
+    (true, -3.0, -68.5, -59.5, Kind::Frosted),
+    (true, 6.0, -68.5, -59.5, Kind::Frosted),
+    (false, -59.5, -12.0, -3.0, Kind::Frosted),
+    (false, -59.5, -3.0, 6.0, Kind::Glass),
+    (true, -15.0, -56.5, -30.5, Kind::Wall),
+    (false, -56.5, -15.0, -4.5, Kind::Glass),
+    (false, -56.5, -4.5, 6.0, Kind::Frosted),
+    (true, -4.5, -56.5, -47.5, Kind::Frosted),
+    (true, 6.0, -56.5, -47.5, Kind::Frosted),
+    (false, -47.5, -15.0, -12.0, Kind::Glass),
+    (false, -47.5, -12.0, -2.5, Kind::Wall),
+    (false, -47.5, -2.5, 6.0, Kind::Frosted),
+    (false, -47.5, 6.0, 9.0, Kind::Fire),
+    (true, -12.0, -47.5, -43.0, Kind::Wall),
+    (false, -43.0, -12.0, -2.5, Kind::Wall),
+    (true, -2.5, -47.5, -43.0, Kind::Wall),
+    (true, -12.0, -40.5, -36.5, Kind::Wall),
+    (false, -40.5, -12.0, -8.5, Kind::Wall),
+    (false, -36.5, -12.0, -8.5, Kind::Wall),
+    (true, -8.5, -40.5, -36.5, Kind::Wall),
+    (false, -40.5, -19.0, -15.0, Kind::Wall),
+    (false, -33.5, -19.0, -15.0, Kind::Wall),
+    (true, -19.0, -40.5, -33.5, Kind::Wall),
+    (true, 6.0, -43.0, -36.0, Kind::Wall),
+    (true, 9.0, -47.5, -33.5, Kind::Glass),
+    (false, -47.5, 9.0, 24.0, Kind::Wall),
+    (true, 24.0, -47.5, -33.5, Kind::Window),
+    (false, -33.5, 9.0, 24.0, Kind::Wall),
+    (true, 9.0, -33.5, -26.0, Kind::Wall),
+    (false, -30.5, 6.0, 9.0, Kind::Fire),
+    (false, -30.5, -15.0, -12.0, Kind::Wall),
+    (false, -30.5, -12.0, 6.0, Kind::Partition),
+    (false, -30.5, -30.0, -15.0, Kind::Wall),
+    (true, -30.0, -30.5, -7.5, Kind::Wall),
+    (true, -15.0, -30.5, -27.5, Kind::Partition),
+    (true, -15.0, -27.5, -7.5, Kind::Glass),
+    (true, -12.0, -30.5, -7.5, Kind::Partition),
+    (true, 6.0, -30.5, -7.5, Kind::Partition),
+    (false, -20.5, -12.0, 6.0, Kind::Partition),
+    (false, -17.0, -30.0, -15.0, Kind::Frosted),
     (false, -30.5, 9.0, 16.0, Kind::Wall),
-    (false, -30.5, 16.0, 27.0, Kind::Window),
-    (true, 16.0, -30.5, 0.0, Kind::Wall),
+    (true, 16.0, -30.5, -7.5, Kind::Wall),
     (false, -26.0, 9.0, 16.0, Kind::Wall),
+    (true, 9.0, -26.0, -15.0, Kind::Blind),
     (false, -15.0, 9.0, 16.0, Kind::Wall),
     (false, -13.0, 9.0, 16.0, Kind::Wall),
-    (false, -7.5, 9.0, 16.0, Kind::Wall),
-    (false, -2.0, 9.0, 16.0, Kind::Wall),
-    (false, -30.5, 6.0, 9.0, Kind::Fire),
-    (false, -68.0, 6.0, 9.0, Kind::Fire),
-    (false, -104.0, 6.0, 9.0, Kind::Fire),
-    (false, -20.0, -15.0, -12.0, Kind::Fire),
-    (false, -115.0, -16.0, -12.0, Kind::Fire),
-    // The work areas cut into rooms, and both sides of the corridors beside them.
-    (true, 6.0, -68.0, 0.0, Kind::Partition),
-    (true, 9.0, -68.0, -30.5, Kind::Partition),
-    (true, -12.0, -68.0, 0.0, Kind::Partition),
-    (true, -15.0, -68.0, -20.0, Kind::Partition),
-    (false, -10.5, -12.0, 6.0, Kind::Partition),
-    (false, -20.5, -12.0, 6.0, Kind::Partition),
-    (false, -30.5, -12.0, 6.0, Kind::Partition),
-    (false, -40.5, -12.0, 6.0, Kind::Partition),
-    (false, -55.5, -12.0, 6.0, Kind::Partition),
-    (false, -40.5, 9.0, 27.0, Kind::Partition),
-    (false, -55.5, 9.0, 27.0, Kind::Partition),
-    (false, -23.0, -30.0, -15.0, Kind::Partition),
-    (false, -35.5, -30.0, -15.0, Kind::Partition),
-    (false, -45.5, -30.0, -15.0, Kind::Partition),
-    (false, -55.5, -30.0, -15.0, Kind::Partition),
-    (false, -11.0, 6.0, 9.0, Kind::Wall),
-    (false, -49.0, 6.0, 9.0, Kind::Wall),
-    (false, -37.5, -15.0, -12.0, Kind::Wall),
-    (false, -52.5, -15.0, -12.0, Kind::Wall),
-    (false, -86.0, 6.0, 9.0, Kind::Wall),
-    (false, -118.5, 6.0, 9.0, Kind::Wall),
+    (true, 9.0, -13.0, -7.5, Kind::Wall),
+    (false, -7.5, -30.0, 16.0, Kind::Wall),
 ];
 
 /// Whether some side of the place is a wall of glass: from outside one already sees what is in it. The
@@ -784,29 +599,29 @@ impl Plan {
     }
 }
 
-/// The floor of a zone without what another one inside it covers.
+/// The floor of a zone without what another one inside it covers: the ones inside come before it.
 pub(crate) fn ground_of(zone: usize) -> Vec<Area> {
-    let part = |x: f32, z: f32, width: f32, depth: f32| Area { x, z, width, depth };
-    match zone {
-        // Without the servers and the elevator.
-        Z_RECEPTION => {
-            vec![
-                part(-15.0, -85.0, 3.0, 17.0),
-                part(-2.5, -85.0, 8.5, 4.5),
-                part(-12.0, -80.5, 18.0, 2.5),
-                part(-8.5, -78.0, 14.5, 4.0),
-                part(-12.0, -74.0, 18.0, 6.0),
-            ]
-        }
-        // Without the stage.
-        Z_AUDITORIUM => {
-            vec![
-                part(9.0, -85.0, 18.0, 1.0),
-                part(9.0, -84.0, 3.0, 3.5),
-                part(24.0, -84.0, 3.0, 3.5),
-                part(9.0, -80.5, 18.0, 12.5),
-            ]
-        }
-        _ => vec![ZONES[zone].area],
+    let mut parts = vec![ZONES[zone].area];
+    for inner in &ZONES[..zone] {
+        parts = parts.into_iter().flat_map(|part| without(part, &inner.area)).collect()
     }
+    parts
+}
+
+/// What is left of an area around another: to the north, to the south and to each side of it.
+fn without(a: Area, hole: &Area) -> Vec<Area> {
+    let (west, east) = (hole.x.max(a.x), (hole.x + hole.width).min(a.x + a.width));
+    let (north, south) = (hole.z.max(a.z), (hole.z + hole.depth).min(a.z + a.depth));
+    if west >= east || north >= south {
+        return vec![a];
+    }
+    let part = |x: f32, z: f32, to_x: f32, to_z: f32| Area { x, z, width: to_x - x, depth: to_z - z };
+    let (end_x, end_z) = (a.x + a.width, a.z + a.depth);
+    let around = [
+        part(a.x, a.z, end_x, north),
+        part(a.x, south, end_x, end_z),
+        part(a.x, north, west, south),
+        part(east, north, end_x, south),
+    ];
+    around.into_iter().filter(|p| p.width > 0.001 && p.depth > 0.001).collect()
 }

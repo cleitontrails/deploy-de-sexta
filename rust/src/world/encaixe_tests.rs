@@ -97,16 +97,8 @@ fn every_paper_on_a_wall_touches_what_is_behind_it() {
 #[test]
 fn what_hangs_on_a_wall_touches_it() {
     let plan = empty_plan();
-    let names = [
-        "telefone",
-        "disjuntor",
-        "interruptores",
-        "quadro geral",
-        "painel de rede",
-        "relógio de ponto",
-        "mictório",
-        "armário de parede",
-    ];
+    let names =
+        ["telefone", "disjuntor", "interruptores", "quadro geral", "painel de rede", "relógio de ponto", "armário de parede"];
     let mut seen = 0;
     let mut loose = Vec::new();
     for (i, p) in plan.pieces.iter().enumerate() {
@@ -117,13 +109,7 @@ fn what_hangs_on_a_wall_touches_it() {
         seen += 1;
         let mesh = plan.models[p.model].mesh(PLAIN);
         let out = p.at.transform_vector3(Vec3::Z);
-        let height = if name == "mictório" {
-            0.8
-        } else if name == "armário de parede" {
-            0.3
-        } else {
-            1.4
-        };
+        let height = if name == "armário de parede" { 0.3 } else { 1.4 };
         let back = p.at.transform_point3(v3(0.0, height, mesh.lo.z));
         let gap = gap_behind(&scene().around(back, 0.7, i), back, out, 0.1);
         if !gap.is_some_and(|g| g.abs() < TOUCH) {
@@ -211,15 +197,19 @@ fn nothing_floats() {
 fn loose_things_rest_on_something_and_out_of_the_walls() {
     let plan = empty_plan();
     let mut wrong = Vec::new();
-    for l in &plan.loose {
-        let around = scene().around(l.at, 0.3, SHELL);
-        let gap = first_hit(&around, l.at.add(v3(0.0, 0.06, 0.0)), l.at.sub(v3(0.0, 0.3, 0.0))).map(|t| t * 0.36 - 0.06);
+    let mut all: Vec<(String, Vec3)> = plan.loose.iter().map(|l| (l.thing.name().to_string(), l.at)).collect();
+    all.extend(plan.items.iter().map(|i| ("pilhas".to_string(), i.at)));
+    all.extend(AMMO_BOXES.map(|at| ("munição".to_string(), at)));
+    all.extend((0..3).map(|room| ("chave da despensa".to_string(), pantry_key_at(room))));
+    for (name, at) in all {
+        let around = scene().around(at, 0.3, SHELL);
+        let gap = first_hit(&around, at.add(v3(0.0, 0.06, 0.0)), at.sub(v3(0.0, 0.3, 0.0))).map(|t| t * 0.36 - 0.06);
         if !gap.is_some_and(|g| g.abs() < 0.03) {
-            wrong.push(format!("{} em {:?}: {gap:?}", l.thing.name(), l.at))
+            wrong.push(format!("{name} em {at:?}: {gap:?}"))
         }
-        let inside = |s: &&Solid| s.layer & (ON_WORLD | ON_GLASS) != 0 && s.contains(l.at.add(v3(0.0, 0.1, 0.0)));
+        let inside = |s: &&Solid| s.layer & (ON_WORLD | ON_GLASS) != 0 && s.contains(at.add(v3(0.0, 0.1, 0.0)));
         if let Some(s) = plan.solids.iter().find(inside) {
-            wrong.push(format!("{} dentro de {:?} a {:?}", l.thing.name(), s.lo, s.hi))
+            wrong.push(format!("{name} dentro de {:?} a {:?}", s.lo, s.hi))
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
@@ -305,4 +295,25 @@ fn no_open_door_goes_through_anything() {
     }
     wrong.dedup();
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Quem olha para baixo ou para cima, em qualquer ponto do andar, vê piso e forro.
+#[test]
+fn there_is_ground_and_ceiling_everywhere() {
+    let mut holes = Vec::new();
+    for zone in &ZONES {
+        let a = &zone.area;
+        for i in 0..(a.width * 2.0) as usize {
+            for j in 0..(a.depth * 2.0) as usize {
+                let at = v3(a.x + 0.27 + i as f32 * 0.5, 0.0, a.z + 0.27 + j as f32 * 0.5);
+                let around = scene().around(at, 0.1, SHELL);
+                let hits =
+                    |from: f32, to: f32| first_hit(&around, at.add(v3(0.0, from, 0.0)), at.add(v3(0.0, to, 0.0))).is_some();
+                if !hits(0.05, -0.1) && !hits(STAGE_HEIGHT + 0.05, 0.0) || !hits(HEIGHT - 0.05, HEIGHT + 0.1) {
+                    holes.push((zone.name, at))
+                }
+            }
+        }
+    }
+    assert!(holes.is_empty(), "{} buracos: {:?}", holes.len(), &holes[..holes.len().min(8)]);
 }

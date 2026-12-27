@@ -106,7 +106,11 @@ impl Screens {
             Screen::Title => {
                 title("DEPLOY DE SEXTA", 38.0, red);
                 let n = names();
-                line(&format!("{}. Sexta, seis da tarde. O {} caiu.", n.company_long, n.deploy_system), 68.0, 300.0, pale);
+                if s.has_old_save {
+                    line(OLD_SAVE, 68.0, 300.0, ink(1.0, 0.82, 0.3, 1.0));
+                } else {
+                    line(&format!("{}. Sexta, seis da tarde. O {} caiu.", n.company_long, n.deploy_system), 68.0, 300.0, pale);
+                }
                 line(KEYS, 176.0, 0.0, grey);
             }
             Screen::Playing => {}

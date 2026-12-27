@@ -9,8 +9,8 @@ use crate::prelude::*;
 pub const CODE: usize = 4;
 pub const CABLES: usize = 4;
 pub const LEVERS: usize = 6;
-/// Das salas de vidro, quantas podem guardar um pedaço da ordem.
-pub const ROOMS_FOR_PIECES: usize = 11;
+/// Das salas de vidro, quantas guardam um pedaço da ordem, cada uma o seu.
+pub const ROOMS_FOR_PIECES: usize = 3;
 /// O teclado: 1 a 9, apagar, 0 e um vazio, em três colunas.
 pub const KEYPAD: [Option<u8>; 12] =
     [Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), Some(7), Some(8), Some(9), Some(ERASE), Some(0), None];
@@ -26,7 +26,7 @@ pub struct Solutions {
     pub breakers: [u8; LEVERS],
     /// Em quais salas ficaram os três pedaços.
     pub rooms: [u8; 3],
-    /// E a chave da despensa numa quarta.
+    /// E a chave da despensa, junto de um deles.
     pub pantry: u8,
 }
 
@@ -42,7 +42,14 @@ impl Solutions {
         rng.shuffle(&mut breakers);
         let mut rooms: [u8; ROOMS_FOR_PIECES] = std::array::from_fn(|i| i as u8);
         rng.shuffle(&mut rooms);
-        Solutions { terminal, keypad, cables, breakers, rooms: [rooms[0], rooms[1], rooms[2]], pantry: rooms[3] }
+        Solutions {
+            terminal,
+            keypad,
+            cables,
+            breakers,
+            rooms: [rooms[0], rooms[1], rooms[2]],
+            pantry: rng.below(ROOMS_FOR_PIECES) as u8,
+        }
     }
 }
 

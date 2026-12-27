@@ -118,6 +118,8 @@ pub struct Session {
     pub must_save: bool,
     /// The saved game, if there is one: whoever runs the session reads it from the disk at the start.
     pub saved: Option<Snapshot>,
+    /// The file is of a floor that no longer exists: the title says so.
+    pub has_old_save: bool,
     /// Whether this night saved it or came from it: only then is it where one goes back to.
     pub is_saved_night: bool,
     /// Tells `Game` to write `saved` to the disk.
@@ -156,6 +158,7 @@ impl Session {
             offers_retro: false,
             must_save: false,
             saved: None,
+            has_old_save: false,
             is_saved_night: false,
             must_save_game: false,
             wants_to_quit: false,
@@ -206,6 +209,7 @@ impl Session {
         self.saved = Some(Snapshot { play_time: self.play_time, ..self.office.snapshot() });
         self.is_saved_night = true;
         self.must_save_game = true;
+        self.has_old_save = false;
         self.hud.notice = "Partida salva.".to_string();
         self.hud.notice_left = 3.0
     }
@@ -223,14 +227,14 @@ impl Session {
         // O que o jogador leu continua lido: ele não esquece por ter sido pego.
         let read = self.office.puzzles.read;
         // Nem perde a planta, nem o que anotou nela.
-        let (has_plan, visited) = (self.office.pockets.has(Find::Plan), self.office.visited);
-        let tried: Vec<bool> = self.office.doors.iter().map(|door| door.tried).collect();
+        let (has_plan, visited, searched) = (self.office.pockets.has(Find::Plan), self.office.visited, self.office.searched);
+        let marks: Vec<(bool, bool)> = self.office.doors.iter().map(|door| (door.tried, door.crossed)).collect();
         self.office = Office::resume(&self.plan, self.seed, point, self.with_daniel);
         self.office.puzzles.read = read;
-        self.office.visited = visited;
+        (self.office.visited, self.office.searched) = (visited, searched);
         self.office.pockets.finds[Find::Plan as usize] |= has_plan;
-        for (door, tried) in self.office.doors.iter_mut().zip(tried) {
-            door.tried = tried && door.locked
+        for (door, (tried, crossed)) in self.office.doors.iter_mut().zip(marks) {
+            (door.tried, door.crossed) = (tried && door.locked, crossed)
         }
         self.enter_match()
     }
@@ -584,7 +588,7 @@ impl Session {
 
     /// What is left of each sabotage.
     pub fn jobs_text(&self) -> String {
-        JOBS.map(|job| self.office.job_status(job)).join("\n")
+        JOBS_IN_ORDER.map(|job| self.office.job_status(job)).join("\n")
     }
 }
 

@@ -7,6 +7,8 @@ pub fn every_pool() -> Vec<Pool> {
     let all = vec![
         LEO_START,
         LEO_EXPLORES,
+        LEO_READS_THE_PLAN,
+        LEO_FINDS_NOTHING,
         LEO_IN_THE_DARK,
         LEO_AFRAID,
         LEO_HIDDEN,
@@ -64,7 +66,7 @@ fn lines_each_one_is_said_once_in_a_match() {
         let lines = spoken(pool);
         assert!(!lines.is_empty() && lines.iter().all(|i| !line_of(pool, *i).is_empty()), "{pool:?}");
         let mut s = Speech::new(3);
-        let mut said: Vec<usize> = (0..10).filter_map(|_| s.pick(pool, lines)).collect();
+        let mut said: Vec<usize> = (0..lines.len() + 3).filter_map(|_| s.pick(pool, lines)).collect();
         said.sort_unstable();
         assert!(said == lines, "{pool:?}: {said:?}");
     }

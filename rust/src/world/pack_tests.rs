@@ -205,9 +205,16 @@ fn pack_a_fuse_brings_the_light_of_its_sector_back_for_good() {
             assert!(lamp.level == 1.0, "{}", s.name);
         }
         let cells = (0..o.grid.open.len()).filter(|cell| o.grid.open[*cell]).map(|cell| o.grid.center(cell));
-        let at = cells.into_iter().find(|at| sector_of(*at) == Some(i) && zone_of(*at).is_some()).unwrap();
+        let at = cells
+            .into_iter()
+            .find(|at| {
+                // Not in a doorway, whose leaf would push the body into the next sector.
+                let is_clear = o.doors.iter().all(|d| flat_distance(d.spot.at, *at) > 1.5);
+                sector_of(*at) == Some(i) && zone_of(*at).is_some() && is_clear
+            })
+            .unwrap();
         put(&mut o, at);
-        o.tick(STEP, NOTHING);
+        go_on(&mut o, 0.1, NOTHING);
         assert!(o.player.lit, "with the light, he sees better too");
         // The breaker still puts it out, and then it rests less than without a fuse, but it does rest.
         o.use_breaker(i);
@@ -241,7 +248,10 @@ fn before_the_fire(seed: usize) -> Option<(Office, usize)> {
     for pair in points.windows(2) {
         for k in 0..=20 {
             let at = pair[0].lerp(pair[1], k as f32 / 20.0);
-            if near(at) > 0.3 && near(at) < 1.6 {
+            // And going straight into it, not past its corner.
+            let ahead = pair[1].sub(pair[0]).normalize_or_zero();
+            let is_ahead = (1..=5).any(|k| fire.piece_at(at.add(ahead.scale(k as f32 * 0.4))) == Some(i));
+            if near(at) > 0.3 && near(at) < 1.6 && is_ahead {
                 o.player.at = at;
                 o.player.yaw = yaw_of(pair[1].sub(pair[0]));
                 return Some((o, i));

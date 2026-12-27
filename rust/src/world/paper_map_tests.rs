@@ -111,7 +111,7 @@ fn paper_opens_turns_and_closes_while_the_game_goes_on() {
         press(&mut o, z());
         seen.push(o.player.paper.wing)
     }
-    assert_eq!(seen, [Wing::Floor, Wing::Canteen, Wing::North, Wing::Centre, Wing::South]);
+    assert_eq!(seen, [Wing::Centre, Wing::North, Wing::Floor, Wing::South]);
     press(&mut o, z());
     press(&mut o, x());
     assert!(o.player.paper.wing == Wing::South);
@@ -158,7 +158,7 @@ fn paper_leaves_the_hands_when_they_are_needed() {
 #[test]
 fn paper_a_door_gets_its_cross_when_tried_and_loses_it_when_unlocked() {
     let mut o = locked_night();
-    assert!(o.plan_notes().is_empty(), "{:?}", o.plan_notes());
+    assert!(!o.plan_notes().iter().any(|note| matches!(note, Note::Locked(_) | Note::Crossed(_) | Note::Searched(_))));
     let at = front_of(&o, D_STORAGE, -o.doors[D_STORAGE].inside);
     put(&mut o, at);
     o.use_door(D_STORAGE);
@@ -181,21 +181,93 @@ fn paper_a_door_gets_its_cross_when_tried_and_loses_it_when_unlocked() {
     }
 }
 
+/// Os objetivos já estão circulados quando ele a pega, e o destaque anda na ordem dos atos.
 #[test]
-fn paper_a_job_is_noted_when_seen_and_ticked_when_done() {
-    let mut o = locked_night();
-    let of = |o: &Office, job: Job| {
-        o.plan_notes().into_iter().find_map(|note| match note {
-            Note::Job { job: of, done } if of == job => Some(done),
-            _ => None,
-        })
+fn paper_every_job_is_ringed_from_the_start_and_the_next_one_stands_out() {
+    let mut o = with_plan();
+    let jobs = |o: &Office| -> Vec<(Job, bool, bool)> {
+        let notes = o.plan_notes().into_iter();
+        notes.filter_map(|note| if let Note::Job { job, done, next } = note { Some((job, done, next)) } else { None }).collect()
     };
-    assert_eq!(of(&o, Job::Power), None);
-    let zone = zone_of(Errand::Task(Job::Power).stand(&o)).expect("fica numa sala");
-    o.visited[zone] = true;
-    assert_eq!(of(&o, Job::Power), Some(false));
-    o.finish_job(Job::Power);
-    assert_eq!(of(&o, Job::Power), Some(true));
+    assert_eq!(jobs(&o).len(), JOBS.len());
+    for job in [Job::Mail, Job::Network, Job::Power] {
+        let next: Vec<Job> = jobs(&o).into_iter().filter(|(.., next)| *next).map(|(job, ..)| job).collect();
+        assert_eq!(next, [job]);
+        o.finish_job(job);
+        assert!(jobs(&o).contains(&(job, true, false)));
+    }
+    // Depois das três, a arma; e com o crachá dele, a saída.
+    assert!(jobs(&o).iter().all(|(.., next)| !next) && o.plan_notes().contains(&Note::Gun));
+    o.mission.has_badge = true;
+    assert!(o.plan_notes().contains(&Note::Exit { next: true }));
+}
+
+/// Passar pela porta a marca; chegar perto e voltar, não. Vale sem a planta e volta do arquivo.
+#[test]
+fn paper_a_door_walked_through_gets_its_arrow_and_keeps_it() {
+    let mut o = locked_night();
+    let door = ROOM_DOORS.start;
+    o.set_door(door, true);
+    let (one, other) = (front_of(&o, door, 1.0), front_of(&o, door, -1.0));
+    let walk = |o: &mut Office, from: Vec3, to: Vec3| {
+        put(o, from);
+        for k in 0..=20 {
+            let was = o.player.at;
+            o.player.at = from.lerp(to, k as f32 / 20.0);
+            o.tick_marks(was, STEP)
+        }
+    };
+    let middle = o.doors[door].spot.at;
+    walk(&mut o, one, middle.lerp(one, 0.3));
+    walk(&mut o, middle.lerp(one, 0.3), one);
+    assert!(!o.plan_notes().contains(&Note::Crossed(door)));
+    walk(&mut o, one, other);
+    assert!(!o.pockets.has(Find::Plan) && o.plan_notes().contains(&Note::Crossed(door)));
+    let back = Office::restore(empty_plan(), &o.snapshot(), false);
+    assert!(back.plan_notes().contains(&Note::Crossed(door)));
+    // Trancada de novo pelo Daniel, o X fica no lugar da seta.
+    (o.doors[door].tried, o.doors[door].his_lock) = (true, true);
+    assert!(o.plan_notes().contains(&Note::Locked(door)) && !o.plan_notes().contains(&Note::Crossed(door)));
+}
+
+/// A sala só é riscada quando não sobra nada nela, e ele o diz uma vez só.
+#[test]
+fn paper_a_room_is_struck_when_nothing_is_left_and_leo_says_it_once() {
+    let mut o = locked_night();
+    let inside = o.grid.nearest_point(v3(12.0, 0.0, -10.0));
+    assert_eq!(zone_of(inside), Some(Z_BATHROOM));
+    put(&mut o, inside);
+    stay(&mut o, 6.0);
+    assert!(o.has_something_in(Z_BATHROOM) && !o.searched[Z_BATHROOM]);
+    assert!(o.plan_notes().contains(&Note::Been(Z_BATHROOM)));
+    for pickup in &mut o.pickups {
+        pickup.taken = true
+    }
+    o.loose.retain(|thing| zone_of(thing.at) != Some(Z_BATHROOM));
+    let said = |o: &Office| lines_of(LEO_FINDS_NOTHING).iter().filter(|line| subtitles(o).contains(line.as_str())).count();
+    stay(&mut o, 12.0);
+    assert!(o.plan_notes().contains(&Note::Searched(Z_BATHROOM)) && said(&o) >= 1, "{}", subtitles(&o));
+    let before = subtitles(&o);
+    put(&mut o, START_AT);
+    stay(&mut o, 0.2);
+    put(&mut o, inside);
+    stay(&mut o, 10.0);
+    assert_eq!(said(&o), lines_of(LEO_FINDS_NOTHING).iter().filter(|line| before.contains(line.as_str())).count());
+}
+
+/// Uma fala para cada sala que se risca.
+#[test]
+fn paper_there_is_a_line_for_each_room_that_can_be_struck() {
+    assert_eq!(spoken(LEO_FINDS_NOTHING).len(), SEARCHED_ROOMS.len());
+}
+
+#[test]
+fn paper_taking_the_plan_leo_says_where_to_begin() {
+    let mut o = locked_night();
+    stay(&mut o, 1.0);
+    o.take_find(Find::Plan);
+    stay(&mut o, 12.0);
+    assert!(subtitles(&o).contains(line_of(LEO_READS_THE_PLAN, 0)), "{}", subtitles(&o));
 }
 
 /// As alas cobrem o andar inteiro, e cada porta e cada painel está em alguma.

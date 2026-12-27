@@ -203,12 +203,29 @@ impl Plan {
         }
     }
 
-    /// Nada do que está no chão começa dentro de uma parede ou de um móvel.
+    /// Nada do que se pega começa dentro de uma parede ou de um móvel, nem fora do tampo em que foi posto.
     pub fn clear_loose(&mut self) {
-        for l in self.loose.iter_mut().filter(|l| l.at.y < 0.3) {
-            l.at = slide(&self.solids, l.at, Vec3::ZERO, 0.12, 0.3, ON_WORLD | ON_GLASS)
+        let solids = &self.solids;
+        let all = self.loose.iter_mut().map(|l| &mut l.at).chain(self.items.iter_mut().map(|i| &mut i.at));
+        for at in all {
+            *at =
+                if at.y < 0.3 { slide(solids, *at, Vec3::ZERO, 0.12, 0.3, ON_WORLD | ON_GLASS) } else { onto_a_top(solids, *at) }
         }
     }
+}
+
+/// O tampo mais perto na altura de uma coisa, um palmo para dentro da beirada; sem nenhum por perto, ela fica.
+fn onto_a_top(solids: &[Solid], at: Vec3) -> Vec3 {
+    const INSIDE: f32 = 0.15;
+    let within =
+        |c: f32, lo: f32, hi: f32| if hi - lo > INSIDE * 2.0 { c.clamp(lo + INSIDE, hi - INSIDE) } else { (lo + hi) * 0.5 };
+    let tops = || solids.iter().filter(|s| s.layer & ON_WORLD != 0 && (s.hi.y - at.y).abs() < 0.06);
+    if tops().any(|s| s.contains(v3(at.x, s.hi.y, at.z))) {
+        return at;
+    }
+    let spots = tops().map(|s| v3(within(at.x, s.lo.x, s.hi.x), at.y, within(at.z, s.lo.z, s.hi.z)));
+    let near = spots.filter(|p| flat_distance(*p, at) < 1.2);
+    near.min_by(|a, b| flat_distance(*a, at).total_cmp(&flat_distance(*b, at))).unwrap_or(at)
 }
 
 // --- Papéis

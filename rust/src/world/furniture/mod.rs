@@ -15,15 +15,14 @@ pub use canteen::{DIVISIONS, SHELF_THICK};
 pub use chokes::{CHOKES, Choke};
 
 /// Closed desks to hide under.
-pub const HIDING_SLOTS: [Slot; 7] =
-    [slot(2, 1, -1), slot(5, 4, 1), slot(9, 0, 1), slot(14, 3, -1), slot(18, 1, 1), slot(23, 1, 1), slot(29, 0, -1)];
+pub const HIDING_SLOTS: [Slot; 2] = [slot(0, 0, -1), slot(3, 5, -1)];
 
 /// Where each rack with its small lamps is, and its yaw.
 pub const RACKS: [(f32, f32, f32); 5] =
-    [(-9.0, -84.45, 0.0), (-8.25, -84.45, 0.0), (-7.5, -84.45, 0.0), (-9.0, -81.9, 180.0), (-8.25, -81.9, 180.0)];
+    [(-9.0, -46.95, 0.0), (-8.25, -46.95, 0.0), (-7.5, -46.95, 0.0), (-9.0, -44.4, 180.0), (-8.25, -44.4, 180.0)];
 
 /// The market's totem, in the kitchen.
-pub const MARKET_TOTEM: Stand = Stand { at: Vec3 { x: 6.6, y: 0.0, z: -150.4 }, yaw: -90.0 };
+pub const MARKET_TOTEM: Stand = Stand { at: Vec3 { x: 7.2, y: 0.0, z: -80.5 }, yaw: -90.0 };
 
 /// What the boxes that somebody bumps into are made of: see `Mesh::bulk`.
 #[derive(Clone, Copy)]

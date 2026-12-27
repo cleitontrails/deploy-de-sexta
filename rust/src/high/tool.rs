@@ -175,7 +175,7 @@ impl Game {
         };
         self.sample_stand(v3(-3.7, 0.0, -15.6), v3(-7.6, 1.0, -21.0), false, &[0, 1]);
         save(self, "1-area-de-trabalho");
-        self.sample_stand(v3(7.4, 0.0, -30.0), v3(7.4, 1.25, -48.0), true, &[1]);
+        self.sample_stand(v3(7.4, 0.0, -31.5), v3(7.4, 1.25, -46.0), true, &[1]);
         save(self, "2-corredor");
         self.sample_stand(v3(7.4, 0.0, -28.35), v3(7.42, 1.52, -26.6), true, &[]);
         self.sample_daniel(v3(7.46, 0.0, -26.5), 4.0, Stance::Walk, 0.4);
@@ -191,7 +191,7 @@ impl Game {
         self.sample_stand(v3(7.5, 0.0, -27.55), v3(7.4, 1.7, -26.6), true, &[]);
         self.sample_daniel(v3(7.5, 0.0, -26.6), 0.0, Stance::Reach, 0.0);
         save(self, "extra-daniel-rosto");
-        self.sample_stand(v3(-5.5, 0.0, -59.4), v3(-11.0, 1.2, -62.6), true, &[]);
+        self.sample_stand(v3(-5.5, 0.0, -60.4), v3(-11.0, 1.2, -63.6), true, &[]);
         save(self, "extra-servidores");
         all_saved
     }
@@ -209,7 +209,7 @@ impl Game {
             |game: &mut Game| is_whole &= game.sample_window().is_some_and(|i| film.write_all(i.as_flattened()).is_ok());
 
         // Daniel comes, runs, and arrives.
-        let eye = v3(7.4, 0.0, -31.0);
+        let eye = v3(7.4, 0.0, -29.4);
         self.sample_stand(eye, v3(7.42, 1.45, -20.0), true, &[1]);
         let (mut z, mut stride) = (-19.5_f32, 0.0_f32);
         for frame in 0..160 {

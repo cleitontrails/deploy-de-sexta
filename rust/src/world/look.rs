@@ -115,7 +115,6 @@ pub const FABRIC_DARK: Look = stuff(T_WEAVE, v3(0.62, 0.5, 0.52), 1.2);
 pub const FRAME: Look = stuff(T_DOOR, v3(1.3, 1.25, 1.2), 0.5);
 pub const DRY: Look = stuff(T_LEAF, WHITE, 1.0);
 pub const PINE: Look = stuff(T_LEAF, v3(0.62, 0.95, 0.7), 3.0);
-pub const EARTH: Look = stuff(T_CARPET, v3(0.45, 0.34, 0.25), 1.0);
 pub const SHEET: Look = stuff(T_PAPER, WHITE, 1.0);
 pub const CARDBOARD: Look = stuff(T_CARDBOARD, WHITE, 1.3);
 pub const HOLE: Look = stuff(T_VOID, WHITE, 1.0);

@@ -40,7 +40,8 @@ fn puzzle_the_answers_are_drawn_again_in_each_match() {
     assert!(different(|s| s.keypad.to_vec()) > 300);
     assert_eq!(different(|s| s.cables.to_vec()), 24);
     assert!(different(|s| s.breakers.to_vec()) > 250);
-    assert!(different(|s| s.rooms.to_vec()) > 150);
+    // Three rooms hold the pieces: every order of them comes out.
+    assert_eq!(different(|s| s.rooms.to_vec()), 6);
     for s in &all {
         let mut ports = s.cables;
         ports.sort();

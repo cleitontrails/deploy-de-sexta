@@ -30,12 +30,12 @@ fn senses_a_closed_door_blocks_sight_and_through_the_open_one_he_sees_the_player
 
 #[test]
 fn glass_he_sees_through_it_does_not_catch_through_it_and_walks_around_by_the_door() {
-    let mut o = face_off(v3(5.62, 0.0, -99.0), v3(6.55, 0.0, -99.0), PI * 0.5);
+    let mut o = face_off(v3(9.38, 0.0, -42.5), v3(8.45, 0.0, -42.5), -PI * 0.5);
     assert!(o.daniel.at.distance(o.player.at) < o.daniel.brain.tuning.catch_distance);
     assert!(wait_for(&mut o, 3.0, |x| x.daniel.brain.mood == Mood::Chase));
     stay(&mut o, 0.7);
     assert!(o.running);
-    assert!(wait_for(&mut o, 12.0, |x| !x.running) && o.daniel.at.x < 5.8);
+    assert!(wait_for(&mut o, 12.0, |x| !x.running) && o.daniel.at.x > 9.2);
 }
 
 /// A shut door of glass is as the pane beside it; one of wood hides.
@@ -43,7 +43,7 @@ fn glass_he_sees_through_it_does_not_catch_through_it_and_walks_around_by_the_do
 fn glass_doors_he_sees_through_them_shut_and_nothing_else_goes_through() {
     let o = quiet_office(3);
     let glass: Vec<usize> = (0..o.doors.len()).filter(|i| o.doors[*i].spot.is_glass).collect();
-    assert!(glass == [0, 6, 7, 11, 14, 15, 18, 19, 21, 23], "{glass:?}");
+    assert!(glass == [0, 6, 7], "{glass:?}");
     for i in 0..o.doors.len() {
         let mut o = quiet_office(3);
         o.set_door(i, false);
@@ -52,7 +52,7 @@ fn glass_doors_he_sees_through_them_shut_and_nothing_else_goes_through() {
         assert!(line_clear(&o.solids, a, b, BLOCKS_SIGHT) == spot.is_glass, "{i}");
         assert!(!line_clear(&o.solids, a, b, BLOCKS_BODY) && line_clear(&o.solids, a, b, BLOCKS_WALKER), "{i}");
         // Played: standing on the other side, he finds the player only through glass.
-        if [11, 2].contains(&i) {
+        if [6, 2].contains(&i) {
             let side = |z: f32| placed_yaw(spot.at, spot.yaw).transform_point3(v3(0.0, 0.0, z));
             put(&mut o, side(1.2));
             o.summon(side(-1.4), yaw_of(side(1.2).sub(side(-1.4))));
@@ -65,8 +65,8 @@ fn glass_doors_he_sees_through_them_shut_and_nothing_else_goes_through() {
 #[test]
 fn glass_with_his_back_turned_it_protects_who_is_right_behind_it() {
     for glass in [true, false] {
-        let yaw = if glass { -PI * 0.5 } else { PI * 0.5 };
-        let mut o = face_off(v3(if glass { 5.6 } else { 7.55 }, 0.0, -99.0), v3(6.6, 0.0, -99.0), yaw);
+        let yaw = if glass { PI * 0.5 } else { -PI * 0.5 };
+        let mut o = face_off(v3(if glass { 9.4 } else { 7.45 }, 0.0, -42.5), v3(8.4, 0.0, -42.5), yaw);
         o.check_sight(STEP);
         let senses = o.sense();
         assert!(senses.can_see_player != glass && senses.too_close != glass);
@@ -180,7 +180,7 @@ pub fn losing(last_known: Vec3, spot: usize, chance: f32, seed: usize) -> Office
 
 #[test]
 fn inspection_he_stops_warns_and_whoever_stays_inside_is_pulled_out_after_four_seconds() {
-    for case in [(24_usize, v3(-27.5, 0.0, -122.3)), (1_usize, v3(3.4, 0.0, -27.0))] {
+    for case in [(12_usize, v3(-27.5, 0.0, -58.3)), (1_usize, v3(3.4, 0.0, -27.0))] {
         let mut o = losing(case.1, case.0, 1.0, 4);
         assert!(wait_for(&mut o, 10.0, |x| x.daniel.brain.mood == Mood::Inspect));
         assert!(o.daniel.at.distance(o.hideouts[case.0].place.entrance) > 1.2);
@@ -194,19 +194,19 @@ fn inspection_he_stops_warns_and_whoever_stays_inside_is_pulled_out_after_four_s
 
 #[test]
 fn inspection_opens_the_empty_locker_goes_back_to_patrol_and_the_locker_closes() {
-    let mut o = losing(v3(-27.5, 0.0, -122.3), 5, 1.0, 4);
+    let mut o = losing(v3(-27.5, 0.0, -58.3), 5, 1.0, 4);
     let mut widest: f32 = 0.0;
     let mut back = false;
     for _ in 0..3600 {
         o.tick(STEP, Controls::default());
-        widest = widest.max(o.hideouts[24].front.abs());
+        widest = widest.max(o.hideouts[12].front.abs());
         back = o.daniel.brain.mood == Mood::Patrol;
         if back {
             break;
         }
     }
     assert!(back && o.running && widest > 90.0);
-    assert!(wait_for(&mut o, 8.0, |x| x.hideouts[24].front.abs() < 0.1));
+    assert!(wait_for(&mut o, 8.0, |x| x.hideouts[12].front.abs() < 0.1));
 }
 
 /// With the real chance: hidden far from the last place he saw, or never seen at all.
@@ -253,15 +253,15 @@ pub fn check_visits(obstacles: &[Vec3]) {
     let mut longest: f32 = 0.0;
     for i in 0..obstacles.len() {
         let side = v3(0.3, 0.0, if i % 2 == 0 { 0.9 } else { -0.9 });
-        let mut at = v3(obstacles[i].x, 0.0, obstacles[i].z).add(side);
-        // Behind a wall: the other side.
-        if flat_distance(at, o.end_of_walk(at)) > 0.8 {
-            at = at.sub(side.scale(2.0));
-        }
+        let middle = v3(obstacles[i].x, 0.0, obstacles[i].z);
+        // Behind a wall, or in a safe room, whose noises he does not hear: another side.
+        let is_heard = |at: &Vec3| !is_off_limits(*at) && flat_distance(*at, o.end_of_walk(*at)) <= 0.8;
+        let sides = [side, side.scale(-1.0), v3(0.9, 0.0, 0.0), v3(-0.9, 0.0, 0.0)].map(|side| middle.add(side));
+        let at = sides.into_iter().find(is_heard).unwrap_or(sides[1]);
         let near = o.end_of_walk(at);
         o.make_noise(at, 400.0);
         let mut there = false;
-        // The floor is 110 m long.
+        // The floor is 74 m long.
         for _ in 0..7200 {
             o.tick(STEP, Controls::default());
             if o.daniel.at.distance(origin) > 0.3 {
@@ -288,7 +288,7 @@ pub fn check_visits(obstacles: &[Vec3]) {
 impl Office {
     /// As near to the point as he can get.
     pub fn end_of_walk(&self, at: Vec3) -> Vec3 {
-        self.grid.path(self.daniel.at, at)[0]
+        self.his_grid.path(self.daniel.at, at)[0]
     }
 }
 
@@ -307,7 +307,7 @@ pub fn solids_of(wide: f32, deep: f32) -> Vec<Vec3> {
 #[test]
 fn obstacles_he_gets_to_every_desk() {
     let desks = solids_of(0.0, DESK_DEPTH * 2.0);
-    assert!(desks.len() >= 16);
+    assert!(desks.len() >= 13);
     check_visits(&desks)
 }
 
@@ -321,7 +321,7 @@ fn obstacles_he_gets_to_every_plant() {
 #[test]
 fn obstacles_he_gets_to_every_pillar() {
     let stops = solids_of(0.56, 0.56);
-    assert!(stops.len() >= 5);
+    assert!(stops.len() >= 3);
     check_visits(&stops)
 }
 

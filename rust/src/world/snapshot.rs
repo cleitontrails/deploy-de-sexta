@@ -60,6 +60,7 @@ impl Office {
             finds: std::array::from_fn(|i| self.pockets.finds[i]),
             plan: self.pockets.has(Find::Plan),
             doors_tried: self.doors.iter().map(|d| d.tried).collect(),
+            doors_crossed: self.doors.iter().map(|d| d.crossed).collect(),
             stashes: self.stashes,
             hinted: self.hinted,
             pickups_taken: self.pickups.iter().map(|p| p.taken).collect(),
@@ -75,6 +76,7 @@ impl Office {
             brewer_progress: self.brewers.progress,
             brewer_rest: self.brewers.rest_left,
             visited: self.visited.to_vec(),
+            searched: self.searched.to_vec(),
             intro_sent: self.intro_sent,
             announced: self.announced,
             arrived: self.arrived,
@@ -114,6 +116,7 @@ impl Office {
             door.locked = s.doors_locked.get(i).copied().unwrap_or(false);
             door.his_lock = s.doors_his.get(i).copied().unwrap_or(false);
             door.tried = s.doors_tried.get(i).copied().unwrap_or(false);
+            door.crossed = s.doors_crossed.get(i).copied().unwrap_or(false);
             door.is_open = s.doors_open.get(i).copied().unwrap_or(door.is_open);
             door.angle = if door.is_open { door.spot.open_degrees } else { 0.0 };
             o.solids[door.solid].layer = if door.is_open { 0 } else { door.spot.shut_layer() };
@@ -138,6 +141,7 @@ impl Office {
         }
         (o.brewers.progress, o.brewers.rest_left) = (s.brewer_progress, s.brewer_rest);
         flags(&mut o.visited, &s.visited);
+        flags(&mut o.searched, &s.searched);
         (o.intro_sent, o.announced, o.arrived, o.arrival_time) = (s.intro_sent, s.announced, s.arrived, s.arrival_time);
         o.memory = Memory::restore(&s.marks, &s.doors_seen, s.last_throw);
         o.pending_noise = s.pending_noise.map(|at| v3(at[0], at[1], at[2]));

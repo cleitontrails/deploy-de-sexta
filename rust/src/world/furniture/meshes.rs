@@ -476,24 +476,6 @@ impl Mesh {
         self.rounded(placed(v3(0.0, 0.6, -0.15), v3(-8.0, 0.0, 0.0)), v3(0.34, 0.4, 0.025), 0.012, PLASTIC_LIGHT)
     }
 
-    pub fn urinal(&mut self, _: u64) {
-        let cup = [
-            (v3(0.0, 0.45, 0.12), 0.05, 0.04),
-            (v3(0.0, 0.5, 0.14), 0.15, 0.13),
-            (v3(0.0, 0.62, 0.13), 0.18, 0.15),
-            (v3(0.0, 0.85, 0.08), 0.18, 0.09),
-            (v3(0.0, 1.05, 0.06), 0.15, 0.06),
-        ];
-        self.limb(&cup, Vec3::X, round(12), 1.0, CERAMIC);
-        self.ball(
-            placed(v3(0.0, 0.72, 0.17), v3(-14.0, 0.0, 0.0)),
-            v3(0.11, 0.16, 0.045),
-            10,
-            stuff(T_PLAIN, v3(0.3, 0.27, 0.18), 2.0),
-        );
-        self.wire(HERE, &[(0.0, 1.04, 0.05), (0.0, 1.35, 0.05)], 0.014, 6, METAL)
-    }
-
     // --- Food
     pub fn coffee_maker(&mut self, _: u64) {
         self.soft(HERE, v3(0.34, 0.1, 0.34), v3(0.0, 0.05, 0.0), 0.02, PLASTIC_DARK);
@@ -604,21 +586,6 @@ fn at_z(at: Vec3) -> Transform {
 }
 
 impl Mesh {
-    /// Along X: a low box of earth with dry plants, high enough to hide whoever crouches. `variant` is the
-    /// length in decimetres.
-    pub fn planter_wall(&mut self, variant: u64) {
-        let length = variant as f32 * 0.1;
-        self.soft(HERE, v3(length, 0.9, 0.34), v3(0.0, 0.45, 0.0), 0.02, WOOD_DARK);
-        self.box_of(HERE, v3(length + 0.04, 0.05, 0.38), v3(0.0, 0.9, 0.0), PLASTIC_DARK);
-        self.box_of(HERE, v3(length - 0.04, 0.02, 0.28), v3(0.0, 0.93, 0.0), EARTH);
-        let mut rng = Rng::seeded(variant);
-        let count = (length / 0.55) as usize;
-        for i in 0..count {
-            let x = (i as f32 + 0.5) * length / count as f32 - length * 0.5;
-            self.dry_plant(v3(x, 0.92, 0.0), rng.range_f32(0.4, 0.55), &mut rng)
-        }
-    }
-
     /// Three metres and sixty by two, with its balls where they stopped.
     pub fn pool_table(&mut self, _: u64) {
         let cloth = stuff(T_CARPET, v3(0.4, 1.3, 0.6), 2.0);
