@@ -1,5 +1,10 @@
 //! The floor: its geometry, who walks on it and what happens there. Nothing here draws or plays.
 
+mod acts;
+#[cfg(test)]
+mod acts_tests;
+#[cfg(test)]
+mod signals_tests;
 #[cfg(test)]
 mod aim_tests;
 mod assist;
@@ -40,7 +45,11 @@ mod hands;
 mod handset;
 #[cfg(test)]
 mod handset_tests;
+mod panel_hand;
+#[cfg(test)]
+mod panel_hand_tests;
 mod paper_map;
+mod papers;
 #[cfg(test)]
 mod paper_map_tests;
 mod phone_pages;
@@ -126,6 +135,7 @@ mod tricks_tests;
 mod voices;
 mod walls;
 
+pub use acts::*;
 pub use bake::*;
 pub use balloons::*;
 pub use bot::*;
@@ -144,6 +154,7 @@ pub use habits::*;
 pub use hands::*;
 pub use handset::*;
 pub use paper_map::*;
+pub use papers::*;
 pub use phone_pages::*;
 pub use haven::*;
 pub use hiding::*;
@@ -161,6 +172,7 @@ pub use pack::*;
 pub use pieces::*;
 pub use plan::*;
 pub use player::*;
+pub use panel_hand::*;
 pub use puzzles::*;
 pub use search::*;
 pub use sabotagem::*;

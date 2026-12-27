@@ -102,19 +102,13 @@ impl Plan {
         self.chunks[chunk].mesh.box_of(placed_yaw(center, stand.yaw), v3(width + 0.3, HEIGHT, PIER), Vec3::ZERO, look)
     }
 
-    /// A caixa em que cada luz de tranca está presa, do batente à parede, dos dois lados da porta.
+    /// O leitor de crachá das corta-fogo eletrônicas, dos dois lados da porta.
     pub fn readers(&mut self) {
-        for i in (0..self.doors.len()).filter(|i| bolt_of(*i) != Bolt::Free) {
-            let (beside, back) = lamp_seat(i);
-            let from = (beside - 0.06).max(JAMB - 0.005);
-            let size = v3(beside + 0.06 - from, 0.2, back);
-            for face in [0.0, 180.0] {
-                let yaw = self.doors[i].yaw + face;
-                let place = placed_yaw(self.doors[i].at, yaw);
-                let center = place.transform_point3(v3((from + beside + 0.06) * 0.5, LAMP_HEIGHT, back * 0.5));
-                let layers = zone_of(place.transform_point3(v3(0.0, 0.0, 0.6))).map_or(L_OPEN, layers_of);
-                let chunk = self.chunk(layers | L_OPEN, center, Reach::Always);
-                self.chunks[chunk].mesh.box_of(placed_yaw(center, yaw), size, Vec3::ZERO, IRON)
+        for door in READER_DOORS {
+            for place in reader_places(&self.doors[door]) {
+                let front = place.transform_point3(v3(READER_X, 0.0, 0.6));
+                let layers = zone_of(front).map_or(L_OPEN, layers_of);
+                self.thing("leitor", 0, place, layers | L_OPEN, Mesh::badge_reader)
             }
         }
     }
@@ -281,7 +275,7 @@ impl Plan {
     /// Prende cada papel de parede no que há atrás dele.
     pub fn settle_papers(&mut self) {
         for clue in CLUES {
-            let place = clue_place(clue, [0; 3]);
+            let place = clue_place(clue, [0; 2]);
             if !place.flat {
                 let around = self.surfaces(place.at, 1.2);
                 self.papers.push((clue, place.settled(clue_size(clue), &around)))

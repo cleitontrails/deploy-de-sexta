@@ -1,4 +1,4 @@
-//! Os puzzles das sabotagens: as soluções sorteadas, o que cada toque faz no painel e os papéis já
+//! Os puzzles das sabotagens: as soluções sorteadas, o que cada toque faz no painel e os objetos já
 //! lidos. Só regras: nada de andar, barulho nem desenho.
 //!
 //! Tudo o que um salvamento precisa está em `Puzzles` e são números e sim-ou-não; as soluções saem de
@@ -9,84 +9,193 @@ use crate::prelude::*;
 pub const CODE: usize = 4;
 pub const CABLES: usize = 4;
 pub const LEVERS: usize = 6;
-/// Das salas de vidro, quantas guardam um pedaço da ordem, cada uma o seu.
+/// As salas de vidro do terceiro ato, onde se sorteia o que fica sobre as mesas.
 pub const ROOMS_FOR_PIECES: usize = 3;
 /// O teclado: 1 a 9, apagar, 0 e um vazio, em três colunas.
 pub const KEYPAD: [Option<u8>; 12] =
     [Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), Some(7), Some(8), Some(9), Some(ERASE), Some(0), None];
 pub const ERASE: u8 = 10;
 
+/// O que passa em cada cabo da rede.
+pub const SERVICES: [&str; CABLES] = ["câmeras", "ramais", "ponto", "wi-fi"];
+/// As salas que se reservam, uma para cada alavanca.
+pub const BOOKED: [&str; LEVERS] = ["Sala 1", "Sala 2", "Sala 3", "Sala 4", "Sala 5", "Auditório"];
+pub const MONTHS: [&str; 12] = [
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+];
+
+/// As respostas. Nenhum objeto do andar traz uma inteira: cada um traz uma parte, e a resposta é juntar duas.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Solutions {
+    /// Um aniversário: dois números do dia e dois do mês.
     pub terminal: [u8; CODE],
+    /// A hora de uma foto: dois números das horas e dois dos minutos.
     pub keypad: [u8; CODE],
     /// A porta de cada cabo.
     pub cables: [u8; CABLES],
+    /// O que passa em cada cabo, em `SERVICES`: a agenda diz isto, e a etiqueta diz a porta de cada serviço.
+    pub services: [u8; CABLES],
     /// As alavancas, na ordem de subir.
     pub breakers: [u8; LEVERS],
-    /// Em quais salas ficaram os três pedaços.
-    pub rooms: [u8; 3],
-    /// E a chave da despensa, junto de um deles.
+    /// A sala de cada alavanca, em `BOOKED`: o cartão diz isto, e a ata diz a ordem das salas.
+    pub lever_rooms: [u8; LEVERS],
+    /// Em quais salas ficaram a ordem de serviço e a ata.
+    pub rooms: [u8; 2],
+    /// E a chave da despensa.
     pub pantry: u8,
+}
+
+fn two_digits(n: usize) -> [u8; 2] {
+    [(n / 10) as u8, (n % 10) as u8]
 }
 
 impl Solutions {
     pub fn draw(seed: usize) -> Solutions {
         // Um sorteio à parte: o resto da noite continua igual para a mesma semente.
         let mut rng = Rng::seeded(seed as u64 * 131 + 7103);
-        let mut digits = || [0; CODE].map(|_: u8| rng.below(10) as u8);
-        let (terminal, keypad) = (digits(), digits());
-        let mut cables = [0, 1, 2, 3];
+        let ([d, e], [m, n]) = (two_digits(1 + rng.below(28)), two_digits(1 + rng.below(12)));
+        // De noite, que é quando há festa.
+        let ([h, i], [j, k]) = (two_digits(18 + rng.below(6)), two_digits(rng.below(60)));
+        let (mut cables, mut services) = ([0, 1, 2, 3], [0, 1, 2, 3]);
         rng.shuffle(&mut cables);
-        let mut breakers = [0, 1, 2, 3, 4, 5];
+        let (mut breakers, mut lever_rooms) = ([0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]);
         rng.shuffle(&mut breakers);
         let mut rooms: [u8; ROOMS_FOR_PIECES] = std::array::from_fn(|i| i as u8);
         rng.shuffle(&mut rooms);
+        let pantry = rng.below(ROOMS_FOR_PIECES) as u8;
+        rng.shuffle(&mut services);
+        rng.shuffle(&mut lever_rooms);
         Solutions {
-            terminal,
-            keypad,
+            terminal: [d, e, m, n],
+            keypad: [h, i, j, k],
             cables,
+            services,
             breakers,
-            rooms: [rooms[0], rooms[1], rooms[2]],
-            pantry: rng.below(ROOMS_FOR_PIECES) as u8,
+            lever_rooms,
+            rooms: [rooms[0], rooms[1]],
+            pantry,
         }
+    }
+
+    pub fn birthday(&self) -> (usize, usize) {
+        let [d, e, m, n] = self.terminal.map(usize::from);
+        (d * 10 + e, m * 10 + n)
+    }
+
+    /// O serviço de cada porta.
+    pub fn ports(&self) -> [usize; CABLES] {
+        std::array::from_fn(|port| {
+            let cable = self.cables.iter().position(|p| *p as usize == port).unwrap_or(0);
+            self.services[cable] as usize
+        })
+    }
+
+    /// As salas, na ordem em que foram reservadas.
+    pub fn bookings(&self) -> [usize; LEVERS] {
+        self.breakers.map(|lever| self.lever_rooms[lever as usize] as usize)
     }
 }
 
-/// Um papel com pista.
+/// Um objeto do escritório que se lê. Nem todos servem para algo: quem lê é que julga.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Clue {
-    /// Os dois primeiros dígitos do terminal.
-    MailStart,
-    MailEnd,
-    Diagram,
-    /// As duas primeiras alavancas.
-    Order1,
-    Order2,
-    Order3,
+    /// Ponto: a regra da senha, num e-mail impresso com resposta à caneta.
+    Email,
+    /// O dia do aniversário.
+    Card,
+    /// E o mês.
+    Roster,
+    /// Quem ficou com a chave do depósito.
+    Receipt,
+    /// Rede: o serviço de cada porta.
+    Tag,
+    /// O serviço de cada cor.
+    Planner,
+    /// Só diz de quem é a agenda.
+    Badge,
+    /// Quadro geral: a regra da ordem.
+    WorkOrder,
+    /// A ordem das salas.
+    Minutes,
+    /// A sala de cada alavanca.
+    Legend,
+    /// Telão: a regra da senha.
     PostIt,
+    /// A hora.
+    Photo,
+    /// Do dia a dia, sem puzzle nenhum.
+    Menu,
+    Notice,
+    /// Quem levou a chave da despensa.
+    Napkin,
 }
 
-pub const CLUES: [Clue; 7] =
-    [Clue::MailStart, Clue::MailEnd, Clue::Diagram, Clue::Order1, Clue::Order2, Clue::Order3, Clue::PostIt];
+pub const CLUES: [Clue; 15] = [
+    Clue::Email,
+    Clue::Card,
+    Clue::Roster,
+    Clue::Receipt,
+    Clue::Tag,
+    Clue::Planner,
+    Clue::Badge,
+    Clue::WorkOrder,
+    Clue::Minutes,
+    Clue::Legend,
+    Clue::PostIt,
+    Clue::Photo,
+    Clue::Menu,
+    Clue::Notice,
+    Clue::Napkin,
+];
 
 impl Clue {
-    pub fn job(self) -> Job {
+    /// A sabotagem de que ele fala.
+    pub fn job(self) -> Option<Job> {
         match self {
-            Clue::MailStart | Clue::MailEnd => Job::Mail,
-            Clue::Diagram => Job::Network,
-            Clue::Order1 | Clue::Order2 | Clue::Order3 => Job::Power,
-            Clue::PostIt => Job::Screen,
+            Clue::Email | Clue::Card | Clue::Roster => Some(Job::Mail),
+            Clue::Tag | Clue::Planner | Clue::Badge => Some(Job::Network),
+            Clue::WorkOrder | Clue::Minutes | Clue::Legend => Some(Job::Power),
+            Clue::PostIt | Clue::Photo => Some(Job::Screen),
+            Clue::Receipt | Clue::Menu | Clue::Notice | Clue::Napkin => None,
         }
     }
 
-    /// Qual dos três pedaços, de 0 a 2.
-    pub fn piece(self) -> Option<usize> {
+    /// Sem ele não se sabe a resposta. O crachá só encurta o caminho.
+    pub fn is_needed_for(self, job: Job) -> bool {
+        self.job() == Some(job) && self != Clue::Badge
+    }
+
+    /// Os objetos de que este fala, pelo que está escrito nele.
+    pub fn points_to(self) -> &'static [Clue] {
         match self {
-            Clue::Order1 => Some(0),
-            Clue::Order2 => Some(1),
-            Clue::Order3 => Some(2),
-            _ => None,
+            Clue::Email => &[Clue::Card],
+            Clue::Card => &[Clue::Roster],
+            Clue::Badge | Clue::Tag => &[Clue::Planner],
+            Clue::Planner => &[Clue::Tag],
+            Clue::WorkOrder => &[Clue::Minutes, Clue::Legend],
+            Clue::PostIt => &[Clue::Photo],
+            _ => &[],
+        }
+    }
+
+    /// Onde começa o percurso de cada sabotagem.
+    pub fn first_of(job: Job) -> Clue {
+        match job {
+            Job::Mail => Clue::Email,
+            Job::Network => Clue::Badge,
+            Job::Power => Clue::WorkOrder,
+            Job::Screen => Clue::PostIt,
         }
     }
 }
@@ -115,7 +224,7 @@ pub enum Outcome {
 pub struct Puzzles {
     pub solutions: Solutions,
     pub read: [bool; CLUES.len()],
-    /// Os que um painel já pediu: estão a procurar.
+    /// Aqueles de que ele já sabe: um painel o fez procurar, ou outro objeto falou dele.
     pub wanted: [bool; CLUES.len()],
     pub terminal: [u8; CODE],
     pub typed: [u8; CODE],
@@ -163,20 +272,23 @@ impl Puzzles {
         self.wanted[clue as usize]
     }
 
-    /// Um painel pediu o que falta para esta.
+    /// Diante do painel sem saber a resposta: procura-se por onde começar.
     pub fn want(&mut self, job: Job) {
-        for clue in CLUES {
-            self.wanted[clue as usize] |= clue.job() == job && !self.has_read(clue);
+        let first = Clue::first_of(job);
+        self.wanted[first as usize] |= !self.has_read(first) && !self.knows(job);
+    }
+
+    /// Ler um objeto é saber dos outros de que ele fala.
+    pub fn read_clue(&mut self, clue: Clue) {
+        self.read[clue as usize] = true;
+        for other in clue.points_to() {
+            self.wanted[*other as usize] |= !self.has_read(*other)
         }
     }
 
-    pub fn read_clue(&mut self, clue: Clue) {
-        self.read[clue as usize] = true;
-    }
-
-    /// O primeiro papel que ainda falta para esta.
+    /// O primeiro objeto que ainda falta para saber esta.
     pub fn missing(&self, job: Job) -> Option<Clue> {
-        CLUES.into_iter().find(|clue| clue.job() == job && !self.has_read(*clue))
+        CLUES.into_iter().find(|clue| clue.is_needed_for(job) && !self.has_read(*clue))
     }
 
     pub fn knows(&self, job: Job) -> bool {

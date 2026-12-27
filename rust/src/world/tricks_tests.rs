@@ -21,7 +21,6 @@ fn crouch_for(o: &mut Office, seconds: f32) {
 #[test]
 fn thrown_every_loose_thing_can_be_picked_up() {
     let mut o = quiet_office(3);
-    assert!(o.loose.len() >= 20);
     for i in 0..o.loose.len() {
         let at = o.loose[i].at;
         let held = at.y < 0.05 || !line_clear(&o.solids, at.add(v3(0.0, 0.05, 0.0)), at.sub(v3(0.0, 0.12, 0.0)), BLOCKS_BODY);
@@ -38,6 +37,19 @@ fn thrown_every_loose_thing_can_be_picked_up() {
         }
         assert!(found, "ninguém alcança {i} em {}, {}", at.x, at.z);
     }
+}
+
+/// Seis no andar, duas por ato, e nenhuma atrás de uma chave.
+#[test]
+fn thrown_there_are_only_two_things_in_each_act() {
+    let plan = empty_plan();
+    let mut acts = [0; 3];
+    for l in plan.loose.iter().filter(|l| matches!(l.thing, Thing::Mug | Thing::Stapler)) {
+        // As corta-fogo do sul e do norte separam os atos.
+        acts[usize::from(l.at.z < DOORS[D_FIRE_SOUTH].1) + usize::from(l.at.z < DOORS[D_FIRE_NORTH].1)] += 1;
+        assert!(![Z_STORAGE, Z_PANTRY, Z_ROOM_1].iter().any(|z| zone_of(l.at) == Some(*z)), "atrás de chave: {:?}", l.at);
+    }
+    assert_eq!(acts, [2, 2, 2]);
 }
 
 #[test]

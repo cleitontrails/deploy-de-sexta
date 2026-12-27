@@ -1,5 +1,7 @@
 //! What the player sees.
 
+mod close_up;
+mod coarse;
 mod font;
 #[cfg(test)]
 mod font_tests;
@@ -7,12 +9,11 @@ mod frame;
 #[cfg(test)]
 mod frame_tests;
 mod hud;
-mod icons;
 mod interface;
 mod letters;
 mod loading;
+mod objects;
 mod pack_screen;
-mod panel;
 mod packed;
 #[cfg(test)]
 mod packed_tests;
@@ -22,10 +23,16 @@ mod paper;
 mod paper_tests;
 mod pen;
 mod phone;
+mod relief;
 mod renderer;
 pub mod rl;
+mod scrap;
+#[cfg(test)]
+mod scrap_tests;
 pub mod shaders;
+mod sheets;
 
+pub use close_up::*;
 pub use font::*;
 pub use frame::*;
 #[cfg(test)]
@@ -40,3 +47,4 @@ pub use paint::*;
 pub use paper::*;
 pub use phone::*;
 pub use renderer::*;
+pub use sheets::*;

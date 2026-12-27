@@ -47,8 +47,8 @@ impl Office {
             life: self.life.quarters,
             case_open: self.mission.case_open,
             jobs_done: JOBS.map(|job| self.sabotage.is_done(job)),
-            clues_read: self.puzzles.read,
-            clues_wanted: self.puzzles.wanted,
+            papers_read: self.puzzles.read.to_vec(),
+            papers_wanted: self.puzzles.wanted.to_vec(),
             terminal: self.puzzles.terminal,
             typed: self.puzzles.typed,
             typed_len: self.puzzles.typed_len,
@@ -62,7 +62,6 @@ impl Office {
             doors_tried: self.doors.iter().map(|d| d.tried).collect(),
             doors_crossed: self.doors.iter().map(|d| d.crossed).collect(),
             stashes: self.stashes,
-            hinted: self.hinted,
             pickups_taken: self.pickups.iter().map(|p| p.taken).collect(),
             loose,
             pack: self.pack.slots,
@@ -93,8 +92,8 @@ impl Office {
         o.with_daniel = with_daniel;
         // Um arquivo mexido à mão não pode levar os painéis para fora deles.
         let q = &mut o.puzzles;
-        q.read = s.clues_read;
-        q.wanted = s.clues_wanted;
+        flags(&mut q.read, &s.papers_read);
+        flags(&mut q.wanted, &s.papers_wanted);
         q.terminal = s.terminal.map(|digit| digit % 10);
         q.typed = s.typed.map(|digit| digit % 10);
         q.typed_len = s.typed_len.min(CODE - 1);
@@ -121,7 +120,7 @@ impl Office {
             door.angle = if door.is_open { door.spot.open_degrees } else { 0.0 };
             o.solids[door.solid].layer = if door.is_open { 0 } else { door.spot.shut_layer() };
         }
-        (o.stashes, o.hinted) = (s.stashes, s.hinted);
+        o.stashes = s.stashes;
         flags(&mut o.pockets.finds, &s.finds);
         o.pockets.finds[Find::Plan as usize] = s.plan;
         o.refresh_his_way();

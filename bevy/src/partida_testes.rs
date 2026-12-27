@@ -8,7 +8,7 @@ use bevy::input::mouse::{MouseButtonInput, MouseMotion};
 use bevy::input::{ButtonState, InputPlugin};
 use bevy::platform::collections::HashSet;
 use bevy::prelude::*;
-use bevy::window::{CursorOptions, PrimaryWindow};
+use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use nucleo::prelude as jogo;
 use nucleo::prelude::{Bot, Clue, Controls, Errand, Job, Office, Plan, PlayerTuning, Screen, Session};
 use std::ops::Add;
@@ -152,7 +152,7 @@ fn the_whole_night_is_played_with_the_keyboard_and_the_mouse() {
     desk.office().without_daniel();
     // Até o armário do RH: a chave do depósito, o depósito e o pé de cabra.
     for errand in [
-        Errand::Read(Clue::MailStart),
+        Errand::Read(Clue::Email),
         Errand::Open(jogo::ST_DRAWER),
         Errand::Take(jogo::Find::StorageKey),
         Errand::Crowbar,
@@ -168,16 +168,19 @@ fn the_whole_night_is_played_with_the_keyboard_and_the_mouse() {
     }
     for errand in [
         Errand::Open(jogo::ST_HR),
-        Errand::Read(Clue::MailEnd),
+        Errand::Read(Clue::Card),
+        Errand::Read(Clue::Roster),
         Errand::Task(Job::Mail),
         Errand::Take(jogo::Find::Card),
-        Errand::Read(Clue::Diagram),
+        Errand::Read(Clue::Planner),
+        Errand::Read(Clue::Tag),
         Errand::Task(Job::Network),
-        Errand::Read(Clue::Order1),
-        Errand::Read(Clue::Order2),
-        Errand::Read(Clue::Order3),
+        Errand::Read(Clue::WorkOrder),
+        Errand::Read(Clue::Minutes),
+        Errand::Read(Clue::Legend),
         Errand::Task(Job::Power),
         Errand::Read(Clue::PostIt),
+        Errand::Read(Clue::Photo),
         Errand::Task(Job::Screen),
         Errand::Gun,
     ] {
@@ -283,4 +286,62 @@ fn the_pointer_drags_the_volume_in_a_screen_of_any_shape() {
         let volume = desk.session().settings.volume;
         assert!((volume - 0.25).abs() < 0.02, "{width}x{height}: volume {volume}")
     }
+}
+
+/// O cursor no meio de uma peça do painel, numa janela de qualquer medida, e um clique inteiro.
+fn click_part(desk: &mut Desk, job: Job, part: jogo::Part) {
+    let window = desk.window;
+    let (_, a) = jogo::panel_parts(job).into_iter().find(|(of, _)| *of == part).expect("a peça existe");
+    let mut seen = desk.app.world_mut().get_mut::<Window>(window).expect("a janela existe");
+    let frame = jogo::Frame::of(seen.width(), seen.height());
+    let (aside, above) = frame.middle();
+    let at = (a.x + a.width * 0.5, a.z + a.depth * 0.5);
+    seen.set_cursor_position(Some(Vec2::new(
+        frame.left + (aside + at.0) * frame.scale,
+        frame.top + (above + at.1) * frame.scale,
+    )));
+    for state in [ButtonState::Pressed, ButtonState::Released] {
+        desk.app.world_mut().write_message(MouseButtonInput { button: MouseButton::Left, state, window });
+        desk.frame()
+    }
+}
+
+#[test]
+fn the_mouse_and_the_number_keys_work_the_open_panel_and_the_pointer_is_loose_only_there() {
+    let mut desk = Desk::new();
+    desk.tap(KeyCode::Enter, None);
+    desk.frame();
+    desk.office().without_daniel();
+    let window = desk.window;
+    let grab = |desk: &mut Desk| desk.app.world().get::<CursorOptions>(window).map(|c| (c.visible, c.grab_mode));
+    assert_eq!(grab(&mut desk), Some((false, CursorGrabMode::Locked)));
+    for clue in jogo::CLUES {
+        desk.office().puzzles.read_clue(clue)
+    }
+    // O relógio, só com o mouse.
+    desk.office().open_panel(Job::Mail);
+    desk.frame();
+    assert_eq!(grab(&mut desk), Some((false, CursorGrabMode::None)), "solto e sem a seta do sistema: o painel desenha a dele");
+    for digit in desk.office().puzzles.solutions.terminal {
+        click_part(&mut desk, Job::Mail, jogo::Part::Digit(digit))
+    }
+    assert!(!desk.office().sabotage.is_done(Job::Mail));
+    click_part(&mut desk, Job::Mail, jogo::Part::Enter);
+    assert!(desk.office().sabotage.is_done(Job::Mail));
+    desk.frame();
+    assert_eq!(grab(&mut desk), Some((false, CursorGrabMode::Locked)));
+    // O telão, com os números de cima e os do lado.
+    desk.office().open_panel(Job::Screen);
+    desk.frame();
+    for (i, digit) in desk.office().puzzles.solutions.keypad.into_iter().enumerate() {
+        desk.tap(crate::entrada::DIGITS[digit as usize][i % 2], None);
+        desk.frame()
+    }
+    assert!(desk.office().sabotage.is_done(Job::Screen));
+    // Esc sai do painel sem pausar.
+    desk.office().open_panel(Job::Power);
+    desk.frame();
+    desk.tap(KeyCode::Escape, None);
+    desk.frame();
+    assert!(desk.office().panel.is_none() && desk.session().screen == Screen::Playing)
 }

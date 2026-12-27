@@ -13,7 +13,7 @@ pub enum Thing {
     Extinguisher,
     /// Brings the light of a sector back.
     Fuse,
-    /// Gives the breath back, and leaves a mug.
+    /// Devolve vida e apressa. O copo não sobra para arremessar.
     Coffee,
     /// Of the rooms that are locked.
     Key,
@@ -63,46 +63,21 @@ pub struct Flight {
 const GRAVITY: f32 = 9.8;
 
 impl Plan {
-    /// On desks and tables all over the floor. The first one is near where the player begins.
+    /// Duas por ato, e só estas: cada arremesso é uma escolha. A primeira fica perto de onde a noite começa.
     pub fn loose_things(&mut self) {
-        let slots = [slot(2, 2, 1), slot(0, 1, 1), slot(2, 4, -1), slot(1, 4, 1), slot(3, 1, 1), slot(4, 2, -1), slot(8, 1, 1)];
-        for (i, slot) in slots.into_iter().enumerate() {
-            let place = slot_place(slot);
-            let thing = if i % 3 == 1 { Thing::Stapler } else { Thing::Mug };
-            self.loose.push(LooseSpot {
-                thing,
-                at: place.transform_point3(v3(0.5, 0.765, 0.2)),
-                yaw: i as f32 * 50.0,
-                thrown: false,
-                charge: 1.0,
-            })
-        }
-        let tables: [(Thing, f32, f32, f32); 21] = [
-            (Thing::Mug, 2.0, 1.15, -39.5),
-            (Thing::Stapler, 0.9, 0.97, -43.7),
-            (Thing::Mug, -5.3, 0.41, -32.9),
-            (Thing::Mug, 12.4, 0.77, -23.3),
-            (Thing::Stapler, 9.4, 0.87, -11.2),
-            (Thing::Mug, -10.0, 0.77, -53.6),
-            (Thing::Mug, 0.5, 0.77, -53.6),
-            // Fallen from the cart of the middle corridor.
-            (Thing::Mug, -4.0, 0.0, -58.9),
-            (Thing::Mug, -7.5, 0.77, -65.5),
-            (Thing::Stapler, 1.5, 0.77, -65.5),
-            (Thing::Mug, -24.4, 0.77, -63.2),
-            (Thing::Mug, -14.0, 0.77, -78.4),
-            (Thing::Mug, -3.0, 0.77, -71.4),
-            (Thing::Mug, -23.0, 0.83, -75.1),
-            (Thing::Mug, 15.5, 1.11, -45.5),
-            (Thing::Mug, 13.3, 0.77, -37.0),
-            (Thing::Stapler, -22.5, 0.63, -29.3),
-            (Thing::Mug, -18.6, 0.77, -17.8),
-            (Thing::Mug, -15.6, 0.02, -60.0),
-            (Thing::Mug, -2.0, 0.02, -9.0),
-            (Thing::Mug, 10.6, 0.02, -14.0),
-        ];
-        for (thing, x, y, z) in tables {
-            self.loose.push(LooseSpot { thing, at: v3(x, y, z), yaw: x * 40.0, thrown: false, charge: 1.0 })
+        let on_desk = |slot: Slot| slot_place(slot).transform_point3(v3(0.5, 0.765, 0.2));
+        for (thing, at) in [
+            // Ato 1: a mesa de um colega e a sala da TI.
+            (Thing::Mug, on_desk(slot(2, 2, 1))),
+            (Thing::Stapler, v3(-22.5, 0.63, -29.3)),
+            // Ato 2: o balcão da recepção e o púlpito do auditório.
+            (Thing::Mug, v3(2.0, 1.15, -39.5)),
+            (Thing::Mug, v3(15.5, 1.11, -45.5)),
+            // Ato 3: a mesa de reunião e uma da copa.
+            (Thing::Stapler, v3(1.5, 0.77, -65.5)),
+            (Thing::Mug, v3(-14.0, 0.77, -78.4)),
+        ] {
+            self.loose.push(LooseSpot { thing, at, yaw: at.x * 40.0, thrown: false, charge: 1.0 })
         }
     }
 }

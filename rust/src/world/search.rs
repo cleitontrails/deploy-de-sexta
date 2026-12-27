@@ -121,7 +121,7 @@ impl Office {
             .collect()
     }
 
-    /// As regiões a procurar: só dos papéis que um painel já pediu e ainda não se leram.
+    /// As regiões a procurar: só dos objetos de que ele já ouviu falar e ainda não leu.
     pub fn marks(&self) -> Vec<(Clue, Region)> {
         CLUES
             .into_iter()
@@ -130,17 +130,14 @@ impl Office {
             .collect()
     }
 
-    /// O que o painel diz a quem não leu tudo.
+    /// O que o painel pede, a quem ainda não sabe a resposta. Onde procurar é com quem joga.
     pub fn briefing_text(&self, job: Job) -> (String, Vec<&'static str>) {
-        let missing: Vec<&'static str> = CLUES
-            .into_iter()
-            .filter(|clue| clue.job() == job && !self.puzzles.has_read(*clue))
-            .map(|clue| self.clue_place(clue).hint)
-            .collect();
-        let title = match missing.len() {
-            1 => "FALTA 1 PAPEL".to_string(),
-            n => format!("FALTAM {n} PAPÉIS"),
+        let (title, text) = match job {
+            Job::Mail => ("PEDE 4 NÚMEROS", "Trocaram a senha. Alguém deve ter avisado o RH por escrito."),
+            Job::Network => ("4 CABOS, 4 PORTAS", "Nada marcado aqui. Quem cuida disso é o suporte."),
+            Job::Power => ("6 ALAVANCAS", "Tem uma ordem certa. O eletricista esteve no andar hoje."),
+            Job::Screen => ("PEDE 4 NÚMEROS", "Senha de telão sempre está colada por perto."),
         };
-        (title, missing)
+        (title.to_string(), vec![text])
     }
 }

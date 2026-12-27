@@ -214,8 +214,9 @@ fn the_floor_every_zone_has_something_to_use() {
     spots.extend(p.loose.iter().map(|x| x.at));
     spots.extend(SECTORS.iter().map(|x| x.breaker.at));
     spots.extend(PHONES.iter().map(|x| x.point(v3(0.0, 0.0, 0.5))));
-    // There is nothing to do on the stairs nor inside the elevator.
-    for (i, z) in ZONES.iter().enumerate().filter(|(i, _)| ![Z_STAIRS, Z_ELEVATOR].contains(i)) {
+    // There is nothing to do on the stairs nor inside the elevator, and two corridors are only ways through.
+    let ways = [Z_STAIRS, Z_ELEVATOR, Z_MIDDLE_CORRIDOR, Z_NORTH_WEST_CORRIDOR];
+    for (i, z) in ZONES.iter().enumerate().filter(|(i, _)| !ways.contains(i)) {
         assert!(spots.iter().any(|at| zone_of(*at) == Some(i)), "{} em {}, {}", z.name, z.area.x, z.area.z);
     }
 }

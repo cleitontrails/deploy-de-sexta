@@ -85,12 +85,12 @@ fn lock_the_drawer_has_the_storeroom_key() {
 #[test]
 fn lock_a_jammed_cabinet_asks_for_the_crowbar_in_the_hand() {
     let mut o = locked_office(3);
-    assert!(!o.is_clue_out(Clue::MailEnd));
+    assert!(!o.is_clue_out(Clue::Card));
     o.open_stash(ST_HR);
     assert!(!o.stashes[ST_HR]);
     o.hold_only(Thing::Crowbar);
     o.open_stash(ST_HR);
-    assert!(o.stashes[ST_HR] && o.is_clue_out(Clue::MailEnd));
+    assert!(o.stashes[ST_HR] && o.is_clue_out(Clue::Card));
     // O pé de cabra não se gasta.
     assert_eq!(o.held(), Some(Thing::Crowbar));
 }
@@ -143,14 +143,37 @@ fn lock_an_old_save_opens_the_new_locks() {
     assert!(back.doors.iter().all(|d| !d.locked));
 }
 
+/// De longe, trancada e destrancada são a mesma porta: quem conta é a maçaneta, o Leo e, depois, a planta.
 #[test]
-fn lock_every_locked_door_shows_a_red_light_and_a_green_one_after() {
-    let mut o = locked_office(3);
-    let lamps = |o: &Office, part| o.lock_parts().iter().filter(|p| p.0 == part).count();
-    let with_bolt = (0..o.doors.len()).filter(|i| bolt_of(*i) != Bolt::Free).count();
-    assert_eq!((lamps(&o, LockPart::Red), lamps(&o, LockPart::Green)), (with_bolt * 2, 0));
-    o.release_all();
-    assert_eq!((lamps(&o, LockPart::Red), lamps(&o, LockPart::Green)), (0, with_bolt * 2));
+fn lock_a_locked_door_only_tells_when_it_is_tried() {
+    let sounds = |o: &Office| {
+        let is_rattle = |cue: &&Cue| matches!(cue, Cue::Sound { id: S_DOOR_LOCKED, .. });
+        o.cues.iter().filter(is_rattle).count()
+    };
+    let bolted: Vec<usize> = (0..DOORS.len()).filter(|i| bolt_of(*i) != Bolt::Free).collect();
+    assert!(bolted.iter().all(|i| locked_line(*i).is_some()));
+    for i in bolted {
+        let mut o = locked_office(3);
+        let outside = if o.doors[i].inside == 0.0 { 1.0 } else { -o.doors[i].inside };
+        let d = o.doors[i].spot;
+        let normal = turn_y(v3(0.0, 0.0, 0.8), radians(d.yaw));
+        let here = [normal, normal.scale(-1.0)].map(|n| d.at.add(n)).into_iter().find(|p| o.doors[i].side_of(*p) == outside);
+        put(&mut o, here.expect("um lado"));
+        assert_eq!(o.door_prompt(i), "[E] Abrir porta", "porta {i}");
+        assert!(!o.plan_notes().contains(&Note::Locked(i)));
+        let before = sounds(&o);
+        press_door(&mut o, i, outside);
+        assert_eq!(sounds(&o), before + 1, "porta {i}");
+        assert!(!o.door_prompt(i).starts_with("[E]"), "porta {i}: {}", o.door_prompt(i));
+        assert!(o.plan_notes().contains(&Note::Locked(i)));
+        stay(&mut o, 5.0);
+        let line = line_of(LEO_FINDS_IT_LOCKED, locked_line(i).unwrap());
+        assert_eq!(subtitles(&o).matches(line).count(), 1, "porta {i}: {}", subtitles(&o));
+        // De novo: a maçaneta outra vez, a fala não.
+        press_door(&mut o, i, outside);
+        stay(&mut o, 5.0);
+        assert_eq!((sounds(&o), subtitles(&o).matches(line).count()), (before + 2, 1), "porta {i}");
+    }
 }
 
 // --- O Daniel
@@ -196,8 +219,10 @@ fn lock_after_the_first_sabotage_he_locks_fire_doors_behind_him() {
     assert!(o.stage() >= 1);
     pass(&mut o);
     assert!(o.doors[D_FIRE_SOUTH].his_lock);
+    assert_eq!(o.door_prompt(D_FIRE_SOUTH), "[E] Abrir porta");
     press_door(&mut o, D_FIRE_SOUTH, 1.0);
     assert!(o.doors[D_FIRE_SOUTH].his_lock && !o.doors[D_FIRE_SOUTH].is_open);
+    assert!(o.door_prompt(D_FIRE_SOUTH).contains("Segure"));
     for _ in 0..((UNLOCK_SECONDS / STEP) as usize + 2) {
         o.hold_lock(D_FIRE_SOUTH, STEP)
     }
@@ -358,8 +383,8 @@ fn every_order(o: &Office) {
                 Act::Take(Find::Card) => has(done, Act::Job(Job::Mail)),
                 Act::Take(Find::StorageKey) => has(done, Act::Drawer),
                 Act::Cabinet => has(done, Act::Crowbar),
-                Act::Read(Clue::MailEnd) => has(done, Act::Cabinet),
-                Act::Job(job) => CLUES.into_iter().filter(|c| c.job() == job).all(|c| has(done, Act::Read(c))),
+                Act::Read(Clue::Card) => has(done, Act::Cabinet),
+                Act::Job(job) => CLUES.into_iter().filter(|c| c.is_needed_for(job)).all(|c| has(done, Act::Read(c))),
                 _ => true,
             };
             if ready && here.contains(&spots[n]) {

@@ -26,19 +26,21 @@ pub enum Shape {
     BloodDrop,
     BloodPool,
     BulletHole,
-    BreakerOn,
-    BreakerOff,
     Batteries,
     PanelTube,
     StripTube,
     Paper,
-    /// Um papel com pista, e o post-it.
-    Note,
-    PostIt,
+    /// Um objeto que se lê, pelo lugar dele em `CLUES`.
+    Paperwork(usize),
     /// A barra de um atalho, a gaveta que sai e a folha de um armário.
     LockBar,
     Drawer,
     StashDoor,
+    /// O que se mexe enquanto as mãos trabalham.
+    BreakerLever,
+    DoorHandle,
+    CoffeeStream,
+    CoffeeLight,
     /// A planta de papel, caída no corredor.
     FallenPlan,
     /// O lampejo de um papel e o das outras coisas que se pegam.
@@ -136,22 +138,23 @@ impl Shape {
             BloodDrop,
             BloodPool,
             BulletHole,
-            BreakerOn,
-            BreakerOff,
             Batteries,
             PanelTube,
             StripTube,
             Paper,
-            Note,
-            PostIt,
             LockBar,
             Drawer,
             StashDoor,
+            BreakerLever,
+            DoorHandle,
+            CoffeeStream,
+            CoffeeLight,
             FallenPlan,
             GlintPaper,
             GlintItem,
         ];
         all.extend((0..THINGS.len()).map(Thing));
+        all.extend((0..CLUES.len()).map(Paperwork));
         all.extend(self::Litter::ALL.map(Shape::Litter));
         all
     }
@@ -178,21 +181,21 @@ impl Shape {
             Shape::BloodDrop => m.blood_drop(here),
             Shape::BloodPool => m.blood_pool(here),
             Shape::BulletHole => m.bullet_hole(here),
-            Shape::BreakerOn => m.pilot_light(here, v3(0.35, 1.0, 0.45)),
-            // Escuro e sem verde: mais claro, o tom da câmera o leva para o laranja.
-            Shape::BreakerOff => m.pilot_light(here, v3(0.6, 0.005, 0.05)),
             Shape::Batteries => m.batteries(here),
             Shape::PanelTube => m.lamp_tube(here, false),
             Shape::StripTube => m.lamp_tube(here, true),
             Shape::Paper => sheet_of_paper(&mut m),
             Shape::GlintPaper => m.glint(here, GLINT_PAPER),
             Shape::GlintItem => m.glint(here, GLINT_ITEM),
-            Shape::Note => m.clue_sheet(here, false),
-            Shape::PostIt => m.clue_sheet(here, true),
+            Shape::Paperwork(i) => m.clue_object(here, CLUES[i]),
             Shape::LockBar => m.lock_bar(),
             Shape::FallenPlan => m.fallen_plan(),
             Shape::Drawer => m.drawer_front(),
             Shape::StashDoor => m.stash_door(),
+            Shape::BreakerLever => m.breaker_lever(),
+            Shape::DoorHandle => m.door_handle(),
+            Shape::CoffeeStream => m.coffee_stream(),
+            Shape::CoffeeLight => m.coffee_light(),
             Shape::Litter(litter) => litter.build(&mut m),
             Shape::Prop(_) => return None,
         }
@@ -272,8 +275,7 @@ pub fn shown(o: &Office, scene: &mut Scene, papers: &[Paper]) -> Vec<Shown> {
     all.extend(papers.iter().map(|p| one(Shape::Paper, placed(p.at, p.turn))));
     openings(o, &mut all);
     for clue in CLUES.into_iter().filter(|clue| o.is_clue_out(*clue)) {
-        let shape = if clue == Clue::PostIt { Shape::PostIt } else { Shape::Note };
-        all.push(Shown { glow: 1.8, ..one(shape, o.clue_place(clue).place()) })
+        all.push(Shown { glow: 1.8, ..one(Shape::Paperwork(clue as usize), o.clue_place(clue).place()) })
     }
     for lamp in &o.lamps {
         let shape = if lamp.spot.strip { Shape::StripTube } else { Shape::PanelTube };
@@ -281,14 +283,17 @@ pub fn shown(o: &Office, scene: &mut Scene, papers: &[Paper]) -> Vec<Shown> {
     }
     for (part, at, glow) in o.lock_parts() {
         let shape = match part {
-            LockPart::Green => Shape::BreakerOn,
-            LockPart::Red => Shape::BreakerOff,
             LockPart::Bar => Shape::LockBar,
             LockPart::Drawer => Shape::Drawer,
             LockPart::StashDoor => Shape::StashDoor,
             LockPart::Card => Shape::Badge,
             LockPart::Key => Shape::Thing(Thing::Key as usize),
             LockPart::Plan => Shape::FallenPlan,
+            LockPart::Lever => Shape::BreakerLever,
+            LockPart::Handle => Shape::DoorHandle,
+            LockPart::Mug => Shape::Thing(Thing::Coffee as usize),
+            LockPart::Coffee => Shape::CoffeeStream,
+            LockPart::CoffeeLight => Shape::CoffeeLight,
         };
         all.push(Shown { glow, ..one(shape, at) })
     }
@@ -317,10 +322,6 @@ fn openings(o: &Office, all: &mut Vec<Shown>) {
     for h in o.hideouts.iter().filter(|h| !h.place.low) {
         let at = hinged(h.place.at, h.place.yaw, LOCKER_WIDTH * -0.5 + 0.02, LOCKER_DEPTH * 0.5 - 0.02, h.front);
         all.push(one(Shape::LockerFront, at))
-    }
-    for (s, b) in SECTORS.iter().zip(&o.breakers) {
-        let ready = b.dark_left + b.rest_left <= 0.0;
-        all.push(one(if ready { Shape::BreakerOn } else { Shape::BreakerOff }, s.breaker.on_wall().place()))
     }
 }
 

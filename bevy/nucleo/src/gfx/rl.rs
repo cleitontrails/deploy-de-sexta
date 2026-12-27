@@ -70,8 +70,10 @@ pub enum Owner {
     Game,
     /// As letras e as figuras pequenas, do tamanho em que a janela as mostra.
     Letters,
-    /// A planta de papel: a folha de agora, a de antes e o "eu".
+    /// A planta de papel: a folha de agora, a de antes e o "eu"; e o objeto que se lê de perto.
     Paper(u8),
+    /// O painel em close: o objeto, o papel ao lado e as peças soltas.
+    Panel(u8),
 }
 
 /// Uma figura feita pelas telas, para quem desenha mandar à placa.
@@ -79,6 +81,8 @@ pub struct Picture {
     pub id: u32,
     pub width: usize,
     pub pixels: Vec<[u8; 4]>,
+    /// Sem filtro nenhum ao ampliar.
+    pub coarse: bool,
 }
 
 /// O tamanho e o lugar do que se desenha agora: `(tamanho, direita, baixo)`.
@@ -215,8 +219,14 @@ pub fn owned_by<T>(owner: Owner, make: impl FnOnce() -> T) -> T {
     out
 }
 
+/// Quem é o dono do que se faz agora.
+pub fn owner() -> Owner {
+    note(|n| n.owner)
+}
+
 /// Ninguém mais pode usar o que era deste dono.
 pub fn release(owner: Owner) {
+    super::coarse::forget(owner);
     note(|n| {
         let gone: Vec<u32> = n.owned.iter().filter(|(of, _)| *of == owner).map(|(_, id)| *id).collect();
         n.owned.retain(|(of, _)| *of != owner);
@@ -265,6 +275,8 @@ pub fn render_texture(width: i32, height: i32) -> RenderTexture {
 }
 
 pub fn draw_texture(texture: Texture, from: Rect, to: Rect, tint: Color) {
+    // As figuras pintadas em memória vão na grade grossa.
+    let (texture, from, to) = super::coarse::on_grid(texture, from, to);
     mark(Mark { cover: Cover::Picture(texture.id), from, to, color: tint })
 }
 
@@ -272,10 +284,24 @@ pub fn draw_texture(texture: Texture, from: Rect, to: Rect, tint: Color) {
 pub fn draw_warped(_: Texture, _: [(f32, f32); 4], _: [(f32, f32); 4], _: Color) {}
 
 pub fn texture_from(pixels: &mut [[u8; 4]], width: usize) -> Texture {
+    made_of(pixels, width, false)
+}
+
+/// A figura já rebaixada: cada ponto dela é um quadrado na tela.
+pub fn grid_texture_from(pixels: &mut [[u8; 4]], width: usize) -> Texture {
+    made_of(pixels, width, true)
+}
+
+/// Uma textura que não está na placa: só um número e um tamanho.
+pub fn named(id: u32, width: i32, height: i32) -> Texture {
+    Texture { id, width, height }
+}
+
+fn made_of(pixels: &[[u8; 4]], width: usize, coarse: bool) -> Texture {
     let id = new_id();
     note(|n| {
         n.owned.push((n.owner, id));
-        n.made.push(Picture { id, width, pixels: pixels.to_vec() })
+        n.made.push(Picture { id, width, pixels: pixels.to_vec(), coarse })
     });
     Texture { id, width: width as i32, height: (pixels.len() / width) as i32 }
 }

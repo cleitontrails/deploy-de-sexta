@@ -165,6 +165,10 @@ impl Audio {
                     self.start(id, Source { gain: gain_of(db), from: Origin::Point(at) }, 1.0, o, ear);
                 }
             }
+            // O zumbido de recusa do painel, que se ouve de longe.
+            Cue::Mistake { at, .. } => {
+                self.start(S_PANEL_WRONG, Source { gain: gain_of(8.0), from: Origin::Point(at) }, 1.0, o, ear)
+            }
             Cue::Stop(id) => {
                 if let Some(mut mixer) = self.mixer() {
                     mixer.stop(id);
@@ -253,7 +257,9 @@ impl Audio {
         let mixer = &mut *mixer;
         // In a safe room its own music, with the floor far behind.
         let safe = o.running && o.is_safe();
-        self.sustain(mixer, S_AMBIENT, true, gain_of(if safe { -24.0 } else { -13.0 }), Origin::Head);
+        // De cara num painel não se vê quem vem: o fundo cede para que os passos dele se ouçam.
+        let ambient = if safe { -24.0 } else if o.wants_pointer() { -18.0 } else { -13.0 };
+        self.sustain(mixer, S_AMBIENT, true, gain_of(ambient), Origin::Head);
         self.sustain(mixer, S_SAFE, safe, gain_of(-9.0), Origin::Head);
         let chasing = o.running && o.daniel.active && o.daniel.brain.mood == Mood::Chase;
         let (goal, speed) = if chasing { (-2.0, 120.0) } else { (-60.0, 22.0) };
@@ -266,7 +272,6 @@ impl Audio {
         let hiss = if o.running { o.static_level() } else { 0.0 };
         self.sustain(mixer, S_STATIC, hiss > 0.0, gain_of(STATIC_DB) * hiss, Origin::Head);
         let burning = o.fire.as_ref().filter(|_| o.running);
-        self.sustain(mixer, S_ALARM, burning.is_some(), gain_of(-17.0), Origin::Head);
         let flames = burning.and_then(|fire| fire.nearest_flames(ear.at));
         self.sustain(mixer, S_FIRE, flames.is_some(), gain_of(1.0), Origin::Point(flames.unwrap_or(ear.at)));
         // Every lamp hums; more than the three nearest would not be heard.

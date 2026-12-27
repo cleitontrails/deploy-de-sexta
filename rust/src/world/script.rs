@@ -17,6 +17,10 @@ pub const LEO_EXPLORES: Pool = Pool(0, "Explorando");
 pub const LEO_READS_THE_PLAN: Pool = Pool(0, "Planta na mão");
 /// Uma por sala revistada.
 pub const LEO_FINDS_NOTHING: Pool = Pool(0, "Sala revistada");
+/// Uma por objeto lido, na ordem de `CLUES`.
+pub const LEO_READS: Pool = Pool(0, "Lendo");
+/// Uma por porta que não cede, na ordem de `locked_line`, e a que o Daniel trancou.
+pub const LEO_FINDS_IT_LOCKED: Pool = Pool(0, "Porta trancada");
 pub const LEO_IN_THE_DARK: Pool = Pool(0, "Sem luz");
 pub const LEO_AFRAID: Pool = Pool(0, "Vendo");
 pub const LEO_HIDDEN: Pool = Pool(0, "Escondido");
@@ -131,6 +135,8 @@ const SPOKEN: &[(Pool, &[usize])] = &[
     (LEO_EXPLORES, &[1, 3]),
     (LEO_READS_THE_PLAN, &[0]),
     (LEO_FINDS_NOTHING, &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]),
+    (LEO_READS, &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]),
+    (LEO_FINDS_IT_LOCKED, &[0, 1, 2, 3, 4, 5, 6, 7]),
     (LEO_IN_THE_DARK, &[1, 2]),
     (LEO_AFRAID, &[0, 2]),
     (LEO_HIDDEN, &[0]),

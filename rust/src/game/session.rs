@@ -70,6 +70,9 @@ pub struct Input {
     /// The left button: pressed now, and still down.
     pub click: bool,
     pub drag: bool,
+    /// O que se digita num painel aberto.
+    pub digit: Option<u8>,
+    pub erase: bool,
     pub focused: bool,
 }
 
@@ -89,6 +92,8 @@ impl Default for Input {
             pointer_moved: false,
             click: false,
             drag: false,
+            digit: None,
+            erase: false,
             focused: true,
         }
     }
@@ -355,7 +360,8 @@ impl Session {
             } else if input.escape || !input.focused {
                 self.go(Screen::Paused)
             } else {
-                self.play(delta, input.controls)
+                let controls = self.hand_on_panel(input);
+                self.play(delta, controls)
             }
             return;
         }
@@ -373,6 +379,31 @@ impl Session {
             return;
         }
         self.use_menu(input)
+    }
+
+    /// Se o cursor fica preso: só anda solto nos menus e sobre um painel aberto, que desenha o dele.
+    pub fn catches_pointer(&self) -> bool {
+        self.screen == Screen::Playing && !self.office.wants_pointer()
+    }
+
+    /// Com um painel aberto, o mouse, os números e o Enter são dele. O que sobra é de quem anda.
+    fn hand_on_panel(&mut self, input: Input) -> Controls {
+        let c = input.controls;
+        if !self.office.wants_pointer() {
+            return c;
+        }
+        self.office.touch_panel(Touch {
+            at: (input.pointer_x, input.pointer_y),
+            moved: input.pointer_moved,
+            click: input.click,
+            held: input.drag,
+            digit: input.digit,
+            erase: input.erase,
+        });
+        // O toque que resolveu não vira outra coisa na mão de quem ficou de pé.
+        let is_open = self.office.panel.is_some();
+        let confirms = is_open && (c.use_pressed || input.confirm);
+        Controls { use_pressed: confirms, slot_pressed: None, fire_pressed: false, fire_held: false, ..c }
     }
 
     pub fn use_menu(&mut self, input: Input) {

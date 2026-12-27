@@ -103,6 +103,7 @@ unsafe extern "C" {
     fn SwapScreenBuffer();
     fn EnableCursor();
     fn DisableCursor();
+    fn HideCursor();
     fn ToggleBorderlessWindowed();
     fn GetKeyPressed() -> c_int;
     fn IsKeyDown(key: c_int) -> bool;
@@ -225,6 +226,7 @@ calls! {
     begin_drawing() = BeginDrawing;
     enable_cursor() = EnableCursor;
     disable_cursor() = DisableCursor;
+    hide_cursor() = HideCursor;
     toggle_borderless() = ToggleBorderlessWindowed;
     is_key_down(key: i32) -> bool = IsKeyDown;
     is_button_down(button: i32) -> bool = IsMouseButtonDown;
@@ -276,8 +278,10 @@ pub enum Owner {
     Canvas,
     /// The letters and the icons, as large as the window shows them.
     Letters,
-    /// A planta de papel: a folha de agora, a de antes e o "eu".
+    /// A planta de papel: a folha de agora, a de antes e o "eu"; e o objeto que se lê de perto.
     Paper(u8),
+    /// O painel em close: o objeto, o papel ao lado e as peças soltas.
+    Panel(u8),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -303,6 +307,11 @@ fn keep(what: Made) {
     all.1.push((owner, what))
 }
 
+/// Quem é o dono do que se faz agora.
+pub fn owner() -> Owner {
+    made().0
+}
+
 /// Whatever is made in `make` belongs to this owner.
 pub fn owned_by<T>(owner: Owner, make: impl FnOnce() -> T) -> T {
     let before = std::mem::replace(&mut made().0, owner);
@@ -318,6 +327,7 @@ pub fn keep_texture(id: u32) {
 
 /// Gives back everything of an owner. Nobody may use any of it again.
 pub fn release(owner: Owner) {
+    super::coarse::forget(owner);
     let mut all = made();
     let gone: Vec<Made> = all.1.iter().filter(|(of, _)| *of == owner).map(|(_, what)| *what).collect();
     all.1.retain(|(of, _)| *of != owner);
@@ -483,6 +493,8 @@ pub fn draw_warped(texture: Texture, uv: [(f32, f32); 4], at: [(f32, f32); 4], t
 }
 
 pub fn draw_texture(texture: Texture, from: Rect, to: Rect, tint: Color) {
+    // As figuras pintadas em memória vão na grade grossa.
+    let (texture, from, to) = super::coarse::on_grid(texture, from, to);
     // SAFETY: everything goes by value.
     unsafe { DrawTexturePro(texture, from, to, Vector2 { x: 0.0, y: 0.0 }, 0.0, tint) }
 }
@@ -583,6 +595,18 @@ pub fn texture_from(pixels: &mut [[u8; 4]], width: usize) -> Texture {
     let texture = unsafe { LoadTextureFromImage(raw) };
     keep(Made::Texture(texture.id));
     texture
+}
+
+/// A figura já rebaixada: cada ponto dela é um quadrado na tela.
+pub fn grid_texture_from(pixels: &mut [[u8; 4]], width: usize) -> Texture {
+    let texture = texture_from(pixels, width);
+    crate::high::gl::filter(texture.id, false);
+    texture
+}
+
+/// Uma textura que não está na placa: só um número e um tamanho.
+pub fn named(id: u32, width: i32, height: i32) -> Texture {
+    Texture { id, width, height, mipmaps: 1, format: 0 }
 }
 
 /// None when the video card refuses it.

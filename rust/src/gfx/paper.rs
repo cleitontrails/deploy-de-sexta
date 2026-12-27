@@ -90,6 +90,7 @@ type Drawn = ((f32, f32), (f32, f32), bool);
 #[derive(Clone, Debug)]
 pub struct Printed {
     pub text: String,
+    size: f32,
     #[cfg_attr(not(test), allow(dead_code))]
     pub zone: usize,
     pub place: Area,
@@ -104,8 +105,11 @@ pub struct Label {
     pub text: Area,
 }
 
-const NAME_SIZE: f32 = 18.0;
-const NAME_LINE: f32 = 19.0;
+/// Na grade em que a folha é mostrada, cada letra fica com uns sete pontos de altura.
+/// Os menores só entram onde o nome não cabe.
+const NAME_SIZES: [f32; 3] = [30.0, 26.0, 23.0];
+/// De uma linha à outra, em tamanhos da letra.
+const NAME_LINE: f32 = 0.97;
 
 /// Onde cada coisa cai numa página. Os lugares não dependem do que já foi descoberto: uma anotação nova não tira
 /// as outras de onde estavam.
@@ -228,14 +232,15 @@ impl PlanLayout {
             contains(room, a) && corners.iter().all(|at| zone_of(self.view.to_floor(*at)) == Some(zone))
         };
         let variants = map_labels(zone);
-        for text in &variants {
+        // O nome por extenso menor vale mais do que o curto maior.
+        for (text, letter) in variants.iter().flat_map(|text| NAME_SIZES.map(|size| (text, size))) {
             for up in [false, true] {
-                let wide = text.lines().map(|line| letters.width_of(Face::Type, line, NAME_SIZE)).fold(0.0, f32::max) + 6.0;
-                let tall = NAME_LINE * text.lines().count() as f32;
+                let wide = text.lines().map(|line| letters.width_of(Face::Type, line, letter)).fold(0.0, f32::max) + 6.0;
+                let tall = NAME_LINE * letter * text.lines().count() as f32;
                 let size = if up { (tall, wide) } else { (wide, tall) };
                 if let Some(place) = self.nearest(middle(room), size, |a| is_here(a) && !self.crosses_wall(a)) {
                     self.taken.push(place);
-                    self.names.push(Printed { text: text.clone(), zone, place, up });
+                    self.names.push(Printed { text: text.clone(), size: letter, zone, place, up });
                     return;
                 }
             }
@@ -256,7 +261,7 @@ fn arrow_arm(view: PlanView) -> f32 {
 }
 
 fn job_size(view: PlanView) -> f32 {
-    if view.is_floor() { 34.0 } else { 50.0 }
+    if view.is_floor() { 35.0 } else { 52.0 }
 }
 
 /// Como o Leo chama cada painel.
@@ -346,9 +351,9 @@ fn blank_paper() -> Paper {
         }
     }
     let specks = [0x8f7d55, 0xefe6ca, 0xb3a074].map(|code| tint(code, 1.0));
-    for _ in 0..26000 {
+    for _ in 0..5000 {
         let (x, y) = (dice.unit_f32() * PLAN_SHEET.0, dice.unit_f32() * PLAN_SHEET.1);
-        let (w, h) = (dice.unit_f32() * 1.6 + 0.5, dice.unit_f32() * 1.6 + 0.5);
+        let (w, h) = (dice.unit_f32() * 2.4 + 1.0, dice.unit_f32() * 2.4 + 1.0);
         let color = specks[dice.below(3)];
         for row in y as usize..((y + h).ceil() as usize).min(height) {
             for column in x as usize..((x + w).ceil() as usize).min(width) {
@@ -459,18 +464,22 @@ fn printed(letters: &Letters, layout: &PlanLayout) -> Leaf {
         let (x, y) = middle(name.place);
         let count = name.text.lines().count() as f32;
         for (i, line) in name.text.lines().enumerate() {
-            let off = NAME_LINE * (i as f32 - (count - 1.0) * 0.5);
+            let off = NAME_LINE * name.size * (i as f32 - (count - 1.0) * 0.5);
             let at = if name.up { (x + off, y) } else { (x, y + off) };
-            leaf.print(letters, line, at, NAME_SIZE, name.up, BLACK)
+            // Batida duas vezes, como negrito de máquina: um traço só some na grade.
+            for off in [-0.9, 0.9] {
+                let at = if name.up { (at.0, at.1 + off) } else { (at.0 + off, at.1) };
+                leaf.print(letters, line, at, name.size, name.up, BLACK)
+            }
         }
     }
     // Para onde fica o norte.
     let (x, y) = middle(COMPASS);
     let mut dice = dice_of(6, 0);
-    leaf.stroke(&mut dice, &[(x + 14.0, y + 22.0), (x + 14.0, y - 20.0)], 2.4, BLACK, 0.4);
-    leaf.stroke(&mut dice, &[(x + 7.0, y - 9.0), (x + 14.0, y - 21.0), (x + 21.0, y - 9.0)], 2.4, BLACK, 0.4);
-    leaf.print(letters, "N", (x - 8.0, y), 24.0, false, BLACK);
-    leaf.wear(&mut dice_of(7, 0), 30000, 2.4, [0.6, 0.4]);
+    leaf.stroke(&mut dice, &[(x + 14.0, y + 22.0), (x + 14.0, y - 20.0)], 4.0, BLACK, 0.4);
+    leaf.stroke(&mut dice, &[(x + 7.0, y - 9.0), (x + 14.0, y - 21.0), (x + 21.0, y - 9.0)], 4.0, BLACK, 0.4);
+    leaf.print(letters, "N", (x - 12.0, y), 38.0, false, BLACK);
+    leaf.wear(&mut dice_of(7, 0), 5000, 3.0, [0.5, 0.3]);
     leaf
 }
 
@@ -504,14 +513,14 @@ impl PlanView {
 fn shade_zone(leaf: &mut Leaf, view: PlanView, zone: usize) {
     let mut dice = dice_of(90, zone);
     let a = view.area(ZONES[zone].area);
-    let gap = if view.is_floor() { 7.0 } else { 11.0 };
+    let gap = if view.is_floor() { 13.0 } else { 19.0 };
     let mut off = gap * 0.5;
     while off < a.width + a.depth {
         // De baixo à esquerda para cima à direita, cortada nas beiradas da sala.
         let low = (a.x + (off - a.depth).max(0.0), a.z + off.min(a.depth));
         let high = (a.x + off.min(a.width), a.z + (off - a.width).max(0.0));
         for line in view.inside_of(zone, low, high) {
-            leaf.stroke(&mut dice, &line, 2.2, PENCIL, 0.9)
+            leaf.stroke(&mut dice, &line, 3.4, PENCIL, 0.9)
         }
         off += gap * (1.0 + shake(&mut dice, 0.18))
     }
@@ -540,6 +549,34 @@ fn highlight(leaf: &mut Leaf, dice: &mut Rng, a: Area) {
     }
 }
 
+/// O lápis dele, que para em volta dos nomes: na grade, um risco por cima de uma palavra acaba com ela.
+fn pencilled(layout: &PlanLayout, notes: &[Note]) -> Leaf {
+    let view = layout.view;
+    let mut leaf = Leaf::new(PLAN_SHEET.0 as usize, PLAN_SHEET.1 as usize);
+    let holds = |zone: usize| {
+        let (x, z) = middle(ZONES[zone].area);
+        // O corredor que atravessa as alas é sombreado só no andar inteiro.
+        view.wing.holds(v3(x, 0.0, z)) && (view.is_floor() || zone != Z_MAIN_CORRIDOR)
+    };
+    for note in notes {
+        match *note {
+            Note::Been(zone) if holds(zone) => shade_zone(&mut leaf, view, zone),
+            Note::Searched(zone) if holds(zone) => strike_zone(&mut leaf, view, zone),
+            _ => {}
+        }
+    }
+    let texts = layout.names.iter().map(|name| name.place).chain(layout.jobs.iter().flatten().map(|label| label.text));
+    for a in texts {
+        let within = |from: f32, long: f32, most: usize| (from.max(0.0) as usize).min(most)..((from + long).max(0.0) as usize).min(most);
+        for row in within(a.z, a.depth, leaf.height) {
+            for column in within(a.x, a.width, leaf.width) {
+                leaf.pixels[row * leaf.width + column] = [0.0; 4]
+            }
+        }
+    }
+    leaf
+}
+
 /// O que o Leo escreveu por cima.
 fn written(letters: &Letters, layout: &PlanLayout, o: &Office, notes: &[Note]) -> Leaf {
     let view = layout.view;
@@ -561,23 +598,10 @@ fn written(letters: &Letters, layout: &PlanLayout, o: &Office, notes: &[Note]) -
             }
         }
     }
-    let holds = |zone: usize| {
-        let (x, z) = middle(ZONES[zone].area);
-        // O corredor que atravessa as alas é sombreado só no andar inteiro.
-        view.wing.holds(v3(x, 0.0, z)) && (view.is_floor() || zone != Z_MAIN_CORRIDOR)
-    };
     for note in notes {
         match *note {
-            Note::Been(zone) => {
-                if holds(zone) {
-                    shade_zone(&mut leaf, view, zone)
-                }
-            }
-            Note::Searched(zone) => {
-                if holds(zone) {
-                    strike_zone(&mut leaf, view, zone)
-                }
-            }
+            // A lápis, por baixo: `pencilled`.
+            Note::Been(_) | Note::Searched(_) => {}
             Note::Crossed(i) => {
                 let spot = o.doors[i].spot;
                 let Some((x, y)) = here(spot.at) else { continue };
@@ -659,7 +683,7 @@ fn written(letters: &Letters, layout: &PlanLayout, o: &Office, notes: &[Note]) -
                 };
                 let (x, z) = middle(ZONES[home].area);
                 let Some(spot) = here(v3(x, 0.0, z)) else { continue };
-                let size = if view.is_floor() { 26.0 } else { 32.0 };
+                let size = if view.is_floor() { 38.0 } else { 46.0 };
                 let tall = (letters.width_of(Face::Hand, text, size) + 6.0, size * 0.8);
                 // Dentro da sala, ou fora do andar com um risco até ela: em outra sala o nome enganaria.
                 let zone_at = |a: Area| zone_of(view.to_floor(middle(a)));
@@ -697,7 +721,7 @@ fn written(letters: &Letters, layout: &PlanLayout, o: &Office, notes: &[Note]) -
             }
         }
     }
-    leaf.wear(&mut dice_of(8, 0), 16000, 2.0, [0.47, 0.27]);
+    leaf.wear(&mut dice_of(8, 0), 4000, 3.0, [0.4, 0.2]);
     leaf
 }
 
@@ -710,10 +734,10 @@ fn paint_me(letters: &Letters) -> Leaf {
         let mut dice = dice_of(80, i);
         let (x, y) = (ME * ((i % 2) as f32 + 0.5), ME * ((i / 2) as f32 + 0.5));
         let at = |dx: f32, dy: f32| (x + dx * right, y + dy * down);
-        leaf.ring(&mut dice, (x, y), (9.0, 9.0), 4.0, BLUE);
-        leaf.stroke(&mut dice, &[at(12.0, 11.0), at(42.0, 40.0)], 3.0, BLUE, 1.0);
-        leaf.stroke(&mut dice, &[at(27.0, 14.0), at(12.0, 11.0), at(15.0, 26.0)], 3.0, BLUE, 1.0);
-        leaf.hand(letters, &mut dice, "eu", at(56.0, 54.0), 40.0, BLUE)
+        leaf.ring(&mut dice, (x, y), (11.0, 11.0), 5.0, BLUE);
+        leaf.stroke(&mut dice, &[at(12.0, 11.0), at(38.0, 36.0)], 4.5, BLUE, 1.0);
+        leaf.stroke(&mut dice, &[at(27.0, 14.0), at(12.0, 11.0), at(15.0, 26.0)], 4.5, BLUE, 1.0);
+        leaf.hand(letters, &mut dice, "eu", at(54.0, 52.0), 54.0, BLUE)
     }
     leaf
 }
@@ -792,7 +816,7 @@ impl PaperSheet {
             (blank_paper(), cover, tape)
         });
         let layout = PlanLayout::of(letters, of.0);
-        let layers = [printed(letters, &layout), written(letters, &layout, o, &of.1)];
+        let layers = [pencilled(&layout, &of.1), printed(letters, &layout), written(letters, &layout, o, &of.1)];
         let mut paper = blank.clone();
         for (i, under) in paper.iter_mut().enumerate() {
             for layer in &layers {
@@ -850,13 +874,13 @@ impl PaperSheet {
         if self.ink.as_ref().is_none_or(|(written, _)| *written != of) {
             self.write(o, of.clone())?
         }
-        let (mut pixels, wide) = self.light(light, side)?;
+        let (pixels, wide) = self.light(light, side)?;
         self.turn = !self.turn;
         let owner = Owner::Paper(u8::from(self.turn));
         // A que sai agora é a de duas vezes atrás.
         rl::release(owner);
         self.before = self.shown.take().map(|now| now.texture);
-        let texture = rl::owned_by(owner, || super::interface::smooth(&mut pixels, wide));
+        let texture = rl::owned_by(owner, || super::coarse::figure(&pixels, wide));
         self.shown = Some(Shown { of, light, side, texture });
         Some(())
     }
@@ -865,9 +889,9 @@ impl PaperSheet {
         if self.me.as_ref().is_none_or(|(of, _)| *of != side) {
             let leaf = paint_me(self.letters.as_ref()?);
             let to = (leaf.width as f32 * (side as f32 / PLAN_SHEET.0).min(1.0)).round() as usize;
-            let (mut pixels, wide) = shrunk(&leaf.pixels, leaf.width, to);
+            let (pixels, wide) = shrunk(&leaf.pixels, leaf.width, to);
             rl::release(Owner::Paper(2));
-            self.me = Some((side, rl::owned_by(Owner::Paper(2), || super::interface::smooth(&mut pixels, wide))))
+            self.me = Some((side, rl::owned_by(Owner::Paper(2), || super::coarse::figure(&pixels, wide))))
         }
         self.me.as_ref().map(|(_, texture)| *texture)
     }
@@ -935,15 +959,10 @@ impl Interface {
         }
     }
 
-    /// Por cima da folha só fica o que não espera, numa tarja escura: o fogo, o aviso, a fala e a tecla.
+    /// Por cima da folha só fica o que não espera, numa tarja escura: o aviso, a fala e a tecla.
     pub(super) fn draw_plan_words(&self, h: &Hud, o: &Office) {
         let middle = (self.frame.width * 0.5).floor();
         let limit = (self.frame.width - 40.0).min(300.0);
-        if let Some(fire) = &o.fire {
-            self.draw_heat(fire, (middle, self.frame.height), 0.0);
-            self.fill(middle - 100.0, 0.0, 200.0, 17.0, ink(0.0, 0.0, 0.0, 0.8));
-            self.draw_fire(fire, (middle, limit), 0.0);
-        }
         let mut bottom = self.frame.height - 17.0;
         let mut above = |text: &str, color| {
             if text.is_empty() {

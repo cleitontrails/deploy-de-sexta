@@ -41,6 +41,13 @@ pub enum Cue {
     Notice(String),
     Vibrate,
     Caught(Reason),
+    /// Uma resposta errada num painel, e onde: `audio/player.rs` toca a recusa, e o painel treme e fica vermelho
+    /// enquanto `panel_alarm` dura. O barulho que chama o Daniel já foi feito nas regras.
+    Mistake {
+        #[allow(dead_code)]
+        job: Job,
+        at: Vec3,
+    },
     /// The printer of a safe room was used.
     Save,
     /// He grabbed and the player got loose, with less life.
@@ -196,7 +203,9 @@ pub struct Office {
     pub brewers: Brewers,
     /// The crouch key flips instead of being held: the player's choice.
     pub crouch_toggle: bool,
+    /// O que as mãos fazem agora: veja `acts.rs`.
     pub working: Option<Target>,
+    pub acting: Acting,
     pub pickups: Vec<Pickup>,
     /// What can be thrown, what is in the hand and what is in the air.
     pub loose: Vec<LooseSpot>,
@@ -208,7 +217,6 @@ pub struct Office {
     /// Gavetas e armários abertos.
     pub stashes: [bool; STASHES.len()],
     /// O que a portaria já contou sobre as trancas.
-    pub hinted: [bool; 3],
     /// Há quanto tempo se segura o crachá numa porta que ele trancou.
     pub unlocking: f32,
     pub he_locks: bool,
@@ -241,8 +249,8 @@ pub struct Office {
     pub panel_alarm: f32,
     /// O painel aberto ainda mostra só o que falta.
     pub briefing: bool,
-    /// Enquanto se ouve digitar no terminal.
-    pub typing_left: f32,
+    /// O cursor e as peças do painel em close.
+    pub hand: PanelHand,
     /// Onde foi o último erro num painel.
     pub puzzle_noise: Option<Vec3>,
     pub speech: Speech,
@@ -347,6 +355,7 @@ impl Office {
             brewers: Brewers::default(),
             crouch_toggle: false,
             working: None,
+            acting: Acting::default(),
             his_grid: his_navigation(&grid),
             grid,
             seed,
@@ -357,7 +366,6 @@ impl Office {
             pack: Pack::default(),
             pockets: Pockets::default(),
             stashes: [false; STASHES.len()],
-            hinted: [false; 3],
             unlocking: 0.0,
             he_locks: HE_LOCKS_DOORS,
             flight: None,
@@ -388,7 +396,7 @@ impl Office {
             panel: None,
             panel_alarm: 0.0,
             briefing: false,
-            typing_left: 0.0,
+            hand: PanelHand::default(),
             puzzle_noise: None,
             later: Vec::new(),
             with_daniel: true,
@@ -420,7 +428,7 @@ impl Office {
         self.running = true;
         // Só no começo da noite: quem continua um salvamento já sabe.
         if self.intro_sent == 0 {
-            self.notice("Os painéis pedem o que está em papéis pelo andar. O celular anota.")
+            self.notice("O que você ler pelo andar fica guardado no celular.")
         }
     }
 
@@ -738,7 +746,8 @@ impl Office {
             }
         } else if self.doors[i].locked && bolt_of(i) == Bolt::Bar {
             // A barra sai de vez.
-            self.unlock_door(i)
+            self.unlock_door(i);
+            self.sound(S_BAR_DONE, self.doors[i].spot.at.add(Vec3::Y), 2.0)
         }
         self.doors[i].close_left = 0.0;
         if is_open && !self.is_doorway_clear(i) {

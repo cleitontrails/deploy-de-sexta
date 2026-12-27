@@ -1,7 +1,5 @@
 //! Text and rectangles over the picture, in blocks of 320x240 whatever its size.
 
-use super::panel::PANEL_ASIDE;
-use super::icons::{ICONS, fine_icon};
 use super::rl::{self, Color, Image, Owner, Rect, Texture};
 use crate::prelude::*;
 use std::cell::RefCell;
@@ -9,23 +7,25 @@ use std::cell::RefCell;
 pub struct Interface {
     pub(super) font: Font,
     letters: Texture,
-    icons: [Texture; ICONS],
     /// The same as sharp as the picture, in the high graphics.
     fine: Option<Fine>,
     /// The letters of the last text, used again for the next.
     layout: RefCell<Layout>,
     /// The paper plan, as it was last painted.
     pub(super) sheet: RefCell<PaperSheet>,
+    /// O painel em close, como foi pintado da última vez.
+    pub(super) bench: RefCell<Bench>,
+    /// O objeto que se lê de perto, como foi pintado por último.
+    pub(super) clue: RefCell<ClueSheet>,
     /// The shape of the picture that is being drawn on.
     pub frame: Frame,
 }
 
-/// The letters and the icons for a picture with `scale` pixels for each one of the 320 by 240.
+/// The letters for a picture with `scale` pixels for each one of the 320 by 240.
 struct Fine {
     scale: i32,
     /// For the texts of size 1 and 2.
     letters: [Texture; 2],
-    icons: [Texture; ICONS],
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -88,7 +88,8 @@ fn texture_of(file: &[u8]) -> Option<Texture> {
     Some(Image::from_png(file)?.texture())
 }
 
-pub(super) fn smooth(pixels: &mut [[u8; 4]], width: usize) -> Texture {
+/// Para letras e ícones da interface, lisos. O que é pintado vai por `coarse::figure`.
+fn smooth(pixels: &mut [[u8; 4]], width: usize) -> Texture {
     let texture = rl::texture_from(pixels, width);
     crate::high::gl::filter(texture.id, true);
     texture
@@ -102,13 +103,15 @@ impl Interface {
                 texture_of(include_bytes!(concat!("../../../assets/", $path, ".png")))?
             };
         }
+        super::close_up::paint_ahead();
         Some(Interface {
             font,
             letters: texture!("fonts/deploy_pixel"),
-            icons: [texture!("textures/badge")],
             fine: None,
             layout: RefCell::default(),
             sheet: RefCell::default(),
+            bench: RefCell::default(),
+            clue: RefCell::default(),
             frame: Frame::default(),
         })
     }
@@ -139,8 +142,7 @@ impl Interface {
             Some(smooth(&mut pixels, FONT_WIDTH as usize * size as usize))
         };
         let letters = [sheet(scale)?, sheet(scale * 2)?];
-        let side = 16 * scale as usize;
-        Some(Fine { scale, letters, icons: std::array::from_fn(|_| smooth(&mut fine_icon(side), side)) })
+        Some(Fine { scale, letters })
     }
 
     /// Draws a block straight on the window, in the place where the menus go.
@@ -222,13 +224,6 @@ impl Interface {
         self.text(text, x, y, limit, Anchor::Middle, 1.0, color);
     }
 
-    /// One of the things carried, in the row at the bottom.
-    fn icon(&self, which: usize, x: f32, alpha: f32) {
-        let t = self.fine.as_ref().map_or(self.icons[which], |fine| fine.icons[which]);
-        let whole = Rect { x: 0.0, y: 0.0, width: t.width as f32, height: t.height as f32 };
-        rl::draw_texture(t, whole, Rect { x, y: 218.0, width: 16.0, height: 16.0 }, ink(1.0, 1.0, 1.0, alpha));
-    }
-
     /// The room behind gets darker around the phone; the game goes on.
     fn veil(&self, phone: Area, light: f32) {
         let color = ink(0.0, 0.0, 0.0, 0.45 * light);
@@ -252,13 +247,8 @@ impl Interface {
             self.in_middle(|| {
                 if h.notice_left > 0.0 {
                     self.text(&h.notice, 160.0, NOTICE_TOP, PROMPT_WIDTH, Anchor::Middle, 1.0, notice_ink(h));
-                } else if let Some(fire) = &o.fire {
-                    self.draw_fire(fire, (160.0, PROMPT_WIDTH), 0.0);
                 }
             });
-            if let Some(fire) = &o.fire {
-                self.draw_heat(fire, (self.frame.width * 0.5, self.frame.height), 0.0)
-            }
             return;
         }
         if o.shows_plan() {
@@ -267,13 +257,15 @@ impl Interface {
         }
         let sway = if h.shake_left > 0.0 { (h.shake_left * 62.8).sin().round() * (h.shake_left * 1.6).ceil() } else { 0.0 };
         let frame = self.frame;
-        let ((aside, _), (_, low)) = (frame.middle(), frame.corner());
+        let low = frame.corner().1;
         let hand = o.player.handset.raise;
         let phone = o.shows_phone();
         if phone {
             self.veil(phone_shell(frame), ((hand - 0.5) * 2.0).clamp(0.0, 1.0))
         }
         let column = |wide: f32| text_column(frame, phone, wide);
+        // Under all that is told: a panel that was just solved leaves while the game goes on.
+        self.draw_close_up(o);
         // In third person nothing stays in the middle of the picture.
         if !o.assisted && !phone && o.player.spot.is_none() && o.player.passage.is_none() && o.panel.is_none() {
             self.in_middle(|| {
@@ -282,50 +274,26 @@ impl Interface {
                 }
             })
         }
-        self.moved((0.0, low), || {
-            self.draw_battery(&o.player.battery, sway);
-            self.draw_belongings(o, sway)
-        });
-        // Only while a coffee lasts.
-        if o.player.coffee_left > 0.0 {
-            let ratio = o.player.coffee_left / o.player.tuning.coffee_seconds;
-            let middle = if phone { column(PROMPT_WIDTH).0 } else { 160.0 + aside };
-            self.moved((middle - 160.0, low), || {
-                self.fill(130.0 + sway, 230.0, 60.0, 2.0, ink(0.1, 0.1, 0.1, 0.7));
-                self.fill(130.0 + sway, 230.0, 60.0 * ratio, 2.0, ink(0.75, 0.55, 0.3, 1.0))
-            })
-        }
-        if hand <= 0.0 {
+        self.moved((0.0, low), || self.draw_battery(&o.player.battery, sway));
+        // What is in the hand does nothing while the hand is on a panel.
+        if hand <= 0.0 && o.panel.is_none() && o.tells_hand() {
             self.moved(frame.corner(), || self.draw_hand(o, sway))
         }
         if o.showdown.is_on() {
             self.draw_fight(o, sway)
         }
-        if let Some(fire) = &o.fire {
-            self.draw_heat(fire, (column(PROMPT_WIDTH).0, frame.height), sway)
-        }
         // A panel in close is all there is to read.
         if o.panel.is_some() {
-            let card = match o.panel {
-                Some(Panel::Job(job)) => o.clue_card(job),
-                _ => None,
-            };
-            self.in_middle(|| match &card {
-                Some(card) => {
-                    self.moved((PANEL_ASIDE, 0.0), || self.draw_panel(o));
-                    self.draw_clue_card(o, card)
-                }
-                None => self.draw_panel(o),
-            });
+            if let Some(Panel::Clue(clue)) = o.panel {
+                self.in_middle(|| self.draw_clue(o, clue));
+                self.draw_under_a_clue(h)
+            }
             return;
         }
         let (middle, limit) = column(PROMPT_WIDTH);
         let tall = |text: &str| self.font.layout(text, limit, true).height;
-        // From the top down: the fire, or else the objective for a while, and the notice under it.
+        // From the top down: the objective for a while, and the notice under it.
         let mut under = OBJECTIVE_TOP;
-        if let Some(fire) = &o.fire {
-            under = 3.0 + self.draw_fire(fire, (middle, limit), sway) + 2.0;
-        }
         // With the phone in the hand the objective is one of its pages.
         if h.objective_left > 0.0 && !phone {
             let color = ink(0.55, 0.7, 0.58, 0.85 * h.objective_left.min(0.5) * 2.0);
@@ -359,22 +327,6 @@ impl Interface {
         }
     }
 
-    /// How long the stairs still take to burn. Returns the height it took.
-    pub(super) fn draw_fire(&self, fire: &Fire, (middle, limit): (f32, f32), sway: f32) -> f32 {
-        let left = fire.seconds_left();
-        let color = if left < 10.0 { ink(1.0, 0.3, 0.2, 1.0) } else { ink(1.0, 0.7, 0.25, 1.0) };
-        let text = format!("O fogo chega à saída em {:.0} s", left.ceil());
-        self.text(&text, middle + sway, 3.0, limit, Anchor::Middle, 1.0, color)
-    }
-
-    /// How much the player still takes, at the bottom.
-    pub(super) fn draw_heat(&self, fire: &Fire, (middle, bottom): (f32, f32), sway: f32) {
-        if fire.heat > 0.0 {
-            self.fill(middle - 30.0 + sway, bottom - 14.0, 60.0, 2.0, ink(0.1, 0.1, 0.1, 0.7));
-            self.fill(middle - 30.0 + sway, bottom - 14.0, 60.0 * fire.heat, 2.0, ink(1.0, 0.45, 0.1, 1.0));
-        }
-    }
-
     /// What is left in the gun and, when it is empty, where there is more. How much he still takes shows only
     /// on him.
     fn draw_fight(&self, o: &Office, sway: f32) {
@@ -404,12 +356,6 @@ impl Interface {
                 ink(0.75, 0.74, 0.6, alpha)
             };
             self.fill(10.0 + 5.0 * i as f32 + sway, 226.0, 4.0, 5.0, color);
-        }
-    }
-
-    fn draw_belongings(&self, o: &Office, sway: f32) {
-        if o.mission.has_badge {
-            self.icon(0, 40.0 + sway, 1.0);
         }
     }
 }

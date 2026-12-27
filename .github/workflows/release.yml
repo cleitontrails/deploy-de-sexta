@@ -1,0 +1,72 @@
+# Compila o jogo (front-end Bevy) para Windows e Linux e anexa à release.
+name: release
+
+on:
+  push:
+    tags: ["v*-rust"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag da release que recebe os arquivos (ex.: v0.11.0-rust)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bevy
+      - name: Compila
+        working-directory: bevy
+        run: cargo build --release
+      - name: Empacota
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pacote/deploy-de-sexta/modelos | Out-Null
+          Copy-Item bevy/target/release/deploy-de-sexta-bevy.exe pacote/deploy-de-sexta/deploy-de-sexta.exe
+          Copy-Item bevy/modelos/*.glb pacote/deploy-de-sexta/modelos/
+          Copy-Item CREDITS.md pacote/deploy-de-sexta/
+          Compress-Archive -Path pacote/deploy-de-sexta -DestinationPath deploy-de-sexta-windows.zip
+      - name: Anexa à release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload $env:TAG deploy-de-sexta-windows.zip --clobber
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Bibliotecas do sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bevy
+      - name: Compila
+        working-directory: bevy
+        run: cargo build --release
+      - name: Empacota
+        run: |
+          mkdir -p pacote/deploy-de-sexta/modelos
+          cp bevy/target/release/deploy-de-sexta-bevy pacote/deploy-de-sexta/deploy-de-sexta
+          cp bevy/modelos/*.glb pacote/deploy-de-sexta/modelos/
+          cp CREDITS.md pacote/deploy-de-sexta/
+          tar -C pacote -czf deploy-de-sexta-linux.tar.gz deploy-de-sexta
+      - name: Anexa à release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" deploy-de-sexta-linux.tar.gz --clobber

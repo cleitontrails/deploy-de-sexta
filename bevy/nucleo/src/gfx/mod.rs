@@ -1,5 +1,9 @@
 //! O que o jogador vê, até onde não depende de motor: textos, medidas, texturas e as telas anotadas.
 
+#[path = "../../../../rust/src/gfx/close_up.rs"]
+mod close_up;
+#[path = "../../../../rust/src/gfx/coarse.rs"]
+mod coarse;
 #[path = "../../../../rust/src/gfx/font.rs"]
 mod font;
 #[cfg(test)]
@@ -12,8 +16,6 @@ mod frame;
 mod frame_tests;
 #[path = "../../../../rust/src/gfx/hud.rs"]
 mod hud;
-#[path = "../../../../rust/src/gfx/icons.rs"]
-mod icons;
 #[cfg(test)]
 mod layers_tests;
 #[path = "../../../../rust/src/gfx/interface.rs"]
@@ -22,6 +24,8 @@ mod interface;
 mod letters;
 #[path = "../../../../rust/src/gfx/loading.rs"]
 mod loading;
+#[path = "../../../../rust/src/gfx/objects.rs"]
+mod objects;
 #[path = "../../../../rust/src/gfx/pack_screen.rs"]
 mod pack_screen;
 #[path = "../../../../rust/src/gfx/packed.rs"]
@@ -38,13 +42,21 @@ mod paper;
 mod paper_tests;
 #[path = "../../../../rust/src/gfx/pen.rs"]
 mod pen;
-#[path = "../../../../rust/src/gfx/panel.rs"]
-mod panel;
 #[path = "../../../../rust/src/gfx/phone.rs"]
 mod phone;
+#[path = "../../../../rust/src/gfx/relief.rs"]
+mod relief;
 pub mod rl;
+#[path = "../../../../rust/src/gfx/scrap.rs"]
+mod scrap;
+#[cfg(test)]
+#[path = "../../../../rust/src/gfx/scrap_tests.rs"]
+mod scrap_tests;
 mod screens;
+#[path = "../../../../rust/src/gfx/sheets.rs"]
+mod sheets;
 
+pub use close_up::*;
 pub use font::*;
 pub use frame::*;
 #[cfg(test)]
@@ -59,3 +71,4 @@ pub use paint::*;
 pub use paper::*;
 pub use phone::*;
 pub use screens::*;
+pub use sheets::*;

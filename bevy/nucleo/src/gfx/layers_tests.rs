@@ -2,6 +2,7 @@
 //! Desenha cada tela de verdade, sem janela, e confere onde cada texto caiu.
 
 use crate::prelude::*;
+use super::rl::{Owner, Rect};
 
 /// Formas de janela: quadrada como o bloco, larga, muito larga e a de um monitor comum.
 const WINDOWS: [(f32, f32); 4] = [(960.0, 720.0), (1280.0, 720.0), (1920.0, 1080.0), (3440.0, 1440.0)];
@@ -32,7 +33,7 @@ impl Stage {
     fn busy(&mut self) {
         let h = &mut self.session.hud;
         h.take(&Cue::Line { who: Speaker::Leo, text: LINE.to_string(), seconds: 5.0, subtitle: true }, 5.0);
-        h.take(&Cue::Notice("Os painéis pedem o que está em papéis pelo andar. O celular anota.".to_string()), 5.0);
+        h.take(&Cue::Notice("O que você ler pelo andar fica guardado no celular.".to_string()), 5.0);
         h.take(&Cue::Message { sender: "Portaria".to_string(), text: LINE.to_string(), urgent: true }, 5.0);
         h.show_objective(LINE);
         let o = &mut self.session.office;
@@ -169,6 +170,7 @@ fn layers_backpack_chest_panels_and_papers() {
     }
     for job in JOBS {
         s.session.office.panel = Some(Panel::Job(job));
+        s.session.office.hand.raise = 1.0;
         s.check(&format!("painel {job:?}"));
     }
     // Sem os papéis, o painel diz o que falta.
@@ -176,6 +178,7 @@ fn layers_backpack_chest_panels_and_papers() {
     for job in JOBS {
         s.session.office.panel = None;
         s.session.office.open_panel(job);
+        s.session.office.hand.raise = 1.0;
         s.check(&format!("painel sem pista {job:?}"));
     }
 }
@@ -194,4 +197,19 @@ fn layers_pause_and_the_other_menus() {
         s.session.screen = screen;
         s.check(&format!("{screen:?}"));
     }
+}
+
+/// Só aqui: na raylib isto pede uma placa de vídeo.
+#[test]
+fn coarse_a_figure_is_swapped_for_the_size_it_takes_in_whole_pixels_and_goes_with_its_owner() {
+    let owner = Owner::Panel(9);
+    let big = rl::owned_by(owner, || super::coarse::figure(&vec![[200, 100, 50, 255]; 300 * 200], 300));
+    let from = Rect { x: 30.0, y: 0.0, width: 90.0, height: 60.0 };
+    let to = Rect { x: 10.4, y: 5.6, width: 30.0, height: 20.0 };
+    let (small, piece, place) = super::coarse::on_grid(big, from, to);
+    assert_eq!((small.width, small.height), (100, 67));
+    assert_eq!((piece.x, piece.width, place.x, place.y, place.width), (10.0, 30.0, 10.0, 6.0, 30.0));
+    assert_eq!(super::coarse::on_grid(big, from, to).0.id, small.id, "a mesma versão serve de novo");
+    rl::release(owner);
+    assert_eq!(super::coarse::on_grid(big, from, to).0.id, big.id, "foi embora com o dono")
 }
