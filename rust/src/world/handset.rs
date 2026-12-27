@@ -7,16 +7,20 @@ use crate::prelude::*;
 pub const TAKE_OUT_SECONDS: f32 = 0.65;
 pub const PUT_AWAY_SECONDS: f32 = 0.45;
 /// How fast somebody walks while reading.
-const READING_PACE: f32 = 0.55;
+pub const READING_PACE: f32 = 0.55;
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum PhonePage {
     #[default]
-    Map,
-    Notes,
+    Objectives,
+    Messages,
     /// O que os papéis lidos disseram.
     Clues,
 }
+
+/// Na ordem em que o Espaço passa, com o nome que vai no rodapé.
+pub const PHONE_PAGES: [(PhonePage, &str); 3] =
+    [(PhonePage::Objectives, "Fazer"), (PhonePage::Messages, "Msg"), (PhonePage::Clues, "Pistas")];
 
 #[derive(Clone, Copy, Default)]
 pub struct Handset {
@@ -25,8 +29,10 @@ pub struct Handset {
     /// 0 in the pocket, 1 in front of the eyes.
     pub raise: f32,
     pub page: PhonePage,
-    /// Em qual tela da página de pistas.
-    pub clue_screen: usize,
+    /// A primeira entrada à vista numa página de texto.
+    pub scroll: usize,
+    /// Quantas mensagens já tinham sido vistas quando a página delas foi aberta: as outras vão marcadas.
+    pub new_from: usize,
     /// The flashlight comes back on when the hand is free.
     pub relight: bool,
 }
@@ -48,14 +54,21 @@ impl Handset {
 }
 
 impl Office {
-    /// Só há o que mostrar depois do primeiro papel lido ou pedido.
-    pub fn has_clue_page(&self) -> bool {
-        self.puzzles.read.contains(&true) || self.puzzles.wanted.contains(&true)
+    /// Se o aparelho está à vista: na mão, e sem janela por cima.
+    pub fn shows_phone(&self) -> bool {
+        self.player.handset.is_in_hand()
+            && !self.shows_plan()
+            && self.panel.is_none()
+            && !self.pack.is_open
+            && !self.chest.is_open
     }
 
     pub fn take_phone_out(&mut self) {
         let hand = &mut self.player.handset;
         hand.is_out = true;
+        hand.scroll = 0;
+        self.turn_to_panel_clue();
+        let hand = &mut self.player.handset;
         // Out again before it got to the pocket, it still remembers.
         hand.relight |= self.player.battery.is_on;
         self.player.battery.turn_off();
@@ -86,18 +99,14 @@ impl Office {
             c.run = false;
             let shoots = c.fire_pressed && self.showdown.is_on();
             if c.fire_pressed && !shoots && self.player.handset.is_out {
-                let more =
-                    self.player.handset.page == PhonePage::Clues && self.player.handset.clue_screen + 1 < clue_screens(self);
-                let has_clues = self.has_clue_page();
-                self.player.handset.clue_screen = if more { self.player.handset.clue_screen + 1 } else { 0 };
-                let page = &mut self.player.handset.page;
-                *page = match *page {
-                    PhonePage::Clues if more => PhonePage::Clues,
-                    PhonePage::Map => PhonePage::Notes,
-                    PhonePage::Notes if has_clues => PhonePage::Clues,
-                    _ => PhonePage::Map,
-                };
+                let hand = &mut self.player.handset;
+                let now = PHONE_PAGES.iter().position(|(page, _)| *page == hand.page).unwrap_or(0);
+                hand.page = PHONE_PAGES[(now + 1) % PHONE_PAGES.len()].0;
+                hand.scroll = 0;
                 self.sting(S_FLASHLIGHT, -14.0)
+            }
+            if self.player.handset.is_out {
+                self.tick_screen(&c)
             }
             if c.light_pressed {
                 self.player.handset.relight = true;
@@ -126,5 +135,19 @@ impl Office {
             }
         }
         c
+    }
+
+    /// Rola a página e marca as mensagens vistas.
+    fn tick_screen(&mut self, c: &Controls) {
+        let last = self.page_entries(self.player.handset.page).len().saturating_sub(1);
+        let hand = &mut self.player.handset;
+        hand.scroll = hand.scroll.saturating_add_signed(c.list_step as isize).min(last);
+        if self.player.handset.page == PhonePage::Messages {
+            // Quem chega com a página aberta já vai marcado como visto na próxima vez.
+            if self.speech.unread_read() > 0 {
+                self.player.handset.new_from = self.speech.read.len() - self.speech.unread_read();
+                self.speech.see()
+            }
+        }
     }
 }

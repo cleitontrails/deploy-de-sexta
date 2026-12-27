@@ -63,6 +63,8 @@ pub struct Speech {
     buzzed: usize,
     /// Who sent and what it said, of every message already read, the oldest first: the phone keeps them.
     pub read: Vec<(String, String)>,
+    /// Quantas delas já foram vistas na página de mensagens.
+    seen: usize,
     /// Until Daniel's words can come again.
     rest: f32,
     sent: usize,
@@ -87,12 +89,32 @@ impl Speech {
             message_left: 0.0,
             buzzed: 0,
             read: Vec::new(),
+            seen: 0,
             rest: 0.0,
             sent: 0,
             hidden_for: 0.0,
             was_chased: false,
             escaped: false,
         }
+    }
+
+    /// Entregues e ainda não vistas.
+    pub fn unread_read(&self) -> usize {
+        self.read.len().saturating_sub(self.seen)
+    }
+
+    /// Com as que ainda esperam para chegar.
+    pub fn unread(&self) -> usize {
+        self.unread_read() + self.inbox.len()
+    }
+
+    pub fn see(&mut self) {
+        self.seen = self.read.len()
+    }
+
+    /// Alguma que não podia esperar chegou e não foi vista.
+    pub fn has_urgent(&self) -> bool {
+        self.inbox.iter().any(|mail| mail.urgent) || self.unread_read() > 0 && self.reading.as_ref().is_some_and(|m| m.urgent)
     }
 
     /// Nobody is speaking nor about to.

@@ -1,5 +1,5 @@
 //! Como se acham os papéis no escuro: o lampejo do que se pega, o que o painel diz que falta e a
-//! marca no mapa do celular. Tudo vale pelo tipo da coisa, onde quer que ela esteja.
+//! marca na planta de papel. Tudo vale pelo tipo da coisa, onde quer que ela esteja.
 
 use crate::prelude::*;
 
@@ -30,7 +30,7 @@ impl Glint {
     }
 }
 
-/// A região de um papel no mapa: uma sala, ou um círculo.
+/// A região de um papel na planta: uma sala, ou um círculo.
 #[derive(Clone, Copy, Debug)]
 pub struct Region {
     pub center: Vec3,

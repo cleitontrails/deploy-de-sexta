@@ -254,7 +254,10 @@ saved_fields! {
     doors_open: Vec<bool> = Vec::new(),
     doors_locked: Vec<bool> = Vec::new(),
     doors_his: Vec<bool> = Vec::new(),
-    finds: [bool; FINDS.len()] = [false; FINDS.len()],
+    finds: [bool; DOOR_FINDS] = [false; DOOR_FINDS],
+    /// A planta de papel, e as portas que ela mostra com um X.
+    plan: bool = false,
+    doors_tried: Vec<bool> = Vec::new(),
     stashes: [bool; 3] = [false; 3],
     hinted: [bool; 3] = [false; 3],
     pickups_taken: Vec<bool> = Vec::new(),

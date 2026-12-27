@@ -111,13 +111,13 @@ fn phone_waits_for_whoever_is_speaking_and_never_comes_up_by_itself() {
     for _ in 0..60 {
         h.update(TICK)
     }
-    assert!(h.phone == 0.0 && h.message_left > 0.0);
+    assert!(h.message_left > 0.0);
     h.take(&Cue::Line { who: Speaker::Leo, text: "x".to_string(), seconds: 2.0, subtitle: true }, 5.0);
     let left = h.message_left;
     for _ in 0..60 {
         h.update(TICK)
     }
-    assert!(h.phone == 0.0 && h.message_left == left);
+    assert!(h.message_left == left);
 }
 
 /// Out of the window there is no place for both a long line and what the bottom of the screen tells.
@@ -155,7 +155,7 @@ fn phone_what_is_urgent_comes_at_once_even_over_a_line() {
     for _ in 0..60 {
         h.update(TICK)
     }
-    assert!(h.phone == 0.0 && h.message_left < 4.1);
+    assert!(h.message_left < 4.1);
 }
 
 /// The robots talk to everybody on the way: he never arrives before his own call.

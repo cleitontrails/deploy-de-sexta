@@ -139,3 +139,8 @@ impl Font {
         }
     }
 }
+
+/// Onde cada linha começa, a partir da esquerda do texto, e a largura dela.
+pub fn text_lines(layout: &Layout, centered: bool) -> impl Iterator<Item = (f32, f32)> {
+    layout.ends.iter().map(move |end| (if centered { ((layout.width - end) * 0.5).floor() } else { 0.0 }, *end))
+}

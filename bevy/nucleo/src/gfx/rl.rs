@@ -70,6 +70,8 @@ pub enum Owner {
     Game,
     /// As letras e as figuras pequenas, do tamanho em que a janela as mostra.
     Letters,
+    /// A planta de papel: a folha de agora, a de antes e o "eu".
+    Paper(u8),
 }
 
 /// Uma figura feita pelas telas, para quem desenha mandar à placa.
@@ -158,6 +160,35 @@ pub fn move_drawing(x: f32, y: f32, _: f32) {
 /// As telas aumentam igual para os dois lados.
 pub fn scale_drawing(x: f32, _: f32, _: f32) {
     note(|n| n.place.0 *= x)
+}
+
+/// Onde cada texto caiu, em cada folha: para o teste das camadas.
+#[cfg(test)]
+pub struct Told {
+    pub page: u32,
+    pub to: Rect,
+    pub text: String,
+}
+
+#[cfg(test)]
+thread_local! {
+    static TOLD: RefCell<Vec<Told>> = RefCell::default();
+}
+
+#[cfg(test)]
+pub fn take_told() -> Vec<Told> {
+    TOLD.with_borrow_mut(std::mem::take)
+}
+
+pub fn note_text(to: Rect, text: &str) {
+    #[cfg(test)]
+    note(|n| {
+        let (size, right, down) = n.place;
+        let to = Rect { x: to.x * size + right, y: to.y * size + down, width: to.width * size, height: to.height * size };
+        TOLD.with_borrow_mut(|told| told.push(Told { page: n.page, to, text: text.to_string() }))
+    });
+    #[cfg(not(test))]
+    let _ = (to, text);
 }
 
 pub fn rectangle(to: Rect, color: Color) {

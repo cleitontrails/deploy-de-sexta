@@ -63,6 +63,15 @@ pub fn stash_box(i: usize) -> Solid {
     }
 }
 
+impl Door {
+    /// Destranca de vez.
+    fn release(&mut self) {
+        self.locked = false;
+        self.his_lock = false;
+        self.tried = false;
+    }
+}
+
 impl Office {
     /// Como a noite começa.
     pub fn set_locks(&mut self) {
@@ -98,8 +107,7 @@ impl Office {
 
     /// Solta a tranca de uma porta.
     pub fn unlock_door(&mut self, i: usize) {
-        self.doors[i].locked = false;
-        self.doors[i].his_lock = false;
+        self.doors[i].release();
         self.refresh_his_way()
     }
 
@@ -107,8 +115,7 @@ impl Office {
     /// O alarme de incêndio: tudo destrava, e a porta de vidro da recepção, que é automática, abre.
     pub fn release_all(&mut self) {
         for door in &mut self.doors {
-            door.locked = false;
-            door.his_lock = false;
+            door.release()
         }
         if !self.doors[D_RECEPTION].is_open {
             self.swing_door(D_RECEPTION, true)
@@ -120,7 +127,8 @@ impl Office {
     pub fn drop_the_network_locks(&mut self) {
         for i in 0..self.doors.len() {
             if bolt_of(i) == Bolt::Electronic {
-                self.doors[i].locked = false
+                self.doors[i].locked = false;
+                self.doors[i].tried = false
             }
         }
         self.refresh_his_way()
@@ -191,6 +199,7 @@ impl Office {
         if self.unlocking >= UNLOCK_SECONDS {
             self.unlocking = 0.0;
             self.doors[i].his_lock = false;
+            self.doors[i].tried = false;
             self.sound(S_KEY, self.doors[i].spot.at, 2.0)
         }
     }
@@ -303,12 +312,20 @@ impl Office {
             Find::PantryKey => Some(pantry_key_at(self.puzzles.solutions.pantry)),
             // A solta, que já era uma coisa do andar.
             Find::OfficeKey => None,
+            Find::Plan => Some(PLAN_AT),
         }
     }
 
     pub fn take_find(&mut self, find: Find) {
         self.pockets.take(find);
         self.sting(S_PICKUP, -2.0);
+        if find == Find::Plan {
+            // Pegar já a abre, e diz a tecla.
+            self.open_plan();
+            self.player.paper.wing = Wing::Floor;
+            self.notice(PLAN_FOUND);
+            return;
+        }
         self.notice(&format!("{}: no bolso.", capital(find.name())))
     }
 }
@@ -348,6 +365,7 @@ pub enum LockPart {
     StashDoor,
     Card,
     Key,
+    Plan,
 }
 
 /// A altura das luzes das portas, e a que o modelo da luz já traz.
@@ -394,6 +412,9 @@ impl Office {
             if let Some(at) = self.find_at(find) {
                 all.push((LockPart::Key, placed_yaw(at, 35.0), 1.8))
             }
+        }
+        if let Some(at) = self.find_at(Find::Plan) {
+            all.push((LockPart::Plan, placed_yaw(at, PLAN_TURN), 2.2))
         }
         all
     }

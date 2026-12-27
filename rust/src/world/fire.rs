@@ -401,6 +401,7 @@ impl Office {
             self.player.battery.turn_off();
             // Nothing in front of the last thing the player sees.
             self.player.handset = Handset::default();
+            self.player.paper = PaperMap::default();
             self.close_panel();
             self.cues.push(Cue::Caught(Reason::Fire))
         }

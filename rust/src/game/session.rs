@@ -222,8 +222,16 @@ impl Session {
         };
         // O que o jogador leu continua lido: ele não esquece por ter sido pego.
         let read = self.office.puzzles.read;
+        // Nem perde a planta, nem o que anotou nela.
+        let (has_plan, visited) = (self.office.pockets.has(Find::Plan), self.office.visited);
+        let tried: Vec<bool> = self.office.doors.iter().map(|door| door.tried).collect();
         self.office = Office::resume(&self.plan, self.seed, point, self.with_daniel);
         self.office.puzzles.read = read;
+        self.office.visited = visited;
+        self.office.pockets.finds[Find::Plan as usize] |= has_plan;
+        for (door, tried) in self.office.doors.iter_mut().zip(tried) {
+            door.tried = tried && door.locked
+        }
         self.enter_match()
     }
 
@@ -335,6 +343,8 @@ impl Session {
         if self.screen == Screen::Playing {
             if input.escape && self.office.panel.is_some() {
                 self.office.close_panel()
+            } else if input.escape && self.office.player.paper.is_open {
+                self.office.close_plan()
             } else if input.escape && (self.office.pack.is_open || self.office.chest.is_open) {
                 self.office.pack.is_open = false;
                 self.office.chest.is_open = false
@@ -487,6 +497,10 @@ impl Session {
             slot_pressed: controls.slot_pressed.or(self.pending.slot_pressed),
             step: controls.step + self.pending.step,
             lift: controls.lift + self.pending.lift,
+            list_step: controls.list_step + self.pending.list_step,
+            plan_pressed: controls.plan_pressed || self.pending.plan_pressed,
+            wing_pressed: controls.wing_pressed || self.pending.wing_pressed,
+            here_pressed: controls.here_pressed || self.pending.here_pressed,
             turn: controls.turn * self.settings.mouse_sensitivity + self.pending.turn,
             tilt: controls.tilt * self.settings.mouse_sensitivity + self.pending.tilt,
             ..controls
@@ -511,6 +525,10 @@ impl Session {
                 slot_pressed: None,
                 step: 0,
                 lift: 0,
+                list_step: 0,
+                plan_pressed: false,
+                wing_pressed: false,
+                here_pressed: false,
                 turn: 0.0,
                 tilt: 0.0,
                 ..c

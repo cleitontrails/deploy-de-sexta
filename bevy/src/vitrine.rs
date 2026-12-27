@@ -284,7 +284,7 @@ pub fn write_boards(
             continue;
         }
         let mut written = jogo::Mesh::default();
-        written.write(&fonts.font, &board.text, board.how);
+        written.write(&fonts.font, &board.text, board.how, jogo::INK);
         if written.indices.is_empty() {
             continue;
         }

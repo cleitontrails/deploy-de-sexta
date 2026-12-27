@@ -1,13 +1,19 @@
 # Créditos
 
-Texturas, fonte e os sons abaixo são gerados pelos scripts do repositório, só com a biblioteca padrão do Python:
+Texturas, fonte e os sons abaixo são gerados pelos scripts do repositório, quase todos só com a biblioteca padrão do Python:
 
 | Arquivos | Script |
 | --- | --- |
 | `assets/textures/*.png` | `tools/generate_textures.py` |
 | `assets/fonts/deploy_pixel.*` | `tools/generate_font.py` |
 | `assets/sounds/*.wav` | `tools/generate_sounds.py` |
+| `assets/fonts/papel/letras.*` | `tools/generate_paper_letters.py` (este pede o Pillow) |
 | `rust/sounds/*.wav` | `rust/sounds/generate.py` |
+
+As letras da planta de papel vêm de duas fontes livres, guardadas com a licença em `assets/fonts/papel/`:
+
+- `hand.ttf`: [Caveat](https://github.com/googlefonts/caveat), Copyright 2014 The Caveat Project Authors (SIL Open Font License 1.1)
+- `type.ttf`: Special Elite, de Astigmatic (Apache License 2.0)
 
 As falas do Gerente são em inglês, geradas pelo [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0, voz `am_fenrir`) e tratadas por `tools/generate_manager_voice.sh`; as legendas continuam em português. As dos colegas são síntese por formantes feita no script de sons. Não há gravação de voz. Elas são genéricas ("é sobre o sistema"): trocar um nome em `resources/names.tres` muda a legenda, mas não o áudio.
 

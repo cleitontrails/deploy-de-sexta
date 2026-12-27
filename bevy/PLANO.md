@@ -32,7 +32,7 @@ O ECS só existe aqui. Cada plugin lê a partida e mostra; nenhum decide regra.
 | `luzes` | lanterna, luminárias, telas e fogo; quem faz sombra |
 | `camera` | câmera, efeitos e ajuste de cor |
 | `ar` | poeira, fumaça, brasas e espuma |
-| `interface` | mensagens, menus, mochila, senha, celular e mapa |
+| `interface` | mensagens, menus, mochila, senha, celular e planta de papel |
 | `som` | placa de som ligada ao misturador do jogo |
 | `fisica` | corpos soltos que não mudam regra |
 
@@ -54,7 +54,7 @@ Cada fase é jogável, passa em `cargo test` e `cargo clippy -D warnings`, e tem
 1. **Andar jogável:** núcleo, andar inteiro, movimento, colisão, lanterna, portas, tela inteira.
 2. **Daniel e colegas:** corpos, poses, perseguição e captura; carregamento de glTF.
 3. **Missão e itens:** itens, letreiros, terminal, totem, painel, disjuntores, arremesso.
-4. **Mãos e telas:** mochila, celular, mapa, notas e senha.
+4. **Mãos e telas:** mochila, celular, planta de papel, notas e senha.
 5. **Menus e opções:** título, pausa, opções gravadas, captura e fim.
 6. **Som e falas:** placa de som, legendas e mensagens.
 7. **Confronto, incêndio e final.**

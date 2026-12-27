@@ -29,9 +29,14 @@ pub enum Find {
     StorageKey,
     PantryKey,
     OfficeKey,
+    /// A planta de papel do andar.
+    Plan,
 }
 
-pub const FINDS: [Find; 4] = [Find::Card, Find::StorageKey, Find::PantryKey, Find::OfficeKey];
+pub const FINDS: [Find; 5] = [Find::Card, Find::StorageKey, Find::PantryKey, Find::OfficeKey, Find::Plan];
+/// Os primeiros de `FINDS`, que abrem portas. São salvos juntos: a lista não pode crescer sem perder os
+/// salvamentos de antes, e o que vier depois deles tem o próprio campo.
+pub const DOOR_FINDS: usize = 4;
 
 impl Find {
     pub fn name(self) -> &'static str {
@@ -40,6 +45,7 @@ impl Find {
             Find::StorageKey => "chave do depósito",
             Find::PantryKey => "chave da despensa",
             Find::OfficeKey => "chave",
+            Find::Plan => "mapa",
         }
     }
 }

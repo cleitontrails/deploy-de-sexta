@@ -13,8 +13,6 @@ pub struct Hud {
     pub message_left: f32,
     /// It stays up while somebody speaks, whose subtitle goes aside.
     pub is_urgent: bool,
-    /// 0 with the phone in the pocket, 1 in front of the eyes.
-    pub phone: f32,
     /// How black the picture is, while going through a door.
     #[allow(dead_code)]
     pub fade: f32,
@@ -63,7 +61,5 @@ impl Hud {
         }
         self.shake_left -= delta;
         self.objective_left -= delta;
-        // The phone never comes up by itself: it buzzes in the pocket, and whoever wants to read takes it out.
-        self.phone = move_toward(self.phone, 0.0, delta / 0.35);
     }
 }

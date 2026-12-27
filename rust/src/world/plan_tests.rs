@@ -468,3 +468,20 @@ fn every_door_frame_goes_around_the_door_and_up_to_the_wall_above_it() {
         assert!(crossing >= DOOR_HEIGHT - 0.01, "{} crosses the leaf at {crossing}", model.name);
     }
 }
+
+#[test]
+fn map_each_glass_room_has_a_small_plate_beside_its_door_at_eye_height_outside() {
+    let plates = room_plates(&empty_plan().doors);
+    let mut numbered: Vec<usize> = plates.iter().map(|p| zone_number(p.zone)).collect();
+    numbered.sort();
+    numbered.dedup();
+    assert_eq!(numbered, (1..=13).collect::<Vec<_>>());
+    assert!(PLATE_SIZE.0 <= 0.16 && PLATE_SIZE.1 <= 0.11, "uma plaquinha, não um letreiro");
+    for plate in plates {
+        assert!((1.45..=1.7).contains(&plate.at.y), "à altura dos olhos: {}", plate.at.y);
+        assert_ne!(zone_of(plate.at), Some(plate.zone), "do lado de fora");
+        let beside = flat_distance(plate.at, plate.door);
+        assert!(beside > DOOR_WIDTH * 0.5 && beside < DOOR_WIDTH * 0.5 + 0.35, "ao lado do batente: {beside}");
+    }
+    assert_eq!(PLATE_INK.energy, 0.0, "não brilha: só se lê com luz");
+}

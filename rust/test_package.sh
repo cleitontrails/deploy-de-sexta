@@ -104,7 +104,7 @@ wait "$second"
 mkdir "$place/alto" "$place/troca"
 run "$place/alto.log" env -i PATH=/usr/bin:/bin LIBGL_ALWAYS_SOFTWARE=1 \
 	timeout 100 xvfb-run -a -s "-screen 0 960x720x24 -noreset" "$game" --janela 960x540 --graficos baixa shots "$place/alto" \
-	01-titulo 12-anda-frente 72-fogo 80-mapa 87-mochila-com & first=$!
+	01-titulo 12-anda-frente 72-fogo 80-mapa-em-branco 87-mochila-com & first=$!
 run "$place/troca.log" env LIBGL_ALWAYS_SOFTWARE=1 PYTHONDONTWRITEBYTECODE=1 \
 	timeout 140 xvfb-run -a -s "-screen 0 960x720x24 -noreset" python3 "$tests/test_look.py" "$game" "$place/troca" & second=$!
 wait "$first"

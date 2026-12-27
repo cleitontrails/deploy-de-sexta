@@ -214,6 +214,9 @@ macro_rules! calls {
     };
 }
 
+/// Só a versão sem janela anota onde cada texto caiu, para o teste das camadas.
+pub fn note_text(_: Rect, _: &str) {}
+
 calls! {
     close_window() = CloseWindow;
     should_close() -> bool = WindowShouldClose;
@@ -273,6 +276,8 @@ pub enum Owner {
     Canvas,
     /// The letters and the icons, as large as the window shows them.
     Letters,
+    /// A planta de papel: a folha de agora, a de antes e o "eu".
+    Paper(u8),
 }
 
 #[derive(Clone, Copy, PartialEq)]

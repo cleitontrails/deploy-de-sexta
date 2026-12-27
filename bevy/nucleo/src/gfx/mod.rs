@@ -14,14 +14,14 @@ mod frame_tests;
 mod hud;
 #[path = "../../../../rust/src/gfx/icons.rs"]
 mod icons;
+#[cfg(test)]
+mod layers_tests;
 #[path = "../../../../rust/src/gfx/interface.rs"]
 mod interface;
 #[path = "../../../../rust/src/gfx/letters.rs"]
 mod letters;
 #[path = "../../../../rust/src/gfx/loading.rs"]
 mod loading;
-#[path = "../../../../rust/src/gfx/map.rs"]
-mod map;
 #[path = "../../../../rust/src/gfx/pack_screen.rs"]
 mod pack_screen;
 #[path = "../../../../rust/src/gfx/packed.rs"]
@@ -31,6 +31,13 @@ mod packed;
 mod packed_tests;
 #[path = "../../../../rust/src/gfx/paint.rs"]
 mod paint;
+#[path = "../../../../rust/src/gfx/paper.rs"]
+mod paper;
+#[cfg(test)]
+#[path = "../../../../rust/src/gfx/paper_tests.rs"]
+mod paper_tests;
+#[path = "../../../../rust/src/gfx/pen.rs"]
+mod pen;
 #[path = "../../../../rust/src/gfx/panel.rs"]
 mod panel;
 #[path = "../../../../rust/src/gfx/phone.rs"]
@@ -46,9 +53,9 @@ pub use hud::*;
 pub use interface::*;
 pub use letters::*;
 pub use loading::*;
-pub use map::*;
 pub use pack_screen::*;
 pub use packed::*;
 pub use paint::*;
+pub use paper::*;
 pub use phone::*;
 pub use screens::*;

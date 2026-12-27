@@ -141,6 +141,12 @@ pub const EXIT_SIGN: Look = Look { tile: T_EXIT_SIGN, energy: 1.5, finish: Finis
 pub const BIG_SCREEN: Look = Look { tint: Vec3 { x: 0.1, y: 0.24, z: 0.42 }, energy: 1.0, finish: Finish::Beacon, ..PAINT };
 pub const SCREEN_BLANK: Look = Look { tint: Vec3 { x: 0.07, y: 0.15, z: 0.2 }, energy: 1.0, finish: Finish::Beacon, ..PAINT };
 
+/// A plaquinha do número de uma sala: metal pintado, encardido.
+pub const PLATE_METAL: Look = stuff(T_METAL, v3(0.78, 0.74, 0.62), 4.0);
+pub const PLATE_GRIME: Look = stuff(T_METAL, v3(0.3, 0.25, 0.18), 6.0);
+/// Tinta que não dá luz: só se lê com a lanterna.
+pub const PLATE_INK: Look = Look { glow: Vec3 { x: 0.0, y: 0.0, z: 0.0 }, energy: 0.0, ..INK };
+
 /// Lettering, coloured by the paint.
 pub const INK: Look = Look { tile: T_FONT, glow: WHITE, energy: 1.0, finish: Finish::Cutout, ..PAINT };
 

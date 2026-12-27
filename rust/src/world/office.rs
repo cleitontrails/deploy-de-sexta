@@ -62,6 +62,8 @@ pub struct Door {
     pub inside: f32,
     /// Trancada pelo Daniel atrás de si.
     pub his_lock: bool,
+    /// O jogador já deu com ela trancada: a planta a mostra com um X até ela destrancar.
+    pub tried: bool,
     /// Ele acabou de passar por ela.
     pub his_passing: bool,
     /// While it is held shut.
@@ -283,6 +285,7 @@ impl Office {
                 close_left: 0.0,
                 locked: false,
                 his_lock: false,
+                tried: false,
                 his_passing: false,
                 inside: 0.0,
                 held_left: 0.0,
@@ -716,6 +719,7 @@ impl Office {
         let is_open = self.doors[i].is_open;
         if self.is_locked_to_player(i) {
             if !self.try_the_lock(i) {
+                self.doors[i].tried = true;
                 return;
             }
         } else if self.doors[i].locked && bolt_of(i) == Bolt::Bar {

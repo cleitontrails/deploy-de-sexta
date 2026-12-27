@@ -1,5 +1,6 @@
 //! Text and rectangles over the picture, in blocks of 320x240 whatever its size.
 
+use super::panel::PANEL_ASIDE;
 use super::icons::{ICONS, fine_icon};
 use super::rl::{self, Color, Image, Owner, Rect, Texture};
 use crate::prelude::*;
@@ -13,6 +14,8 @@ pub struct Interface {
     fine: Option<Fine>,
     /// The letters of the last text, used again for the next.
     layout: RefCell<Layout>,
+    /// The paper plan, as it was last painted.
+    pub(super) sheet: RefCell<PaperSheet>,
     /// The shape of the picture that is being drawn on.
     pub frame: Frame,
 }
@@ -57,24 +60,22 @@ pub fn prompt_top(font: &Font, prompt: &str, limit: f32) -> f32 {
     if prompt.is_empty() { PROMPT_BOTTOM } else { PROMPT_BOTTOM - font.layout(prompt, limit, true).height }
 }
 
-/// The phone, from 0 in the pocket to 1 in front of the eyes. It is drawn over everything else.
-pub fn phone_panel(frame: Frame, phone: f32) -> Rect {
-    let (right, down) = frame.corner();
-    Rect { x: right + 186.0, y: down + 244.0 - 94.0 * phone, width: 126.0, height: 96.0 }
-}
-
 /// Where the ammunition left are told: in the column of the battery, where the phone never gets.
 pub const AMMO_LEFT: f32 = 8.0;
 pub const AMMO_TOP: f32 = 183.0;
 
-/// Middle and widest line of what is told in the middle of the picture: beside the phone, which begins at `busy`,
-/// when it is up and there is no room for both.
-pub fn text_column(frame: Frame, busy: Option<f32>, wide: f32) -> (f32, f32) {
-    let middle = frame.width * 0.5;
-    match busy {
-        Some(busy) if middle + SUBTITLE_WIDTH * 0.5 > busy - 4.0 => (busy * 0.5, wide.min(busy - 8.0)),
-        _ => (middle, wide),
+/// Middle and widest line of what is told: in the middle of the picture or, with the phone in the hand, in the
+/// column to the left of it. What is told never goes over the phone.
+pub fn text_column(frame: Frame, phone: bool, wide: f32) -> (f32, f32) {
+    if !phone {
+        return (frame.width * 0.5, wide);
     }
+    let end = phone_shell(frame).x - 4.0;
+    (((end + 4.0) * 0.5).floor(), wide.min(end - 4.0))
+}
+
+fn notice_ink(h: &Hud) -> Color {
+    ink(0.7, 0.7, 0.66, 0.85 * h.notice_left.min(0.5) * 2.0)
 }
 
 /// A colour from 0 to 1.
@@ -87,7 +88,7 @@ fn texture_of(file: &[u8]) -> Option<Texture> {
     Some(Image::from_png(file)?.texture())
 }
 
-fn smooth(pixels: &mut [[u8; 4]], width: usize) -> Texture {
+pub(super) fn smooth(pixels: &mut [[u8; 4]], width: usize) -> Texture {
     let texture = rl::texture_from(pixels, width);
     crate::high::gl::filter(texture.id, true);
     texture
@@ -107,6 +108,7 @@ impl Interface {
             icons: [texture!("textures/badge")],
             fine: None,
             layout: RefCell::default(),
+            sheet: RefCell::default(),
             frame: Frame::default(),
         })
     }
@@ -121,6 +123,11 @@ impl Interface {
         if scale > 1 {
             self.fine = rl::owned_by(Owner::Letters, || self.fine_of(scale))
         }
+    }
+
+    /// Pixels of the window for each one of the block.
+    pub(super) fn sharpness(&self) -> f32 {
+        self.fine.as_ref().map_or(1.0, |fine| fine.scale as f32)
     }
 
     fn fine_of(&self, scale: i32) -> Option<Fine> {
@@ -183,6 +190,19 @@ impl Interface {
                 rl::draw_texture(sheet, from, to, color);
             }
         }
+        // Linha a linha: uma última linha curta deixa lugar ao lado dela.
+        for (i, line) in text_lines(&layout, anchor == Anchor::Middle).enumerate() {
+            let (x, width) = line;
+            if width > 0.0 {
+                let to = Rect {
+                    x: left + x * scale,
+                    y: y + LINE_HEIGHT * i as f32 * scale,
+                    width: width * scale,
+                    height: LINE_HEIGHT * scale,
+                };
+                rl::note_text(to, text);
+            }
+        }
         layout.height * scale
     }
 
@@ -209,46 +229,55 @@ impl Interface {
         rl::draw_texture(t, whole, Rect { x, y: 218.0, width: 16.0, height: 16.0 }, ink(1.0, 1.0, 1.0, alpha));
     }
 
-    /// Centred, with its last line ending at `bottom`.
-    fn text_above(&self, text: &str, x: f32, bottom: f32, limit: f32, color: Color) {
-        self.line(text, x, bottom - self.font.layout(text, limit, true).height, limit, color);
+    /// The room behind gets darker around the phone; the game goes on.
+    fn veil(&self, phone: Area, light: f32) {
+        let color = ink(0.0, 0.0, 0.0, 0.45 * light);
+        let (width, height) = (self.frame.width, self.frame.height);
+        let (right, bottom) = (phone.x + phone.width, phone.z + phone.depth);
+        self.fill(0.0, 0.0, phone.x, height, color);
+        self.fill(right, 0.0, width - right, height, color);
+        self.fill(phone.x, 0.0, phone.width, phone.z, color);
+        self.fill(phone.x, bottom, phone.width, height - bottom, color);
     }
 
-    /// What to notice, at the top.
-    fn draw_notice(&self, h: &Hud, y: f32, (middle, limit): (f32, f32), sway: f32) {
-        if h.notice_left > 0.0 {
-            self.line(&h.notice, middle + sway, y, limit, ink(0.7, 0.7, 0.66, 0.85 * h.notice_left.min(0.5) * 2.0));
-        }
-    }
-
-    /// Each part by its side of the picture. The pause shows the objective by itself, where the subtitles would be.
+    /// Everything that is told while playing, in layers: see `docs/superpowers/specs/2026-12-27-celular-novo-design.md`.
+    /// The pause covers it all, so none of it is drawn then; a panel, the backpack and the chest have their own
+    /// places for what cannot wait; and with the phone in the hand everything keeps to the left of it.
     pub fn draw_hud(&self, h: &Hud, o: &Office, paused: bool) {
+        if paused {
+            return;
+        }
         // Over the open backpack there is only what does not wait; the messages are in `draw_pack`.
-        if (o.pack.is_open || o.chest.is_open) && !paused {
+        if o.pack.is_open || o.chest.is_open {
             self.in_middle(|| {
-                self.draw_notice(h, NOTICE_TOP, (160.0, PROMPT_WIDTH), 0.0);
-                if let Some(fire) = &o.fire {
-                    self.draw_fire(fire, (160.0, PROMPT_WIDTH), 0.0)
+                if h.notice_left > 0.0 {
+                    self.text(&h.notice, 160.0, NOTICE_TOP, PROMPT_WIDTH, Anchor::Middle, 1.0, notice_ink(h));
+                } else if let Some(fire) = &o.fire {
+                    self.draw_fire(fire, (160.0, PROMPT_WIDTH), 0.0);
                 }
             });
             if let Some(fire) = &o.fire {
-                self.draw_heat(fire, 0.0)
+                self.draw_heat(fire, (self.frame.width * 0.5, self.frame.height), 0.0)
             }
             return;
         }
+        if o.shows_plan() {
+            self.draw_plan_words(h, o);
+            return;
+        }
         let sway = if h.shake_left > 0.0 { (h.shake_left * 62.8).sin().round() * (h.shake_left * 1.6).ceil() } else { 0.0 };
-        let pale = ink(0.86, 0.86, 0.8, 1.0);
         let frame = self.frame;
         let ((aside, _), (_, low)) = (frame.middle(), frame.corner());
-        // The phone in the hand takes the right side of the screen, and the one with a message its corner.
         let hand = o.player.handset.raise;
-        let in_hand = (hand > 0.0).then(|| phone_corner(frame).0 - 2.0);
-        let with_message = in_hand.or((h.phone > 0.0).then(|| phone_panel(frame, h.phone).x));
-        let column = |wide: f32| text_column(frame, in_hand, wide);
+        let phone = o.shows_phone();
+        if phone {
+            self.veil(phone_shell(frame), ((hand - 0.5) * 2.0).clamp(0.0, 1.0))
+        }
+        let column = |wide: f32| text_column(frame, phone, wide);
         // In third person nothing stays in the middle of the picture.
-        if !o.assisted && o.player.spot.is_none() && o.player.passage.is_none() && o.panel.is_none() {
+        if !o.assisted && !phone && o.player.spot.is_none() && o.player.passage.is_none() && o.panel.is_none() {
             self.in_middle(|| {
-                if !o.showdown.is_on() || hand > 0.0 {
+                if !o.showdown.is_on() {
                     self.fill(159.0 + sway, 119.0, 2.0, 2.0, ink(0.8, 0.8, 0.75, 0.45));
                 }
             })
@@ -260,7 +289,8 @@ impl Interface {
         // Only while a coffee lasts.
         if o.player.coffee_left > 0.0 {
             let ratio = o.player.coffee_left / o.player.tuning.coffee_seconds;
-            self.moved((aside, low), || {
+            let middle = if phone { column(PROMPT_WIDTH).0 } else { 160.0 + aside };
+            self.moved((middle - 160.0, low), || {
                 self.fill(130.0 + sway, 230.0, 60.0, 2.0, ink(0.1, 0.1, 0.1, 0.7));
                 self.fill(130.0 + sway, 230.0, 60.0 * ratio, 2.0, ink(0.75, 0.55, 0.3, 1.0))
             })
@@ -272,19 +302,42 @@ impl Interface {
             self.draw_fight(o, sway)
         }
         if let Some(fire) = &o.fire {
-            self.draw_fire(fire, column(PROMPT_WIDTH), sway);
-            self.draw_heat(fire, sway)
+            self.draw_heat(fire, (column(PROMPT_WIDTH).0, frame.height), sway)
         }
-        if !paused {
-            self.in_middle(|| self.draw_panel(o))
+        // A panel in close is all there is to read.
+        if o.panel.is_some() {
+            let card = match o.panel {
+                Some(Panel::Job(job)) => o.clue_card(job),
+                _ => None,
+            };
+            self.in_middle(|| match &card {
+                Some(card) => {
+                    self.moved((PANEL_ASIDE, 0.0), || self.draw_panel(o));
+                    self.draw_clue_card(o, card)
+                }
+                None => self.draw_panel(o),
+            });
+            return;
         }
-        let prompt = o.prompt();
         let (middle, limit) = column(PROMPT_WIDTH);
-        // All of it from the bottom up: the prompt, what else can be done, and what is being said.
-        let mut top = prompt_top(&self.font, &prompt, limit) + low;
+        let tall = |text: &str| self.font.layout(text, limit, true).height;
+        // From the top down: the fire, or else the objective for a while, and the notice under it.
+        let mut under = OBJECTIVE_TOP;
+        if let Some(fire) = &o.fire {
+            under = 3.0 + self.draw_fire(fire, (middle, limit), sway) + 2.0;
+        }
+        // With the phone in the hand the objective is one of its pages.
+        if h.objective_left > 0.0 && !phone {
+            let color = ink(0.55, 0.7, 0.58, 0.85 * h.objective_left.min(0.5) * 2.0);
+            under += self.text(&h.objective, middle + sway, under, limit, Anchor::Middle, 1.0, color) + 2.0;
+        }
+        // From the bottom up: the prompt, what else can be done, and what is being said.
+        let prompt = o.prompt();
+        let bottom = if phone && o.showdown.is_on() { AMMO_TOP - 2.0 + low } else { PROMPT_BOTTOM + low };
+        let mut top = prompt_top(&self.font, &prompt, limit) - PROMPT_BOTTOM + bottom;
         self.line(&prompt, middle + sway, top, limit, ink(0.86, 0.86, 0.8, 0.8));
         let mut above = |text: &str, color: Color| {
-            top -= self.font.layout(text, limit, true).height + 2.0;
+            top -= tall(text) + 2.0;
             self.line(text, middle + sway, top, limit, color);
         };
         if o.can_slam_now() {
@@ -293,55 +346,32 @@ impl Interface {
         if o.showdown.is_on() {
             above(&o.ammo_hint(), ink(0.8, 0.72, 0.5, 1.0));
         }
-        if h.subtitle_left > 0.0 && !paused {
+        if h.subtitle_left > 0.0 {
             let bottom = (subtitle_bottom(o.showdown.is_on()) + low).min(top - 2.0);
-            let (middle, limit) = text_column(frame, if h.is_urgent { with_message } else { in_hand }, SUBTITLE_WIDTH);
-            self.text_above(&h.subtitle, middle + sway, bottom, limit, ink(0.95, 0.72, 0.6, 1.0));
+            let (middle, limit) = column(SUBTITLE_WIDTH);
+            top = bottom - self.font.layout(&h.subtitle, limit, true).height;
+            self.line(&h.subtitle, middle + sway, top, limit, ink(0.95, 0.72, 0.6, 1.0));
         }
-        // At the very top, and only for a while.
-        if h.objective_left > 0.0 && !paused {
-            self.line(
-                &h.objective,
-                middle + sway,
-                OBJECTIVE_TOP,
-                limit,
-                ink(0.55, 0.7, 0.58, 0.85 * h.objective_left.min(0.5) * 2.0),
-            );
-        }
-        // Under the objective, while it is up.
-        let under = if h.objective_left > 0.0 && !paused {
-            OBJECTIVE_TOP + self.font.layout(&h.objective, limit, true).height + 2.0
-        } else {
-            NOTICE_TOP
-        };
-        self.draw_notice(h, under.max(NOTICE_TOP), (middle, limit), sway);
-        // With the phone already in the hand, the message is on its screen.
-        if h.phone > 0.0 && hand <= 0.0 {
-            let Rect { x, y, width, height } = phone_panel(frame, h.phone);
-            let x = x + sway;
-            self.fill(x, y, width, height, ink(0.25, 0.26, 0.28, 1.0));
-            self.fill(x + 1.0, y + 1.0, 124.0, 95.0, ink(0.07, 0.07, 0.08, 1.0));
-            self.fill(x + 4.0, y + 5.0, 118.0, 91.0, ink(0.13, 0.19, 0.24, 1.0));
-            let cold = ink(0.55, 0.85, 0.95, 1.0);
-            self.text(&h.sender, x + 8.0, y + 7.0, 110.0, Anchor::Left, 1.0, cold);
-            self.text(&h.message, x + 8.0, y + 20.0, 110.0, Anchor::Left, 1.0, pale);
+        // A notice that has no room for now waits.
+        let y = under.max(NOTICE_TOP);
+        if h.notice_left > 0.0 && y + tall(&h.notice) <= top {
+            self.line(&h.notice, middle + sway, y, limit, notice_ink(h));
         }
     }
 
-    /// How long the stairs still take to burn.
-    fn draw_fire(&self, fire: &Fire, (middle, limit): (f32, f32), sway: f32) {
+    /// How long the stairs still take to burn. Returns the height it took.
+    pub(super) fn draw_fire(&self, fire: &Fire, (middle, limit): (f32, f32), sway: f32) -> f32 {
         let left = fire.seconds_left();
         let color = if left < 10.0 { ink(1.0, 0.3, 0.2, 1.0) } else { ink(1.0, 0.7, 0.25, 1.0) };
-        self.line(&format!("O fogo chega à saída em {:.0} s", left.ceil()), middle + sway, 3.0, limit, color);
+        let text = format!("O fogo chega à saída em {:.0} s", left.ceil());
+        self.text(&text, middle + sway, 3.0, limit, Anchor::Middle, 1.0, color)
     }
 
     /// How much the player still takes, at the bottom.
-    fn draw_heat(&self, fire: &Fire, sway: f32) {
+    pub(super) fn draw_heat(&self, fire: &Fire, (middle, bottom): (f32, f32), sway: f32) {
         if fire.heat > 0.0 {
-            self.moved((self.frame.middle().0, self.frame.corner().1), || {
-                self.fill(130.0 + sway, 226.0, 60.0, 2.0, ink(0.1, 0.1, 0.1, 0.7));
-                self.fill(130.0 + sway, 226.0, 60.0 * fire.heat, 2.0, ink(1.0, 0.45, 0.1, 1.0));
-            })
+            self.fill(middle - 30.0 + sway, bottom - 14.0, 60.0, 2.0, ink(0.1, 0.1, 0.1, 0.7));
+            self.fill(middle - 30.0 + sway, bottom - 14.0, 60.0 * fire.heat, 2.0, ink(1.0, 0.45, 0.1, 1.0));
         }
     }
 

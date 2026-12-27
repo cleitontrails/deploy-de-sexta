@@ -39,6 +39,8 @@ pub enum Shape {
     LockBar,
     Drawer,
     StashDoor,
+    /// A planta de papel, caída no corredor.
+    FallenPlan,
     /// O lampejo de um papel e o das outras coisas que se pegam.
     GlintPaper,
     GlintItem,
@@ -145,6 +147,7 @@ impl Shape {
             LockBar,
             Drawer,
             StashDoor,
+            FallenPlan,
             GlintPaper,
             GlintItem,
         ];
@@ -186,6 +189,7 @@ impl Shape {
             Shape::Note => m.clue_sheet(here, false),
             Shape::PostIt => m.clue_sheet(here, true),
             Shape::LockBar => m.lock_bar(),
+            Shape::FallenPlan => m.fallen_plan(),
             Shape::Drawer => m.drawer_front(),
             Shape::StashDoor => m.stash_door(),
             Shape::Litter(litter) => litter.build(&mut m),
@@ -283,6 +287,7 @@ pub fn shown(o: &Office, scene: &mut Scene, papers: &[Paper]) -> Vec<Shown> {
             LockPart::StashDoor => Shape::StashDoor,
             LockPart::Card => Shape::Badge,
             LockPart::Key => Shape::Thing(Thing::Key as usize),
+            LockPart::Plan => Shape::FallenPlan,
         };
         all.push(Shown { glow, ..one(shape, at) })
     }
@@ -374,7 +379,7 @@ fn sway_of(p: &Player) -> (f32, f32) {
 pub fn held(o: &Office, frame: Frame) -> Vec<Shown> {
     let p = &o.player;
     let mut all = Vec::new();
-    if p.handset.is_in_hand() {
+    if o.shows_phone() {
         all.push(one(Shape::Phone, phone_pose(frame, p.handset.raise, sway_of(p))));
         return all;
     }
@@ -396,7 +401,7 @@ pub fn held(o: &Office, frame: Frame) -> Vec<Shown> {
 pub fn phone_glass(o: &Office, frame: Frame) -> Option<(Transform, f32, f32)> {
     let p = &o.player;
     let at = phone_pose(frame, p.handset.raise, sway_of(p));
-    p.handset.is_in_hand().then_some((at, PHONE_SCREEN.0 * PHONE_PIXEL, PHONE_SCREEN.1 * PHONE_PIXEL))
+    o.shows_phone().then_some((at, PHONE_SHOWN.0 * PHONE_PIXEL, PHONE_SHOWN.1 * PHONE_PIXEL))
 }
 
 #[cfg(test)]

@@ -2,6 +2,7 @@
 //! um quadrado na tela toda fecha de novo, a poucos metros de quem joga, o que ficou fora do cone, e tudo com
 //! ela apagada. O vidro, desenhado depois do quadrado, some pela mesma conta no material dele.
 
+use bevy::camera::visibility::RenderLayers;
 use crate::camera::{Eyes, sight};
 use crate::materiais::vec;
 use crate::partida::Match;
@@ -97,6 +98,9 @@ impl Plugin for FachoPlugin {
     }
 }
 
+/// A camada da máscara do escuro.
+pub const LAYER: usize = 9;
+
 fn raise(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut masks: ResMut<Assets<Mask>>) {
     if crate::camera::is_off("facho") {
         return;
@@ -111,6 +115,8 @@ fn raise(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut masks: Re
         NoFrustumCulling,
         NotShadowCaster,
         NotShadowReceiver,
+        // Numa camada que só a câmera de quem joga vê: nas câmeras das coisas da mochila, o escuro as apagaria.
+        RenderLayers::layer(LAYER),
     ));
 }
 

@@ -34,6 +34,13 @@ pub struct Controls {
     pub slot_pressed: Option<usize>,
     /// To the slot on the left or on the right, with the backpack or a panel open.
     pub step: i32,
+    /// Com o celular na mão, as setas passam as listas, uma entrada por toque.
+    pub list_step: i32,
+    /// Abre e guarda a planta de papel.
+    pub plan_pressed: bool,
+    /// Com ela aberta: a página seguinte, e a da ala em que se está.
+    pub wing_pressed: bool,
+    pub here_pressed: bool,
     /// Up (-1) or down (1), with a panel open.
     pub lift: i32,
     pub turn: f32,
@@ -60,6 +67,10 @@ impl Default for Controls {
             pack_pressed: false,
             slot_pressed: None,
             step: 0,
+            list_step: 0,
+            plan_pressed: false,
+            wing_pressed: false,
+            here_pressed: false,
             lift: 0,
             turn: 0.0,
             tilt: 0.0,
@@ -94,6 +105,8 @@ pub struct Player {
     /// Where the body looked when it went to hide.
     pub came_yaw: f32,
     pub handset: Handset,
+    /// A planta de papel, aberta ou dobrada.
+    pub paper: PaperMap,
     /// 0..1: the flashlight fails when Daniel is near.
     pub interference: f32,
     pub flicker: f32,
@@ -124,6 +137,7 @@ impl Player {
             passage: None,
             came_yaw: 0.0,
             handset: Handset::default(),
+            paper: PaperMap::default(),
             interference: 0.0,
             flicker: 1.0,
             flicker_left: 0.0,
@@ -194,6 +208,7 @@ impl Office {
         let c = self.tick_chest(c);
         let c = self.tick_panel(delta, c);
         let c = self.tick_pack(delta, c);
+        let c = self.tick_plan(delta, c);
         let c = self.tick_handset(delta, c);
         let mut c = self.tick_work(delta, c);
         let is_free = self.player.spot.is_none() && self.player.passage.is_none();
@@ -283,7 +298,7 @@ impl Office {
             tuning.run_speed
         } else {
             tuning.walk_speed
-        } * self.player.handset.pace()
+        } * if self.player.paper.is_in_hand() { READING_PACE } else { self.player.handset.pace() }
             * if self.player.coffee_left > 0.0 && !crouch { tuning.coffee_pace } else { 1.0 };
         let ahead = forward_of(self.player.yaw);
         let mut wish = ahead.scale(c.ahead).add(v3(-ahead.z, 0.0, ahead.x).scale(c.right));
@@ -555,7 +570,9 @@ impl Office {
         }
         for find in FINDS {
             if let Some(at) = self.find_at(find).filter(|at| flat_distance(self.player.at, *at) < 5.0) {
-                boxes.push((Target::Find(find), Solid::centered(at, v3(0.34, 0.24, 0.34), 0)))
+                // A planta é uma folha aberta no chão.
+                let size = if find == Find::Plan { v3(0.7, 0.24, 0.8) } else { v3(0.34, 0.24, 0.34) };
+                boxes.push((Target::Find(find), Solid::centered(at, size, 0)))
             }
         }
         if self.is_gun_offered() {

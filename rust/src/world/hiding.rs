@@ -185,6 +185,7 @@ impl Office {
         self.player.crouch_latched = false;
         self.player.aiming = false;
         self.put_phone_away();
+        self.close_plan();
         self.player.velocity = Vec3::ZERO;
         self.player.running = false;
         // Whoever came crouched gets in crouched.

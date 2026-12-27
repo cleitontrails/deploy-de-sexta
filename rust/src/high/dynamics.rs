@@ -149,6 +149,8 @@ pub fn scattered_papers() -> Vec<Paper> {
             };
             Paper { at, speed: Vec3::ZERO, turn: v3(0.0, rng.range_f32(0.0, 360.0), 0.0), spin: Vec3::ZERO }
         })
+        // A planta de papel não se perde no meio deles.
+        .filter(|paper| flat_distance(paper.at, PLAN_AT) > 1.3)
         .collect()
 }
 

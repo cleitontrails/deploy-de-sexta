@@ -1,0 +1,298 @@
+//! A planta de papel do andar: o que as mãos fazem com ela e o que o Leo já anotou nela. As paredes saem do
+//! mesmo dado do mundo (`WALLS`, `DOORS`, `ZONES`): mudou o andar, mudou a planta. Como se pinta é em
+//! `gfx/paper.rs`.
+
+use crate::prelude::*;
+
+/// Onde ela caiu: no corredor principal, junto da parede do depósito, em frente da porta por onde se sai de
+/// onde a noite começa. Não há tranca no caminho.
+pub const PLAN_AT: Vec3 = Vec3 { x: 8.45, y: 0.012, z: -26.7 };
+/// Em graus: caiu torta.
+pub const PLAN_TURN: f32 = 68.0;
+
+const UNFOLD_SECONDS: f32 = 0.4;
+const FOLD_SECONDS: f32 = 0.3;
+
+/// Quem ainda não a achou e aperta a tecla.
+pub const NO_PLAN: &str = "Falta um mapa. Deve haver uma planta do andar por aí.";
+pub const PLAN_FOUND: &str = "Mapa do andar. [M] abre e guarda.";
+
+/// Uma página da planta.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Wing {
+    /// O andar inteiro.
+    #[default]
+    Floor,
+    Canteen,
+    North,
+    Centre,
+    South,
+}
+
+/// Na ordem em que `Z` passa.
+pub const WINGS: [Wing; 5] = [Wing::Floor, Wing::Canteen, Wing::North, Wing::Centre, Wing::South];
+
+const fn part(x: f32, z: f32, width: f32, depth: f32) -> Area {
+    Area { x, z, width, depth }
+}
+
+impl Wing {
+    /// O que o Leo escreveu no alto da página.
+    pub fn title(self) -> &'static str {
+        match self {
+            Wing::Floor => "o escritório",
+            Wing::Canteen => "copa e cozinha",
+            Wing::North => "ala norte",
+            Wing::Centre => "ala do centro",
+            Wing::South => "ala sul",
+        }
+    }
+
+    /// Os pedaços do andar que estão nela. Os das quatro alas juntos cobrem tudo, sem repetir nada.
+    pub fn parts(self) -> &'static [Area] {
+        const FLOOR: [Area; 1] = [part(-71.5, -153.0, 98.5, 153.0)];
+        // A despensa vai junto: a porta dela é na copa.
+        const CANTEEN: [Area; 2] = [part(-71.5, -153.0, 80.5, 20.0), part(-51.0, -133.0, 21.0, 9.0)];
+        const NORTH: [Area; 1] = [part(-30.0, -133.0, 39.0, 39.0)];
+        const CENTRE: [Area; 3] = [part(-15.0, -94.0, 24.0, 26.0), part(-19.0, -78.0, 4.0, 7.0), part(9.0, -103.0, 18.0, 35.0)];
+        const SOUTH: [Area; 1] = [part(-30.0, -68.0, 57.0, 68.0)];
+        match self {
+            Wing::Floor => &FLOOR,
+            Wing::Canteen => &CANTEEN,
+            Wing::North => &NORTH,
+            Wing::Centre => &CENTRE,
+            Wing::South => &SOUTH,
+        }
+    }
+
+    /// Em volta de tudo o que há nela.
+    pub fn bounds(self) -> Area {
+        let parts = self.parts();
+        let least = |f: fn(&Area) -> f32| parts.iter().map(f).fold(f32::MAX, f32::min);
+        let most = |f: fn(&Area) -> f32| parts.iter().map(f).fold(f32::MIN, f32::max);
+        let (x, z) = (least(|a| a.x), least(|a| a.z));
+        Area { x, z, width: most(|a| a.x + a.width) - x, depth: most(|a| a.z + a.depth) - z }
+    }
+
+    /// Se o ponto está nela, com a folga da espessura de uma parede.
+    pub fn holds(self, at: Vec3) -> bool {
+        const EDGE: f32 = 0.05;
+        self.parts()
+            .iter()
+            .any(|a| part(a.x - EDGE, a.z - EDGE, a.width + EDGE * 2.0, a.depth + EDGE * 2.0).holds(v3(at.x, 0.0, at.z)))
+    }
+
+    /// A ala de um ponto do andar; a do meio da escada e a do elevador são a do centro.
+    pub fn of(at: Vec3) -> Wing {
+        WINGS[1..].iter().copied().find(|wing| wing.holds(at)).unwrap_or(Wing::Centre)
+    }
+
+    pub fn next(self) -> Wing {
+        let now = WINGS.iter().position(|wing| *wing == self).unwrap_or(0);
+        WINGS[(now + 1) % WINGS.len()]
+    }
+}
+
+/// A folha nas mãos. Nada disto se salva.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct PaperMap {
+    pub is_open: bool,
+    /// 0 dobrada no bolso, 1 aberta diante dos olhos.
+    pub raise: f32,
+    pub wing: Wing,
+}
+
+impl PaperMap {
+    /// Aberta de todo, nesta página.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn held(wing: Wing) -> PaperMap {
+        PaperMap { is_open: true, raise: 1.0, wing }
+    }
+
+    pub fn is_in_hand(&self) -> bool {
+        self.raise > 0.0
+    }
+}
+
+/// Um trecho de parede da planta, sem os vãos.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct MapWall {
+    pub from: Vec3,
+    pub to: Vec3,
+    pub is_glass: bool,
+}
+
+/// O que o Leo anotou.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Note {
+    /// Uma porta que ele tentou e que continua trancada.
+    Locked(usize),
+    /// Um painel que ele viu, feito ou por fazer.
+    Job {
+        job: Job,
+        done: bool,
+    },
+    /// Um papel que um painel pediu e ele ainda não achou.
+    Wanted(Clue),
+    /// Impressora que salva e baú, pelo número da sala.
+    Save(usize),
+    Exit,
+    /// O pedaço em chamas que fecha a saída.
+    Fire(usize),
+}
+
+/// O impresso: todas as paredes do andar, com um vão em cada porta. Não muda durante a noite.
+pub fn printed_walls() -> Vec<MapWall> {
+    let mut all = Vec::new();
+    for (vertical, line, from, to, kind) in WALLS {
+        let at = |along: f32| if vertical { v3(line, 0.0, along) } else { v3(along, 0.0, line) };
+        let is_glass = matches!(kind, Kind::Glass | Kind::Blind | Kind::Frosted | Kind::Partition);
+        let mut cursor = from;
+        let holes = gaps_in(vertical, line, from, to).into_iter().map(|g| (g.from, g.to));
+        for (start, end) in holes.chain([(to, to)]) {
+            if start > cursor {
+                all.push(MapWall { from: at(cursor), to: at(start), is_glass })
+            }
+            cursor = cursor.max(end);
+        }
+    }
+    all
+}
+
+/// O nome impresso de uma zona, do mais completo ao mais curto. Vazio: não se escreve. As salas com o número na
+/// plaquinha da porta têm o mesmo número aqui.
+pub fn map_labels(zone: usize) -> Vec<String> {
+    let all = |names: &[&str]| names.iter().map(|n| n.to_string()).collect();
+    match zone {
+        Z_MAIN_CORRIDOR
+        | Z_WEST_CORRIDOR
+        | Z_MIDDLE_CORRIDOR
+        | Z_NORTH_WEST_CORRIDOR
+        | Z_LOCKERS_NORTH
+        | Z_LOCKERS_SOUTH
+        | Z_FOYER
+        | Z_STAGE
+        | Z_ELEVATOR => Vec::new(),
+        Z_CENTRE_DESKS | Z_WEST_DESKS | Z_EAST_DESKS => all(&["MESAS"]),
+        Z_IT => all(&["TI"]),
+        Z_WOMEN | Z_WOMEN_NORTH => all(&["BANHEIRO FEMININO", "BANHEIRO\nFEMININO", "WC FEM.", "WC"]),
+        Z_MEN | Z_MEN_NORTH => all(&["BANHEIRO MASCULINO", "BANHEIRO\nMASCULINO", "WC MASC.", "WC"]),
+        Z_ACCESSIBLE => all(&["BANHEIRO ACESSÍVEL", "BANHEIRO\nACESSÍVEL", "WC"]),
+        Z_STORAGE => all(&["DEPÓSITO", "DEP"]),
+        Z_SERVERS => all(&["SERVIDORES", "SERV."]),
+        _ if (Z_HALL_1..Z_NORTH_WEST_CORRIDOR).contains(&zone) => {
+            let n = zone_number(zone);
+            vec![format!("SALA {n}"), n.to_string()]
+        }
+        _ => vec![ZONES[zone].name.to_string()],
+    }
+}
+
+/// O pedaço do chão cujas chamas fecham o caminho da saída.
+pub fn closed_piece(o: &Office) -> Option<&Piece> {
+    let fire = o.fire.as_ref()?;
+    Some(&fire.pieces[fire.blocked?])
+}
+
+impl Office {
+    /// Se a folha está à vista: nas mãos, e sem janela por cima.
+    pub fn shows_plan(&self) -> bool {
+        self.player.paper.is_in_hand() && self.panel.is_none() && !self.pack.is_open && !self.chest.is_open
+    }
+
+    /// Tudo o que ele já descobriu. Vale desde antes de achar a planta: ao pegá-la, ele anota o que lembra.
+    pub fn plan_notes(&self) -> Vec<Note> {
+        let mut all: Vec<Note> = Vec::new();
+        let been = |at: Vec3| zone_of(at).is_some_and(|zone| self.visited[zone]);
+        for job in JOBS {
+            let done = self.sabotage.is_done(job);
+            if done || been(Errand::Task(job).stand(self)) {
+                all.push(Note::Job { job, done })
+            }
+        }
+        let locked = self.doors.iter().enumerate().filter(|(_, door)| door.tried && (door.locked || door.his_lock));
+        all.extend(locked.map(|(i, _)| Note::Locked(i)));
+        all.extend(self.marks().into_iter().map(|(clue, _)| Note::Wanted(clue)));
+        all.extend((0..HAVEN_ZONES.len()).filter(|i| self.visited[HAVEN_ZONES[*i]]).map(Note::Save));
+        if self.visited[Z_RECEPTION] {
+            all.push(Note::Exit)
+        }
+        all.extend(self.fire.as_ref().and_then(|fire| fire.blocked).map(Note::Fire));
+        all
+    }
+
+    pub fn open_plan(&mut self) {
+        self.put_phone_away();
+        self.player.paper.is_open = true;
+        self.player.paper.wing = Wing::of(self.player.at);
+        self.sting(S_PICKUP, -10.0)
+    }
+
+    pub fn close_plan(&mut self) {
+        if self.player.paper.is_open {
+            self.player.paper.is_open = false;
+            self.sting(S_PICKUP, -16.0)
+        }
+    }
+
+    /// Com a folha aberta o andar não espera: anda-se devagar e sem correr. O que precisa das mãos a guarda.
+    pub fn tick_plan(&mut self, delta: f32, mut c: Controls) -> Controls {
+        let is_taken = self.pack.is_open || self.chest.is_open || self.panel.is_some();
+        let busy = is_taken || self.player.passage.is_some() || self.grabbed_left > 0.0;
+        if c.plan_pressed && !busy {
+            if !self.pockets.has(Find::Plan) {
+                self.notice(NO_PLAN)
+            } else if self.player.paper.is_open {
+                self.close_plan()
+            } else {
+                self.open_plan()
+            }
+        }
+        if self.player.paper.is_open {
+            c.run = false;
+            let paper = &mut self.player.paper;
+            let was = paper.wing;
+            if c.wing_pressed {
+                paper.wing = was.next()
+            }
+            if c.here_pressed {
+                paper.wing = Wing::of(self.player.at)
+            }
+            if self.player.paper.wing != was {
+                self.sting(S_PICKUP, -20.0)
+            }
+            let fights = self.showdown.holds_gun() && (c.aim || c.fire_pressed);
+            // A porta se abre com o ombro.
+            let handles = c.use_pressed && !matches!(self.target(), None | Some(Target::Door(_)));
+            if busy || fights || handles || c.phone_pressed || c.throw_pressed || c.slot_pressed.is_some() {
+                self.close_plan()
+            }
+        }
+        let paper = &mut self.player.paper;
+        let (to, seconds) = if paper.is_open { (1.0, UNFOLD_SECONDS) } else { (0.0, FOLD_SECONDS) };
+        paper.raise = move_toward(paper.raise, to, delta / seconds);
+        c
+    }
+}
+
+impl Mesh {
+    /// A planta caída: maior que os papéis do chão, com as dobras e o desenho das salas.
+    pub fn fallen_plan(&mut self) {
+        let (width, depth) = (0.84, 0.59);
+        let paper = Look { tint: v3(0.93, 0.86, 0.66), ..SHEET };
+        // As dobras a deixam em quatro abas, cada uma um pouco levantada.
+        for (side, tilt) in [(-1.0_f32, 3.0_f32), (1.0, -3.5)] {
+            let flap = placed(v3(side * width * 0.25, 0.007, 0.0), v3(0.0, 0.0, -tilt));
+            self.box_of(flap, v3(width * 0.5, 0.003, depth), Vec3::ZERO, paper);
+            let line = Look { tint: grey(0.09), ..SHEET };
+            let mut wall = |x: f32, z: f32, w: f32, d: f32| self.box_of(flap, v3(w, 0.002, d), v3(x, 0.0028, z), line);
+            for z in [-0.2, 0.03, 0.2] {
+                wall(0.0, z, width * 0.4, 0.009)
+            }
+            for x in [-0.165, -0.04, 0.06, 0.165] {
+                let (z, long) = if x * side > 0.0 { (-0.085, 0.23) } else { (0.115, 0.17) };
+                wall(x, z, 0.009, long)
+            }
+        }
+    }
+}

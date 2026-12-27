@@ -74,6 +74,7 @@ struct Movers {
     locker_front: GpuMesh,
     badge: GpuMesh,
     lock_bar: GpuMesh,
+    fallen_plan: GpuMesh,
     drawer: GpuMesh,
     stash_door: GpuMesh,
     /// In the order of `THINGS`.
@@ -133,7 +134,7 @@ fn canvas(frame: Frame, scale: i32) -> (RenderTexture, RenderTexture, [RenderTex
         let side = THING_PIXELS * if scale > 1 { scale * 2 } else { 1 };
         (
             sized(frame.width as i32 * scale, frame.height as i32 * scale),
-            sized(PHONE_SCREEN.0 as i32 * scale, PHONE_SCREEN.1 as i32 * scale),
+            sized((PHONE_SHOWN.0 * scale as f32) as i32, (PHONE_SHOWN.1 * scale as f32) as i32),
             [(); PACK_SLOTS].map(|_| sized(side, side)),
         )
     })
@@ -269,6 +270,7 @@ fn build_movers(detail: u8) -> Movers {
         locker_front: made(&|m| m.locker_front(HERE)),
         badge: made(&|m| m.badge(HERE)),
         lock_bar: made(&|m| m.lock_bar()),
+        fallen_plan: made(&|m| m.fallen_plan()),
         drawer: made(&|m| m.drawer_front()),
         stash_door: made(&|m| m.stash_door()),
         things: THINGS.map(|thing| made(&|m| m.thing_of(thing))),
@@ -868,6 +870,7 @@ impl Renderer {
                 LockPart::StashDoor => m.stash_door,
                 LockPart::Card => m.badge,
                 LockPart::Key => m.things[Thing::Key as usize],
+                LockPart::Plan => m.fallen_plan,
             };
             self.mover(mesh, at, glow);
         }
@@ -1096,7 +1099,7 @@ impl Renderer {
                 if b.text.is_empty() {
                     return None;
                 }
-                let mesh = rl::owned_by(Owner::Look, || made(FINE, |m| m.write(&self.font, &b.text, b.how)));
+                let mesh = rl::owned_by(Owner::Look, || made(FINE, |m| m.write(&self.font, &b.text, b.how, INK)));
                 self.written.push(Written { board, text: b.text, mesh });
                 Some(self.written.len() - 1)
             });

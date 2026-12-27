@@ -57,7 +57,9 @@ impl Office {
             doors_open: self.doors.iter().map(|d| d.is_open).collect(),
             doors_locked: self.doors.iter().map(|d| d.locked).collect(),
             doors_his: self.doors.iter().map(|d| d.his_lock).collect(),
-            finds: self.pockets.finds,
+            finds: std::array::from_fn(|i| self.pockets.finds[i]),
+            plan: self.pockets.has(Find::Plan),
+            doors_tried: self.doors.iter().map(|d| d.tried).collect(),
             stashes: self.stashes,
             hinted: self.hinted,
             pickups_taken: self.pickups.iter().map(|p| p.taken).collect(),
@@ -111,11 +113,14 @@ impl Office {
             // Um arquivo de antes das trancas abre as que são novas.
             door.locked = s.doors_locked.get(i).copied().unwrap_or(false);
             door.his_lock = s.doors_his.get(i).copied().unwrap_or(false);
+            door.tried = s.doors_tried.get(i).copied().unwrap_or(false);
             door.is_open = s.doors_open.get(i).copied().unwrap_or(door.is_open);
             door.angle = if door.is_open { door.spot.open_degrees } else { 0.0 };
             o.solids[door.solid].layer = if door.is_open { 0 } else { door.spot.shut_layer() };
         }
-        (o.pockets.finds, o.stashes, o.hinted) = (s.finds, s.stashes, s.hinted);
+        (o.stashes, o.hinted) = (s.stashes, s.hinted);
+        flags(&mut o.pockets.finds, &s.finds);
+        o.pockets.finds[Find::Plan as usize] = s.plan;
         o.refresh_his_way();
         for (pickup, taken) in o.pickups.iter_mut().zip(&s.pickups_taken) {
             pickup.taken = *taken

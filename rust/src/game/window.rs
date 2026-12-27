@@ -18,6 +18,9 @@ const KEY_Q: i32 = 81;
 const KEY_R: i32 = 82;
 const KEY_S: i32 = 83;
 const KEY_W: i32 = 87;
+const KEY_M: i32 = 77;
+const KEY_X: i32 = 88;
+const KEY_Z: i32 = 90;
 const KEY_ESCAPE: i32 = 256;
 const KEY_ENTER: i32 = 257;
 const KEY_TAB: i32 = 258;
@@ -377,8 +380,8 @@ impl Game {
         };
         let camera = self.camera();
         let o = &self.session.office;
-        if o.player.handset.is_in_hand() && self.session.screen != Screen::Title {
-            self.ui.paint_phone(self.renderer.phone, &self.session.hud, o)
+        if o.shows_phone() && self.session.screen == Screen::Playing {
+            self.ui.paint_phone(self.renderer.phone, o)
         }
         if o.pack.is_open {
             self.renderer.paint_things(o)
@@ -394,7 +397,10 @@ impl Game {
         let s = &self.session;
         let ui = &self.ui;
         if matches!(s.screen, Screen::Playing | Screen::Paused) {
-            ui.lay_phone_screen(self.renderer.phone, &s.office.player);
+            if s.screen == Screen::Playing {
+                ui.lay_phone_screen(self.renderer.phone, &s.office);
+                ui.draw_plan(&s.office)
+            }
             if s.office.pack.is_open && s.screen == Screen::Playing {
                 ui.draw_pack(&s.office, &s.hud, &self.renderer.things)
             }
@@ -435,14 +441,14 @@ impl Game {
                 title("DEPLOY DE SEXTA", 38.0, red);
                 let n = names();
                 line(&format!("{}. Sexta, seis da tarde. O {} caiu.", n.company_long, n.deploy_system), 68.0, 300.0, pale);
-                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Q bate a porta   Esc pausa\nTab celular   B mochila   1 a 4 põe na mão\nEspaço usa o que está na mão   R arremessa\nAgachado + E: embaixo das mesas";
+                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Q bate a porta   Esc pausa\nTab celular   M mapa   B mochila   1 a 4 na mão\nEspaço usa o que está na mão   R arremessa\nAgachado + E: embaixo das mesas";
                 line(keys, 176.0, 0.0, grey);
             }
             Screen::Playing => {}
             Screen::Paused => {
                 title("PAUSA", 50.0, pale);
                 line(&s.jobs_text(), 142.0, 312.0, grey);
-                line(&s.office.objective(), 212.0, 296.0, green);
+                line(&s.office.short_objective(), 204.0, 296.0, green);
             }
             Screen::Caught => {
                 ui.text(defeat_heading(s.reason, s.attempts), 160.0, 14.0, 316.0, Anchor::Middle, 2.0, red);
@@ -521,6 +527,10 @@ pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i
         slot_pressed: (0..PACK_SLOTS).find(|slot| presses.has(&[KEY_1 + *slot as i32])),
         step: i32::from(presses.has(&[KEY_D, KEY_RIGHT])) - i32::from(presses.has(&[KEY_A, KEY_LEFT])),
         lift: i32::from(presses.has(&[KEY_S, KEY_DOWN])) - i32::from(presses.has(&[KEY_W, KEY_UP])),
+        list_step: i32::from(presses.has(&[KEY_DOWN])) - i32::from(presses.has(&[KEY_UP])),
+        plan_pressed: presses.has(&[KEY_M]),
+        wing_pressed: presses.has(&[KEY_Z]),
+        here_pressed: presses.has(&[KEY_X]),
         turn: -moved.0 * slope,
         tilt: -moved.1 * slope,
     }

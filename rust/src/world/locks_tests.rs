@@ -218,13 +218,13 @@ fn lock_he_does_not_lock_who_has_no_card() {
 // --- Ninguém fica preso
 
 /// As regiões em que o andar se parte com todas as portas de tranca fechadas.
-struct Regions {
+pub(super) struct Regions {
     of_cell: Vec<usize>,
     grid: NavGrid,
 }
 
 impl Regions {
-    fn of(o: &Office) -> Regions {
+    pub(super) fn of(o: &Office) -> Regions {
         let mut grid = o.grid.clone();
         for (i, door) in o.doors.iter().enumerate().filter(|(i, _)| bolt_of(*i) != Bolt::Free) {
             let (w, d) = if door.spot.yaw == 90.0 { (0.2, DOOR_WIDTH) } else { (DOOR_WIDTH, 0.2) };
@@ -255,13 +255,13 @@ impl Regions {
         Regions { of_cell, grid }
     }
 
-    fn at(&self, p: Vec3) -> usize {
+    pub(super) fn at(&self, p: Vec3) -> usize {
         let cell = self.grid.nearest_open(p).unwrap_or_else(|| panic!("nada aberto em {:.2} {:.2}", p.x, p.z));
         self.of_cell[cell]
     }
 
     /// Os dois lados de uma porta: primeiro o que abre sozinho, quando há um.
-    fn sides(&self, door: &Door) -> [(f32, usize); 2] {
+    pub(super) fn sides(&self, door: &Door) -> [(f32, usize); 2] {
         let normal = turn_y(v3(0.0, 0.0, 0.8), radians(door.spot.yaw));
         [door.spot.at.add(normal), door.spot.at.sub(normal)].map(|p| (door.side_of(p), self.at(p)))
     }
@@ -297,7 +297,7 @@ fn every_order(o: &Office) {
     let locked: Vec<usize> = (0..o.doors.len()).filter(|i| bolt_of(*i) != Bolt::Free).collect();
     let start = regions.at(o.player.at);
     let mut acts: Vec<Act> = vec![Act::Drawer, Act::Crowbar, Act::Cabinet];
-    acts.extend([Find::Card, Find::StorageKey, Find::PantryKey, Find::OfficeKey].map(Act::Take));
+    acts.extend(FINDS.map(Act::Take));
     acts.extend(CLUES.map(Act::Read));
     acts.extend(JOBS.map(Act::Job));
     let crowbar = o.loose.iter().find(|l| l.thing == Thing::Crowbar).unwrap().at;
@@ -309,6 +309,7 @@ fn every_order(o: &Office) {
         Act::Take(Find::Card) => Job::Mail.stand().point(v3(0.0, 0.0, 0.7)),
         Act::Take(Find::PantryKey) => pantry_key_at(o.puzzles.solutions.pantry),
         Act::Take(Find::OfficeKey) => office_key,
+        Act::Take(Find::Plan) => PLAN_AT,
         Act::Crowbar => crowbar,
         Act::Read(clue) => o.clue_place(clue).front,
         Act::Job(job) => job.stand().point(v3(0.0, 0.0, 0.7)),

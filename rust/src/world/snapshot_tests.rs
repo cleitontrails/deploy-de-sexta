@@ -108,13 +108,14 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
     // Of what is to come, only the lesson of a stage is kept.
     let lesson = later.iter().any(|(_, later)| matches!(later, Later::Lesson(_)));
     saved!(all, lesson);
-    let doors: Vec<(bool, bool, bool)> = doors
+    let doors: Vec<(bool, bool, bool, bool)> = doors
         .iter()
         .map(|door| {
             let Door {
                 is_open,
                 locked,
                 his_lock,
+                tried,
                 his_passing: _,
                 spot: _,
                 solid: _,
@@ -126,7 +127,7 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
                 latch_left: _,
                 speed: _,
             } = door;
-            (*is_open, *locked, *his_lock)
+            (*is_open, *locked, *his_lock, *tried)
         })
         .collect();
     saved!(all, doors);
@@ -182,6 +183,7 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         passage: _,
         came_yaw: _,
         handset: _,
+        paper: _,
         interference: _,
         flicker: _,
         flicker_left: _,
@@ -217,7 +219,9 @@ fn busy_night() -> Office {
     o.doors[KEY_DOORS[0].0].locked = false;
     o.doors[D_STORAGE].locked = true;
     o.doors[D_FIRE_SOUTH].his_lock = true;
+    o.doors[D_LEGAL].tried = true;
     o.pockets.take(Find::Card);
+    o.pockets.take(Find::Plan);
     o.stashes = [true, false, true];
     o.hinted = [true, false, true];
     o.life.hurt(2);
@@ -319,4 +323,16 @@ fn snapshot_after_the_gun_there_is_no_saving() {
     o.take_gun();
     o.use_save_spot();
     assert!(!o.cues.iter().any(|cue| matches!(cue, Cue::Save)));
+}
+
+/// Um salvamento de antes da planta de papel: tudo o mais volta, e ela ainda está por achar.
+#[test]
+fn snapshot_a_file_from_before_the_paper_plan_still_loads() {
+    let busy = busy_night();
+    let text = busy.snapshot().format();
+    let old: Vec<&str> = text.lines().filter(|l| !l.starts_with("plan=") && !l.starts_with("doors_tried=")).collect();
+    assert_eq!(old.len() + 2, text.lines().count());
+    let loaded = Office::restore(empty_plan(), &Snapshot::parse(&(old.join("\n") + "\n")).expect("ainda se lê"), true);
+    assert!(loaded.pockets.has(Find::Card) && !loaded.pockets.has(Find::Plan));
+    assert!(loaded.doors.iter().all(|door| !door.tried) && loaded.doors[D_STORAGE].locked);
 }

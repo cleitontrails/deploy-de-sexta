@@ -37,6 +37,12 @@ mod hands;
 mod handset;
 #[cfg(test)]
 mod handset_tests;
+mod paper_map;
+#[cfg(test)]
+mod paper_map_tests;
+mod phone_pages;
+#[cfg(test)]
+mod phone_pages_tests;
 mod haven;
 #[cfg(test)]
 mod haven_tests;
@@ -133,6 +139,8 @@ pub use furniture::*;
 pub use habits::*;
 pub use hands::*;
 pub use handset::*;
+pub use paper_map::*;
+pub use phone_pages::*;
 pub use haven::*;
 pub use hiding::*;
 // Só o desenho do Bevy usa.
