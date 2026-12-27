@@ -20,6 +20,7 @@ mod entrada;
 mod estoque;
 mod fisica;
 mod fotos;
+mod gestos;
 mod interface;
 mod luzes;
 mod materiais;
