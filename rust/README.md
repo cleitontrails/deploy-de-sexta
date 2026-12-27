@@ -255,7 +255,7 @@ Sem a lanterna só aparecem telas, placas, o celular e poucas lâmpadas. Portas,
 | --- | --- |
 | Daniel | espera 2 s e vem de onde estiver, sempre sabendo onde você está, também nos esconderijos e na escada. Cada acerto o para por 0,45 s e o deixa mais rápido |
 | Tiro | 4 tiros por carga, um a cada 0,7 s; paredes, vidros e portas param a bala. Não há mira na tela: em terceira pessoa o tiro vai no alvo travado ou, sem mirar, perdoa 12 graus |
-| Vida dele | nada na tela mostra. Vê-se nele: sangra, fala, corre mais e, a certa altura, cai de joelhos por 3 s, a hora de recarregar |
+| Vida dele | nada na tela mostra. Vê-se nele: sangra, fala, corre mais e, a certa altura, cai de joelhos por 2 s, a hora de recarregar |
 | Recarga | 7 caixas de munição pelo andar, que não brilham: a tela diz a distância da mais próxima quando a arma está vazia. Basta passar por cima. Voltam depois de 15 s |
 | Ser pego | vale a vida, como no resto da noite: o primeiro agarrão tira metade |
 
@@ -286,7 +286,7 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 
 - **Captura:** não há ponto de controle. Ser pego recomeça a partida do zero: missão, itens, portas, ajudas e o tempo da tela final.
 - **Missão e final:** só se sai depois de derrubar o Daniel e fugir do incêndio.
-- **Fuga:** correr não cansa. Na perseguição, o Daniel para 0,4 s antes de correr, corre a 3,8 m/s (o jogador, a 4,6), enxerga até 10 m e desiste 1,8 s depois de perder você de vista. Nos testes, quem reage, sai da vista e se esconde escapa em cerca de metade das vezes; correr em linha reta quase nunca salva, e ficar parado ou andar dá sempre captura. O café acelera 18% por 10 s.
+- **Fuga:** correr não cansa. Na perseguição, o Daniel para 0,4 s antes de correr, corre a 3,8 m/s (o jogador, a 4,6), enxerga até 10 m e desiste 1,3 s depois de perder você de vista. Nos testes, quem reage, sai da vista e se esconde escapa em cerca de metade das vezes; correr em linha reta quase nunca salva, e ficar parado ou andar dá sempre captura. O café acelera 18% por 10 s.
 - **Andar:** é outro, feito a partir de uma planta aprovada, com 26 áreas em 54 m por 73,5 m.
 - **Celular e mochila:** só existem aqui.
 - **Despistar:** arremesso, porta batida, disjuntores e qualquer mesa como esconderijo só existem aqui.

@@ -23,8 +23,8 @@ const fn shot(name: &'static str, (x, z, width, depth): (f32, f32, f32, f32), ey
 
 /// A tabela: área (canto, largura e fundo, como em `ZONES`) e câmera (x, altura, z). O teto está a 4,2.
 pub const SHOTS: [Shot; 4] = [
-    // Até o elevador: mais a oeste, junto da escada, quem joga sumiria na névoa.
-    shot("entrada", (-8.5, -40.5, 14.5, 10.0), (4.5, 3.4, -31.1)),
+    // Só o canto do balcão: até uns 8 m da lente. No resto da recepção quem joga viraria um pontinho.
+    shot("entrada", (-1.5, -37.0, 7.5, 6.5), (4.5, 3.4, -31.1)),
     // Só um trecho dele: inteiro, são 61 m, e a névoa fecha antes dos 15.
     shot("corredor principal", (6.0, -24.0, 3.0, 12.0), (8.3, 3.4, -11.5)),
     shot("sala de vidro", (-15.0, -56.5, 10.5, 9.0), (-5.1, 3.4, -48.0)),
@@ -759,6 +759,23 @@ mod tests {
         }
         assert_eq!(desks, 0, "mesas de onde não se vê o corpo");
         assert!(with_door * 10 >= in_rooms * 8, "porta à vista em {with_door} de {in_rooms}")
+    }
+
+    /// O corpo tem 1,75 m; além disto, ocupa menos de 15% da altura da tela.
+    const ENTRANCE_FAR: f32 = 8.4;
+
+    #[test]
+    fn at_the_entrance_the_player_is_never_a_dot() {
+        let Shot { area: a, eye, .. } = SHOTS[0];
+        for x in [a.x, a.x + a.width] {
+            for z in [a.z, a.z + a.depth] {
+                assert!(jogo::flat_distance(eye, jogo::v3(x, 0.0, z)) <= ENTRANCE_FAR + 0.05)
+            }
+        }
+        // Junto do elevador e da saída a câmera segue.
+        for at in [jogo::ELEVATOR_AT, jogo::EXIT_AT, jogo::v3(-6.0, 0.0, -32.0)] {
+            assert!(!SHOTS.iter().any(|s| holds(s.area, at, LEAVE_MARGIN)))
+        }
     }
 
     /// No andar de verdade, de quase todo lugar onde se anda na área a câmera enxerga a cabeça de quem joga.

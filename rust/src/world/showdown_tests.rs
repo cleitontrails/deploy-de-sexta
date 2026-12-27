@@ -125,6 +125,8 @@ fn showdown_six_hits_with_one_reload_fell_him_and_that_is_the_victory() {
             assert!(o.showdown.rounds == 4 && !o.is_box_there(0) && o.ammo_hint().is_empty());
             put(&mut o, v3(7.4, 0.0, -46.0));
         }
+        // What is left of the head start is as long as being on his knees.
+        o.showdown.stun_left = 0.0;
         o.daniel.at = FAR;
         o.daniel.pose.at = FAR;
         let at = chest(&o);
@@ -138,7 +140,7 @@ fn showdown_six_hits_with_one_reload_fell_him_and_that_is_the_victory() {
         assert!(o.showdown.kneels == (hit == 3));
         stay(&mut o, 0.75);
         // Long enough to run for the ammunition, but not for ever.
-        assert!((o.showdown.stun_left > 1.5) == (hit == 3));
+        assert!((o.showdown.stun_left > 1.0) == (hit == 3), "tiro {hit}: {}", o.showdown.stun_left);
         if hit == 3 {
             assert!(wait_for(&mut o, 5.0, |x| x.showdown.stun_left == 0.0));
         }
@@ -255,8 +257,8 @@ fn showdown_the_badge_can_be_taken_wherever_he_falls() {
     let on_steps = |x: f32| ((x / 0.2).round() * 0.2 - x).abs() < 0.03;
     let mut places = places_for_the_player(&o);
     places.retain(|at| on_steps(at.x) && on_steps(at.z));
-    // Those of the review.
-    let known = [v3(0.7, 0.0, -19.9), v3(0.7, 0.0, -31.9), v3(-6.7, 0.0, -22.1), v3(-8.1, 0.0, -18.1), v3(15.5, 0.0, -0.5)];
+    // Those of the review; the last one is the south-east corner of the floor.
+    let known = [v3(0.7, 0.0, -19.9), v3(0.7, 0.0, -31.9), v3(-6.7, 0.0, -22.1), v3(-8.1, 0.0, -18.1), v3(15.5, 0.0, -8.0)];
     places.extend(known);
     o.showdown.stage = Stage::Fallen(9.0);
     o.daniel.active = false;
@@ -270,7 +272,8 @@ fn showdown_the_badge_can_be_taken_wherever_he_falls() {
     let count = places.len();
     for (n, at) in places.into_iter().enumerate() {
         let turns = if n + known.len() >= count { 0..16 } else { n % 16..n % 16 + 1 };
-        for turn in turns.flat_map(|turn| [turn, turn + 7]) {
+        // On the smaller floor there are fewer places: more directions for each.
+        for turn in turns.flat_map(|turn| [turn, turn + 3, turn + 7]) {
             let away = turn_y(v3(0.0, 0.0, -1.0), turn as f32 * TAU / 16.0);
             let rest = o.rest_for(at, away, &reached);
             falls += 1;
@@ -311,7 +314,7 @@ fn showdown_without_room_to_fall_the_badge_slips_out_of_the_pocket() {
 #[test]
 #[ignore = "lento: ./test.sh --tudo"]
 fn showdown_between_chairs_and_desks_the_fire_still_begins() {
-    for at in [v3(0.7, 0.0, -19.9), v3(0.7, 0.0, -31.9), v3(-6.7, 0.0, -22.1), v3(-8.1, 0.0, -18.1), v3(15.5, 0.0, -0.5)] {
+    for at in [v3(0.7, 0.0, -19.9), v3(0.7, 0.0, -31.9), v3(-6.7, 0.0, -22.1), v3(-8.1, 0.0, -18.1), v3(15.5, 0.0, -8.0)] {
         for turn in 0..8 {
             let mut o = armed(8, at);
             let away = turn_y(v3(0.0, 0.0, -1.0), turn as f32 * TAU / 8.0);

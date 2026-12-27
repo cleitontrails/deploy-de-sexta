@@ -109,7 +109,10 @@ impl Plan {
         self.thing("caixa da arma", 0, GUN_CASE.place(), L_OPEN, Mesh::gun_case);
         // Around the exit: the sign, the reader and their lights.
         self.panel(1.16, 0.46, EXIT.point(v3(0.0, DOOR_HEIGHT + 0.27, 0.115)), EXIT_SIGN, EXIT.yaw, L_OPEN);
-        self.light(EXIT.point(v3(0.0, 2.2, 0.6)), v3(1.0, 0.2, 0.14), 0.9, 4.5, L_OPEN);
+        self.light(EXIT.point(v3(0.0, 2.2, 0.6)), v3(1.0, 0.2, 0.14), 1.3, 7.0, L_OPEN);
+        // The panel of the elevator, on its own battery like the exit: what tells the west of the reception apart.
+        self.thing("painel do elevador", 0, ELEVATOR.place(), L_OPEN, Mesh::elevator_panel);
+        self.light(ELEVATOR.point(v3(1.1, 1.35, 0.5)), v3(0.2, 1.0, 0.4), 0.8, 5.0, L_OPEN);
         self.thing("leitor", 0, EXIT.place(), L_OPEN, Mesh::badge_reader);
         self.light(EXIT.point(v3(0.0, 2.2, -1.7)), v3(0.6, 1.0, 0.75), 1.4, 5.0, L_STAIRS)
     }

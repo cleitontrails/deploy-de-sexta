@@ -59,7 +59,7 @@ impl Shots<'_> {
     /// Os planos encenados do Bevy (`bevy/src/planos.rs`): dois lugares de cada área.
     fn cameras(&mut self) {
         let places = [
-            ("entrada", v3(-5.0, 0.0, -34.5), v3(1.0, 0.0, -37.5)),
+            ("entrada", v3(-0.5, 0.0, -33.0), v3(0.5, 0.0, -36.0)),
             ("corredor", v3(7.5, 0.0, -14.0), v3(7.5, 0.0, -21.0)),
             ("sala-de-vidro", v3(-7.5, 0.0, -57.8), v3(-7.5, 0.0, -55.0)),
             ("reuniao", v3(-17.5, 0.0, -62.5), v3(-20.5, 0.0, -58.0)),
@@ -311,6 +311,16 @@ impl Shots<'_> {
                 self.save(&format!("40-{name}-{}", if on { "acesa" } else { "apagada" }));
             }
         }
+        // O trecho mais escuro, com o celular e com a planta na mão.
+        self.pose(v3(-6.0, 0.0, -32.0), v3(-14.0, 1.0, -39.5), false);
+        self.session().hud = Hud::default();
+        self.office().player.handset = Handset::held(1.0);
+        self.save("40-recepcao-oeste-celular");
+        self.pose(v3(-6.0, 0.0, -32.0), v3(-14.0, 1.0, -39.5), false);
+        self.office().take_find(Find::Plan);
+        self.office().player.paper.raise = 1.0;
+        self.session().hud = Hud::default();
+        self.save("40-recepcao-oeste-planta");
     }
 
     /// One picture of each way to shake Daniel off.

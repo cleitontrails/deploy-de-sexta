@@ -54,8 +54,7 @@ fn meetings(o: &Office) -> Vec<Meeting> {
             }
         }
     }
-    // One in two is still more than there were on the old floor.
-    all.into_iter().step_by(2).collect()
+    all
 }
 
 fn is_dead_end(at: Vec3) -> bool {
