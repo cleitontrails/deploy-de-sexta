@@ -6,7 +6,6 @@ use crate::camera::{Eyes, sight};
 use crate::materiais::vec;
 use crate::partida::Match;
 use crate::porta;
-use nucleo::prelude as jogo;
 use bevy::asset::{RenderAssetUsages, embedded_asset};
 use bevy::camera::visibility::NoFrustumCulling;
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
@@ -16,6 +15,7 @@ use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy::render::render_resource::{AsBindGroup, ShaderType};
 use bevy::shader::ShaderRef;
+use nucleo::prelude as jogo;
 
 /// O quanto o cone da névoa começa e acaba, em relação ao da luz: a borda é macia.
 const SOFT: (f32, f32) = (0.85, 1.25);

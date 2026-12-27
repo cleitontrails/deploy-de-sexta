@@ -33,8 +33,9 @@ struct Cone {
 /// Quanto um ponto precisa emitir para se ver no escuro, e quanto dele sobra. A noite nas janelas fica abaixo.
 const GLOWS: vec2<f32> = vec2(0.35, 0.9);
 const LEFT: f32 = 0.45;
-/// Abaixo do facho a borda é bem mais larga: sem isso, o chão acenderia num corte reto a uns metros.
-const BELOW: f32 = 0.11;
+/// Para baixo, a borda desce mais: o que está abaixo do facho conta como se estivesse mais perto dele. Só para
+/// baixo, e o cone não alarga. Sem isso, o chão acenderia num corte reto a uns metros.
+const BELOW: f32 = 0.6;
 
 @vertex
 fn vertex(@location(0) corner: vec3<f32>) -> @builtin(position) vec4<f32> {
@@ -60,9 +61,11 @@ fn fragment(@builtin(position) clip: vec4<f32>) -> @location(0) vec4<f32> {
             dark = max(dark, cone.inside.x);
         }
         let lit = through(distance(at, view.world_position), cone.reach.z, cone.reach.w);
-        let way = normalize(at - cone.apex.xyz);
-        let below = smoothstep(0.0, BELOW, cone.axis.y - way.y);
-        let aimed = smoothstep(cone.axis.w - BELOW * below, cone.apex.w, dot(way, cone.axis.xyz));
+        let toward = at - cone.apex.xyz;
+        let up = normalize(vec3(0.0, 1.0, 0.0) - cone.axis.xyz * cone.axis.y);
+        let rise = dot(toward, up);
+        let way = normalize(toward - up * min(rise, 0.0) * (1.0 - BELOW));
+        let aimed = smoothstep(cone.axis.w, cone.apex.w, dot(way, cone.axis.xyz));
         // Nunca abre mais do que a câmera já abriu.
         alpha = (1.0 - min(dark, lit) / max(lit, 0.0001)) * (1.0 - aimed * cone.eyes.w);
         // Onde não há nada desenhado apareceria o fundo, que não leva névoa: uma chapa azulada ao longe.

@@ -35,6 +35,10 @@ const NARROW: f32 = 2.0 / 3.0;
 /// Alcance abaixo disto nas regras é a luz do celular.
 const PHONE_REACH: f32 = 10.0;
 
+/// Um derramado fraco em volta do facho, curto: o chão entre os pés e onde o facho toca acende aos poucos.
+const SPILL: f32 = 0.12;
+const SPILL_WIDE: f32 = 1.9;
+const SPILL_RANGE: f32 = 6.0;
 const BEAM_GAIN: f32 = 2.8;
 /// A luz do Bevy cai com o quadrado: de tão perto, queimaria o que está na frente e não chegaria ao fundo.
 /// Ela sai um pouco de trás de quem segura, e só faz sombra do que está adiante.
@@ -66,6 +70,9 @@ pub struct Beam;
 
 #[derive(Component)]
 pub struct Bounce;
+
+#[derive(Component)]
+pub struct Spill;
 
 #[derive(Component)]
 pub struct DoorGlow;
@@ -109,6 +116,7 @@ pub fn raise(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
     ));
     let beam = SpotLight { color: TORCH_COLOR, intensity: 0.0, shadow_maps_enabled: true, ..default() };
     commands.spawn((Beam, beam, VolumetricLight));
+    commands.spawn((Spill, SpotLight { color: TORCH_COLOR, intensity: 0.0, range: SPILL_RANGE, ..default() }));
     commands.spawn((Bounce, PointLight { color: TORCH_COLOR, intensity: 0.0, range: BOUNCE_RANGE, ..default() }));
     commands.spawn((DoorGlow, PointLight { color: TORCH_COLOR, intensity: 0.0, range: BOUNCE_RANGE, ..default() }));
 }
@@ -151,6 +159,10 @@ pub fn point_torch(
     mut beam: Single<(&mut SpotLight, &mut Transform), (With<Beam>, Without<Torch>)>,
     mut bounce: Single<(&mut PointLight, &mut Transform), (With<Bounce>, Without<Torch>, Without<Beam>)>,
     mut door: Single<(&mut PointLight, &mut Transform), (With<DoorGlow>, Without<Bounce>, Without<Torch>, Without<Beam>)>,
+    mut spill: Single<
+        (&mut SpotLight, &mut Transform),
+        (With<Spill>, Without<Torch>, Without<Beam>, Without<Bounce>, Without<DoorGlow>),
+    >,
     lamp: Res<crate::gestos::Lamp>,
     places: Query<&GlobalTransform>,
 ) {
@@ -171,6 +183,10 @@ pub fn point_torch(
         one.0.inner_angle = half * inner;
         *one.1 = Transform::from_translation(from - ahead * back).looking_to(ahead, Vec3::Y)
     }
+    spill.0.intensity = camera.torch * gain * SPILL;
+    spill.0.outer_angle = half * SPILL_WIDE;
+    spill.0.inner_angle = 0.0;
+    *spill.1 = Transform::from_translation(hand - ahead * back).looking_to(ahead, Vec3::Y);
     beam.0.intensity = camera.torch * BEAM_GAIN;
     beam.0.range = camera.torch_reach + BEAM_BACK;
     beam.0.outer_angle = half;
@@ -406,5 +422,15 @@ mod tests {
         // Lúmens em volta de uma bola viram candelas; a do jogo cai com a distância à potência `decay`.
         let here = ours.intensity / (4.0 * PI) / SAME_AT.powi(2) / PI;
         assert!((here - 0.6 * LAMP_GAIN / SAME_AT).abs() < 0.01, "{here}")
+    }
+
+    #[test]
+    fn the_canteen_lights_come_from_nowhere_and_are_not_drawn() {
+        let plan = jogo::Plan::build(jogo::Font { glyphs: Vec::new() });
+        let lone = sourceless(&plan);
+        eprintln!("{} de {} luzes sem fonte: {lone:?}", lone.len(), plan.lights.len());
+        assert!(lone.iter().any(|at| at.distance(Vec3::new(-42.0, 2.6, -141.0)) < 0.1), "a verde da copa");
+        // O que tem lâmpada ou tela continua aceso.
+        assert!(lone.len() < plan.lights.len() / 2);
     }
 }
