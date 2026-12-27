@@ -81,7 +81,7 @@ impl Office {
         if self.takes_fuse(i) {
             self.spend_held();
             self.breakers[i] = Breaker { is_powered: true, ..Breaker::default() };
-            self.sound(S_SWITCH, at, 4.0);
+            self.sound(S_FUSE_DONE, at, 4.0);
             self.make_noise(s.breaker.at, self.tuning.breaker_noise);
             return;
         }
@@ -93,7 +93,7 @@ impl Office {
         let t = self.tuning;
         let rest_left = if b.is_powered { t.fused_breaker_rest } else { t.breaker_rest };
         self.breakers[i] = Breaker { dark_left: t.breaker_seconds, rest_left, ..b };
-        self.sound(S_SWITCH, at, 4.0);
+        self.sound(S_LEVER_DONE, at, 4.0);
         self.make_noise(s.breaker.at, t.breaker_noise);
         self.on_blackout(i)
     }
@@ -112,12 +112,5 @@ impl Office {
             }
         }
         self.player.dark = self.is_dark_at(self.player.at);
-    }
-}
-
-impl Mesh {
-    /// The small lamp of a breaker, from the place of its box.
-    pub fn pilot_light(&mut self, at: Transform, color: Vec3) {
-        self.block(at, v3(0.08, 0.05, 0.03), v3(0.0, 1.68, 0.09), color, BULB, Vec3::ZERO)
     }
 }

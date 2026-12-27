@@ -63,7 +63,7 @@ O Alto mostra uma barra enquanto se prepara. Numa RX 6700 XT, a qualidade média
 
 O jogo abre na tela inteira e a imagem a preenche em qualquer proporção (4:3, 16:10, 16:9, 21:9), sem faixas e sem esticar: quanto mais larga a tela, mais se vê dos lados. O que se vê de cima a baixo é o mesmo em todas. Em **Opções**, "Tela" troca entre cheia e janela, e a janela pode ter o tamanho que você quiser.
 
-Menus e mochila ficam no meio; bateria, itens e munição, no canto de baixo à esquerda; o que está na mão e as mensagens, no de baixo à direita; avisos e objetivo, em cima. A conta toda está em `src/gfx/frame.rs`. Só há faixas em janelas mais largas que 4:1 ou mais altas que 1:2.
+Menus e mochila ficam no meio; bateria e munição, no canto de baixo à esquerda; o que está na mão (por 3,5 s, quando muda) e as mensagens, no de baixo à direita; avisos e objetivo, em cima. A conta toda está em `src/gfx/frame.rs`. Só há faixas em janelas mais largas que 4:1 ou mais altas que 1:2.
 
 Quem já jogava volta a abrir na tela inteira uma vez, mesmo com uma opção antiga gravada: as versões anteriores gravavam "janela" também para quem nunca escolheu.
 
@@ -155,7 +155,7 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 
 | Jeito | O que faz | Limite |
 | --- | --- | --- |
-| Arremessar | O Daniel vai ver o que caiu. A caneca se ouve a 15 m e quebra; o grampeador, a 11 m, e dá para pegar de novo | ele recolhe o grampeador que foi investigar, no chão ou num móvel; se acertar nele, ele sabe de onde veio |
+| Arremessar | São só seis coisas no andar, duas por ato. O Daniel vai ver o que caiu. A caneca se ouve a 15 m e quebra; o grampeador, a 11 m, e dá para pegar de novo | ele recolhe o grampeador que foi investigar, no chão ou num móvel; se acertar nele, ele sabe de onde veio |
 | Bater a porta | Segura o Daniel por 3 s, se ele estiver do outro lado | a mesma porta só segura de novo depois de 30 s; quando ela abre, ele procura você como se tivesse acabado de perdê-lo de vista; faz barulho a 8 m |
 | Disjuntor | São 8, um por setor. Apaga as luzes por 25 s, e ele enxerga metade da distância | não vale com a lanterna acesa; descansa 45 s, ou 20 s se o setor tiver fusível; faz barulho a 6 m |
 | Embaixo das mesas | Qualquer mesa serve, agachado | a frente é aberta: a até 2,6 m, de frente e olhando para lá, ele vê você e vai tirá-lo dali |
@@ -179,11 +179,11 @@ A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte par
 3. Pegar o crachá no bolso dele. O escritório começa a pegar fogo.
 4. Correr até a escada, ao lado da Recepção, e usar o crachá. É o único final.
 
-O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que dá tempo de percorrer. A tela conta os segundos até ele chegar à saída. Ficar nele por 1,5 s é o fim, e a partida recomeça do zero. No trecho que fecha o caminho, passar de 1,2 m para dentro mata em 0,25 s: não dá para atravessar correndo. O elevador não funciona. Os números ficam em `FireTuning` (`src/rules/tuning.rs`), e `cargo test --locked fire_ -- --include-ignored --nocapture` mostra quanto tempo sobra.
+O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que dá tempo de percorrer. Nenhum número conta o tempo: o alarme bate cada vez mais depressa até ele chegar à saída, e nos últimos 10 s sobe de tom e a tela pisca com ele. O calor se vê no vermelho da imagem e se ouve na tosse. Ficar nele por 1,5 s é o fim, e a partida recomeça do zero. No trecho que fecha o caminho, passar de 1,2 m para dentro mata em 0,25 s: não dá para atravessar correndo. O elevador não funciona. Os números ficam em `FireTuning` (`src/rules/tuning.rs`), e `cargo test --locked fire_ -- --include-ignored --nocapture` mostra quanto tempo sobra.
 
 ## Alas e trancas
 
-O andar abre aos poucos. O crachá do Leo está bloqueado: apagar o ponto imprime um crachá provisório, que abre o corta-fogo do corredor principal. Derrubar a rede solta as fechaduras eletrônicas da ala norte. Duas portas são barradas e abrem só por um lado (atalhos de volta). O depósito e a despensa pedem chave, e o pé de cabra, que fica no depósito, força os armários emperrados. Toda porta com tranca tem uma luz: vermelha trancada, verde destrancada. Do estágio 1 em diante o Daniel tranca os corta-fogo atrás de si (segurar `E` destranca). Detalhes e planta em [`docs/superpowers/specs/2026-12-27-alas-e-trancas-design.md`](../docs/superpowers/specs/2026-12-27-alas-e-trancas-design.md).
+O andar abre aos poucos. Nenhuma luz diz que uma porta está trancada: ao tentar, a maçaneta trava, o Leo diz por quê uma vez e a planta ganha o X. O crachá do Leo está bloqueado: apagar o ponto imprime um crachá provisório, que abre o corta-fogo do corredor principal. Derrubar a rede solta as fechaduras eletrônicas da ala norte. Duas portas são barradas e abrem só por um lado (atalhos de volta). O depósito e a despensa pedem chave, e o pé de cabra, que fica no depósito, força os armários emperrados. Toda porta com tranca tem uma luz: vermelha trancada, verde destrancada. Do estágio 1 em diante o Daniel tranca os corta-fogo atrás de si (segurar `E` destranca). Detalhes e planta em [`docs/superpowers/specs/2026-12-27-alas-e-trancas-design.md`](../docs/superpowers/specs/2026-12-27-alas-e-trancas-design.md).
 
 ## O Daniel por estágios
 
@@ -220,7 +220,7 @@ São quatro espaços. Lanterna, celular e o que é da missão ficam nos bolsos. 
 | --- | --- | --- |
 | Extintor | apaga um trecho do fogo, até o que fecha o caminho | 6 s de carga; 1,4 s por trecho, que volta a queimar depois de 12 s |
 | Fusível | no disjuntor, religa as luzes do setor: você enxerga sem lanterna, e o Daniel enxerga você melhor | uma vez |
-| Café | devolve metade da vida, deixa 18% mais rápido por 10 s e vira caneca, que se arremessa | 1,4 s para beber; são quatro no andar |
+| Café | devolve metade da vida, deixa 18% mais rápido por 10 s; não sobra caneca | 1,4 s para beber; são quatro no andar |
 | Chave | abre a sala 1; vai direto para o bolso | não se gasta |
 | Pé de cabra | força armário ou gaveta emperrada | faz barulho; o Daniel ouve |
 | Caneca e grampeador | arremessar | ver abaixo |
@@ -247,7 +247,7 @@ A tela só avisa o que não dá para perceber de outro jeito, em poucas palavras
 
 ## No escuro
 
-Sem a lanterna só aparecem telas, placas, o celular e poucas lâmpadas. Portas, itens e avisos só respondem com luz: a da lanterna, a de uma lâmpada por perto ou a do fogo. O que brilha sozinho, como telas e disjuntores, responde sempre. Armários e mesas também, a até 1 m: quem foge com a lanterna apagada consegue se esconder. A pilha dura 300 s; quando acaba, sobra a luz do celular, fraca e curta, que ainda serve para tudo.
+Sem a lanterna só aparecem telas, placas, o celular e poucas lâmpadas. Portas, itens e avisos só respondem com luz: a da lanterna, a de uma lâmpada por perto ou a do fogo. O que brilha sozinho, como as telas, responde sempre. Armários, mesas e disjuntores também, a até 1 m: quem foge com a lanterna apagada consegue se esconder. A pilha dura 300 s; quando acaba, sobra a luz do celular, fraca e curta, que ainda serve para tudo.
 
 ## O confronto
 

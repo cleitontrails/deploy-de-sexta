@@ -474,7 +474,7 @@ impl Office {
         self.player.battery.is_on = lit;
         self.player.velocity = Vec3::ZERO;
         self.pack.is_open = false;
-        self.working = None;
+        self.drop_act();
         self.daniel.velocity = Vec3::ZERO;
         self.daniel.brain.found_in_hiding = false;
         self.daniel.brain.hiding_place_known = false;

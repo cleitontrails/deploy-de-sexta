@@ -1,6 +1,5 @@
 //! O que muda na terceira pessoa, em que não dá para apontar com o centro da tela: `E` age no que estiver
-//! mais perto, de frente ou de costas; o trabalho demorado começa com um toque e para com outro, com quem
-//! joga parado no lugar; e, mirando, a arma trava no
+//! mais perto, de frente ou de costas (o que leva tempo está em `acts.rs`); e, mirando, a arma trava no
 //! gerente, de qualquer lado.
 
 use crate::prelude::*;
@@ -80,60 +79,6 @@ impl Office {
             found.push((Target::Breaker(i), s.breaker.on_wall().case(v3(0.5, 0.75, 0.25), v3(0.0, 1.45, 0.1))));
         }
         found
-    }
-
-    /// Nome e andamento do trabalho demorado, se ainda há o que fazer nele.
-    fn work_of(&self, target: Target) -> Option<(String, f32)> {
-        match target {
-            Target::Brewer(i) if self.brewers.is_ready(i) => Some(("fazer um café".to_string(), self.brewers.progress[i])),
-            Target::Door(i) if self.doors[i].his_lock && self.pockets.has(Find::Card) => {
-                Some(("destrancar".to_string(), self.unlocking / UNLOCK_SECONDS))
-            }
-            _ => None,
-        }
-    }
-
-    /// Começa o trabalho demorado, se o alvo for um.
-    pub fn start_work(&mut self, target: Target) -> bool {
-        let is_work = self.assisted && self.work_of(target).is_some();
-        if is_work {
-            self.working = Some(target)
-        }
-        is_work
-    }
-
-    /// Um passo do trabalho. Enquanto ele dura, quem joga não anda, e outro `E` o larga.
-    pub fn tick_work(&mut self, delta: f32, mut c: Controls) -> Controls {
-        let Some(target) = self.working else {
-            return c;
-        };
-        let is_over = !self.assisted || c.use_pressed || self.player.spot.is_some() || self.work_of(target).is_none();
-        // O toque que larga não faz mais nada.
-        c.use_pressed = false;
-        c.use_held = false;
-        if is_over {
-            self.working = None;
-            return c;
-        }
-        match target {
-            Target::Brewer(i) => self.hold_brewer(i, delta),
-            Target::Door(i) => self.hold_lock(i, delta),
-            _ => {}
-        }
-        self.player.velocity = Vec3::ZERO;
-        Controls { ahead: 0.0, right: 0.0, run: false, ..c }
-    }
-
-    /// O texto do trabalho: o que `E` começa, ou o que ele para.
-    pub fn work_prompt(&self) -> Option<String> {
-        if !self.assisted || self.player.spot.is_some() {
-            return None;
-        }
-        if let Some((what, progress)) = self.working.and_then(|target| self.work_of(target)) {
-            return Some(format!("[E] Parar: {what} {}%", (progress * 100.0) as usize));
-        }
-        let (what, progress) = self.work_of(self.near_target()?)?;
-        Some(if progress <= 0.0 { format!("[E] {what}") } else { format!("[E] {what} {}%", (progress * 100.0) as usize) })
     }
 
     /// Quem atira vira para o que o tiro vai pegar.

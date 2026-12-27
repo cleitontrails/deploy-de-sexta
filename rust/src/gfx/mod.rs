@@ -7,7 +7,6 @@ mod frame;
 #[cfg(test)]
 mod frame_tests;
 mod hud;
-mod icons;
 mod interface;
 mod letters;
 mod loading;

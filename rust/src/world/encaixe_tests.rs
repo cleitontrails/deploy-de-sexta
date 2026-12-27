@@ -150,20 +150,16 @@ fn every_flat_panel_has_something_behind_it() {
     assert!(loose.is_empty(), "soltos no ar: {loose:#?}");
 }
 
+/// Os leitores das corta-fogo eletrônicas encostam na parede, livres do batente.
 #[test]
-fn the_lamp_of_each_lock_is_fixed_to_something() {
-    let mut o = Office::new(empty_plan(), 7);
-    for i in 0..o.doors.len() {
-        o.doors[i].is_open = false;
-        o.doors[i].angle = 0.0
-    }
-    for (part, at, _) in o.lock_parts() {
-        if !matches!(part, LockPart::Green | LockPart::Red) {
-            continue;
+fn the_reader_of_each_electronic_door_is_fixed_to_the_wall() {
+    let plan = empty_plan();
+    for door in READER_DOORS {
+        for place in reader_places(&plan.doors[door]) {
+            let back = place.transform_point3(v3(READER_X, 1.2, 0.1));
+            let gap = wall_behind(back, place.transform_vector3(Vec3::Z)).map(|b| b.gap);
+            assert!(gap.is_some_and(|g| g.abs() < 0.01), "leitor solto em {back:?}: {gap:?}");
         }
-        let back = at.transform_point3(v3(0.0, 1.68, 0.075));
-        let gap = gap_behind(&scene().around(back, 0.7, SHELL), back, at.transform_vector3(Vec3::Z), 0.05);
-        assert!(gap.is_some_and(|g| g.abs() < 0.01), "luz solta em {back:?}: {gap:?}");
     }
 }
 

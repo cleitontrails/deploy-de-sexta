@@ -88,8 +88,10 @@ struct Movers {
     blood_drop: GpuMesh,
     blood_pool: GpuMesh,
     bullet_hole: GpuMesh,
-    breaker_on: GpuMesh,
-    breaker_off: GpuMesh,
+    breaker_lever: GpuMesh,
+    door_handle: GpuMesh,
+    coffee_stream: GpuMesh,
+    coffee_light: GpuMesh,
     batteries: GpuMesh,
     glint_paper: GpuMesh,
     glint_item: GpuMesh,
@@ -283,8 +285,10 @@ fn build_movers(detail: u8) -> Movers {
         blood_drop: made(&|m| m.blood_drop(HERE)),
         blood_pool: made(&|m| m.blood_pool(HERE)),
         bullet_hole: made(&|m| m.bullet_hole(HERE)),
-        breaker_on: made(&|m| m.pilot_light(HERE, v3(0.35, 1.0, 0.45))),
-        breaker_off: made(&|m| m.pilot_light(HERE, v3(1.0, 0.25, 0.15))),
+        breaker_lever: made(&|m| m.breaker_lever()),
+        door_handle: made(&|m| m.door_handle()),
+        coffee_stream: made(&|m| m.coffee_stream()),
+        coffee_light: made(&|m| m.coffee_light()),
         batteries: made(&|m| m.batteries(HERE)),
         glint_paper: made(&|m| m.glint(HERE, GLINT_PAPER)),
         glint_item: made(&|m| m.glint(HERE, GLINT_ITEM)),
@@ -838,12 +842,6 @@ impl Renderer {
             let spin = o.elapsed * 700.0;
             self.mover(m.things[f.thing as usize], placed(f.at, v3(spin, spin * 0.3, 0.0)), 1.0);
         }
-        for (s, b) in SECTORS.iter().zip(&o.breakers) {
-            if self.reaches(from, s.breaker.at.add(middle), 1.0, 18.0) {
-                let ready = b.dark_left + b.rest_left <= 0.0;
-                self.mover(if ready { m.breaker_on } else { m.breaker_off }, s.breaker.on_wall().place(), 1.0);
-            }
-        }
         for p in &o.pack.foam {
             if !self.casting && self.reaches(from, p.at, 0.3, 14.0) {
                 let size = (0.05 + 0.55 * p.age) * (1.0 - (p.age / 0.9).powi(4));
@@ -857,20 +855,21 @@ impl Renderer {
     fn draw_locks(&mut self, o: &Office, from: View) {
         let m = self.movers;
         for (part, at, glow) in o.lock_parts() {
-            // The lamps of the doors carry the height of the box of a breaker.
-            let height = if matches!(part, LockPart::Green | LockPart::Red) { 1.4 } else { 0.0 };
-            if !self.reaches(from, at.translation.add(v3(0.0, height, 0.0)), 1.4, 21.0) {
+            if !self.reaches(from, at.translation, 1.4, 21.0) {
                 continue;
             }
             let mesh = match part {
-                LockPart::Green => m.breaker_on,
-                LockPart::Red => m.breaker_off,
                 LockPart::Bar => m.lock_bar,
                 LockPart::Drawer => m.drawer,
                 LockPart::StashDoor => m.stash_door,
                 LockPart::Card => m.badge,
                 LockPart::Key => m.things[Thing::Key as usize],
                 LockPart::Plan => m.fallen_plan,
+                LockPart::Lever => m.breaker_lever,
+                LockPart::Handle => m.door_handle,
+                LockPart::Mug => m.things[Thing::Coffee as usize],
+                LockPart::Coffee => m.coffee_stream,
+                LockPart::CoffeeLight => m.coffee_light,
             };
             self.mover(mesh, at, glow);
         }

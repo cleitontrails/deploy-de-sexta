@@ -152,7 +152,7 @@ impl Shots<'_> {
         }
     }
 
-    /// As trancas: cada porta com a sua luz, as gavetas, os armários, o crachá saindo e os atalhos.
+    /// As trancas: cada porta antes e depois, o que se lê ao tentar, as coisas de arremessar, as gavetas, os armários, o crachá saindo e os atalhos.
     fn locks(&mut self) {
         let door = |shots: &mut Self, name: &str, i: usize, side: f32, far: f32| {
             let spot = shots.office().doors[i].spot;
@@ -166,11 +166,16 @@ impl Shots<'_> {
             shots.save(name)
         };
         // A do crachá e a do depósito dividem um canto: de longe, só a outra estaria ao alcance.
-        for (name, i, far) in [("t-deposito", D_STORAGE, 1.0), ("t-cracha", D_FIRE_SOUTH, 1.0), ("t-eletronica", D_ROOM_5, 2.0)] {
+        for (name, i, far) in [("t-deposito", D_STORAGE, 1.0), ("t-cracha", D_FIRE_SOUTH, 1.0), ("t-eletronica", D_FIRE_NORTH, 1.0)] {
             self.pose(START_AT, START_AT, true);
             let outside = self.office().doors[i].inside;
             let side = if outside != 0.0 { -outside } else { 1.0 };
             door(self, &format!("{name}-trancada"), i, side, far);
+            self.office().use_door(i);
+            self.pass_cues();
+            self.wait(4);
+            self.pass_cues();
+            self.save(&format!("{name}-tentada"));
             self.office().unlock_door(i);
             self.office().swing_door(i, true);
             door(self, &format!("{name}-destrancada"), i, side, far);
@@ -184,6 +189,17 @@ impl Shots<'_> {
             self.office().use_door(i);
             self.wait(60);
             door(self, &format!("{name}-aberto"), i, open_side, 2.6);
+        }
+        let loose: Vec<Vec3> = self.office().loose.iter().filter(|l| matches!(l.thing, Thing::Mug | Thing::Stapler)).map(|l| l.at).collect();
+        for (i, at) in loose.into_iter().enumerate() {
+            let from = (0..16).map(|k| at.add(turn_y(v3(0.0, -at.y, 1.3), k as f32 * TAU / 16.0)));
+            let from = from.map(|p| self.office().grid.nearest_point(p)).min_by(|a, b| {
+                let off = |p: &Vec3| (flat_distance(*p, at) - 1.3).abs();
+                off(a).total_cmp(&off(b))
+            });
+            self.pose(from.expect("dezesseis lugares"), at, true);
+            self.session().hud = Hud::default();
+            self.save(&format!("t-arremesso-{i}"))
         }
         let near = |shots: &mut Self, name: &str, stand: Stand, back: f32, height: f32| {
             shots.office().player.at = stand.point(v3(0.35, 0.0, back));
@@ -1159,6 +1175,138 @@ impl Shots<'_> {
         }
     }
 
+    /// O que o HUD ainda mostra e o que tomou o lugar do que ele contava.
+    fn signals(&mut self) {
+        let at = v3(7.4, 0.0, -20.0);
+        self.pose(at, at.add(v3(0.0, 1.2, -6.0)), true);
+        let o = self.office();
+        o.without_daniel();
+        o.assisted = true;
+        o.stow(Carried { thing: Thing::Crowbar, charge: 1.0 });
+        o.stow(Carried { thing: Thing::Coffee, charge: 1.0 });
+        o.player.coffee_left = 9.0;
+        self.wait(10);
+        self.session().hud = Hud::default();
+        self.save("y-trocou-de-item");
+        self.wait(300);
+        self.save("y-depois-com-cafe");
+        let o = self.office();
+        for job in JOBS {
+            o.finish_job(job);
+        }
+        o.mission.fell_daniel();
+        o.later.clear();
+        o.cues.clear();
+        o.take_badge();
+        let fire = o.fire.as_mut().unwrap();
+        fire.pieces.iter_mut().for_each(|piece| piece.starts = 90.0);
+        fire.deadline = 60.0;
+        self.wait(20);
+        self.session().hud = Hud::default();
+        self.save("y-fogo-sem-numero");
+        for (name, heat) in [("pouco", 0.15), ("meio", 0.5), ("muito", 0.95)] {
+            self.office().fire.as_mut().unwrap().heat = heat;
+            self.save(&format!("y-calor-{name}"));
+        }
+        let fire = self.office().fire.as_mut().unwrap();
+        fire.heat = 0.0;
+        fire.age = fire.deadline - 5.0;
+        // De uma batida à outra do alarme.
+        let mut last = 0.0;
+        for _ in 0..90 {
+            self.wait(1);
+            let now = self.office().danger();
+            if now > 0.45 && last < 0.1 {
+                break;
+            }
+            last = now
+        }
+        self.session().hud = Hud::default();
+        self.save("y-alarme-batida");
+        self.wait(16);
+        self.session().hud = Hud::default();
+        self.save("y-alarme-entre");
+        self.office().pack.is_open = true;
+        self.save("y-mochila-no-fogo");
+        self.office().pack.is_open = false;
+    }
+
+    /// As ações que levam tempo, na terceira pessoa: cada uma em três momentos e uma largada no meio.
+    fn acts(&mut self) {
+        type Setup = fn(&mut Office);
+        let before = |stand: Stand, back: f32| stand.point(v3(0.0, 0.0, back));
+        let door = |o: &Office, i: usize, side: f32| {
+            let spot = o.doors[i].spot;
+            placed_yaw(spot.at, spot.yaw).transform_point3(v3(0.0, 0.0, 0.95 * side))
+        };
+        let nothing: Setup = |_| {};
+        let o = self.office();
+        let (pantry, west) = (-o.doors[D_PANTRY].inside, o.doors[D_FIRE_WEST].inside);
+        let places: [(&str, Target, Vec3, Setup); 13] = [
+            ("cafe", Target::Brewer(0), brewer_place(0).transform_point3(v3(0.0, 0.0, 1.0)), nothing),
+            ("cafe-copa", Target::Brewer(1), brewer_place(1).transform_point3(v3(0.0, 0.0, 1.0)), nothing),
+            ("cracha", Target::Door(D_FIRE_SOUTH), door(o, D_FIRE_SOUTH, 1.0), |o| {
+                o.pockets.take(Find::Card);
+                (o.doors[D_FIRE_SOUTH].his_lock, o.doors[D_FIRE_SOUTH].tried) = (true, true)
+            }),
+            ("chave", Target::Door(D_PANTRY), door(o, D_PANTRY, pantry), |o| {
+                o.pockets.take(Find::PantryKey);
+            }),
+            ("barra", Target::Door(D_FIRE_WEST), door(o, D_FIRE_WEST, west), nothing),
+            ("alavanca", Target::Breaker(0), before(SECTORS[0].breaker, 0.8), nothing),
+            ("alavanca-copa", Target::Breaker(6), before(SECTORS[6].breaker, 0.8), nothing),
+            ("fusivel", Target::Breaker(2), before(SECTORS[2].breaker, 0.8), |o| o.hold_only(Thing::Fuse)),
+            ("gaveta", Target::Stash(ST_DRAWER), before(STASHES[ST_DRAWER].stand, 0.9), nothing),
+            ("pe-de-cabra", Target::Stash(ST_SERVERS), before(STASHES[ST_SERVERS].stand, 0.95), |o| {
+                o.hold_only(Thing::Crowbar)
+            }),
+            ("pe-de-cabra-rh", Target::Stash(ST_HR), before(STASHES[ST_HR].stand, 0.9), |o| o.hold_only(Thing::Crowbar)),
+            ("imprimir", Target::SaveSpot(0), before(SAVE_SPOTS[0], 1.1), nothing),
+            ("saida", Target::Reader, before(EXIT, 0.9), |o| o.mission.has_badge = true),
+        ];
+        for (name, target, at, set) in places {
+            self.pose(at, at.add(v3(0.0, 1.4, -1.0)), true);
+            let o = self.office();
+            o.without_daniel();
+            o.stashes = Default::default();
+            set(o);
+            o.assisted = true;
+            // Com móvel na frente, do lugar mais perto em que se fica de pé.
+            o.player.at = o.grid.nearest_point(at);
+            o.start_work(target);
+            for (part, until) in [0.09, 0.42, 0.9].into_iter().enumerate() {
+                for _ in 0..1200 {
+                    if self.office().doing().is_some_and(|now| now.done >= until) || self.office().working.is_none() {
+                        break;
+                    }
+                    self.wait(1)
+                }
+                self.session().hud = Hud::default();
+                self.save(&format!("x-{name}-{part}"));
+            }
+        }
+        // Revistando o corpo, e com o extintor.
+        self.pose(v3(-3.0, 0.0, -34.5), v3(-6.0, 0.3, -34.5), true);
+        let o = self.office();
+        o.assisted = true;
+        o.showdown.badge = v3(-3.7, 0.2, -34.5);
+        o.player.yaw = yaw_of(v3(-1.0, 0.0, 0.0));
+        for (part, done) in [0.2, 0.5, 0.95].into_iter().enumerate() {
+            self.office().acting.now = Some(Doing { act: Act::Search, target: Target::Body, done });
+            self.session().hud = Hud::default();
+            self.save(&format!("x-revistar-{part}"));
+        }
+        self.pose(v3(-3.0, 0.0, -34.5), v3(-6.0, 1.3, -34.5), true);
+        self.office().without_daniel();
+        self.office().assisted = true;
+        self.office().hold_only(Thing::Extinguisher);
+        for _ in 0..60 {
+            self.office().tick(TICK, Controls { fire_held: true, ..Controls::default() });
+        }
+        self.session().hud = Hud::default();
+        self.save("x-extintor");
+    }
+
     fn gestures(&mut self) {
         let (at, look) = (v3(-3.0, 0.0, -34.5), v3(-14.0, 1.5, -34.5));
         for (name, torch, raise, drinking, hurt) in [
@@ -1403,6 +1551,8 @@ impl Game {
         shots.locks();
         shots.finishing();
         shots.sweep();
+        shots.acts();
+        shots.signals();
         shots.all_saved
     }
 

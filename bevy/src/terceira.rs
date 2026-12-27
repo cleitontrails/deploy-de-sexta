@@ -22,6 +22,12 @@ const ASIDE: f32 = 0.3;
 /// Mirando, quanto ela chega mais perto e vai para o lado do ombro.
 const AIM_CLOSER: f32 = 1.5;
 const AIM_ASIDE: f32 = 0.55;
+/// Numa ação que leva tempo, quanto ela chega mais perto, desce e vai para o lado da mão que trabalha.
+const WORK_CLOSER: f32 = 2.5;
+const WORK_LOWER: f32 = 0.75;
+const WORK_ASIDE: f32 = -1.35;
+/// Daqui para cima, em segundos, a ação vale um corte: a câmera larga o plano fixo da sala e vem ver.
+const WORTH_A_CUT: f32 = 2.0;
 /// A altura a que ela desce quando a verga de uma porta está no caminho.
 const UNDER_DOORS: f32 = 2.3;
 /// Dentro de uma sala, encostada na parede: a altura máxima, e quanto mais longe ela olha.
@@ -71,6 +77,8 @@ pub struct Chase {
     yaw: f32,
     /// De 0 a 1, quanto ela está no enquadramento de quem mira.
     aim: f32,
+    /// O mesmo, numa ação que leva tempo.
+    work: f32,
     /// O que o olhar de quem está escondido soma a `yaw`.
     peek: f32,
     /// De 0 a 1: quanto a parede da sala a fez chegar perto.
@@ -100,6 +108,7 @@ impl Default for Chase {
             door_of_shot: None,
             yaw: 0.0,
             aim: 0.0,
+            work: 0.0,
             peek: 0.0,
             tight: 0.0,
             reach: 1.0,
@@ -188,9 +197,12 @@ pub fn follow(
     // Na luta do agarrão a câmera fecha nos dois, como ao mirar.
     let aiming = if o.player.aiming || o.grabbed_left > 0.0 { 1.0 } else { 0.0 };
     chase.aim += (aiming - chase.aim) * (1.0 - (-PULL * 2.0 * delta).exp());
-    let mut wanted = chase.anchor - ahead * (BACK - AIM_CLOSER * chase.aim) + right * (ASIDE + AIM_ASIDE * chase.aim);
+    let working = if o.doing().is_some() { 1.0 } else { 0.0 };
+    chase.work += (working - chase.work) * if chase.instant { 1.0 } else { 1.0 - (-PULL * 1.6 * delta).exp() };
+    let back = BACK - AIM_CLOSER * chase.aim - WORK_CLOSER * chase.work;
+    let mut wanted = chase.anchor - ahead * back + right * (ASIDE + AIM_ASIDE * chase.aim + WORK_ASIDE * chase.work);
     // Alta quando dá; por baixo da verga quando é por uma porta que se olha.
-    let high = (head.y + RISE - flat.pitch * 1.6).clamp(1.0, jogo::HEIGHT - 0.4);
+    let high = (head.y + RISE - WORK_LOWER * chase.work - flat.pitch * 1.6 * (1.0 - chase.work)).clamp(1.0, jogo::HEIGHT - 0.4);
     let low = high.min(UNDER_DOORS);
     let room = |y: f32| clear(o, head, wanted.with_y(y));
     let best = if room(high) >= room(low) - 0.05 { high } else { low };
@@ -211,13 +223,16 @@ pub fn follow(
     chase.eye = head.lerp(wanted, chase.reach) + Vec3::Y * OVER * (1.0 - chase.reach);
     // Encostada na parede da sala, olha mais longe: é o interior que interessa, e não o chão.
     let mut at = chase.anchor + ahead * (1.2 + FARTHER * chase.tight) - Vec3::Y * (0.5 - flat.pitch * 1.2);
+    // Trabalhando, as mãos.
+    at = at.lerp(chase.anchor + ahead * 0.45 - Vec3::Y * 0.42, chase.work);
     // Com alvo, ele entra no quadro.
     if let Some(chest) = o.locked_aim() {
         at = at.lerp(at.lerp(vec(chest), 0.5), chase.aim);
     }
 
     // Mirando e no agarrão, volta às costas: é preciso ver os dois.
-    let still = chase.fixed.step(o).filter(|_| !o.player.aiming && o.grabbed_left <= 0.0);
+    let long = o.doing().is_some_and(|now| o.act_seconds(now.act, now.target) >= WORTH_A_CUT);
+    let still = chase.fixed.step(o).filter(|_| !o.player.aiming && o.grabbed_left <= 0.0 && !long);
     chase.reach_of_shot = still.map_or(0.0, |still| still.reach);
     chase.half_of_shot = still.map_or(0.0, |still| still.half);
     chase.door_of_shot = still.and_then(|still| still.door).map(vec);
@@ -240,7 +255,8 @@ pub fn follow(
 
     let step = if chase.instant { 10.0 } else { delta };
     chase.cut.step(o.player.at, threat(o), recentre, step);
-    let blend = chase.cut.blend();
+    // Do plano encenado ela também vem.
+    let blend = chase.cut.blend() * (1.0 - chase.work);
     let Some(shot) = chase.cut.shot().filter(|_| blend > 0.0) else {
         chase.staged = 1.0;
         chase.ahead = (at - chase.eye).normalize_or(ahead);

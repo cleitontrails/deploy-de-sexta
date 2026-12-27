@@ -373,7 +373,7 @@ impl Game {
         let danger = match self.session.screen {
             Screen::Playing | Screen::Paused => {
                 let o = &self.session.office;
-                (o.tension * 0.8).max(o.fire.as_ref().map_or(0.0, |fire| fire.heat))
+                o.danger()
             }
             Screen::Caught => 1.0,
             _ => 0.0,

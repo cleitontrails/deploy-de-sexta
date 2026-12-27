@@ -1,5 +1,10 @@
 //! The floor: its geometry, who walks on it and what happens there. Nothing here draws or plays.
 
+mod acts;
+#[cfg(test)]
+mod acts_tests;
+#[cfg(test)]
+mod signals_tests;
 #[cfg(test)]
 mod aim_tests;
 mod assist;
@@ -126,6 +131,7 @@ mod tricks_tests;
 mod voices;
 mod walls;
 
+pub use acts::*;
 pub use bake::*;
 pub use balloons::*;
 pub use bot::*;
