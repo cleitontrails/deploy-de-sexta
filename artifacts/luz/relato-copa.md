@@ -8,9 +8,8 @@
    Agora o fundo sempre sai na cor do escuro. **Corrige o `relato-preto.md`**, que punha a culpa nas janelas.
 2. **Janelas da noite.** Defeito à parte: o céu delas brilhava sozinho (6 trechos de parede usam a peça).
    Agora só as luzes da cidade brilham; o resto da janela só se vê com a lanterna.
-3. **Mancha verde.** Reflexo no piso de uma luz do plano sem luminária nenhuma (`rooms.rs`, -42, 2.6, -141).
-   Eram **7 luzes** assim, de 29; o Bevy deixou de desenhá-las. **O Daniel continua contando essas luzes**
-   para enxergar (a regra não mudou), então há 7 pontos onde ele vê "claro" e o jogador vê escuro.
+3. **Mancha verde.** Reflexo no piso de uma luz do plano sem luminária nenhuma. Eram 7 assim; a decisão de
+   cada uma está abaixo, em "Luzes sem fonte".
 4. **Corte reto no começo do facho.** A borda de baixo do cone acabava no chão a uns metros. Agora ela desce
    mais suave e há um derramado fraco (12% da lanterna, 6 m, sem sombra). O alcance não mudou. Ainda se vê
    o desenho do facho; ficou mais ligado aos pés. `facho-comeco-antes-depois.jpg` (clareado para comparar).
@@ -37,3 +36,25 @@ fotos conferidas a distância, não aparece. Deixei como está.
 
 `rust/test.sh --tudo` (410), testes do Bevy (58 + 392) e clippy sem avisos, sobre `terceira-pessoa` 29810ec.
 Não medi FPS. Não fotografei esconderijo fora de sala fechada.
+
+## Luzes sem fonte (decisão, luz por luz)
+
+Regra e tela agora concordam: o Bevy desenha todas as luzes, e um teste cobra uma coisa acesa perto de cada uma.
+
+| Luz (x, z) | Lugar | Decisão |
+|---|---|---|
+| 0, -79,8 | café da recepção | **fica**: sai das duas cafeteiras, agora com visor aceso (mudou para -1, -80,7) |
+| 7,5, -77 | letreiro da recepção | **fica**: ganhou um spot pendurado do teto |
+| -4, -71 | sofá da recepção | sai: não há aparelho ali |
+| -2, -89,5 | sala de trabalho | sai |
+| -61, -143 | copa, jogos | sai |
+| -42, -141 | copa, balcões (a verde) | sai |
+| -18, -144 | copa, mesas | sai |
+
+Robôs (48 noites de cada): cauteloso venceu 37 antes e 37 depois; descuidado pego 29 antes e 29 depois, com os
+mesmos tempos. As capturas deles são todas por barulho, então essa medida não testa a diferença de luz.
+
+## Lampejo dos puzzles
+
+Testado com o diff ainda sem commit da worktree `puzzles`, aplicado só para a foto: a 11 m, sem lanterna, a
+estrela aparece e o entorno não muda. Vale conferir de novo depois da junção.
