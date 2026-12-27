@@ -644,7 +644,17 @@ impl Shots<'_> {
                 self.save(&format!("{name}-sai-{part}"));
             }
         }
-        // Atrás de um móvel: agachado a cabeça some, de pé aparece.
+        // Agachado no aberto: parado e no meio de um passo.
+        let low = Controls { crouch: true, ..Controls::default() };
+        for (name, ahead) in [("g-agachado", 0.0), ("g-agachado-andando", 1.0)] {
+            self.pose(at, look, false);
+            for i in 0..90 {
+                self.office().tick(TICK, Controls { ahead: if i < 60 { 0.0 } else { ahead }, ..low });
+            }
+            self.session().hud = Hud::default();
+            self.save(name);
+        }
+        // Atrás de um móvel: parado e agachado a mesa esconde, de pé não.
         for (name, height) in [("g-atras-mesa", DESK_HEIGHT), ("g-atras-balcao", 0.96), ("g-atras-divisoria", 1.25)] {
             let found = self
                 .office()
