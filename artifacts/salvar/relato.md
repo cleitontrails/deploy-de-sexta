@@ -102,6 +102,33 @@ Ficou: o logo "Grupo Koch", as placas de saída e as telas (salas de vidro, tel�
 **ainda mostram nomes de sistema**, inclusive "Gestão de Projetos". O teste
 `map_nothing_is_written_on_the_scenery_but_the_logo_and_the_screens` tem a lista fechada do que se escreve.
 
+## Uso através de parede
+
+Na terceira pessoa a linha de visão parava 0,3 m antes da caixa do objeto e pulava a parede encostada nela. A
+regra agora é uma só (`rust/src/world/obstruction.rs`): parede, vidro, porta fechada ou móvel de mais de
+1,45 m entre quem joga e o ponto de uso impede o uso e o aviso, nas duas câmeras. Armários e mesas só pela
+frente. O `Q` (bater a porta) segue a mesma regra.
+
+Casos que existiam (de onde, o quê):
+
+| De onde | Usava |
+|---|---|
+| RH | cinco armários dos ARMÁRIOS DO MEIO (o do bug), impressora de salvar do depósito |
+| RH, corredor principal | `Q` nas portas do depósito e dos banheiro/armários |
+| MESAS LESTE | `Q` na porta do depósito |
+| SALA GRANDE 3 | impressora de salvar da despensa |
+| Banheiro feminino norte | os três interruptores e um disjuntor do auditório |
+| Área aberta, corredor, banheiro, servidores | disjuntores das salas vizinhas |
+| Recepção | painel de rede dos servidores |
+| Elevador | ponto da recepção (também na primeira pessoa) |
+
+Os casos foram levantados antes dos puzzles: os três interruptores já não existem, e os papéis com pista, que
+chegaram com eles, seguem a mesma regra e passam na varredura.
+
+A varredura (`through_wall_tests.rs`) cobre as paredes e vidros do mapa, com portas abertas e fechadas. Móvel
+alto é testado num caso montado, não no mapa todo. Seis canecas sobre mesas não respondem ao `E` na terceira
+pessoa (já não respondiam antes; na primeira pessoa, respondem).
+
 ## Precisa do seu olho e do seu ouvido
 
 - A **impressora** nova, de longe (`95-salvar-porta-*.jpg`, `95-salvar-perto.jpg`): se já se lê como impressora.

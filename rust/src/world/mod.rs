@@ -61,6 +61,7 @@ mod monster_tests;
 mod navigation;
 #[cfg(test)]
 mod noise_tests;
+mod obstruction;
 mod office;
 #[cfg(test)]
 mod office_tests;
@@ -74,8 +75,13 @@ mod plan;
 #[cfg(test)]
 mod plan_tests;
 mod player;
+mod puzzles;
+#[cfg(test)]
+mod puzzles_tests;
 #[cfg(test)]
 mod reach_tests;
+#[cfg(test)]
+mod through_wall_tests;
 #[cfg(test)]
 mod robot;
 #[cfg(test)]
@@ -134,6 +140,7 @@ pub use pack::*;
 pub use pieces::*;
 pub use plan::*;
 pub use player::*;
+pub use puzzles::*;
 pub use sabotagem::*;
 pub use scenery::*;
 pub use script::*;
@@ -147,6 +154,6 @@ pub use walls::*;
 /// The tests share their helpers.
 #[cfg(test)]
 pub use {
-    mesh_tests::*, mission_tests::*, noise_tests::*, office_tests::*, plan_tests::*, reach_tests::*, robot::*, scenery_tests::*,
+    mesh_tests::*, mission_tests::*, noise_tests::*, office_tests::*, plan_tests::*, puzzles_tests::*, reach_tests::*, robot::*, scenery_tests::*,
     showdown_tests::*, speech_tests::*, tricks_tests::*,
 };

@@ -9,7 +9,8 @@ use crate::prelude::*;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Errand {
     Task(Job),
-    Switch(usize),
+    /// Ir até um papel e lê-lo.
+    Read(Clue),
     Gun,
     /// In the pocket of the body.
     Badge,
@@ -36,7 +37,7 @@ impl Errand {
     pub fn is_done(&self, o: &Office) -> bool {
         match *self {
             Errand::Task(job) => o.sabotage.is_done(job),
-            Errand::Switch(i) => o.sabotage.switches.off[i],
+            Errand::Read(clue) => o.puzzles.has_read(clue),
             Errand::Badge => o.mission.has_badge,
             Errand::Reader => o.exit.lock != Lock::Locked,
             Errand::Leave => o.mission.won,
@@ -50,7 +51,7 @@ impl Errand {
             Errand::Gun => GUN_CASE.point(v3(0.1, 0.0, 1.1)),
             Errand::Badge => return beside_body(o),
             Errand::Task(job) => job.stand().point(v3(0.0, 0.0, if job == Job::Mail { 1.1 } else { 0.9 })),
-            Errand::Switch(i) => PANEL.point(v3(-0.27 + 0.27 * (i as f32), 0.0, 0.9)),
+            Errand::Read(clue) => o.clue_place(clue).front,
             Errand::Reader => EXIT.point(v3(0.4, 0.0, 0.9)),
             Errand::Leave => EXIT.point(v3(0.0, 0.0, 0.7)),
         };
@@ -60,20 +61,36 @@ impl Errand {
     /// What to look at while doing it.
     pub fn aim(&self, o: &Office) -> Vec3 {
         match *self {
+            Errand::Read(clue) => o.clue_place(clue).at,
             Errand::Gun => GUN_CASE.point(v3(0.0, 1.35, 0.12)),
             Errand::Badge => o.badge_on_body().unwrap_or(o.daniel.pose.at),
             Errand::Task(Job::Mail) => MAIL_DESK.point(v3(0.0, 1.0, 0.0)),
-            Errand::Task(job) => job.stand().point(v3(0.0, 1.4, 0.1)),
+            Errand::Task(job) => job.stand().point(v3(0.0, if job == Job::Screen { 1.45 } else { 1.4 }, 0.1)),
             Errand::Leave => EXIT.point(v3(0.0, 1.5, -4.0)),
-            Errand::Switch(i) => PANEL.point(v3(-0.27 + 0.27 * (i as f32), 1.45, 0.1)),
             Errand::Reader => EXIT.point(v3(0.9, 1.2, 0.1)),
         }
     }
 }
 
+/// Entre um toque e outro no painel, como quem lê o que está fazendo.
+pub const PRESS_PACE: f32 = 0.3;
+
 impl Bot {
     /// The controls that get it done: goes there, looks and uses, or keeps the key down.
     pub fn run_errand(&mut self, o: &Office, e: Errand, run: bool, delta: f32) -> Controls {
+        // Com um painel aberto, as teclas são dele: resolve o que sabe, ou fecha o que não é o pedido.
+        match o.panel {
+            Some(Panel::Job(job)) if e == Errand::Task(job) => {
+                self.press_left -= delta;
+                if self.press_left > 0.0 {
+                    return Controls::default();
+                }
+                self.press_left = PRESS_PACE;
+                return o.known_press().map_or(Controls::default(), controls_of);
+            }
+            Some(_) => return Controls { use_pressed: true, ..Controls::default() },
+            None => {}
+        }
         let goal = e.stand(o);
         // Once there, a small push does not count.
         let near = flat_distance(o.player.at, goal) < (if self.working { 0.6 } else { 0.25 });

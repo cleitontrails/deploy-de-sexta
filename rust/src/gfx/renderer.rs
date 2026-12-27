@@ -87,6 +87,8 @@ struct Movers {
     breaker_on: GpuMesh,
     breaker_off: GpuMesh,
     batteries: GpuMesh,
+    note: GpuMesh,
+    post_it: GpuMesh,
     panel_tube: GpuMesh,
     strip_tube: GpuMesh,
 }
@@ -274,6 +276,8 @@ fn build_movers(detail: u8) -> Movers {
         breaker_on: made(&|m| m.pilot_light(HERE, v3(0.35, 1.0, 0.45))),
         breaker_off: made(&|m| m.pilot_light(HERE, v3(1.0, 0.25, 0.15))),
         batteries: made(&|m| m.batteries(HERE)),
+        note: made(&|m| m.clue_sheet(HERE, false)),
+        post_it: made(&|m| m.clue_sheet(HERE, true)),
         panel_tube: made(&|m| m.lamp_tube(HERE, false)),
         strip_tube: made(&|m| m.lamp_tube(HERE, true)),
     }
@@ -800,6 +804,12 @@ impl Renderer {
                 Item::Batteries => m.batteries,
             };
             self.mover(mesh, placed_yaw(p.spot.at, p.spot.yaw), 1.0);
+        }
+        for clue in CLUES {
+            let spot = o.clue_place(clue);
+            if self.reaches(from, spot.at, 0.3, 15.0) {
+                self.mover(if clue == Clue::PostIt { m.post_it } else { m.note }, spot.place(), 1.6);
+            }
         }
         for l in &o.loose {
             if self.reaches(from, l.at, 0.2, 10.0) {

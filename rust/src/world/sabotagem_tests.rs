@@ -53,47 +53,30 @@ fn sabotagem_the_case_opens_with_the_main_board_and_two_more_and_not_before() {
 }
 
 #[test]
-fn sabotagem_a_task_keeps_its_progress_and_makes_noise_when_done() {
+fn sabotagem_a_solved_panel_makes_noise_that_brings_him() {
     let mut o = new_office(6);
     o.summon(v3(7.4, 0.0, -72.0), 0.0);
-    o.hold_job(Job::Mail, SABOTAGE.seconds(Job::Mail) * 0.5);
-    let half = o.sabotage.progress(Job::Mail);
-    assert!(half > 0.45 && half < 0.55 && !o.sabotage.is_done(Job::Mail));
-    stay(&mut o, 1.0);
-    assert!(o.sabotage.progress(Job::Mail) == half);
     o.daniel.noise = None;
-    o.hold_job(Job::Mail, 999.0);
+    o.finish_job(Job::Mail);
     assert!(o.sabotage.is_done(Job::Mail) && o.daniel.noise == Some(Job::Mail.stand().at));
 }
 
 #[test]
-fn sabotagem_the_tasks_are_done_on_foot_with_the_key_held() {
-    for job in [Job::Power, Job::Network, Job::Mail] {
-        let mut o = quiet_office(3);
-        assert!(do_it(&mut o, Errand::Task(job), 120.0), "{job:?}");
-    }
-}
-
-#[test]
-fn sabotagem_in_third_person_one_press_starts_and_another_lets_go() {
+fn sabotagem_in_third_person_one_press_opens_the_panel_and_holding_does_nothing() {
     let mut o = quiet_office(3);
     o.assisted = true;
     let at = Errand::Task(Job::Mail).stand(&o);
     put(&mut o, at);
-    let press = Controls { use_pressed: true, ..Default::default() };
-    o.tick(STEP, press);
-    stay(&mut o, 1.0);
-    let done = o.sabotage.progress(Job::Mail);
-    assert!(done > 0.0 && o.working.is_some());
-    o.tick(STEP, press);
-    stay(&mut o, 1.0);
-    assert!(o.working.is_none() && o.sabotage.progress(Job::Mail) == done);
+    o.tick(STEP, Controls { use_pressed: true, use_held: true, ..Default::default() });
+    assert!(o.panel == Some(Panel::Job(Job::Mail)) && o.working.is_none());
+    stay(&mut o, 10.0);
+    assert!(!o.sabotage.is_done(Job::Mail));
 }
 
 #[test]
 fn sabotagem_before_the_first_one_there_is_nothing_to_go_back_to() {
     let mut o = quiet_office(3);
-    o.hold_job(Job::Power, 1.0);
+    o.open_panel(Job::Power);
     assert!(o.sabotage.checkpoint.is_none());
 }
 
@@ -106,11 +89,11 @@ fn sabotagem_being_caught_goes_back_to_the_last_one_with_him_far() {
     s.office.finish_job(Job::Screen);
     s.office.finish_job(Job::Power);
     s.office.player.at = v3(7.4, 0.0, -20.0);
-    s.office.hold_job(Job::Mail, 1.0);
+    s.office.puzzles.terminal[0] = 7;
     s.try_again();
     let o = &s.office;
     assert!(s.screen == Screen::Playing && o.running);
-    assert!(o.sabotage.count() == 2 && o.sabotage.progress(Job::Mail) == 0.0);
+    assert!(o.sabotage.count() == 2 && o.puzzles.terminal[0] == 0);
     assert!(o.player.at == v3(7.4, 0.0, -36.0) && o.daniel.anger == 2);
     assert!(o.daniel.active && o.daniel.at.distance(o.player.at) > 30.0);
     assert!(o.daniel.tuning.chase_speed < ManagerTuning::default().chase_speed);

@@ -169,7 +169,8 @@ fn objective_shown_at_the_start_and_at_each_change_never_for_what_does_not_chang
     assert!(s.hud.objective.contains("faltam 3") && s.hud.objective_left > 0.0);
     run_for(&mut s, 7.0);
     assert!(s.hud.objective_left <= 0.0);
-    s.office.use_switch(0);
+    s.office.read_clue(Clue::PostIt);
+    s.office.close_panel();
     run_for(&mut s, 0.1);
     assert!(s.hud.objective_left <= 0.0);
     for (i, job) in [Job::Power, Job::Network].into_iter().enumerate() {
@@ -206,8 +207,8 @@ fn capture_tells_why_holds_the_view_for_a_moment_and_starts_again() {
 fn capture_before_any_sabotage_starts_the_next_match_from_nothing() {
     let mut s = fresh_session();
     s.start_attempt();
-    s.office.hold_job(Job::Power, 1.0);
-    s.office.use_switch(0);
+    s.office.puzzles.flipped = 2;
+    s.office.puzzles.read_clue(Clue::PostIt);
     run_for(&mut s, 2.0);
     catch_player(&mut s, Reason::Sight);
     run_for(&mut s, 3.0);
@@ -215,7 +216,7 @@ fn capture_before_any_sabotage_starts_the_next_match_from_nothing() {
     s.advance(TICK, Input { use_key: true, ..Default::default() });
     assert!(s.screen == Screen::Playing && s.play_time == 0.0);
     let o = &s.office;
-    assert!(o.sabotage.progress(Job::Power) == 0.0 && o.sabotage.switches.remaining() == 3);
+    assert!(o.puzzles.flipped == 0 && !o.puzzles.knows(Job::Screen));
     assert!(s.hud.objective.ends_with(&o.objective()) && s.jobs_text().lines().count() == 4);
 }
 

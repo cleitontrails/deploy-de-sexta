@@ -32,6 +32,7 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         mission,
         visited,
         sabotage,
+        puzzles,
         arrival_time,
         announced,
         arrived,
@@ -65,6 +66,11 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         breath_left: _,
         working: _,
         flight: _,
+        // Never saved: the panel on screen, closed when the game comes back, and what it sounds.
+        panel: _,
+        panel_alarm: _,
+        typing_left: _,
+        puzzle_noise: _,
         speech: _,
         balloons: _,
         cues: _,
@@ -177,8 +183,9 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
     let Mission { case_open, daniel_fell: _, has_badge: _, won: _ } = mission;
     saved!(all, case_open);
     let done: Vec<bool> = JOBS.iter().map(|job| sabotage.is_done(*job)).collect();
-    let progress: Vec<f32> = JOBS.iter().map(|job| sabotage.progress(*job)).collect();
-    saved!(all, done, progress, sabotage.switches.off);
+    saved!(all, done);
+    let Puzzles { read, terminal, typed, typed_len, cables, flipped, solutions: _, cursor: _, holding: _ } = puzzles;
+    saved!(all, read, terminal, typed, typed_len, cables, flipped);
     all
 }
 
@@ -210,12 +217,14 @@ fn busy_night() -> Office {
     (o.player.yaw, o.player.pitch) = (1.25, -0.2);
     (o.player.crouching, o.player.crouch_latched, o.player.coffee_left) = (true, true, 6.0);
     (o.player.battery.charge, o.player.battery.is_on) = (33.0, true);
-    o.sabotage.switches.off = [true, false, false];
-    o.hold_job(Job::Network, 2.0);
+    o.puzzles.read_clue(Clue::Diagram);
+    o.puzzles.terminal = [1, 2, 3, 4];
+    (o.puzzles.typed, o.puzzles.typed_len) = ([7, 7, 0, 0], 2);
+    o.puzzles.cables = [Some(2), None, None, None];
+    o.puzzles.flipped = 3;
     for job in [Job::Power, Job::Mail, Job::Screen] {
         o.finish_job(job);
     }
-    o.sabotage.switches.off = [true; 3];
     o.memory = Memory::restore(&[SavedMark { spot: 2, armed: true, seen: 390.0 }], &[Some(false), None, Some(true)], Some(380.0));
     o.later = vec![(5.0, Later::Lesson(2))];
     o

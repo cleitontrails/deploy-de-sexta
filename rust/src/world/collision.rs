@@ -42,6 +42,10 @@ pub fn turn_y(v: Vec3, yaw: f32) -> Vec3 {
 }
 
 impl Solid {
+    pub fn contains(&self, p: Vec3) -> bool {
+        p.x >= self.lo.x && p.x <= self.hi.x && p.y >= self.lo.y && p.y <= self.hi.y && p.z >= self.lo.z && p.z <= self.hi.z
+    }
+
     #[cfg(test)]
     pub fn contains_flat(&self, p: Vec3) -> bool {
         p.x >= self.lo.x && p.x <= self.hi.x && p.z >= self.lo.z && p.z <= self.hi.z
