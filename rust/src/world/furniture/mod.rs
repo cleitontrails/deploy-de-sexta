@@ -4,8 +4,18 @@
 use crate::prelude::*;
 use meshes::MIRROR;
 
+mod canteen;
+mod chokes;
+mod closed;
 mod meshes;
 mod rooms;
+
+#[cfg(test)]
+pub use canteen::{DIVISIONS, SHELF_THICK};
+#[cfg(test)]
+pub use chokes::{CHOKES, Choke};
+#[cfg(test)]
+pub use closed::{TALL, Tall, dividers};
 
 /// Closed desks to hide under.
 pub const HIDING_SLOTS: [Slot; 7] =
@@ -44,6 +54,9 @@ fn size_code(size: Vec3, kind: u64) -> u64 {
 impl Plan {
     pub fn furniture(&mut self) {
         self.desk_islands();
+        self.close_the_work_areas();
+        self.choke_the_corridors();
+        self.divide_the_canteen();
         self.lamps_and_signs();
         self.open_floor_props();
         self.reception_props();
@@ -69,6 +82,7 @@ impl Plan {
     /// divider take what is left between neighbours.
     fn desk_islands(&mut self) {
         let mut rng = Rng::seeded(1312);
+        let tall = closed::dividers();
         for (bank, island) in ISLANDS.iter().enumerate() {
             let layers = bank_layer(bank);
             let deep = DESK_DEPTH * island.rows as f32;
@@ -80,7 +94,7 @@ impl Plan {
             self.solids.push(Solid::centered(middle.add(v3(0.0, 0.625, 0.0)), v3(long, 1.25, 0.12), ON_COVER));
             for desk in 0..island.desks {
                 for side in island.sides() {
-                    self.desk_slot(Slot { bank, desk, side: *side }, &mut rng)
+                    self.desk_slot(Slot { bank, desk, side: *side }, &mut rng, &tall)
                 }
                 if desk + 1 < island.desks {
                     let x = island.x + DESK_SPAN * (desk + 1) as f32;
@@ -97,7 +111,7 @@ impl Plan {
         }
     }
 
-    fn desk_slot(&mut self, slot: Slot, rng: &mut Rng) {
+    fn desk_slot(&mut self, slot: Slot, rng: &mut Rng, tall: &[(closed::Tall, Area)]) {
         let place = slot_place(slot);
         let at = place.translation;
         let layers = bank_layer(slot.bank);
@@ -122,16 +136,20 @@ impl Plan {
         self.covers
             .push(Stand { at: place.transform_point3(v3(0.16, 0.0, -0.05)), yaw: if slot.side > 0 { 90.0 } else { 270.0 } });
         let pushed = place.mul(placed_yaw(v3(-0.06, 0.0, back), turn));
-        let variant = (turn.abs() * 7.0) as u64 % 5;
-        self.thing("cadeira", variant.saturating_sub(2), pushed, layers, Mesh::chair);
-        self.solid(pushed.translation.add(v3(0.0, 0.475, 0.0)), v3(0.4, 0.95, 0.4))
+        // Where the street is already narrowed the chair was taken away: pushed under the desk it closed
+        // the mouth of the hiding place from whoever looks.
+        if !closed::crowds(tall, pushed.translation) {
+            let variant = (turn.abs() * 7.0) as u64 % 5;
+            self.thing("cadeira", variant.saturating_sub(2), pushed, layers, Mesh::chair);
+            self.solid(pushed.translation.add(v3(0.0, 0.475, 0.0)), v3(0.4, 0.95, 0.4))
+        }
     }
 
     fn exit_sign(&mut self, at: Vec3, yaw: f32) {
         let place = placed_yaw(at, yaw);
         self.thing("placa", 0, place, L_OPEN, Mesh::sign_frame);
-        self.panel(1.18, 0.46, place.transform_point3(v3(0.0, 0.0, 0.03)), EXIT_SIGN, yaw, L_OPEN);
-        self.panel(1.18, 0.46, place.transform_point3(v3(0.0, 0.0, -0.03)), EXIT_SIGN, yaw + 180.0, L_OPEN)
+        self.panel(0.76, 0.3, place.transform_point3(v3(0.0, 0.0, 0.03)), EXIT_SIGN, yaw, L_OPEN);
+        self.panel(0.76, 0.3, place.transform_point3(v3(0.0, 0.0, -0.03)), EXIT_SIGN, yaw + 180.0, L_OPEN)
     }
 
     // --- Pieces
