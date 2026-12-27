@@ -197,7 +197,9 @@ pub fn point_torch(
     }
     if chase.active && chase.hiding {
         bounce.0.intensity = HIDDEN_GLOW;
-        bounce.1.translation = chase.eye + chase.ahead * 1.4
+        // Junto de quem se escondeu, do lado de quem olha: o plano pode estar longe.
+        let at = crate::materiais::vec(now.camera.eye);
+        bounce.1.translation = at + (chase.eye - at).normalize_or_zero() * 1.0
     }
 }
 

@@ -8,7 +8,7 @@
 
 use crate::materiais::vec;
 use crate::partida::Match;
-use crate::planos::{Cut, SHOTS, Threat, WALLS};
+use crate::planos::{Cut, Fixed, SHOTS, Threat, WALLS};
 use crate::porta::{self, Passage};
 use bevy::prelude::*;
 use nucleo::prelude as jogo;
@@ -62,6 +62,8 @@ pub struct Chase {
     pub instant: bool,
     /// Dentro de um esconderijo, ou entrando e saindo dele.
     pub hiding: bool,
+    /// Num plano fixo, até onde ele precisa ver; fora dele, zero.
+    pub reach_of_shot: f32,
     yaw: f32,
     /// De 0 a 1, quanto ela está no enquadramento de quem mira.
     aim: f32,
@@ -73,6 +75,8 @@ pub struct Chase {
     anchor: Vec3,
     height: f32,
     cut: Cut,
+    /// Os das salas fechadas e os dos esconderijos, que cortam secos.
+    fixed: Fixed,
     /// Como `reach`, para o plano encenado.
     staged: f32,
     snap_left: f32,
@@ -87,6 +91,7 @@ impl Default for Chase {
             ahead: Vec3::NEG_Z,
             instant: false,
             hiding: false,
+            reach_of_shot: 0.0,
             yaw: 0.0,
             aim: 0.0,
             peek: 0.0,
@@ -95,6 +100,7 @@ impl Default for Chase {
             anchor: Vec3::ZERO,
             height: 0.0,
             cut: Cut::default(),
+            fixed: Fixed::default(),
             staged: 1.0,
             snap_left: 0.0,
         }
@@ -201,6 +207,18 @@ pub fn follow(
     // Com alvo, ele entra no quadro.
     if let Some(chest) = o.locked_aim() {
         at = at.lerp(at.lerp(vec(chest), 0.5), chase.aim);
+    }
+
+    // Mirando e no agarrão, volta às costas: é preciso ver os dois.
+    let still = chase.fixed.step(o).filter(|_| !o.player.aiming && o.grabbed_left <= 0.0);
+    chase.reach_of_shot = still.map_or(0.0, |still| still.reach);
+    if let Some(still) = still {
+        chase.cut.rest();
+        chase.staged = 1.0;
+        chase.eye = vec(still.eye);
+        let look = still.look.map_or(head - Vec3::Y * 0.4, vec);
+        chase.ahead = (look - chase.eye).normalize_or(ahead);
+        return;
     }
 
     let step = if chase.instant { 10.0 } else { delta };
