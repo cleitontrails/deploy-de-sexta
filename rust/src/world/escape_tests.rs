@@ -414,7 +414,8 @@ fn escape_with_a_coffee_is_easier() {
     let balance = Balance { coffee: true, ..new_balance() };
     let with = told("com café", balance, Conduct::Flees).escapes();
     let without = flees_today().escapes();
-    assert!(with > without + 0.1, "{without} -> {with}");
+    // With the floor in rooms more get away without it (56% -> 63%): the margin went from 0.1 to 0.08.
+    assert!(with > without + 0.08, "{without} -> {with}");
 }
 
 /// Why he got faster: at the speed he had, running without end got away almost every time.
@@ -422,7 +423,8 @@ fn escape_with_a_coffee_is_easier() {
 #[ignore = "lento: ./test.sh --tudo"]
 fn escape_at_the_old_speed_running_would_be_too_much() {
     let before = told("antes", old_balance(), Conduct::OnlyRuns).escapes();
-    assert!(before > told("agora", new_balance(), Conduct::OnlyRuns).escapes() + 0.1, "{before}");
+    // Closed rooms help whoever only runs even at the old speed: from 0.1 the margin went to 0.05.
+    assert!(before > told("agora", new_balance(), Conduct::OnlyRuns).escapes() + 0.05, "{before}");
 }
 
 #[test]

@@ -53,7 +53,11 @@ fn daniel_on_the_floor_is_not_inside_of_walls_or_furniture() {
     let fallen = &build_bodies(PLAIN)[body_of(Pose { stance: Stance::Fallen, ..Pose::default() })];
     let down = placed(v3(0.0, FALLEN_LIFT, 0.0), v3(88.0, 0.0, 0.0));
     let points: Vec<Vec3> = fallen.mesh.vertices.iter().map(|c| down.transform_point3(c.at)).collect();
-    let o = quiet_office(8);
+    let mut o = quiet_office(8);
+    // The doors of the rooms open: shut, only what lies before the first of them would be sampled.
+    for i in ROOM_DOORS.start..o.doors.len() {
+        o.set_door(i, true)
+    }
     let reached = o.grid.reached(MANAGER_ENTRY);
     let (mut falls, mut inside, mut worst, mut slid) = (0, 0, 0.0_f32, 0);
     for (n, at) in places_for_the_player(&o).into_iter().enumerate().filter(|(n, _)| n % 37 == 0) {

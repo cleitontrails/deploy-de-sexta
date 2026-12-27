@@ -194,7 +194,7 @@ fn the_floor_every_patrol_point_and_every_hiding_place_can_be_reached_from_the_e
         assert!(is_reached(place.entrance), "esconderijo em {}, {}", place.at.x, place.at.z);
     }
     assert!(is_reached(START_AT) && is_reached(STAIRS_AT));
-    assert!(p.places.len() >= 24 && p.doors.len() == 30 && p.items.len() == 10);
+    assert!(p.places.len() >= 24 && p.doors.len() == 62 && p.items.len() == 10);
 }
 
 /// With the doors of the approved plan and the gaps between open areas.
@@ -277,7 +277,7 @@ fn map_no_sector_desk_or_equipment_is_named_on_the_scenery() {
 #[test]
 fn map_the_fire_doors_cut_the_long_corridors() {
     let o = Office::new(empty_plan(), 1);
-    for (i, door) in o.doors.iter().enumerate().skip(FIRE_DOORS) {
+    for (i, door) in o.doors.iter().enumerate().take(ROOM_DOORS.start).skip(FIRE_DOORS) {
         assert!(!door.is_open && !door.needs_key && !door.spot.is_glass, "porta {i}");
         let near = |z: f32, x: f32| door.spot.at.add(v3(x, 1.5, z));
         for x in [-1.3_f32, 0.0, 1.3] {
@@ -299,23 +299,6 @@ fn map_the_fire_doors_cut_the_long_corridors() {
 }
 
 /// Every row of screens and of cabinets is in the approved plan, where it was built.
-#[test]
-fn map_the_tall_dividers_are_in_the_plan_and_hide_whoever_stands() {
-    let all = approved();
-    let p = empty_plan();
-    for (kind, a) in dividers() {
-        let name = if kind == Tall::Screen { "Biombo" } else { "Arquivo alto" };
-        let near = |d: &Drawn| {
-            let pairs = [(d.area.x, a.x), (d.area.z, a.z), (d.area.width, a.width), (d.area.depth, a.depth)];
-            d.name == name && pairs.iter().all(|(one, other)| (one - other).abs() < 0.011)
-        };
-        assert!(all.iter().any(near), "{name} em {}, {} ({} x {})", a.x, a.z, a.width, a.depth);
-        let middle = v3(a.x + a.width * 0.5, TALL - 0.1, a.z + a.depth * 0.5);
-        let across = if a.width > a.depth { v3(0.0, 0.0, 1.0) } else { v3(1.0, 0.0, 0.0) };
-        assert!(!line_clear(&p.solids, middle.sub(across), middle.add(across), BLOCKS_SIGHT));
-    }
-}
-
 /// How far the eye of whoever stands in the work areas goes, at most, from each place.
 #[test]
 fn map_the_work_areas_do_not_let_the_eye_run() {

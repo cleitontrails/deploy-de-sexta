@@ -152,7 +152,8 @@ fn habits_he_remembers_where_he_saw_the_player_come_out_of() {
     let place = o.hideouts[4].place;
     o.enter_hiding(4);
     let front = v3(place.entrance.x - place.view.x, 0.0, place.entrance.z - place.view.z).normalize_or_zero();
-    o.summon(o.grid.nearest_point(place.entrance.add(front.scale(3.0))), yaw_of(front.scale(-1.0)));
+    // Close: a partition runs 1.2 m in front of this desk.
+    o.summon(o.grid.nearest_point(place.entrance.add(front.scale(0.8))), yaw_of(front.scale(-1.0)));
     stand_still(&mut o);
     assert!(!o.memory.is_marked(4));
     o.start_leaving(true);
@@ -194,7 +195,8 @@ fn habits_he_goes_to_the_breaker_and_gets_the_light_back_if_in_time() {
 
 #[test]
 fn habits_before_the_second_sabotage_or_in_a_chase_the_breaker_is_just_a_noise() {
-    let mut o = with_breaker(1, 0, 12.0);
+    // Twenty metres on foot: between rooms, twelve of them may be four through the wall.
+    let mut o = with_breaker(1, 0, 20.0);
     o.use_breaker(0);
     stay(&mut o, 0.1);
     assert!(o.daniel.brain.mood == Mood::Patrol && o.chore.is_none());

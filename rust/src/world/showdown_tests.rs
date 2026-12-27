@@ -247,6 +247,10 @@ fn can_take_badge(o: &mut Office, reached: &[bool], first: Vec3) -> bool {
 #[ignore = "lento: ./test.sh --tudo"]
 fn showdown_the_badge_can_be_taken_wherever_he_falls() {
     let mut o = armed(8, FAR);
+    // The doors of the rooms open: shut, only what lies before the first of them would be sampled.
+    for i in ROOM_DOORS.start..o.doors.len() {
+        o.set_door(i, true)
+    }
     let reached = o.grid.reached(MANAGER_ENTRY);
     let on_steps = |x: f32| ((x / 0.2).round() * 0.2 - x).abs() < 0.03;
     let mut places = places_for_the_player(&o);
@@ -467,7 +471,8 @@ fn fights(kind: Fighter) -> f32 {
     );
     // Neither over at once nor a chore. The longest ones are of whoever was grabbed once and got loose.
     // One fight in 48 may run to the limit: the robot circles him without ever stopping to shoot.
-    assert!(times[24] < 30.0 && times[46] < 125.0);
+    // Corridors with walls are a narrower place to fight: the median limit went from 30 to 32 s.
+    assert!(times[24] < 32.0 && times[46] < 125.0);
     rate
 }
 

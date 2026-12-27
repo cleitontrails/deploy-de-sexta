@@ -362,6 +362,7 @@ impl Office {
         };
         o.place_elevator();
         o.lock_rooms(seed);
+        o.draw_room_doors(seed);
         o
     }
 }
@@ -591,6 +592,18 @@ impl Office {
         self.doors[i].speed = 96.0 / 0.45;
         let at = self.doors[i].spot.at.add(v3(0.0, 1.1, 0.0));
         self.sound(if open { S_DOOR_OPEN } else { S_DOOR_CLOSE }, at, 0.0)
+    }
+
+    /// The doors of the work rooms, open or shut as the night draws them.
+    fn draw_room_doors(&mut self, seed: usize) {
+        let mut rng = Rng::seeded((seed + 31).try_into().unwrap());
+        for door in ROOM_DOORS {
+            if rng.unit_f32() < 0.5 {
+                let d = &mut self.doors[door];
+                (d.is_open, d.angle) = (true, d.spot.open_degrees);
+                self.solids[d.solid].layer = 0
+            }
+        }
     }
 
     /// Without sound nor movement.

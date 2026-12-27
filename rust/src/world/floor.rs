@@ -373,7 +373,7 @@ pub const D_PANTRY: usize = 24;
 
 /// Where it is, whether its wall runs along Z, the side to which it opens and whether it starts open.
 /// The doors of the stairs and of the elevator have rules of their own.
-pub const DOORS: [(f32, f32, bool, f32, bool); 30] = [
+pub const DOORS: [(f32, f32, bool, f32, bool); 62] = [
     (-15.0, -2.5, true, -1.0, false),
     (9.0, -29.0, true, 1.0, false),
     (9.0, -20.5, true, 1.0, false),
@@ -405,10 +405,46 @@ pub const DOORS: [(f32, f32, bool, f32, bool); 30] = [
     (7.5, -104.0, false, 1.0, false),
     (-13.5, -20.0, false, 1.0, false),
     (-14.0, -115.0, false, 1.0, false),
+    // Of the work rooms, open or shut as the night draws them: see `ROOM_DOORS`.
+    (6.0, -5.5, true, -1.0, false),
+    (6.0, -15.5, true, -1.0, false),
+    (6.0, -25.5, true, -1.0, false),
+    (6.0, -35.5, true, -1.0, false),
+    (6.0, -45.5, true, -1.0, false),
+    (6.0, -60.5, true, -1.0, false),
+    (-12.0, -5.5, true, 1.0, false),
+    (-12.0, -15.5, true, 1.0, false),
+    (-12.0, -24.0, true, 1.0, false),
+    (-12.0, -35.5, true, 1.0, false),
+    (-12.0, -50.5, true, 1.0, false),
+    (-12.0, -60.5, true, 1.0, false),
+    (9.0, -35.5, true, 1.0, false),
+    (9.0, -45.5, true, 1.0, false),
+    (9.0, -60.5, true, 1.0, false),
+    (26.2, -40.5, false, 1.0, false),
+    (9.75, -55.5, false, 1.0, false),
+    (-15.0, -21.5, true, -1.0, false),
+    (-15.0, -24.0, true, -1.0, false),
+    (-15.0, -40.5, true, -1.0, false),
+    (-15.0, -50.5, true, -1.0, false),
+    (-15.0, -60.5, true, -1.0, false),
+    (-17.0, -23.0, false, 1.0, false),
+    (-29.25, -35.5, false, 1.0, false),
+    (-15.75, -45.5, false, 1.0, false),
+    (-22.5, -55.5, false, 1.0, false),
+    // Across the corridors, between the rooms.
+    (7.5, -13.0, false, 1.0, false),
+    (7.5, -49.0, false, 1.0, false),
+    (-13.5, -37.5, false, 1.0, false),
+    (-13.5, -52.5, false, 1.0, false),
+    (7.5, -86.0, false, 1.0, false),
+    (7.5, -118.5, false, 1.0, false),
 ];
 
 /// Of `DOORS`, the first of the fire doors; they go to the end.
 pub const FIRE_DOORS: usize = 25;
+/// Of `DOORS`, the ones of the work rooms, after the fire doors.
+pub const ROOM_DOORS: std::ops::Range<usize> = 30..56;
 
 // --- Walls
 #[derive(Clone, Copy, PartialEq)]
@@ -423,10 +459,12 @@ pub enum Kind {
     Frosted,
     /// Of bare concrete, across a corridor, around a fire door.
     Fire,
+    /// Of the office: solid, with a band of frosted glass at the height of the head.
+    Partition,
 }
 
 /// Whether it runs along Z, on which line, from where to where and what it is made of.
-pub const WALLS: [(bool, f32, f32, f32, Kind); 87] = [
+pub const WALLS: [(bool, f32, f32, f32, Kind); 109] = [
     (true, -71.5, -153.0, -133.0, Kind::Window),
     (false, -153.0, -71.5, -5.0, Kind::Window),
     (false, -153.0, -5.0, 9.0, Kind::Wall),
@@ -452,7 +490,7 @@ pub const WALLS: [(bool, f32, f32, f32, Kind); 87] = [
     (false, -68.0, -30.0, -15.0, Kind::Wall),
     (true, -30.0, -68.0, -23.0, Kind::Window),
     (true, -30.0, -23.0, 0.0, Kind::Wall),
-    (false, -9.5, -30.0, -15.0, Kind::Glass),
+    (false, -9.5, -30.0, -15.0, Kind::Frosted),
     (true, -15.0, -20.0, 0.0, Kind::Glass),
     (false, 0.0, -30.0, 16.0, Kind::Wall),
     (true, -12.0, -133.0, -124.0, Kind::Glass),
@@ -486,7 +524,9 @@ pub const WALLS: [(bool, f32, f32, f32, Kind); 87] = [
     (false, -78.0, -12.0, -8.5, Kind::Wall),
     (false, -74.0, -12.0, -8.5, Kind::Wall),
     (true, -8.5, -78.0, -74.0, Kind::Wall),
-    (false, -68.0, -15.0, 6.0, Kind::Glass),
+    (false, -68.0, -12.0, 6.0, Kind::Glass),
+    // The end of the west corridor.
+    (false, -68.0, -15.0, -12.0, Kind::Wall),
     (true, 9.0, -133.0, -103.0, Kind::Wall),
     (true, 9.0, -103.0, -87.0, Kind::Wall),
     (true, 9.0, -85.0, -68.0, Kind::Glass),
@@ -498,7 +538,7 @@ pub const WALLS: [(bool, f32, f32, f32, Kind); 87] = [
     (true, 27.0, -103.0, -85.0, Kind::Wall),
     (false, -98.0, 12.0, 27.0, Kind::Wall),
     (false, -91.5, 12.0, 27.0, Kind::Wall),
-    (false, -68.0, 9.0, 27.0, Kind::Glass),
+    (false, -68.0, 9.0, 27.0, Kind::Frosted),
     (true, 27.0, -85.0, -68.0, Kind::Glass),
     (true, 27.0, -68.0, -30.5, Kind::Window),
     (false, -30.5, 9.0, 16.0, Kind::Wall),
@@ -514,6 +554,28 @@ pub const WALLS: [(bool, f32, f32, f32, Kind); 87] = [
     (false, -104.0, 6.0, 9.0, Kind::Fire),
     (false, -20.0, -15.0, -12.0, Kind::Fire),
     (false, -115.0, -16.0, -12.0, Kind::Fire),
+    // The work areas cut into rooms, and both sides of the corridors beside them.
+    (true, 6.0, -68.0, 0.0, Kind::Partition),
+    (true, 9.0, -68.0, -30.5, Kind::Partition),
+    (true, -12.0, -68.0, 0.0, Kind::Partition),
+    (true, -15.0, -68.0, -20.0, Kind::Partition),
+    (false, -10.5, -12.0, 6.0, Kind::Partition),
+    (false, -20.5, -12.0, 6.0, Kind::Partition),
+    (false, -30.5, -12.0, 6.0, Kind::Partition),
+    (false, -40.5, -12.0, 6.0, Kind::Partition),
+    (false, -55.5, -12.0, 6.0, Kind::Partition),
+    (false, -40.5, 9.0, 27.0, Kind::Partition),
+    (false, -55.5, 9.0, 27.0, Kind::Partition),
+    (false, -23.0, -30.0, -15.0, Kind::Partition),
+    (false, -35.5, -30.0, -15.0, Kind::Partition),
+    (false, -45.5, -30.0, -15.0, Kind::Partition),
+    (false, -55.5, -30.0, -15.0, Kind::Partition),
+    (false, -13.0, 6.0, 9.0, Kind::Wall),
+    (false, -49.0, 6.0, 9.0, Kind::Wall),
+    (false, -37.5, -15.0, -12.0, Kind::Wall),
+    (false, -52.5, -15.0, -12.0, Kind::Wall),
+    (false, -86.0, 6.0, 9.0, Kind::Wall),
+    (false, -118.5, 6.0, 9.0, Kind::Wall),
 ];
 
 /// Whether some side of the place is a wall of glass: from outside one already sees what is in it. The
@@ -580,7 +642,7 @@ impl Plan {
         for (at, yaw, half, layers) in [(EXIT_AT, EXIT.yaw, 60, L_STAIRS), (ELEVATOR_AT, ELEVATOR.yaw, 70, L_CABIN)] {
             self.thing("batente de aço", half, placed_yaw(at, yaw), layers | L_OPEN, Mesh::steel_frame)
         }
-        for &(x, z, vertical, _, _) in &DOORS[FIRE_DOORS..] {
+        for &(x, z, vertical, _, _) in &DOORS[FIRE_DOORS..ROOM_DOORS.start] {
             self.fire_frame(v3(x, 0.0, z), if vertical { 90.0 } else { 0.0 })
         }
         for (x, z, vertical, to, starts_open) in DOORS {
@@ -653,6 +715,13 @@ impl Plan {
                 self.pierced(vertical, line + off, from, to, &inside, look, layers_of(zone))
             }
             self.hide(vertical, middle_line, from, to, inside.clone());
+            if kind == Kind::Partition {
+                let mut cursor = from;
+                for (start, end) in inside.iter().map(|g| (g.from, g.to)).chain([(to, to)]) {
+                    self.band(vertical, line, cursor, start, lit);
+                    cursor = end;
+                }
+            }
             if kind == Kind::Frosted {
                 let mut cursor = from;
                 for (start, end) in inside.iter().map(|g| (g.from, g.to)).chain([(to, to)]) {
@@ -668,6 +737,30 @@ impl Plan {
                     Area { x: g.from, z: line - 0.13, width: g.to - g.from, depth: 0.26 }
                 };
                 self.slab(sill, 0.004, WOOD_DARK, lit | L_OPEN, false)
+            }
+        }
+    }
+
+    /// The band of frosted glass of a partition, and its two rails, on both of its faces.
+    fn band(&mut self, vertical: bool, line: f32, from: f32, to: f32, layers: u32) {
+        // Short of the frames of the doors.
+        let (from, to) = (from + 0.12, to - 0.12);
+        if to <= from {
+            return;
+        }
+        let pieces = ((to - from) / CHUNK).ceil().max(1.0);
+        let length = (to - from) / pieces;
+        for i in 0..pieces as usize {
+            let along = from + length * (i as f32 + 0.5);
+            let at = if vertical { v3(line, 0.0, along) } else { v3(along, 0.0, line) };
+            let place = placed_yaw(at, if vertical { 90.0 } else { 0.0 });
+            for face in [-WALL - 0.006, WALL + 0.006] {
+                let chunk = self.chunk(layers, at, Reach::Always);
+                let mesh = &mut self.chunks[chunk].mesh;
+                mesh.box_of(place, v3(length, 0.8, 0.012), v3(0.0, 1.75, face), FROSTED);
+                for y in [1.33, 2.17] {
+                    mesh.box_of(place, v3(length, 0.05, 0.03), v3(0.0, y, face), FRAME)
+                }
             }
         }
     }
