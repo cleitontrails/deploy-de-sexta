@@ -11,6 +11,8 @@ pub struct PatrolPlanner {
     pub guarded: Vec<usize>,
     pub rng: Rng,
     pub recent: Vec<usize>,
+    /// Rooms he never goes into: no point of the round, of a search or of an inspection falls there.
+    pub off_limits: Vec<Area>,
 }
 
 impl PatrolPlanner {
@@ -22,6 +24,7 @@ impl PatrolPlanner {
             rng: Rng::seeded(seed.try_into().unwrap()),
             guarded: Vec::new(),
             recent: Vec::new(),
+            off_limits: Vec::new(),
         }
     }
 
@@ -30,7 +33,7 @@ impl PatrolPlanner {
     pub fn next_point(&mut self, area: Vec3, pull: Pull, from: Option<Vec3>) -> Vec3 {
         let mut options: Vec<usize> = Vec::new();
         for i in 0..self.points.len() {
-            if !self.recent.contains(&i) && (self.guarded.is_empty() || self.guarded.contains(&i)) {
+            if !self.recent.contains(&i) && (self.guarded.is_empty() || self.guarded.contains(&i)) && self.may_go(self.points[i]) {
                 options.push(i)
             }
         }
@@ -64,6 +67,10 @@ impl PatrolPlanner {
             self.recent = self.recent[extra..self.recent.len()].to_vec();
         }
         self.points[chosen]
+    }
+
+    fn may_go(&self, at: Vec3) -> bool {
+        !self.off_limits.iter().any(|room| room.holds(at))
     }
 
     pub fn pulled(&self, options: &[usize], area: Vec3, pull: Pull) -> Vec<usize> {
@@ -123,7 +130,7 @@ impl PatrolPlanner {
         let mut total: f32 = 0.0;
         for entrance in entrances {
             let distance = entrance.distance(last_known);
-            let weight: f32 = if distance <= self.tuning.inspect_radius { 1.0 / (1.0 + distance * distance) } else { 0.0 };
+            let weight: f32 = if distance <= self.tuning.inspect_radius && self.may_go(*entrance) { 1.0 / (1.0 + distance * distance) } else { 0.0 };
             weights.push(weight);
             total += weight;
         }
@@ -144,7 +151,7 @@ impl PatrolPlanner {
     pub fn search_points(&mut self, center: Vec3) -> Vec<Vec3> {
         let mut near: Vec<Vec3> = Vec::new();
         for &point in &self.points {
-            if point.distance(center) <= self.tuning.search_radius {
+            if point.distance(center) <= self.tuning.search_radius && self.may_go(point) {
                 near.push(point)
             }
         }

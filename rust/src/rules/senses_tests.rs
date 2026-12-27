@@ -61,6 +61,16 @@ fn vision_has_a_range_that_light_posture_and_a_chase_change() {
     assert!(!sees(reach * 0.5, true, SOUTH, Exposure::default()));
 }
 
+/// A little farther than the phone: the beam of the torch ends at 13 m, the old fog at 9.
+#[test]
+fn the_torch_is_seen_from_farther_than_the_phone() {
+    let reach = ManagerTuning::default().vision_range;
+    let torch = Exposure { flashlight_on: true, ..Default::default() };
+    assert!(sees(reach * 1.43, true, NORTH, torch) && !sees(reach * 1.47, true, NORTH, torch));
+    let phone = Exposure { phone_only: true, ..torch };
+    assert!(sees(reach * 1.38, true, NORTH, phone) && !sees(reach * 1.42, true, NORTH, phone));
+}
+
 #[test]
 fn proximity_works_from_behind_but_not_through_walls_nor_glass() {
     let tuning = ManagerTuning::default();

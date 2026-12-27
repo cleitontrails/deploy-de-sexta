@@ -19,12 +19,16 @@ Crédito exigido (CC BY), sons cortados e com volume ajustado:
 
 - subtletransmissions, https://freesound.org/s/496221/ (CC BY 3.0): `server_hum`
 - nikolino, https://freesound.org/s/108619/ (CC BY 3.0): `sting_caught`
-- orangefreesounds, https://freesound.org/s/263479/ (CC BY 3.0): `victory`
+- orangefreesounds, https://freesound.org/s/263479/ (CC BY 3.0): `victory`, `save_room`
 - inspectorj, https://freesound.org/s/431117/ (CC BY 4.0): `door_open`
 - inspectorj, https://freesound.org/s/431118/ (CC BY 4.0): `door_close`
 - funwithsound, https://freesound.org/s/361167/ (CC BY 4.0): `door_held`
 - roganderrick, https://freesound.org/s/260434/ (CC BY 3.0): `mug_break`
 - fartbiscuit1700, https://freesound.org/s/322477/ (CC BY 3.0): `stapler_drop`
+
+O chiado do celular:
+
+- DiArchangeli, https://freesound.org/s/116395/ (CC0, sem crédito exigido): `phone_static`
 
 A voz do Leo ferido:
 

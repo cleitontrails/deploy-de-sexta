@@ -31,14 +31,23 @@ impl Default for Pose {
     }
 }
 
+/// How high the top of the head of the body is, from the floor: standing, crouched (the clips of `leo.glb`) and
+/// with the gun raised.
+const HEAD_STANDING: f32 = 1.82;
+const HEAD_CROUCHED: f32 = 0.74;
+const HEAD_AIMING: f32 = 1.76;
+/// Up to how far from a body a piece of furniture still hides what is lower than it: looking down from his
+/// height, he would see over the top of anything, and crouching behind a desk would be of no use.
+const COVER_REACH: f32 = 1.0;
+
 /// What was between his eyes and the player the last time he checked. Nothing yet: nobody is seen.
 #[derive(Clone, Copy, Default)]
 pub struct Sight {
     /// Until the next check.
     pub left: f32,
-    /// To the player without any glass, to their eyes and to their waist.
+    /// To the player without any glass, to the top of their head and to their waist.
     pub reachable: bool,
-    pub eyes: bool,
+    pub head: bool,
     pub waist: bool,
 }
 
@@ -86,6 +95,7 @@ impl Daniel {
             MANAGER_ENTRY,
         );
         brain.entrances = entrances;
+        brain.planner.off_limits = off_limits();
         Daniel {
             brain,
             tuning: ManagerTuning::default(),
@@ -150,6 +160,7 @@ pub const GRIPS_BEHIND: [&str; 3] = ["agarrao_costas", "agarrao_mata_leao", "aga
 
 /// Where the two of them struggle: the clips start from the player's feet, looking along `yaw`.
 #[derive(Clone, Copy)]
+#[allow(dead_code)] // Only the Bevy version draws the body.
 pub struct Grip {
     pub clip: &'static str,
     pub at: Vec3,
@@ -177,7 +188,7 @@ impl Office {
             self.daniel.animate(delta, stance);
             return;
         }
-        self.check_sight(delta);
+        let looked = self.check_sight(delta);
         let senses = self.sense();
         self.daniel.brain.tick(delta, senses);
         // Sure of who is under the desk, he goes and pulls them out.
@@ -189,6 +200,7 @@ impl Office {
         {
             self.daniel.brain.player_hid(self.hideouts[i].place.entrance)
         }
+        self.tick_habits(looked);
         self.tidy_up();
         self.follow_brain();
         self.walk_daniel(delta);
@@ -215,22 +227,45 @@ impl Office {
     }
 
     /// Follows the lines of sight, a few times per second: there are hundreds of things in the way.
-    pub fn check_sight(&mut self, delta: f32) {
+    /// True when he looked again in this step.
+    pub fn check_sight(&mut self, delta: f32) -> bool {
         self.daniel.sight.left -= delta;
         // Half a step of tolerance, so that rounding does not put it off to the next one.
         if self.daniel.sight.left > delta * 0.5 {
-            return;
+            return false;
         }
         let eye = self.daniel.eye();
         let clear = |to: Vec3, mask: u32| line_clear(&self.solids, eye, to, mask);
         let player = self.eye();
+        let head = self.player_head();
         self.daniel.sight = Sight {
             left: self.daniel.tuning.sight_interval,
             // Noticing somebody by proximity is a matter of touch and breath: glass stops it.
             reachable: clear(player, BLOCKS_BODY),
-            eyes: clear(player, BLOCKS_SIGHT),
-            waist: clear(self.player_waist(), BLOCKS_SIGHT),
+            head: self.shows(head),
+            waist: self.shows(self.player_waist()),
         };
+        true
+    }
+
+    /// Whether he has a point of the body before his eyes: nothing between them, and no furniture by the body
+    /// higher than the point, on his side of it.
+    fn shows(&self, point: Vec3) -> bool {
+        let eye = self.daniel.eye();
+        let toward = v3(eye.x - point.x, 0.0, eye.z - point.z);
+        let near = point.add(toward.normalize_or_zero().scale(toward.length().min(COVER_REACH)));
+        line_clear(&self.solids, eye, point, BLOCKS_SIGHT) && line_clear(&self.solids, near, point, BLOCKS_SIGHT)
+    }
+
+    /// The top of the head of whoever plays, as high as the body is drawn in the pose it is in: what shows over
+    /// a piece of furniture is seen.
+    pub fn player_head(&self) -> Vec3 {
+        let p = &self.player;
+        let t = p.tuning;
+        let up = ((p.height - t.crouch_height) / (t.stand_height - t.crouch_height)).clamp(0.0, 1.0);
+        // With the gun raised the body stands, crouched or not.
+        let top = if p.aiming { HEAD_AIMING } else { HEAD_CROUCHED.lerp(HEAD_STANDING, up) };
+        p.at.add(v3(0.0, step_at(p.at) + top, 0.0))
     }
 
     fn player_waist(&self) -> Vec3 {
@@ -245,21 +280,25 @@ impl Office {
         let how = Exposure {
             chasing: self.daniel.brain.mood == Mood::Chase,
             flashlight_on: self.player.battery.is_on,
+            phone_only: self.player.battery.is_empty(),
             crouching: self.player.crouching,
             lit: self.player.lit,
             dark: self.player.dark,
         };
-        let Sight { reachable, eyes, waist, .. } = self.daniel.sight;
+        let Sight { reachable, head, waist, .. } = self.daniel.sight;
         let distance = eye.distance(player_eye);
         let mut seen = false;
         let is_covered = self.player.passage.is_some_and(|way| way.is_covered());
         if self.player.spot.is_none() && !is_covered {
-            for (point, clear) in [(player_eye, eyes), (self.player_waist(), waist)] {
+            for (point, clear) in [(self.player_head(), head), (self.player_waist(), waist)] {
                 seen = seen || can_see(tuning, eye, forward_of(self.daniel.yaw), point, clear, reachable, how);
             }
         }
         let under_desk = self.player.spot.is_some_and(|i| self.is_seen_under_desk(i));
         seen = seen || under_desk;
+        // In a safe room nobody is there for him.
+        let safe = self.is_safe();
+        seen = seen && !safe;
         let blocked = self.daniel.stuck_time >= tuning.stuck_seconds;
         if blocked {
             self.daniel.stuck_time = 0.0;
@@ -267,7 +306,7 @@ impl Office {
         }
         let target = self.daniel.brain.target;
         let path_done = self.daniel.path.is_empty() && self.daniel.path_target == Some(target);
-        let heard = self.daniel.noise;
+        let heard = self.daniel.noise.filter(|at| haven_at(*at).is_none());
         self.daniel.noise = None;
         self.daniel.sees_player = seen;
         self.daniel.arrived = flat_distance(self.daniel.at, target) <= tuning.arrive_distance || path_done;
@@ -277,7 +316,7 @@ impl Office {
             player_distance: distance,
             sight_range: sight_range(tuning, how),
             at_slammed_door: self.is_at_slammed_door(),
-            too_close: self.player.spot.is_none() && reachable && is_too_close(tuning, eye, self.player.at),
+            too_close: !safe && self.player.spot.is_none() && reachable && is_too_close(tuning, eye, self.player.at),
             flashlight_gave_away: seen && !under_desk && distance > sight_range(tuning, Exposure { flashlight_on: false, ..how }),
             region_center: self.daniel.region_center,
             own_position: Some(self.daniel.at),
@@ -389,7 +428,7 @@ impl Office {
 
     pub fn can_catch(&self) -> bool {
         let tuning = self.daniel.tuning;
-        if self.grace > 0.0 {
+        if self.grace > 0.0 || self.is_safe() {
             return false;
         }
         if self.daniel.brain.found_in_hiding {
@@ -480,7 +519,7 @@ impl Office {
             return;
         }
         if self.daniel.brain.mood == Mood::Chase {
-            if self.grid.is_straight(self.daniel.at, target) {
+            if self.his_grid.is_straight(self.daniel.at, target) {
                 self.daniel.path = [target].to_vec();
                 self.daniel.path_target = Some(target);
                 return;
@@ -490,7 +529,7 @@ impl Office {
             }
         }
         self.daniel.repath_left = 0.25;
-        self.daniel.path = self.grid.path(self.daniel.at, target);
+        self.daniel.path = self.his_grid.path(self.daniel.at, target);
         self.daniel.path_target = Some(target);
     }
 
@@ -515,7 +554,8 @@ impl Office {
         let speed = speed_for(tuning, self.daniel.brain.mood) + self.showdown.rush();
         self.daniel.velocity = move_toward_flat(self.daniel.velocity, direction.scale(speed), tuning.acceleration * delta);
         let before = self.daniel.at;
-        self.daniel.at = slide(&self.solids, before, self.daniel.velocity.scale(delta), 0.28, 2.0, BLOCKS_WALKER);
+        let after = slide(&self.solids, before, self.daniel.velocity.scale(delta), 0.28, 2.0, BLOCKS_WALKER);
+        self.daniel.at = kept_out(before, after);
         self.turn_daniel(delta, direction);
         self.daniel_steps(flat_distance(before, self.daniel.at));
         if direction == Vec3::ZERO || self.daniel.at.distance(self.daniel.stuck_origin) > tuning.stuck_distance {

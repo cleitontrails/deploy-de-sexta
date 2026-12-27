@@ -222,7 +222,14 @@ impl Office {
             _ => (S_STAPLER, self.tuning.stapler_noise),
         };
         self.sound(id, f.at, 2.0);
-        self.make_noise(v3(f.at.x, 0.0, f.at.z), radius)
+        let at = v3(f.at.x, 0.0, f.at.z);
+        // Only what he hears can fool him, or teach him.
+        let old = self.would_hear(at, radius) && self.memory.is_old_trick(self.elapsed);
+        if old && self.showdown.stage == Stage::Peace && knows(self.stage(), Habit::Tricks) {
+            self.daniel.noise = Some(f.from)
+        } else {
+            self.make_noise(at, radius)
+        }
     }
 
     /// Only what does not break stays on the floor.

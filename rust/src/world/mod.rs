@@ -28,10 +28,16 @@ mod forms;
 mod furniture;
 #[cfg(test)]
 mod grab_tests;
+mod habits;
+#[cfg(test)]
+mod habits_tests;
 mod hands;
 mod handset;
 #[cfg(test)]
 mod handset_tests;
+mod haven;
+#[cfg(test)]
+mod haven_tests;
 mod hiding;
 #[cfg(test)]
 mod hiding_tests;
@@ -81,6 +87,9 @@ mod script;
 mod showdown;
 #[cfg(test)]
 mod showdown_tests;
+mod snapshot;
+#[cfg(test)]
+mod snapshot_tests;
 mod sounds;
 mod speech;
 #[cfg(test)]
@@ -104,8 +113,10 @@ pub use fixtures::*;
 pub use floor::*;
 pub use forms::*;
 pub use furniture::*;
+pub use habits::*;
 pub use hands::*;
 pub use handset::*;
+pub use haven::*;
 pub use hiding::*;
 pub use light::*;
 pub use look::*;

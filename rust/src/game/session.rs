@@ -28,6 +28,8 @@ pub const TICK: f32 = 0.016666668;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
     Start,
+    /// From the saved game.
+    Continue,
     Resume,
     Options,
     Quit,
@@ -114,6 +116,12 @@ pub struct Session {
     pub offers_retro: bool,
     /// Tells `Game` to write the settings to the disk.
     pub must_save: bool,
+    /// The saved game, if there is one: whoever runs the session reads it from the disk at the start.
+    pub saved: Option<Snapshot>,
+    /// Whether this night saved it or came from it: only then is it where one goes back to.
+    pub is_saved_night: bool,
+    /// Tells `Game` to write `saved` to the disk.
+    pub must_save_game: bool,
     pub wants_to_quit: bool,
     pub with_daniel: bool,
     pub attempts: usize,
@@ -147,6 +155,9 @@ impl Session {
             has_card: true,
             offers_retro: false,
             must_save: false,
+            saved: None,
+            is_saved_night: false,
+            must_save_game: false,
             wants_to_quit: false,
             with_daniel: true,
             attempts: 0,
@@ -172,6 +183,7 @@ impl Session {
     pub fn start_attempt(&mut self) {
         self.seed += 1;
         self.play_time = 0.0;
+        self.is_saved_night = false;
         self.office = Office::new(&self.plan, self.seed);
         if !self.with_daniel {
             self.office.without_daniel()
@@ -180,9 +192,31 @@ impl Session {
         self.enter_match()
     }
 
-    /// After a capture: back to the last checkpoint, or a whole new match without one.
+    /// The saved night again.
+    pub fn load(&mut self) {
+        let Some(saved) = &self.saved else { return };
+        self.office = Office::restore(&self.plan, saved, self.with_daniel);
+        self.seed = saved.seed as usize;
+        self.play_time = saved.play_time;
+        self.is_saved_night = true;
+        self.enter_match()
+    }
+
+    fn keep_night(&mut self) {
+        self.saved = Some(Snapshot { play_time: self.play_time, ..self.office.snapshot() });
+        self.is_saved_night = true;
+        self.must_save_game = true;
+        self.hud.notice = "Partida salva.".to_string();
+        self.hud.notice_left = 3.0
+    }
+
+    /// After a capture: back to the save of this night; without one, to the last checkpoint, or a whole
+    /// new match without that either.
     pub fn try_again(&mut self) {
-        let Some(point) = self.office.sabotage.checkpoint else {
+        if self.is_saved_night && self.saved.is_some() {
+            return self.load();
+        }
+        let Some(point) = self.office.sabotage.checkpoint.clone() else {
             self.start_attempt();
             return;
         };
@@ -254,11 +288,17 @@ impl Session {
             return rows;
         }
         match self.screen {
-            Screen::Title => vec![
-                Row { action: Action::Start, label: "Entrar".to_string(), y: 126.0 },
-                Row { action: Action::Options, label: "Opções".to_string(), y: 141.0 },
-                Row { action: Action::Quit, label: "Sair".to_string(), y: 156.0 },
-            ],
+            Screen::Title => {
+                let mut rows = vec![
+                    Row { action: Action::Start, label: "Entrar".to_string(), y: 126.0 },
+                    Row { action: Action::Options, label: "Opções".to_string(), y: 141.0 },
+                    Row { action: Action::Quit, label: "Sair".to_string(), y: 156.0 },
+                ];
+                if self.saved.is_some() {
+                    rows.insert(0, Row { action: Action::Continue, label: "Continuar".to_string(), y: 111.0 })
+                }
+                rows
+            }
             Screen::Paused => vec![
                 Row { action: Action::Resume, label: "Continuar".to_string(), y: 94.0 },
                 Row { action: Action::Options, label: "Opções".to_string(), y: 109.0 },
@@ -290,8 +330,9 @@ impl Session {
     /// One frame.
     pub fn advance(&mut self, delta: f32, input: Input) {
         if self.screen == Screen::Playing {
-            if input.escape && self.office.pack.is_open {
-                self.office.pack.is_open = false
+            if input.escape && (self.office.pack.is_open || self.office.chest.is_open) {
+                self.office.pack.is_open = false;
+                self.office.chest.is_open = false
             } else if input.escape || !input.focused {
                 self.go(Screen::Paused)
             } else {
@@ -390,6 +431,7 @@ impl Session {
     pub fn choose(&mut self, action: Action) {
         match action {
             Action::Start => self.start_attempt(),
+            Action::Continue => self.load(),
             Action::Retry => self.try_again(),
             Action::Resume => self.go(Screen::Playing),
             Action::Options => {
@@ -423,7 +465,7 @@ impl Session {
         self.in_options = false;
         self.must_save = true;
         // Back on the row that opened them.
-        self.cursor = 1;
+        self.cursor = self.rows().iter().position(|row| row.action == Action::Options).unwrap_or(0);
     }
 
     /// Runs the steps that fit in the frame. The cues stay in the office for whoever plays the sounds.
@@ -475,9 +517,11 @@ impl Session {
     pub fn take_cues(&mut self) {
         let seconds = self.office.tuning.message_seconds;
         let cues = std::mem::take(&mut self.office.cues);
+        let mut saves = false;
         for cue in &cues {
             self.hud.take(cue, seconds);
             match cue {
+                Cue::Save => saves = true,
                 Cue::Caught(reason) => {
                     if self.screen != Screen::Playing {
                         continue;
@@ -495,6 +539,9 @@ impl Session {
             }
         }
         self.office.cues = cues;
+        if saves {
+            self.keep_night()
+        }
         let step = self.office.mission.step();
         let saved = self.office.sabotage.count();
         let fights = self.office.showdown.is_on();

@@ -34,7 +34,7 @@ class Actor:
         bpy.ops.import_scene.gltf(filepath=os.path.join(models, file))
         new = [o for o in bpy.data.objects if o not in before]
         self.arm = next(o for o in new if o.type == 'ARMATURE')
-        self.body = next(o for o in new if o.type == 'MESH' and o.vertex_groups)
+        self.body = next(o for o in new if o.type == 'MESH' and o.name.startswith('corpo'))
         for o in new:
             o.hide_render = o not in (self.arm, self.body)
         # a base de cada pose é o primeiro quadro de `parado`

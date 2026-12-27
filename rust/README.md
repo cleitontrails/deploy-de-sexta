@@ -171,6 +171,19 @@ A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte par
 
 O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que dá tempo de percorrer. A tela conta os segundos até ele chegar à saída. Ficar nele por 1,5 s é o fim, e a partida recomeça do zero. No trecho que fecha o caminho, passar de 1,2 m para dentro mata em 0,25 s: não dá para atravessar correndo. O elevador não funciona. Os números ficam em `FireTuning` (`src/rules/tuning.rs`), e `cargo test --locked fire_ -- --include-ignored --nocapture` mostra quanto tempo sobra.
 
+## O Daniel por estágios
+
+Ele muda a cada sabotagem (o telão, que é a opcional, não conta) e nenhum costume some. Cada um dos dois primeiros estágios começa com uma fala dele e uma mensagem no celular.
+
+| Depois de | Ele passa a |
+| --- | --- |
+| primeira | lembrar todo esconderijo onde achou o Leo, ou de onde o viu entrar ou sair, e revistar ao passar a 6 m (a lembrança expira em 3 minutos, contados da última vez que achou o Leo ali); conferir a porta que viu fechada e achou aberta, entrando na sala e fechando ao sair |
+| segunda | ir ao disjuntor do setor que o jogador apagou, e religar se chegar a tempo; no segundo arremesso ouvido em menos de 60 s, ir ao lugar de onde ele saiu |
+
+Nada disso vale numa perseguição nem no confronto. Voltar ao ponto de controle devolve o que ele sabia naquele momento.
+
+Com ele a menos de 15 m, o celular chia, no bolso ou na mão, através das paredes; a 4 m é o mais alto. O chiado não diz a direção, o Daniel não o ouve e ele para quando o Daniel cai. Os números ficam em `StageTuning` (`src/rules/tuning.rs`), e as regras em `src/rules/estagios.rs`.
+
 ## A vida
 
 O Leo tem vida, em quatro quartos, e nada na tela a conta: ferido, ele respira pesado e, no Bevy, a imagem perde parte da cor. Ela não volta sozinha.
@@ -198,6 +211,12 @@ São quatro espaços. Lanterna, celular e o que é da missão ficam nos bolsos. 
 | Caneca e grampeador | arremessar | ver abaixo |
 
 O que é largado fica no chão, ao alcance, e o Daniel não recolhe. Atrás das portas com chave não há nada da missão, e por dentro elas abrem sem ela. Elas destrancam quando a arma sai da caixa, para o crachá nunca ficar preso com o Daniel lá dentro. Com a mochila aberta, os avisos e as mensagens continuam aparecendo.
+
+## Salas seguras e salvamento
+
+O depósito (sul) e a despensa (fundo) são salas seguras: o Daniel não entra, não vê nem ouve quem está dentro e desiste na porta, onde espera 4 segundos antes de ir embora. Em cada uma há uma impressora matricial, que salva a partida com `E`, e um baú de 8 lugares, o mesmo nas duas (`W`/`S` escolhe, `A`/`D` troca de lado, `E` passa a coisa, `B` fecha). Depois de pegar a arma não se salva mais.
+
+O salvamento é o `save.cfg`, ao lado do `settings.cfg`. O título ganha **Continuar**, e ficar sem vida volta ao último salvamento da partida. Um campo novo no estado da partida precisa ser classificado em `src/world/snapshot_tests.rs` (salvo ou não) para o teste compilar.
 
 ## As falas
 
@@ -231,7 +250,7 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/rules/` | regras puras: sentidos, bateria, patrulha, diretor de tensão, missões e a cabeça do Daniel |
+| `src/rules/` | regras puras: sentidos, bateria, patrulha, diretor de tensão, missões, a cabeça do Daniel e o que ele aprende |
 | `src/world/` | o andar, os móveis e os personagens gerados por código, a sombra calculada ao abrir, colisão, navegação, jogador, Daniel, robôs que jogam e a simulação sem janela |
 | `src/audio/` | leitura das gravações e o misturador: eco, distância, paredes e lados |
 | `src/gfx/` | ligação com a raylib, shaders, texturas pintadas por código, renderizador, fonte e interface |
@@ -256,7 +275,7 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 - **Andar:** é outro, feito a partir de uma planta aprovada, com 41 áreas em 98,5 m por 153 m.
 - **Celular e mochila:** só existem aqui.
 - **Despistar:** arremesso, porta batida, disjuntores e qualquer mesa como esconderijo só existem aqui.
-- **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,5 m em vez de 7,5; a tela não diz a distância. A bateria dura 300 s (eram 170).
+- **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,9 m em vez de 7,5 (10,5 m sem pilha); a tela não diz a distância. A bateria dura 300 s (eram 170).
 - **Som:** a caneca, o grampeador e os sons do confronto e do fogo são gerados por `sounds/generate.py`. Zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.
 - **Perseguição:** o Daniel passa um pouco mais perto dos móveis e alcança todo lugar onde o jogador cabe. No Godot, o fundo do nicho entre os racks dos servidores às vezes escapa.
 - **Visual:** no Alto, o jeito dos jogos do PlayStation 2; no Leve, o do primeiro PlayStation, com poucos polígonos e vértices que tremem. O do Godot é de blocos.

@@ -268,6 +268,7 @@ impl Plan {
         p.furniture();
         p.clutter();
         p.fixtures();
+        p.havens();
         p.breakers();
         p.shade();
         p.loose_things();

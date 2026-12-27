@@ -96,19 +96,19 @@ fn cover_crouched_against_the_desks_he_does_not_see_the_player_standing_there_he
 pub fn sent_to_meeting() -> Office {
     let mut o = quiet_office(6);
     o.enter_hiding(4);
-    o.summon(v3(7.2, 0.0, -29.0), -PI * 0.5);
+    o.summon(v3(7.2, 0.0, -20.5), -PI * 0.5);
     stay(&mut o, 0.05);
-    o.make_noise(v3(12.0, 0.0, -29.0), 60.0);
-    assert!(wait_for(&mut o, 5.0, |x| x.doors[1].is_open));
+    o.make_noise(v3(12.0, 0.0, -20.5), 60.0);
+    assert!(wait_for(&mut o, 5.0, |x| x.doors[2].is_open));
     o
 }
 
 #[test]
 fn door_closed_in_daniel_s_face_he_opens_it_again_and_goes_in() {
     let mut o = sent_to_meeting();
-    o.set_door(1, false);
+    o.set_door(2, false);
     stay(&mut o, 0.05);
-    o.make_noise(v3(12.0, 0.0, -29.0), 60.0);
+    o.make_noise(v3(12.0, 0.0, -20.5), 60.0);
     assert!(wait_for(&mut o, 15.0, |x| x.daniel.at.x > 9.95));
 }
 
@@ -120,8 +120,8 @@ fn door_it_closes_by_itself_while_a_noise_holds_him_and_he_opens_it_again() {
         o.make_noise(here, 60.0);
         stay(&mut o, 1.0)
     }
-    assert!(!o.doors[1].is_open);
-    o.make_noise(v3(12.0, 0.0, -29.0), 60.0);
+    assert!(!o.doors[2].is_open);
+    o.make_noise(v3(12.0, 0.0, -20.5), 60.0);
     assert!(wait_for(&mut o, 15.0, |x| x.daniel.at.x > 9.95));
 }
 

@@ -56,14 +56,15 @@ fn robot_cautious_plays_the_whole_night_and_leaves_in_16_of_48() {
 #[test]
 #[ignore = "lento: ./test.sh --tudo"]
 fn robot_running_with_the_light_on_is_often_caught() {
+    // Over 48 nights: with 8 of them, one point more on his round turned 5 captures into 3.
     let parts: Vec<Tally> = std::thread::scope(|all| {
         let parts: Vec<_> = (0..6).map(|i| all.spawn(move || play_seeds(1 + i * 8, 8 + i * 8, true, 400.0))).collect();
         parts.into_iter().map(|part| part.join().unwrap()).collect()
     });
-    // It asked for half of the first 8 nights. In 48 it was 18 before the rooms were closed and 16 after:
-    // 8 are too few to tell, and half was never the rate.
     let caught: usize = parts.iter().map(|t| t.caught).sum();
-    assert!(caught >= 12, "{caught}");
+    // It asked for half. The frosted glass hides whoever runs behind it: 30 of 48 before the rooms were
+    // closed, 20 with them, and 28 with the same walls clear.
+    assert!(caught >= 18, "{caught}");
 }
 
 /// By the key and the eyes, not by calling what the key does.

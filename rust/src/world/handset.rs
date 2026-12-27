@@ -60,6 +60,14 @@ impl Office {
         }
     }
 
+    /// How loud the phone hisses, from 0 to 1: in the pocket or in the hand, through any wall.
+    pub fn static_level(&self) -> f32 {
+        if !self.daniel.active || self.showdown.has_fallen() {
+            return 0.0;
+        }
+        static_level(StageTuning::default(), self.daniel.at.distance(self.player.at))
+    }
+
     /// Whatever needs the hand puts the phone away. Returns what is left to do in this step.
     pub fn tick_handset(&mut self, delta: f32, mut c: Controls) -> Controls {
         if c.phone_pressed && self.player.passage.is_none() {

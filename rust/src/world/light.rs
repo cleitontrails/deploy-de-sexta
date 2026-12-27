@@ -132,7 +132,7 @@ impl Office {
             return true;
         }
         let shines = match target {
-            Target::Task(_) | Target::Switch(_) | Target::Breaker(_) | Target::Brewer(_) => true,
+            Target::Task(_) | Target::Switch(_) | Target::Breaker(_) | Target::Brewer(_) | Target::SaveSpot(_) | Target::Chest(_) => true,
             Target::Place(i) => self.gap_to_hideout(i) <= BY_HAND,
             _ => false,
         };

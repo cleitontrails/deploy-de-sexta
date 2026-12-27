@@ -41,6 +41,8 @@ pub enum Cue {
     Notice(String),
     Vibrate,
     Caught(Reason),
+    /// The printer of a safe room was used.
+    Save,
     /// He grabbed and the player got loose, with less life.
     Grabbed,
     /// Out of the building, with Daniel on the floor.
@@ -73,6 +75,8 @@ pub enum Later {
     /// Only if nobody else is speaking by then.
     Say(Speaker, Pool, usize),
     Vent,
+    /// What he says and sends when a stage begins.
+    Lesson(usize),
 }
 
 pub struct Lamp {
@@ -133,12 +137,22 @@ pub enum Target {
     Gun,
     /// Daniel's, with the badge in the pocket.
     Body,
+    /// The printer of a safe room.
+    SaveSpot(usize),
+    Chest(usize),
 }
 
 pub struct Office {
     pub tuning: SliceTuning,
+    /// What this night was drawn from: it goes in the saved game.
+    pub seed: usize,
     pub solids: Vec<Solid>,
     pub grid: NavGrid,
+    /// `grid` with the safe rooms closed.
+    pub his_grid: NavGrid,
+    /// The safe room the player was in at the last step.
+    pub haven: Option<usize>,
+    pub chest: Chest,
     pub doors: Vec<Door>,
     pub lamps: Vec<Lamp>,
     pub fixed_lights: Vec<Light>,
@@ -192,6 +206,9 @@ pub struct Office {
     pub visited: [bool; ZONES.len()],
     pub sabotage: Sabotage,
     pub speech: Speech,
+    /// What Daniel remembers for what the sabotages teach him.
+    pub memory: Memory,
+    pub chore: Option<Chore>,
     pub balloons: Vec<Balloons>,
     pub later: Vec<(f32, Later)>,
     pub with_daniel: bool,
@@ -286,7 +303,11 @@ impl Office {
             brewers: Brewers::default(),
             crouch_toggle: false,
             working: None,
+            his_grid: his_navigation(&grid),
             grid,
+            seed,
+            haven: None,
+            chest: Chest::default(),
             loose: plan.loose.clone(),
             pack: Pack::default(),
             flight: None,
@@ -300,6 +321,8 @@ impl Office {
             player: Player::new(START_AT),
             daniel: Daniel::new(seed, plan.places.iter().map(|place| place.entrance).collect::<Vec<_>>()),
             speech: Speech::new(seed),
+            memory: Memory::default(),
+            chore: None,
             balloons: plan.balloons.clone(),
             rng: Rng::seeded((seed + 17).try_into().unwrap()),
             arrival_time: tuning.arrival_delay,
@@ -357,6 +380,7 @@ impl Office {
         if let Some(zone) = zone_of(self.player.at) {
             self.visited[zone] = true;
         }
+        self.tick_haven();
         self.tick_messages();
         self.tick_arrival();
         self.tick_later();
@@ -507,6 +531,7 @@ impl Office {
                 Later::Say(who, pool, i) if self.speech.is_quiet() => self.chat(who, pool, i),
                 Later::Say(..) => {}
                 Later::Vent => self.vent(),
+                Later::Lesson(stage) => self.teach(stage),
             }
         }
     }
@@ -562,11 +587,12 @@ impl Office {
 
     /// Daniel needs no key.
     pub fn open_by_itself(&mut self, i: usize) {
-        if self.doors[i].is_held() {
+        if self.doors[i].is_held() || HAVEN_DOORS.contains(&i) {
             return;
         }
         self.doors[i].close_left = 3.0;
         if !self.doors[i].is_open {
+            self.memory.knows_door(i, true);
             self.swing_door(i, true)
         }
     }
@@ -720,6 +746,9 @@ impl Office {
             }
             if self.is_in_server_room() {
                 nearness *= self.tuning.server_tension_factor;
+            }
+            if self.is_safe() {
+                nearness = 0.0;
             }
             self.consult_director(delta, nearness)
         }

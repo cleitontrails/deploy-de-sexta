@@ -25,6 +25,16 @@ const TORCH_COLOR: Color = Color::linear_rgb(1.0, 0.76, 0.44);
 const TORCH_GAIN: f32 = 330.0;
 /// O que volta das paredes, sem sombra, em volta de quem segura a lanterna.
 const BOUNCE_GAIN: f32 = 0.7;
+const BOUNCE_RANGE: f32 = 5.4;
+/// O alcance da luz passa um pouco o das regras: cortada a 13 m, ela morreria antes de onde a névoa fecha. Quem faz a
+/// queda continua sendo o quadrado da distância, e de perto nada fica mais forte.
+/// A poeira acesa não vai junto: mais comprida, ela encheria a névoa. A luz do celular, sem pilha, também não.
+const THROW: f32 = 1.1;
+/// O cone das regras, estreitado em um terço.
+const NARROW: f32 = 2.0 / 3.0;
+/// Alcance abaixo disto nas regras é a luz do celular.
+const PHONE_REACH: f32 = 10.0;
+
 const BEAM_GAIN: f32 = 2.8;
 /// A luz do Bevy cai com o quadrado: de tão perto, queimaria o que está na frente e não chegaria ao fundo.
 /// Ela sai um pouco de trás de quem segura, e só faz sombra do que está adiante.
@@ -34,7 +44,7 @@ const BEAM_BACK: f32 = 0.6;
 const FAR: f32 = 24.0;
 /// No retrô em terceira pessoa, a luz sai à frente do corpo e mais fraca: de trás, as costas estouram em branco.
 const CHASE_BACK: f32 = -0.3;
-const CHASE_GAIN: f32 = 0.7;
+const CHASE_GAIN: f32 = 0.9;
 /// O pouco que se vê de um esconderijo, sem lanterna.
 const HIDDEN_GLOW: f32 = 1.2;
 const BODY_GLOW: f32 = 0.45;
@@ -90,7 +100,7 @@ pub fn raise(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
     ));
     let beam = SpotLight { color: TORCH_COLOR, intensity: 0.0, shadow_maps_enabled: true, ..default() };
     commands.spawn((Beam, beam, VolumetricLight));
-    commands.spawn((Bounce, PointLight { color: TORCH_COLOR, intensity: 0.0, range: 9.0, ..default() }));
+    commands.spawn((Bounce, PointLight { color: TORCH_COLOR, intensity: 0.0, range: BOUNCE_RANGE, ..default() }));
 }
 
 /// O desenho do facho: miolo forte, borda macia e um anel mais escuro.
@@ -116,6 +126,11 @@ fn torch_picture() -> Image {
     Image::new(size, TextureDimension::D2, data.as_flattened().to_vec(), TextureFormat::Rgba8Unorm, usage)
 }
 
+/// Metade da abertura do facho, em radianos.
+pub fn half_angle(camera: &jogo::Camera) -> f32 {
+    (camera.torch_angle.to_radians() * NARROW).clamp(0.05, 1.5)
+}
+
 /// A lanterna acompanha os olhos.
 #[allow(clippy::type_complexity)]
 pub fn point_torch(
@@ -129,7 +144,7 @@ pub fn point_torch(
     let camera = &now.camera;
     let (eye, ahead, right) = (vec(camera.eye), vec(camera.ahead()), vec(camera.right()));
     let hand = eye + right * 0.18 - right.cross(ahead) * 0.16;
-    let half = camera.torch_angle.to_radians().clamp(0.05, 1.5);
+    let half = half_angle(camera);
     // O feixe sai do olho: ao lado dele, a névoa de perto se junta em um canto da imagem.
     let third = retro.0 && chase.active;
     let (gain, back) = if third { (TORCH_GAIN * CHASE_GAIN, CHASE_BACK) } else { (TORCH_GAIN, TORCH_BACK) };
@@ -137,7 +152,8 @@ pub fn point_torch(
     let aims = [(&mut torch, hand, gain, back, 0.85)];
     for (one, from, gain, back, inner) in aims {
         one.0.intensity = camera.torch * gain;
-        one.0.range = camera.torch_reach + back;
+        let throw = if camera.torch_reach < PHONE_REACH { 1.0 } else { THROW };
+        one.0.range = camera.torch_reach * throw + back;
         one.0.outer_angle = half;
         one.0.inner_angle = half * inner;
         *one.1 = Transform::from_translation(from - ahead * back).looking_to(ahead, Vec3::Y)

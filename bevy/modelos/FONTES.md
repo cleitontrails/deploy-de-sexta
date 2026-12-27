@@ -80,3 +80,25 @@ gerador/construir.sh   # grava daniel.glb, monstro.glb e michel.glb aqui
   e `running`), passados por `gerador/mixamo.py -- entrada.glb origem/daniel-movimentos.glb pasta parado andando correndo`.
   `leo.py` inclina o tronco, encurta a passada da corrida e abre os braços 9°. `agarrando` é o de antes.
 - `mirando_direita` e `mirando_esquerda` do Leo são feitos por cinemática inversa em `leo.py`.
+
+## Gestos, mancar e esconderijo (2026-12-26)
+
+Tudo feito aqui, por código no Blender; nenhum material de fora entrou. A malha, o esqueleto e os demais clips são os
+de antes.
+
+- `gerador/gestos.py`: `iluminar`, `ler`, `beber`, `mancando_parado`, `mancando`, `mancando_correndo` e `esconder`.
+  Grava as poses em `gerador/movimentos_gestos.npz`, que o `leo.py` lê.
+- `gerador/objetos.py`: o celular e a caneca, presos às mãos (malhas `celular` e `caneca` do `leo.glb`).
+- `gerador/leo.py`: o `agachado` e o `agachado_andando` com a cabeça abaixo de um tampo de mesa (72 a 75 cm). A regra
+  de visão conta com essa altura (`HEAD_CROUCHED`, em `rust/src/world/daniel.rs`).
+
+Para refazer o `leo.glb` (por exemplo, depois de juntar dois ramos que o mudaram), de `bevy/modelos/`:
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P gerador/leo.py -- leo
+# só se alguma pose de gesto mudou, e depois o comando de cima outra vez:
+blender -b --factory-startup --python-exit-code 1 -P gerador/gestos.py -- --dados
+```
+
+O `gestos.py` parte do `leo.glb` que existe: se a pose `agachado` mudou, rode `leo.py`, `gestos.py --dados` e `leo.py`,
+nessa ordem.

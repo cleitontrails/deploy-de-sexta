@@ -26,9 +26,23 @@ use bevy::render::view::{ColorGrading, ColorGradingGlobal};
 use bevy::shader::ShaderRef;
 use nucleo::prelude::{Frame, Quality};
 
-/// A névoa fecha tudo entre estas distâncias, contadas de quem joga, e não da lente.
-const CLEAR: f32 = 1.5;
-const BLIND: f32 = 9.0;
+/// Onde a névoa começa e onde fecha tudo, em metros contados de quem joga, e não da lente. Sem lanterna o
+/// mundo acaba perto: só ela abre o fundo, e só para onde aponta (`facho.rs`).
+const DARK: (f32, f32) = (1.2, 5.4);
+const TORCH: (f32, f32) = (3.0, 13.0);
+/// Sem pilha, sobra a luz do celular, que abre pouco.
+const PHONE: (f32, f32) = (1.5, 7.5);
+/// O fogo se ilumina sozinho e tem de ser visto a tempo.
+const FIRE: (f32, f32) = (1.5, 9.0);
+
+pub fn sight(is_lit: bool, is_empty: bool, is_burning: bool) -> (f32, f32) {
+    let (clear, blind) = match (is_lit, is_empty) {
+        (false, _) => DARK,
+        (true, false) => TORCH,
+        (true, true) => PHONE,
+    };
+    if is_burning { (clear.max(FIRE.0), blind.max(FIRE.1)) } else { (clear, blind) }
+}
 
 /// Com esta exposição, uma vela vale um na conta da cor: as forças das luzes são as do jogo, convertidas.
 pub const PLAIN_EXPOSURE: f32 = -0.263_034_4;
@@ -39,7 +53,7 @@ pub const SMOKY: LinearRgba = LinearRgba::rgb(0.030, 0.011, 0.005);
 
 /// A luz que há em todo lugar, sem o visual retrô.
 pub fn ambient() -> GlobalAmbientLight {
-    GlobalAmbientLight { color: Color::linear_rgb(0.55, 0.75, 1.0), brightness: 0.09, ..default() }
+    GlobalAmbientLight { color: Color::linear_rgb(0.55, 0.75, 1.0), brightness: 0.08, ..default() }
 }
 
 /// A câmera de quem joga.
@@ -109,7 +123,7 @@ impl Plugin for EyesPlugin {
     }
 }
 
-/// `DEPLOY_SEM=ssr,ssao,taa,nevoa,contato,final,adiado,retro` desliga partes, para ver o que cada uma faz e custa.
+/// `DEPLOY_SEM=ssr,ssao,taa,nevoa,contato,final,adiado,retro,facho` desliga partes, para ver o que cada uma faz e custa.
 pub fn is_off(part: &str) -> bool {
     std::env::var("DEPLOY_SEM").is_ok_and(|all| all.split(',').any(|name| name == part))
 }
@@ -256,8 +270,10 @@ pub fn look(
     fog.color = cold.mix(&SMOKY, smoke).into();
     // A lente fica atrás: o que ela anda até quem joga não conta.
     let behind = eye.distance(vec(now.camera.eye));
-    let end = behind + BLIND * (1.0 - 0.35 * smoke);
-    fog.falloff = FogFalloff::Linear { start: behind + CLEAR, end };
+    let office = now.office();
+    let (clear, blind) = sight(now.camera.torch > 0.0, office.player.battery.is_empty(), office.fire.is_some());
+    let end = behind + blind * (1.0 - 0.35 * smoke);
+    fog.falloff = FogFalloff::Linear { start: behind + clear, end };
     if let Some(mut film) = film {
         *film = Film {
             danger: now.danger,
@@ -289,6 +305,15 @@ mod tests {
             assert!((of(width, height) - 72.0).abs() < 1.0, "{width}x{height}: {}", of(width, height))
         }
         assert!(of(900.0, 1600.0) > 90.0)
+    }
+
+    #[test]
+    fn only_the_torch_opens_the_distance() {
+        let blind = |lit, empty| sight(lit, empty, false).1;
+        // O raio antigo era de 9 m, com ou sem lanterna.
+        assert!(blind(false, false) <= 9.0 * 0.6 && blind(true, false) >= 9.0 * 1.4);
+        assert!(blind(false, false) < blind(true, true) && blind(true, true) < blind(true, false));
+        assert!(sight(false, false, true).1 >= 9.0);
     }
 
     #[test]

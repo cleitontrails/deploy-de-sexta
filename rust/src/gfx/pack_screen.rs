@@ -111,6 +111,48 @@ impl Interface {
         self.text(keys, 160.0, KEYS_TOP, 0.0, Anchor::Middle, 1.0, grey);
     }
 
+    /// The bag on the left, the chest on the right; the game goes on behind them.
+    pub fn draw_chest(&self, o: &Office, h: &Hud) {
+        self.cover(ink(0.02, 0.03, 0.03, 0.8));
+        self.in_middle(|| self.draw_lists(o, h))
+    }
+
+    fn draw_lists(&self, o: &Office, h: &Hud) {
+        let chest = &o.chest;
+        let pale = ink(0.86, 0.86, 0.8, 1.0);
+        let grey = ink(0.6, 0.6, 0.56, 1.0);
+        let yellow = ink(1.0, 0.88, 0.5, 1.0);
+        if h.notice_left <= 0.0 {
+            self.text("BAÚ", 160.0, 18.0, 0.0, Anchor::Middle, 2.0, pale);
+        }
+        let lists: [(&str, f32, bool, &[Option<Carried>]); 2] =
+            [("Mochila", 18.0, false, &o.pack.slots), ("Guardado", 166.0, true, &chest.slots)];
+        for (name, left, is_chest, slots) in lists {
+            let here = chest.on_chest == is_chest;
+            self.text(name, left + 68.0, 44.0, 0.0, Anchor::Middle, 1.0, if here { yellow } else { grey });
+            for (slot, carried) in slots.iter().enumerate() {
+                let y = 58.0 + 13.0 * slot as f32;
+                let chosen = here && slot == chest.cursor;
+                self.fill(left, y, 136.0, 12.0, if chosen { ink(0.24, 0.25, 0.2, 1.0) } else { ink(0.09, 0.1, 0.1, 1.0) });
+                let (text, color) = match carried {
+                    Some(c) if c.thing == Thing::Extinguisher => {
+                        (format!("Extintor {:.0}%", (c.charge * 100.0).ceil()), if chosen { yellow } else { pale })
+                    }
+                    Some(c) => (capital(c.thing.name()), if chosen { yellow } else { pale }),
+                    None => ("-".to_string(), ink(0.4, 0.4, 0.38, 1.0)),
+                };
+                self.text(&text, left + 68.0, y, 0.0, Anchor::Middle, 1.0, color);
+            }
+        }
+        if h.subtitle_left > 0.0 {
+            self.text(&h.subtitle, 160.0, 170.0, SUBTITLE_WIDTH, Anchor::Middle, 1.0, ink(0.95, 0.72, 0.6, 1.0));
+        } else if let Some(message) = message_over_pack(h) {
+            self.text(&message, 160.0, 170.0, SUBTITLE_WIDTH, Anchor::Middle, 1.0, ink(0.55, 0.85, 0.95, 1.0));
+        }
+        let keys = "[W] [S] escolhe   [A] [D] troca de lado\n[E] passa para o outro lado   [B] fecha";
+        self.text(keys, 160.0, KEYS_TOP, 0.0, Anchor::Middle, 1.0, grey);
+    }
+
     /// At the bottom on the right: the four slots, what is in the hand and what it does.
     pub fn draw_hand(&self, o: &Office, sway: f32) {
         let pack = &o.pack;

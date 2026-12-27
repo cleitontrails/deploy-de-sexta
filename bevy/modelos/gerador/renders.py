@@ -15,7 +15,7 @@ scene = bpy.context.scene
 scene.render.fps = 30
 bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), f'../{name_of}.glb'))
 arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
-body = next(o for o in bpy.data.objects if o.type == 'MESH' and o.vertex_groups)
+body = next(o for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith('corpo'))
 for o in bpy.data.objects:
     o.hide_render = o not in (arm, body)
 scene.render.engine = 'BLENDER_WORKBENCH'
