@@ -253,6 +253,25 @@ fn hanging(light: &jogo::Light, point: &PointLight, is_soft: bool) -> (SpotLight
     (cone, Transform::from_translation(vec(light.at)).looking_to(Vec3::NEG_Y, Vec3::Z))
 }
 
+/// Mais longe que isto de tudo o que brilha, uma luz não tem de onde vir.
+const SOURCE_NEAR: f32 = 2.0;
+
+/// As luzes fixas do andar sem nada aceso por perto: só se via a mancha delas no chão e nas paredes. O Daniel
+/// continua contando com elas (`rules`); aqui só não se desenham.
+pub fn sourceless(plan: &jogo::Plan) -> Vec<Vec3> {
+    let glows = |g: jogo::Vec3| g.x.max(g.y).max(g.z) >= 0.01;
+    let mut lit: Vec<Vec3> =
+        plan.chunks.iter().flat_map(|c| &c.mesh.vertices).filter(|v| glows(v.glow)).map(|v| vec(v.at)).collect();
+    for piece in &plan.pieces {
+        let model = &plan.models[piece.model];
+        let mut mesh = jogo::Mesh::default();
+        (model.build)(&mut mesh, model.variant);
+        lit.extend(mesh.vertices.iter().filter(|v| glows(v.glow)).map(|v| vec(piece.at.transform_point3(v.at))));
+    }
+    let lone = |at: Vec3| !lit.iter().any(|from| from.distance_squared(at) < SOURCE_NEAR * SOURCE_NEAR);
+    plan.lights.iter().map(|l| vec(l.at)).filter(|at| lone(*at)).collect()
+}
+
 /// As luzes deste momento, com as que fazem sombra primeiro.
 fn chosen(lights: &mut Vec<jogo::Light>, eye: Vec3, ahead: Vec3, casters: usize) -> usize {
     lights.retain(|l| l.color.x.max(l.color.y).max(l.color.z) > 0.0 && vec(l.at).distance(eye) < FAR + l.reach);
@@ -269,6 +288,7 @@ pub fn light_up(
     now: Res<Match>,
     grade: Res<Grade>,
     mut lamps: ResMut<Lamps>,
+    mut lone: Local<Option<Vec<Vec3>>>,
     mut points: Query<
         (&mut PointLight, &mut Transform, &mut Visibility),
         (Without<Bounce>, Without<DoorGlow>, Without<SpotLight>),
@@ -282,6 +302,8 @@ pub fn light_up(
     let lamps = &mut *lamps;
     lamps.lights.clear();
     now.office().lights(&mut lamps.lights);
+    let lone = lone.get_or_insert_with(|| sourceless(&jogo::Plan::build(jogo::Font { glyphs: Vec::new() })));
+    lamps.lights.retain(|l| !lone.contains(&vec(l.at)));
     let casting = chosen(&mut lamps.lights, vec(now.camera.eye), vec(now.camera.ahead()), grade.casters());
     let mut hung = 0;
     let mut round = 0;

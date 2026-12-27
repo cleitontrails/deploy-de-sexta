@@ -22,6 +22,10 @@ struct Cone {
     /// Começo e fim do escuro, contados dos olhos, e da névoa que a câmera já pôs, contados da lente.
     reach: vec4<f32>,
     color: vec4<f32>,
+    /// A sala do plano fixo: de x e z até x e z.
+    room: vec4<f32>,
+    /// Quanto se vê dentro dela, e até que altura vai. Zero: não há sala.
+    inside: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> cone: Cone;
@@ -29,6 +33,8 @@ struct Cone {
 /// Quanto um ponto precisa emitir para se ver no escuro, e quanto dele sobra. A noite nas janelas fica abaixo.
 const GLOWS: vec2<f32> = vec2(0.35, 0.9);
 const LEFT: f32 = 0.45;
+/// Abaixo do facho a borda é bem mais larga: sem isso, o chão acenderia num corte reto a uns metros.
+const BELOW: f32 = 0.11;
 
 @vertex
 fn vertex(@location(0) corner: vec3<f32>) -> @builtin(position) vec4<f32> {
@@ -48,11 +54,21 @@ fn fragment(@builtin(position) clip: vec4<f32>) -> @location(0) vec4<f32> {
         let ndc = frag_coord_to_ndc(clip);
         // Sem nada no ponto, a profundidade é zero: muito longe.
         let at = position_ndc_to_world(vec3(ndc.xy, max(prepass_depth(clip, 0u), 0.00001)));
-        let dark = through(distance(at, cone.eyes.xyz), cone.reach.x, cone.reach.y);
+        var dark = through(distance(at, cone.eyes.xyz), cone.reach.x, cone.reach.y);
+        // No plano fixo vê-se a sala até as paredes, bem escura; nada além delas.
+        if all(at.xz >= cone.room.xy) && all(at.xz <= cone.room.zw) && at.y <= cone.inside.y {
+            dark = max(dark, cone.inside.x);
+        }
         let lit = through(distance(at, view.world_position), cone.reach.z, cone.reach.w);
-        let aimed = smoothstep(cone.axis.w, cone.apex.w, dot(normalize(at - cone.apex.xyz), cone.axis.xyz));
+        let way = normalize(at - cone.apex.xyz);
+        let below = smoothstep(0.0, BELOW, cone.axis.y - way.y);
+        let aimed = smoothstep(cone.axis.w - BELOW * below, cone.apex.w, dot(way, cone.axis.xyz));
         // Nunca abre mais do que a câmera já abriu.
         alpha = (1.0 - min(dark, lit) / max(lit, 0.0001)) * (1.0 - aimed * cone.eyes.w);
+        // Onde não há nada desenhado apareceria o fundo, que não leva névoa: uma chapa azulada ao longe.
+        if prepass_depth(clip, 0u) == 0.0 {
+            alpha = 1.0;
+        }
     }
     @if(DEFERRED_PREPASS)
     {

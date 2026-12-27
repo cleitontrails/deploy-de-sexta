@@ -5,6 +5,8 @@
 use crate::camera::{Eyes, sight};
 use crate::materiais::vec;
 use crate::partida::Match;
+use crate::porta;
+use nucleo::prelude as jogo;
 use bevy::asset::{RenderAssetUsages, embedded_asset};
 use bevy::camera::visibility::NoFrustumCulling;
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
@@ -17,6 +19,10 @@ use bevy::shader::ShaderRef;
 
 /// O quanto o cone da névoa começa e acaba, em relação ao da luz: a borda é macia.
 const SOFT: (f32, f32) = (0.85, 1.25);
+/// Numa sala em plano fixo, o quanto se vê do que está longe: olhos acostumados, sem parecer aceso.
+const ROOM_LEFT: f32 = 0.45;
+/// A sala vai até a face das paredes, e um pouco: a folha da porta está na linha.
+const WALL_FACE: f32 = 0.15;
 /// A ponta dele fica um pouco atrás dos olhos, para o chão ao pé de quem olha contar como dentro.
 const BEHIND: f32 = 0.6;
 
@@ -27,6 +33,8 @@ struct Cone {
     eyes: Vec4,
     reach: Vec4,
     color: Vec4,
+    room: Vec4,
+    inside: Vec4,
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
@@ -129,6 +137,7 @@ fn glaze(
 /// Depois de `camera::look`, que diz até onde a névoa vai.
 pub fn aim(
     now: Res<Match>,
+    chase: Res<crate::terceira::Chase>,
     fog: Single<&DistanceFog, With<Eyes>>,
     quad: Single<&MeshMaterial3d<Mask>>,
     mut masks: ResMut<Assets<Mask>>,
@@ -144,12 +153,29 @@ pub fn aim(
     let (clear, blind) = sight(false, office.player.battery.is_empty(), office.fire.is_some());
     let thick = 1.0 - 0.35 * now.smoke();
     let half = crate::luzes::half_angle(camera);
+    // Escondido, o plano mostra a sala do esconderijo; de pé, só as salas fechadas têm plano fixo.
+    let place = office.player.spot.map(|i| office.hideouts[i].place);
+    let zone = match place.filter(|_| chase.hiding) {
+        Some(place) => porta::room_of(place.entrance),
+        None => porta::room_of(office.player.at).filter(|zone| chase.active && porta::has_passage(*zone)),
+    };
+    let (mut room, mut inside, mut far) = (Vec4::ZERO, Vec4::ZERO, blind);
+    if let Some(area) = zone.map(|zone| jogo::ZONES[zone].area) {
+        room = Vec4::new(area.x, area.z, area.x + area.width, area.z + area.depth)
+            + Vec4::new(-WALL_FACE, -WALL_FACE, WALL_FACE, WALL_FACE);
+        inside = Vec4::new(ROOM_LEFT, jogo::HEIGHT + WALL_FACE, 0.0, 0.0);
+    } else if let Some(door) = chase.door_of_shot.filter(|_| chase.hiding) {
+        // Escondido fora de uma sala, não há paredes que digam até onde: vai até a porta que o plano mostra.
+        far = far.max(eye.distance(door) + 1.5);
+    }
     mask.cone = Cone {
         apex: (eye - ahead * BEHIND).extend((half * SOFT.0).cos()),
         axis: ahead.extend((half * SOFT.1).cos()),
         eyes: eye.extend(if is_lit { 1.0 } else { 0.0 }),
-        reach: Vec4::new(clear, blind * thick, start, end),
+        reach: Vec4::new(clear, far * thick, start, end),
         color: fog.color.to_linear().to_vec4(),
+        room,
+        inside,
     };
     let cone = mask.cone;
     for (_, glass) in glasses.iter_mut() {
