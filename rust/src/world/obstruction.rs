@@ -64,7 +64,12 @@ impl Office {
             Target::Loose(i) => vec![self.loose[i].at],
             Target::Task(job) => out(job.stand(), 0.0, if job == Job::Mail { 0.36 } else { 0.27 }),
             Target::Brewer(i) => vec![BREWERS[i]],
-            Target::Switch(i) => out(PANEL, -0.27 + 0.27 * i as f32, 0.22),
+            // A sheet on a table is taken from any side; one on a wall, from the side it faces.
+            Target::Clue(clue) => {
+                let p = self.clue_place(clue);
+                let off = if p.flat { Vec3::ZERO } else { turn_y(v3(0.0, 0.0, 0.08), radians(p.turn)) };
+                vec![p.at.add(off)]
+            }
             Target::Gun => out(GUN_CASE, 0.0, 0.29),
             Target::SaveSpot(i) => out(SAVE_SPOTS[i], 0.0, 0.82),
             Target::Chest(i) => out(CHESTS[i], 0.0, 0.64),

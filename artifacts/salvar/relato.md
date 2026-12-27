@@ -122,6 +122,9 @@ Casos que existiam (de onde, o quê):
 | Recepção | painel de rede dos servidores |
 | Elevador | ponto da recepção (também na primeira pessoa) |
 
+Os casos foram levantados antes dos puzzles: os três interruptores já não existem, e os papéis com pista, que
+chegaram com eles, seguem a mesma regra e passam na varredura.
+
 A varredura (`through_wall_tests.rs`) cobre as paredes e vidros do mapa, com portas abertas e fechadas. Móvel
 alto é testado num caso montado, não no mapa todo. Seis canecas sobre mesas não respondem ao `E` na terceira
 pessoa (já não respondiam antes; na primeira pessoa, respondem).
