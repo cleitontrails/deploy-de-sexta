@@ -28,6 +28,12 @@ const KEY_RIGHT: i32 = 262;
 const KEY_LEFT: i32 = 263;
 const KEY_DOWN: i32 = 264;
 const KEY_UP: i32 = 265;
+const KEY_0: i32 = 48;
+const KEY_BACKSPACE: i32 = 259;
+const KEY_DELETE: i32 = 261;
+/// O teclado numérico à direita: de zero a nove, em ordem.
+const KEY_PAD_0: i32 = 320;
+const KEY_PAD_ENTER: i32 = 335;
 const KEY_LEFT_SHIFT: i32 = 340;
 const KEY_LEFT_CONTROL: i32 = 341;
 const KEY_RIGHT_SHIFT: i32 = 344;
@@ -65,7 +71,10 @@ pub struct Game {
     settings_path: Option<PathBuf>,
     volume_now: f32,
     fullscreen_now: bool,
+    /// Preso no meio da janela.
     captured: bool,
+    /// Escondido: o painel aberto desenha o dele.
+    hidden: bool,
     shown: Option<Shown>,
     shown_at: Instant,
 }
@@ -98,6 +107,7 @@ impl Game {
             volume_now: -1.0,
             fullscreen_now: settings.fullscreen,
             captured: false,
+            hidden: false,
             shown: None,
             shown_at: Instant::now(),
         };
@@ -276,10 +286,18 @@ impl Game {
             self.fullscreen_now = settings.fullscreen;
             rl::toggle_borderless();
         }
-        let captured = self.session.screen == Screen::Playing;
-        if captured != self.captured {
-            self.captured = captured;
-            if captured { rl::disable_cursor() } else { rl::enable_cursor() }
+        let captured = self.session.catches_pointer();
+        let hidden = self.session.screen == Screen::Playing;
+        if captured != self.captured || hidden != self.hidden {
+            (self.captured, self.hidden) = (captured, hidden);
+            match (captured, hidden) {
+                (true, _) => rl::disable_cursor(),
+                (false, true) => {
+                    rl::enable_cursor();
+                    rl::hide_cursor()
+                }
+                (false, false) => rl::enable_cursor(),
+            }
         }
     }
 
@@ -303,7 +321,7 @@ impl Game {
             down: pressed(&[KEY_DOWN, KEY_S]),
             left: pressed(&[KEY_LEFT, KEY_A]),
             right: pressed(&[KEY_RIGHT, KEY_D]),
-            confirm: use_key || pressed(&[KEY_ENTER, KEY_SPACE]),
+            confirm: use_key || pressed(&[KEY_ENTER, KEY_PAD_ENTER, KEY_SPACE]),
             use_key,
             escape: pressed(&[KEY_ESCAPE]),
             pointer_x: pointer.0,
@@ -312,6 +330,8 @@ impl Game {
             click,
             // A click that is already over still moves the bar it fell on.
             drag: click || (!self.captured && rl::is_button_down(0)),
+            digit: (0..10).find(|digit| pressed(&[KEY_0 + digit, KEY_PAD_0 + digit])).map(|digit| digit as u8),
+            erase: pressed(&[KEY_BACKSPACE, KEY_DELETE]),
             focused: rl::is_focused(),
         }
     }

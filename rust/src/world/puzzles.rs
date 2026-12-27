@@ -179,6 +179,7 @@ impl Office {
         self.panel = Some(Panel::Job(job));
         self.panel_alarm = 0.0;
         self.working = None;
+        self.settle_hand();
         self.sting(S_FLASHLIGHT, -12.0)
     }
 
@@ -200,33 +201,25 @@ impl Office {
     }
 
     pub fn press_panel(&mut self, job: Job, press: Press) {
-        let at = job.stand().point(v3(0.0, 1.4, 0.1));
-        if job == Job::Mail {
-            self.typing_left = 0.35;
-        }
-        match self.puzzles.press(job, press) {
-            Outcome::Nothing => self.sting(S_FLASHLIGHT, -22.0),
-            Outcome::Step => self.sound(S_SWITCH, at, -6.0),
-            Outcome::Solved => {
-                self.close_panel();
-                self.finish_job(job)
-            }
-            Outcome::Wrong => {
-                self.panel_alarm = ALARM_SECONDS;
-                self.puzzle_noise = Some(job.stand().at);
-                self.sound(S_DENIED, at, 4.0);
-                self.loud_noise(job.stand().at)
-            }
-        }
+        let before = self.puzzles;
+        let part = if press == Press::Use { before.chosen_part(job) } else { None };
+        let outcome = self.puzzles.press(job, press);
+        // No ponto, `E` é a tecla de confirmar.
+        let part = part.map(|part| if job == Job::Mail { Part::Enter } else { part });
+        self.settle_press(job, part, before, outcome)
+    }
+
+    /// O que um erro provoca no andar. O objeto treme e fica vermelho enquanto `panel_alarm` dura.
+    pub(crate) fn fail_panel(&mut self, job: Job) {
+        self.panel_alarm = ALARM_SECONDS;
+        self.puzzle_noise = Some(job.stand().at);
+        self.loud_noise(job.stand().at)
     }
 
     /// Com o painel aberto as teclas são dele: sobram o agachar e a lanterna. O andar não espera.
     pub fn tick_panel(&mut self, delta: f32, c: Controls) -> Controls {
         self.panel_alarm = (self.panel_alarm - delta).max(0.0);
-        self.typing_left = (self.typing_left - delta).max(0.0);
-        if self.typing_left > 0.0 {
-            self.cues.push(Cue::Keep { id: S_TYPING, at: Job::Mail.stand().point(Vec3::Y), db: -8.0 })
-        }
+        self.tick_hand(delta);
         let Some(panel) = self.panel else {
             return c;
         };
@@ -255,6 +248,8 @@ impl Office {
                     (c.use_pressed, Press::Use),
                 ];
                 for (_, press) in presses.into_iter().filter(|(is_pressed, _)| *is_pressed) {
+                    // Quem usa as setas largou o mouse.
+                    self.hand.pointer = None;
                     if self.panel.is_some() {
                         self.press_panel(job, press)
                     }

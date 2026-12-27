@@ -12,6 +12,20 @@ pub struct Entered(pub Input);
 
 const SLOTS: [KeyCode; jogo::PACK_SLOTS] = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4];
 
+/// Os números de cima das letras e os do teclado à direita.
+pub const DIGITS: [[KeyCode; 2]; 10] = [
+    [KeyCode::Digit0, KeyCode::Numpad0],
+    [KeyCode::Digit1, KeyCode::Numpad1],
+    [KeyCode::Digit2, KeyCode::Numpad2],
+    [KeyCode::Digit3, KeyCode::Numpad3],
+    [KeyCode::Digit4, KeyCode::Numpad4],
+    [KeyCode::Digit5, KeyCode::Numpad5],
+    [KeyCode::Digit6, KeyCode::Numpad6],
+    [KeyCode::Digit7, KeyCode::Numpad7],
+    [KeyCode::Digit8, KeyCode::Numpad8],
+    [KeyCode::Digit9, KeyCode::Numpad9],
+];
+
 /// O mesmo que `read_controls` em `rust/src/game/window.rs`, com as teclas do Bevy.
 pub fn controls(keys: &ButtonInput<KeyCode>, mouse: &ButtonInput<MouseButton>, moved: Vec2) -> Controls {
     use KeyCode::*;
@@ -57,7 +71,7 @@ pub fn read(
 ) {
     use KeyCode::*;
     let (window, cursor) = *window;
-    let captured = !cursor.visible;
+    let captured = cursor.grab_mode != CursorGrabMode::None;
     let frame = jogo::Frame::of(window.physical_width() as f32, window.physical_height() as f32);
     let at = window.physical_cursor_position();
     let pointer_moved = !captured && at.is_some() && *last != at;
@@ -74,7 +88,7 @@ pub fn read(
         down: keys.any_just_pressed([ArrowDown, KeyS]),
         left: keys.any_just_pressed([ArrowLeft, KeyA]),
         right: keys.any_just_pressed([ArrowRight, KeyD]),
-        confirm: use_key || keys.any_just_pressed([Enter, Space]),
+        confirm: use_key || keys.any_just_pressed([Enter, NumpadEnter, Space]),
         use_key,
         escape: keys.just_pressed(Escape),
         pointer_x: pointer.0,
@@ -82,21 +96,25 @@ pub fn read(
         pointer_moved,
         click,
         drag: click || (!captured && mouse.pressed(MouseButton::Left)),
+        digit: (0..10_u8).find(|digit| keys.any_just_pressed(DIGITS[*digit as usize])),
+        erase: keys.any_just_pressed([Backspace, Delete, NumpadBackspace]),
         focused: window.focused,
     }
 }
 
-/// Tela cheia ou janela, e o cursor preso só durante o jogo.
+/// Tela cheia ou janela, e o cursor preso só enquanto se anda. No painel aberto ele fica solto, mas escondido: quem
+/// o desenha é o painel.
 pub fn set_window(now: Res<Match>, window: Single<(&mut Window, &mut CursorOptions), With<PrimaryWindow>>) {
     let (mut window, mut cursor) = window.into_inner();
     let mode = window_mode(now.session.settings.fullscreen);
     if window.mode != mode {
         window.mode = mode
     }
-    let captured = now.session.screen == Screen::Playing;
-    if cursor.visible == captured {
-        cursor.visible = !captured;
-        cursor.grab_mode = if captured { CursorGrabMode::Locked } else { CursorGrabMode::None }
+    let visible = now.session.screen != Screen::Playing;
+    let grab = if now.session.catches_pointer() { CursorGrabMode::Locked } else { CursorGrabMode::None };
+    if cursor.visible != visible || cursor.grab_mode != grab {
+        cursor.visible = visible;
+        cursor.grab_mode = grab
     }
 }
 

@@ -72,6 +72,8 @@ pub enum Owner {
     Letters,
     /// A planta de papel: a folha de agora, a de antes e o "eu".
     Paper(u8),
+    /// O painel em close: o objeto, o papel ao lado e as peças soltas.
+    Panel(u8),
 }
 
 /// Uma figura feita pelas telas, para quem desenha mandar à placa.

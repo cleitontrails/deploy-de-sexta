@@ -40,6 +40,9 @@ mod hands;
 mod handset;
 #[cfg(test)]
 mod handset_tests;
+mod panel_hand;
+#[cfg(test)]
+mod panel_hand_tests;
 mod paper_map;
 #[cfg(test)]
 mod paper_map_tests;
@@ -161,6 +164,7 @@ pub use pack::*;
 pub use pieces::*;
 pub use plan::*;
 pub use player::*;
+pub use panel_hand::*;
 pub use puzzles::*;
 pub use search::*;
 pub use sabotagem::*;

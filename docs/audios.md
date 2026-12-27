@@ -80,7 +80,11 @@ Todos gerados pelos scripts do repositório.
 | `reader_denied` | Leitor recusando | não há bipe |
 | `reader_alarm` | Alarme de incêndio (loop) | não há alarme |
 | `rollback_done` | Sabotagem concluída | os bipes de vitória do material destoam |
-| `typing` | Digitação | só há som de lápis |
+| `typing` | Digitação (sem uso: cada painel tem as teclas dele) | só há som de lápis |
+| `panel_key` | Tecla do ponto e do telão | não há tecla de borracha |
+| `panel_lever` | Alavanca do quadro geral | não há alavanca |
+| `panel_plug`, `panel_unplug` | Cabo de rede que entra e que sai | não há conector |
+| `panel_right`, `panel_wrong` | Painel que aceita e que recusa | não há bipe |
 | `fire` | Fogo (loop) | não há fogo |
 | `spray` | Extintor | só há borrifador de mão |
 | `gulp` | Gole de café | não há gole |

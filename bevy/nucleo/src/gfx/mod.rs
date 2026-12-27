@@ -1,5 +1,7 @@
 //! O que o jogador vê, até onde não depende de motor: textos, medidas, texturas e as telas anotadas.
 
+#[path = "../../../../rust/src/gfx/close_up.rs"]
+mod close_up;
 #[path = "../../../../rust/src/gfx/font.rs"]
 mod font;
 #[cfg(test)]
@@ -22,6 +24,8 @@ mod interface;
 mod letters;
 #[path = "../../../../rust/src/gfx/loading.rs"]
 mod loading;
+#[path = "../../../../rust/src/gfx/objects.rs"]
+mod objects;
 #[path = "../../../../rust/src/gfx/pack_screen.rs"]
 mod pack_screen;
 #[path = "../../../../rust/src/gfx/packed.rs"]
@@ -42,9 +46,17 @@ mod pen;
 mod panel;
 #[path = "../../../../rust/src/gfx/phone.rs"]
 mod phone;
+#[path = "../../../../rust/src/gfx/relief.rs"]
+mod relief;
 pub mod rl;
+#[path = "../../../../rust/src/gfx/scrap.rs"]
+mod scrap;
+#[cfg(test)]
+#[path = "../../../../rust/src/gfx/scrap_tests.rs"]
+mod scrap_tests;
 mod screens;
 
+pub use close_up::*;
 pub use font::*;
 pub use frame::*;
 #[cfg(test)]

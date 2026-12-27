@@ -38,6 +38,7 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         puzzles,
         // Never saved: é do painel aberto.
         briefing: _,
+        hand: _,
         arrival_time,
         announced,
         arrived,
@@ -80,7 +81,6 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         // Never saved: the panel on screen, closed when the game comes back, and what it sounds.
         panel: _,
         panel_alarm: _,
-        typing_left: _,
         puzzle_noise: _,
         speech: _,
         balloons: _,

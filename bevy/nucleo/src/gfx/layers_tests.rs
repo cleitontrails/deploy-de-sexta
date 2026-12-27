@@ -169,6 +169,7 @@ fn layers_backpack_chest_panels_and_papers() {
     }
     for job in JOBS {
         s.session.office.panel = Some(Panel::Job(job));
+        s.session.office.hand.raise = 1.0;
         s.check(&format!("painel {job:?}"));
     }
     // Sem os papéis, o painel diz o que falta.
@@ -176,6 +177,7 @@ fn layers_backpack_chest_panels_and_papers() {
     for job in JOBS {
         s.session.office.panel = None;
         s.session.office.open_panel(job);
+        s.session.office.hand.raise = 1.0;
         s.check(&format!("painel sem pista {job:?}"));
     }
 }

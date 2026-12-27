@@ -38,7 +38,7 @@ pub const S_VIBRATE: usize = 24;
 pub const S_SPOTTED: usize = 25;
 pub const S_CAUGHT: usize = 26;
 pub const S_HELD: usize = 27;
-pub const S_TYPING: usize = 28;
+// O 28, `typing`, está sem uso desde que cada painel tem as teclas dele.
 pub const S_ROLLBACK_DONE: usize = 29;
 pub const S_SWITCH: usize = 30;
 pub const S_MEETING_OFF: usize = 31;
@@ -76,6 +76,14 @@ pub const S_SAFE: usize = 60;
 /// The hiss of the phone while he is near.
 pub const S_STATIC: usize = 63;
 
+/// As peças dos painéis em close, e o que se ouve ao acertar e ao errar.
+pub const S_PANEL_KEY: usize = 64;
+pub const S_PANEL_LEVER: usize = 65;
+pub const S_PANEL_PLUG: usize = 66;
+pub const S_PANEL_UNPLUG: usize = 67;
+pub const S_PANEL_RIGHT: usize = 68;
+pub const S_PANEL_WRONG: usize = 69;
+
 /// At the instant the player is hurt.
 pub const S_HURT_GASP: usize = 56;
 /// The breath of whoever is hurt, one after the other so that it does not repeat.
@@ -103,7 +111,7 @@ pub fn murmur_of(who: Speaker, seconds: f32) -> usize {
 }
 
 /// Without a reach, it plays inside the player's head.
-pub const SOUNDS: [SoundSpec; 64] = [
+pub const SOUNDS: [SoundSpec; 70] = [
     spec("step_player_1", 10.0, 60.0),
     spec("step_player_2", 10.0, 60.0),
     spec("step_player_3", 10.0, 60.0),
@@ -169,6 +177,12 @@ pub const SOUNDS: [SoundSpec; 64] = [
     spec("murmur_0a", 6.0, 30.0),
     spec("murmur_1a", 0.0, 0.0),
     spec("phone_static", 0.0, 0.0),
+    spec("panel_key", 3.0, 12.0),
+    spec("panel_lever", 4.0, 18.0),
+    spec("panel_plug", 3.0, 12.0),
+    spec("panel_unplug", 3.0, 12.0),
+    spec("panel_right", 4.0, 18.0),
+    spec("panel_wrong", 6.0, 30.0),
 ];
 
 /// Which of the `CRACKLES` plays for the lamp at `at`, given the lamps that they still play for.
@@ -259,6 +273,12 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
             "fire",
             "spray",
             "gulp",
+            "panel_key",
+            "panel_lever",
+            "panel_plug",
+            "panel_unplug",
+            "panel_right",
+            "panel_wrong",
         ]
     }
 }

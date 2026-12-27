@@ -1,6 +1,5 @@
 //! Text and rectangles over the picture, in blocks of 320x240 whatever its size.
 
-use super::panel::PANEL_ASIDE;
 use super::icons::{ICONS, fine_icon};
 use super::rl::{self, Color, Image, Owner, Rect, Texture};
 use crate::prelude::*;
@@ -16,6 +15,8 @@ pub struct Interface {
     layout: RefCell<Layout>,
     /// The paper plan, as it was last painted.
     pub(super) sheet: RefCell<PaperSheet>,
+    /// O painel em close, como foi pintado da última vez.
+    pub(super) bench: RefCell<Bench>,
     /// The shape of the picture that is being drawn on.
     pub frame: Frame,
 }
@@ -102,6 +103,7 @@ impl Interface {
                 texture_of(include_bytes!(concat!("../../../assets/", $path, ".png")))?
             };
         }
+        super::close_up::paint_ahead();
         Some(Interface {
             font,
             letters: texture!("fonts/deploy_pixel"),
@@ -109,6 +111,7 @@ impl Interface {
             fine: None,
             layout: RefCell::default(),
             sheet: RefCell::default(),
+            bench: RefCell::default(),
             frame: Frame::default(),
         })
     }
@@ -274,6 +277,8 @@ impl Interface {
             self.veil(phone_shell(frame), ((hand - 0.5) * 2.0).clamp(0.0, 1.0))
         }
         let column = |wide: f32| text_column(frame, phone, wide);
+        // Under all that is told: a panel that was just solved leaves while the game goes on.
+        self.draw_close_up(o);
         // In third person nothing stays in the middle of the picture.
         if !o.assisted && !phone && o.player.spot.is_none() && o.player.passage.is_none() && o.panel.is_none() {
             self.in_middle(|| {
@@ -295,7 +300,8 @@ impl Interface {
                 self.fill(130.0 + sway, 230.0, 60.0 * ratio, 2.0, ink(0.75, 0.55, 0.3, 1.0))
             })
         }
-        if hand <= 0.0 {
+        // What is in the hand does nothing while the hand is on a panel.
+        if hand <= 0.0 && o.panel.is_none() {
             self.moved(frame.corner(), || self.draw_hand(o, sway))
         }
         if o.showdown.is_on() {
@@ -306,17 +312,9 @@ impl Interface {
         }
         // A panel in close is all there is to read.
         if o.panel.is_some() {
-            let card = match o.panel {
-                Some(Panel::Job(job)) => o.clue_card(job),
-                _ => None,
-            };
-            self.in_middle(|| match &card {
-                Some(card) => {
-                    self.moved((PANEL_ASIDE, 0.0), || self.draw_panel(o));
-                    self.draw_clue_card(o, card)
-                }
-                None => self.draw_panel(o),
-            });
+            if let Some(Panel::Clue(clue)) = o.panel {
+                self.in_middle(|| self.draw_clue(o, clue))
+            }
             return;
         }
         let (middle, limit) = column(PROMPT_WIDTH);

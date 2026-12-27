@@ -103,6 +103,7 @@ unsafe extern "C" {
     fn SwapScreenBuffer();
     fn EnableCursor();
     fn DisableCursor();
+    fn HideCursor();
     fn ToggleBorderlessWindowed();
     fn GetKeyPressed() -> c_int;
     fn IsKeyDown(key: c_int) -> bool;
@@ -225,6 +226,7 @@ calls! {
     begin_drawing() = BeginDrawing;
     enable_cursor() = EnableCursor;
     disable_cursor() = DisableCursor;
+    hide_cursor() = HideCursor;
     toggle_borderless() = ToggleBorderlessWindowed;
     is_key_down(key: i32) -> bool = IsKeyDown;
     is_button_down(button: i32) -> bool = IsMouseButtonDown;
@@ -278,6 +280,8 @@ pub enum Owner {
     Letters,
     /// A planta de papel: a folha de agora, a de antes e o "eu".
     Paper(u8),
+    /// O painel em close: o objeto, o papel ao lado e as peças soltas.
+    Panel(u8),
 }
 
 #[derive(Clone, Copy, PartialEq)]

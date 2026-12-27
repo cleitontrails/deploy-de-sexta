@@ -787,36 +787,95 @@ impl Shots<'_> {
     }
 
     /// The four panels, the papers where they lie, one of them in close and the page of the phone.
+    /// Diante de um painel aberto e já erguido, numa noite nova, com ou sem os papéis lidos.
+    fn at_panel(&mut self, job: Job, knows: bool) {
+        self.pose(v3(-3.0, 0.0, -34.5), v3(-14.0, 1.5, -34.5), true);
+        let front = Errand::Task(job).stand(self.office());
+        let aim = Errand::Task(job).aim(self.office());
+        self.pose(front, aim, true);
+        self.office().without_daniel();
+        for clue in CLUES.into_iter().filter(|_| knows) {
+            self.office().puzzles.read_clue(clue);
+        }
+        self.office().open_panel(job);
+        self.wait(30);
+    }
+
+    fn known_touch(&mut self, job: Job) {
+        if let Some(press) = self.office().known_press() {
+            self.office().press_panel(job, press);
+        }
+    }
+
+    fn panel_photo(&mut self, name: &str, moment: &str) {
+        self.pass_cues();
+        self.session().hud = Hud::default();
+        self.save(&format!("90-painel-{name}-{moment}"));
+    }
+
     fn puzzles(&mut self) {
         for (i, job) in JOBS.into_iter().enumerate() {
-            self.pose(v3(-3.0, 0.0, -34.5), v3(-14.0, 1.5, -34.5), true);
-            let front = Errand::Task(job).stand(self.office());
-            let aim = Errand::Task(job).aim(self.office());
-            self.pose(front, aim, true);
-            self.office().without_daniel();
-            self.office().open_panel(job);
-            self.wait(2);
-            self.session().hud = Hud::default();
             let name = ["disjuntores", "cabos", "terminal", "teclado"][i];
-            self.save(&format!("90-painel-{name}"));
-            // Com algo feito e com os papéis lidos.
-            for clue in CLUES {
-                self.office().puzzles.read_clue(clue);
+            // Sem nenhum papel lido, como quem chega cedo.
+            self.at_panel(job, false);
+            self.panel_photo(name, "sem-pista");
+            self.at_panel(job, true);
+            self.panel_photo(name, "fechado");
+            // No meio, com as setas.
+            for _ in 0..[7, 9, 8, 5][i] {
+                self.known_touch(job);
+                self.wait(6);
             }
-            let presses = match job {
-                Job::Power => 6,
-                Job::Network => 9,
-                Job::Mail => 8,
-                Job::Screen => 5,
+            self.panel_photo(name, "teclado");
+            // O mesmo com o mouse, que segura ou aperta alguma coisa.
+            let (part, grip) = match job {
+                Job::Power => (Part::Lever(self.office().puzzles.solutions.breakers[3] as usize), 9.0),
+                Job::Network => (Part::Plug(2), 12.0),
+                Job::Mail => (Part::Digit(5), 4.0),
+                Job::Screen => (Part::Digit(8), 4.0),
             };
-            for _ in 0..presses {
-                if let Some(press) = self.office().known_press() {
-                    self.office().press_panel(job, press);
-                }
+            let place = panel_parts(job).into_iter().find(|(of, _)| *of == part).map(|(_, a)| a).unwrap();
+            let at = (place.x + place.width * 0.5, place.z + place.depth * 0.5 + grip);
+            self.office().touch_panel(Touch { at, moved: true, click: job != Job::Power, ..Default::default() });
+            if job == Job::Network {
+                self.wait(4);
+                self.office().touch_panel(Touch { at: (128.0, 108.0), moved: true, held: true, ..Default::default() });
+                self.wait(30);
+            } else {
+                self.wait(1);
             }
-            self.pass_cues();
-            self.session().hud = Hud::default();
-            self.save(&format!("90-painel-{name}-meio"));
+            self.panel_photo(name, "mouse");
+            // O erro, com o que ele acende.
+            self.at_panel(job, true);
+            let answer = self.office().puzzles.solutions;
+            let wrong: Vec<Part> = match job {
+                Job::Power => vec![Part::Lever(answer.breakers[5] as usize)],
+                Job::Network => {
+                    let port = |i: usize| Part::Port((answer.cables[i] as usize + 1) % CABLES);
+                    (0..CABLES).flat_map(|i| [Part::Plug(i), port(i)]).collect()
+                }
+                Job::Mail => [[Part::Digit(9); CODE].as_slice(), &[Part::Enter]].concat(),
+                Job::Screen => vec![Part::Digit(9); CODE],
+            };
+            for part in wrong {
+                let place = panel_parts(job).into_iter().find(|(of, _)| *of == part).map(|(_, a)| a).unwrap();
+                let at = (place.x + place.width * 0.5, place.z + place.depth * 0.6);
+                self.office().touch_panel(Touch { at, moved: true, click: true, ..Default::default() });
+                self.office().touch_panel(Touch { at, ..Default::default() });
+                self.wait(3);
+            }
+            self.panel_photo(name, "erro");
+            // E o acerto, que fica um instante à vista.
+            self.at_panel(job, true);
+            for _ in 0..200 {
+                if self.office().panel.is_none() {
+                    break;
+                }
+                self.known_touch(job);
+                self.wait(3);
+            }
+            self.wait(12);
+            self.panel_photo(name, "acerto");
         }
         for clue in CLUES {
             let name = format!("{clue:?}").to_lowercase();

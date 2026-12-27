@@ -229,7 +229,95 @@ def psst() -> list[float]:
     return out
 
 
+def thud(out: list[float], rng: random.Random, start: float, loud: float, tones: tuple, fall: float, hiss: float) -> None:
+    """Uma batida: alguns tons que morrem depressa e um chiado mais curto ainda."""
+    first = int(RATE * start)
+    for i in range(min(int(RATE * 0.25), len(out) - first)):
+        t = i / RATE
+        body = sum(math.sin(math.tau * tone * t) / (k + 1) for k, tone in enumerate(tones))
+        out[first + i] += loud * (body * math.exp(-t * fall) + hiss * rng.uniform(-1, 1) * math.exp(-t * fall * 3))
+
+
+def panel_key() -> list[float]:
+    """Tecla de borracha: o fundo surdo, o apito rouco do aparelho e a borracha que volta."""
+    rng, out = random.Random(51), [0.0] * int(RATE * 0.2)
+    thud(out, rng, 0.0, 1.0, (170, 410), 85, 0.5)
+    for i in range(int(RATE * 0.07)):
+        t = i / RATE
+        out[int(RATE * 0.012) + i] += 0.3 * math.copysign(1.0, math.sin(math.tau * 1860 * t)) * min(1.0, (0.07 - t) * 120)
+    thud(out, rng, 0.12, 0.25, (300,), 120, 0.7)
+    return out
+
+
+def panel_lever() -> list[float]:
+    """Alavanca de quadro: a mola que range, a pancada no batente e a lata da caixa que ressoa."""
+    rng, out = random.Random(52), [0.0] * int(RATE * 0.55)
+    phase = 0.0
+    for i in range(int(RATE * 0.08)):
+        t = i / RATE
+        phase += (240 + 2600 * t) / RATE
+        out[i] += 0.22 * (phase % 1.0 - 0.5) * math.sin(math.pi * t / 0.08) + 0.08 * rng.uniform(-1, 1)
+    thud(out, rng, 0.08, 1.0, (92, 236, 1130), 34, 1.1)
+    thud(out, rng, 0.1, 0.35, (517, 1387, 2210), 13, 0.0)
+    return out
+
+
+def panel_plug() -> list[float]:
+    """O conector que entra: raspa, e a trava estala duas vezes."""
+    rng, out = random.Random(53), [0.0] * int(RATE * 0.22)
+    for i in range(int(RATE * 0.05)):
+        out[i] += 0.25 * rng.uniform(-1, 1) * i / (RATE * 0.05)
+    thud(out, rng, 0.05, 1.0, (1750, 640), 130, 1.0)
+    thud(out, rng, 0.085, 0.6, (2450, 880), 160, 0.8)
+    return out
+
+
+def panel_unplug() -> list[float]:
+    """O conector que sai: a trava cede e o cabo raspa na chapa."""
+    rng, out = random.Random(54), [0.0] * int(RATE * 0.22)
+    thud(out, rng, 0.0, 0.9, (1320, 510), 120, 0.9)
+    low = 0.0
+    for i in range(int(RATE * 0.12)):
+        t = i / (RATE * 0.12)
+        low += 0.4 * (rng.uniform(-1, 1) - low)
+        out[int(RATE * 0.03) + i] += 0.4 * low * math.sin(math.pi * t) * (0.6 + 0.4 * math.sin(math.tau * 9 * t))
+    return out
+
+
+def panel_right() -> list[float]:
+    """O acerto: o relé arma, e dois apitos de aparelho velho sobem."""
+    rng, out = random.Random(55), [0.0] * int(RATE * 0.8)
+    thud(out, rng, 0.0, 1.0, (130, 720), 50, 0.9)
+    for start, long, tone in ((0.12, 0.11, 988.0), (0.26, 0.34, 1318.5)):
+        for i in range(int(RATE * long)):
+            t = i / RATE
+            shape = min(1.0, t * 300, (long - t) * 60) * math.exp(-t * 3)
+            out[int(RATE * start) + i] += 0.4 * shape * (math.sin(math.tau * tone * t) + 0.35 * math.sin(math.tau * tone * 3 * t))
+    return out
+
+
+def panel_wrong() -> list[float]:
+    """O erro: a faísca, e a cigarra de aparelho velho que se ouve do outro lado do andar."""
+    rng, out = random.Random(56), [0.0] * int(RATE * 0.95)
+    for _ in range(26):
+        start = int(RATE * abs(rng.gauss(0.0, 0.09)))
+        for i in range(int(RATE * 0.012)):
+            out[start + i] += rng.uniform(0.3, 0.9) * rng.uniform(-1, 1) * math.exp(-i / RATE * 420)
+    for start, long in ((0.05, 0.28), (0.41, 0.46)):
+        for i in range(int(RATE * long)):
+            t = i / RATE
+            buzz = math.tanh(3 * math.sin(math.tau * 118 * t)) + 0.6 * math.tanh(4 * math.sin(math.tau * 177.3 * t + 0.4))
+            shape = min(1.0, t * 180, (long - t) * 70)
+            out[int(RATE * start) + i] += 0.5 * shape * (buzz * (0.8 + 0.2 * math.sin(math.tau * 31 * t)) + 0.15 * rng.uniform(-1, 1))
+    return out
+
+
+PANELS = (panel_key, panel_lever, panel_plug, panel_unplug, panel_right, panel_wrong)
+
+
 if __name__ == "__main__":
+    for make in PANELS:
+        save(make.__name__, make())
     save("psst", psst())
     save("spray", spray())
     save("gulp", gulp())

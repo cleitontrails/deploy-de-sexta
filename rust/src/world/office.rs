@@ -241,8 +241,8 @@ pub struct Office {
     pub panel_alarm: f32,
     /// O painel aberto ainda mostra só o que falta.
     pub briefing: bool,
-    /// Enquanto se ouve digitar no terminal.
-    pub typing_left: f32,
+    /// O cursor e as peças do painel em close.
+    pub hand: PanelHand,
     /// Onde foi o último erro num painel.
     pub puzzle_noise: Option<Vec3>,
     pub speech: Speech,
@@ -388,7 +388,7 @@ impl Office {
             panel: None,
             panel_alarm: 0.0,
             briefing: false,
-            typing_left: 0.0,
+            hand: PanelHand::default(),
             puzzle_noise: None,
             later: Vec::new(),
             with_daniel: true,

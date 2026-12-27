@@ -253,7 +253,9 @@ impl Audio {
         let mixer = &mut *mixer;
         // In a safe room its own music, with the floor far behind.
         let safe = o.running && o.is_safe();
-        self.sustain(mixer, S_AMBIENT, true, gain_of(if safe { -24.0 } else { -13.0 }), Origin::Head);
+        // De cara num painel não se vê quem vem: o fundo cede para que os passos dele se ouçam.
+        let ambient = if safe { -24.0 } else if o.wants_pointer() { -18.0 } else { -13.0 };
+        self.sustain(mixer, S_AMBIENT, true, gain_of(ambient), Origin::Head);
         self.sustain(mixer, S_SAFE, safe, gain_of(-9.0), Origin::Head);
         let chasing = o.running && o.daniel.active && o.daniel.brain.mood == Mood::Chase;
         let (goal, speed) = if chasing { (-2.0, 120.0) } else { (-60.0, 22.0) };
