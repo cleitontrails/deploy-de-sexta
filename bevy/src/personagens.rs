@@ -25,6 +25,9 @@ use nucleo::prelude as jogo;
 use nucleo::prelude::{Foe, Stance};
 use std::path::Path;
 
+/// Abaixo disto, a luz própria de uma parte do corpo é só para ele não sumir no escuro.
+const SELF_LIT: f32 = 0.1;
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Role {
     Manager,
@@ -499,7 +502,7 @@ fn find_player(
     mut actors: Query<&mut Actor>,
     players: Query<(), With<AnimationPlayer>>,
     dressed: Query<&MeshMaterial3d<StandardMaterial>>,
-    materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
     named: Query<(&Name, Option<&AnimationTargetId>)>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
     mut look: ResMut<crate::olhar::Look>,
@@ -516,6 +519,16 @@ fn find_player(
             .is_some_and(|actor| actor.role == Role::Player);
         if is_player {
             commands.entity(part).insert(NotShadowCaster);
+            // O corpo não tem luz própria nem brilho: no escuro, não fica mais claro que o que está em volta. A tela
+            // do celular e o clarão do tiro, que emitem muito mais, continuam.
+            if let Some(mut own) = materials.get_mut(&material.0)
+                && own.emissive.red.max(own.emissive.green).max(own.emissive.blue) < SELF_LIT
+            {
+                own.emissive = LinearRgba::BLACK;
+                own.emissive_texture = None;
+                own.perceptual_roughness = 1.0;
+                own.reflectance = 0.0;
+            }
         }
         let Some(material) = materials.get(&material.0) else { continue };
         // As pontas dos fios são finas demais para a sombra.

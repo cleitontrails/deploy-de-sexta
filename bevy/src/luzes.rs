@@ -23,9 +23,6 @@ const SHAFT_GAIN: f32 = 1.3;
 const SHAFT_UP: f32 = 0.4;
 const TORCH_COLOR: Color = Color::linear_rgb(1.0, 0.76, 0.44);
 const TORCH_GAIN: f32 = 330.0;
-/// O que volta das paredes, sem sombra, em volta de quem segura a lanterna.
-const BOUNCE_GAIN: f32 = 0.7;
-const BOUNCE_RANGE: f32 = 5.4;
 /// O alcance da luz passa um pouco o das regras: cortada a 13 m, ela morreria antes de onde a névoa fecha. Quem faz a
 /// queda continua sendo o quadrado da distância, e de perto nada fica mais forte.
 /// A poeira acesa não vai junto: mais comprida, ela encheria a névoa. A luz do celular, sem pilha, também não.
@@ -36,6 +33,7 @@ const NARROW: f32 = 2.0 / 3.0;
 const PHONE_REACH: f32 = 10.0;
 
 /// Um derramado fraco em volta do facho, curto: o chão entre os pés e onde o facho toca acende aos poucos.
+/// Sai do celular, como o facho: nada que ilumina fica preso ao corpo de quem joga.
 const SPILL: f32 = 0.12;
 const SPILL_WIDE: f32 = 1.9;
 const SPILL_RANGE: f32 = 6.0;
@@ -53,12 +51,6 @@ const CHASE_GAIN: f32 = 0.9;
 /// de quem joga não faz sombra (`personagens.rs`).
 const PHONE_CLEAR: f32 = 0.06;
 const PHONE_NEAR: f32 = 0.1;
-/// O pouco que se vê de um esconderijo, sem lanterna.
-const HIDDEN_GLOW: f32 = 1.2;
-/// E o que se põe na porta que o plano mostra, para ela não sumir ao longe.
-const DOOR_GLOW: f32 = 1.6;
-const BODY_GLOW: f32 = 0.45;
-
 #[derive(Component)]
 pub struct Torch;
 
@@ -69,13 +61,7 @@ pub struct Torch;
 pub struct Beam;
 
 #[derive(Component)]
-pub struct Bounce;
-
-#[derive(Component)]
 pub struct Spill;
-
-#[derive(Component)]
-pub struct DoorGlow;
 
 /// As lâmpadas do teto com sombra: um cone bem aberto, com uma vista só em vez das seis de uma luz pontual.
 #[derive(Component)]
@@ -117,8 +103,6 @@ pub fn raise(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
     let beam = SpotLight { color: TORCH_COLOR, intensity: 0.0, shadow_maps_enabled: true, ..default() };
     commands.spawn((Beam, beam, VolumetricLight));
     commands.spawn((Spill, SpotLight { color: TORCH_COLOR, intensity: 0.0, range: SPILL_RANGE, ..default() }));
-    commands.spawn((Bounce, PointLight { color: TORCH_COLOR, intensity: 0.0, range: BOUNCE_RANGE, ..default() }));
-    commands.spawn((DoorGlow, PointLight { color: TORCH_COLOR, intensity: 0.0, range: BOUNCE_RANGE, ..default() }));
 }
 
 /// O desenho do facho: miolo forte, borda macia e um anel mais escuro.
@@ -157,12 +141,7 @@ pub fn point_torch(
     retro: Res<crate::retro::Retro>,
     mut torch: Single<(&mut SpotLight, &mut Transform), (With<Torch>, Without<Beam>)>,
     mut beam: Single<(&mut SpotLight, &mut Transform), (With<Beam>, Without<Torch>)>,
-    mut bounce: Single<(&mut PointLight, &mut Transform), (With<Bounce>, Without<Torch>, Without<Beam>)>,
-    mut door: Single<(&mut PointLight, &mut Transform), (With<DoorGlow>, Without<Bounce>, Without<Torch>, Without<Beam>)>,
-    mut spill: Single<
-        (&mut SpotLight, &mut Transform),
-        (With<Spill>, Without<Torch>, Without<Beam>, Without<Bounce>, Without<DoorGlow>),
-    >,
+    mut spill: Single<(&mut SpotLight, &mut Transform), (With<Spill>, Without<Torch>, Without<Beam>)>,
     lamp: Res<crate::gestos::Lamp>,
     places: Query<&GlobalTransform>,
 ) {
@@ -209,25 +188,9 @@ pub fn point_torch(
         carry(light, place);
         let (light, place) = &mut *beam;
         carry(light, place);
+        let (light, place) = &mut *spill;
+        carry(light, place);
         torch.0.shadow_map_near_z = torch.0.shadow_map_near_z.lerp(PHONE_NEAR, lamp.weight);
-    }
-    bounce.0.intensity = camera.torch * if third { BOUNCE_GAIN * 0.8 } else { BOUNCE_GAIN };
-    bounce.1.translation = eye - ahead * if third { CHASE_BACK } else { 0.8 };
-    // Sem um pouco de luz por cima, o corpo some no escuro e não se sabe onde se está.
-    if third {
-        bounce.0.intensity += BODY_GLOW;
-        bounce.1.translation = eye - ahead * 0.5 + Vec3::Y * 0.8
-    }
-    if chase.active && chase.hiding {
-        bounce.0.intensity = HIDDEN_GLOW;
-        // Junto de quem se escondeu, do lado de quem olha: o plano pode estar longe.
-        let at = crate::materiais::vec(now.camera.eye);
-        bounce.1.translation = at + (chase.eye - at).normalize_or_zero() * 1.0
-    }
-    let shown = chase.door_of_shot.filter(|_| chase.active && chase.hiding);
-    door.0.intensity = if shown.is_some() { DOOR_GLOW } else { 0.0 };
-    if let Some(at) = shown {
-        door.1.translation = at + (chase.eye - at).normalize_or_zero() * 0.6 + Vec3::Y * 0.7
     }
 }
 
@@ -285,10 +248,7 @@ pub fn light_up(
     now: Res<Match>,
     grade: Res<Grade>,
     mut lamps: ResMut<Lamps>,
-    mut points: Query<
-        (&mut PointLight, &mut Transform, &mut Visibility),
-        (Without<Bounce>, Without<DoorGlow>, Without<SpotLight>),
-    >,
+    mut points: Query<(&mut PointLight, &mut Transform, &mut Visibility), Without<SpotLight>>,
     mut shafts: Query<(&mut SpotLight, &mut Transform, &mut Visibility), (Without<Torch>, Without<Beam>, With<VolumetricLight>)>,
     mut ceiling: Query<
         (&mut SpotLight, &mut Transform, &mut Visibility),
