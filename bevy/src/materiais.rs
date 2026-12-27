@@ -196,6 +196,8 @@ pub enum Way {
     Glass,
     /// Brancas onde a pintura é clara, e nada no resto.
     Letters,
+    /// Só o que é claro na pintura: as luzes da cidade, sem o azul do céu.
+    Lights,
     Relief,
     /// Onde o verniz está gasto, brilha menos.
     Worn,
@@ -226,12 +228,20 @@ const BESIDE_TORCH: f32 = 0.1;
 
 fn ways_of(look: Look) -> &'static [Way] {
     match look.finish() {
+        0 if look.tile() == jogo::T_NIGHT_WINDOW => &[Way::Colour, Way::Relief, Way::Lights],
         1 => &[Way::Glass],
         2 | 4 => &[Way::Colour],
         3 => &[Way::Letters],
         _ if gloss_of(look.tile()) > WORN_FROM => &[Way::Colour, Way::Relief, Way::Worn],
         _ => &[Way::Colour, Way::Relief],
     }
+}
+
+/// O canal mais forte de uma luz da cidade, de 0 a 255; o céu e os prédios ficam abaixo.
+const LAMP_FROM: u8 = 60;
+
+fn lamp_of(pixel: [u8; 4]) -> [u8; 4] {
+    if pixel[0].max(pixel[1]).max(pixel[2]) >= LAMP_FROM { pixel } else { [0, 0, 0, pixel[3]] }
 }
 
 fn picture(sheet: &jogo::Sheet, tile: u32, way: Way) -> Image {
@@ -241,6 +251,7 @@ fn picture(sheet: &jogo::Sheet, tile: u32, way: Way) -> Image {
         Way::Glass => {
             (own.iter().map(|p| [255, 255, 255, (f32::from(p[0]) * 0.8) as u8]).collect(), TextureFormat::Rgba8UnormSrgb)
         }
+        Way::Lights => (own.iter().map(|p| lamp_of(*p)).collect(), TextureFormat::Rgba8UnormSrgb),
         Way::Letters => (own.iter().map(|p| [255, 255, 255, p[0]]).collect(), TextureFormat::Rgba8UnormSrgb),
         Way::Relief => (slopes(own, side), TextureFormat::Rgba8Unorm),
         Way::Worn => (roughness(own, gloss_of(tile)), TextureFormat::Rgba8Unorm),
@@ -341,7 +352,8 @@ impl Paint {
                     metallic: 0.0,
                     reflectance: (0.35 + gloss * 0.55) * if look.shaded { 0.25 } else { 1.0 },
                     emissive,
-                    emissive_texture: if r + g + b > 0.0 { own(Way::Colour) } else { None },
+                    // A janela da noite só dá a luz das lâmpadas lá fora: o vidro, quem ilumina é a lanterna.
+                    emissive_texture: if r + g + b > 0.0 { own(Way::Lights).or_else(|| own(Way::Colour)) } else { None },
                     ..default()
                 }
             }

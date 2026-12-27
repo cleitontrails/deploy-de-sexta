@@ -195,7 +195,6 @@ impl Plan {
         self.bulk(v3(0.9, 0.4, 0.5), v3(-5.0, 0.0, -70.4), Bulk::Table, L_OPEN);
         self.flower(v3(-5.0, 0.4, -70.4), L_OPEN);
         self.case(v3(3.2, 0.012, 2.4), v3(-5.0, 0.006, -70.0), FABRIC_DARK, L_OPEN);
-        self.light(v3(-4.0, 2.2, -71.0), v3(1.0, 0.92, 0.8), 1.1, 5.0, L_OPEN);
         self.thing("guirlanda", 0, placed_yaw(v3(-10.3, 1.65, -78.16), 180.0), L_OPEN, Mesh::wreath);
         self.thing("árvore", 0, placed_yaw(TREE_AT, 0.0), L_OPEN, Mesh::christmas_tree);
         self.solid(TREE_AT.add(v3(0.0, 1.0, 0.0)), v3(1.0, 2.0, 1.0));
@@ -211,7 +210,11 @@ impl Plan {
         }
         self.thing("bebedouro", 0, placed_yaw(v3(4.1, 0.0, -81.3), 0.0), L_OPEN, Mesh::cooler);
         self.solid(v3(4.1, 0.65, -81.3), v3(0.34, 1.3, 0.36));
-        self.light(v3(0.0, 2.0, -79.8), v3(1.0, 0.75, 0.45), 0.8, 4.0, L_OPEN)
+        // The lit displays of the two machines are what lights the corner.
+        for x in [-1.6_f32, -0.4] {
+            self.panel(0.22, 0.09, v3(x, 1.32, -81.232), COFFEE_DISPLAY, 0.0, L_OPEN)
+        }
+        self.light(v3(-1.0, 1.45, -80.7), v3(1.0, 0.75, 0.45), 0.8, 4.0, L_OPEN)
     }
 
     pub(super) fn server_props(&mut self) {
@@ -443,13 +446,11 @@ impl Plan {
             self.plant(a.x + 0.6, a.z + 0.6, 1.3, L_OPEN);
             self.plant(a.x + 0.6, a.z + a.depth - 0.6, 1.0, L_OPEN)
         }
-        for z in [-89.5_f32, -119.5] {
-            self.light(v3(-2.0, 1.5, z), v3(0.5, 0.75, 0.85), 0.9, 4.5, L_OPEN)
-        }
+        self.light(v3(-2.0, 1.5, -119.5), v3(0.5, 0.75, 0.85), 0.9, 4.5, L_OPEN)
     }
 
-    /// Three parts, each with its own light and colour: games and sofas to the west, the counters in the
-    /// middle and the tables to the east. Planters as dividers hide whoever crouches.
+    /// Three parts: games and sofas to the west, the counters in the middle and the tables to the east.
+    /// Planters as dividers hide whoever crouches.
     pub(super) fn canteen_props(&mut self) {
         // The only divider, between the canteen and the kitchen.
         self.thing("divisória", 160, placed_yaw(v3(-5.0, 0.0, -145.0), 90.0), L_OPEN, Mesh::planter_wall);
@@ -467,7 +468,6 @@ impl Plan {
             self.thing("puff", i as u64 % 2, placed_yaw(v3(x, 0.0, z), 30.0 * i as f32), L_OPEN, Mesh::beanbag);
             self.solid(v3(x, 0.3, z), v3(1.2, 0.6, 1.2))
         }
-        self.light(v3(-61.0, 2.6, -143.0), v3(1.0, 0.55, 0.25), 2.4, 10.0, L_OPEN);
         // The counters.
         for (size, at) in [(v3(15.6, 0.96, 0.9), v3(-42.9, 0.0, -139.5)), (v3(12.5, 0.96, 0.9), v3(-44.75, 0.0, -133.6))] {
             self.bulk(size, at, Bulk::Counter, L_OPEN)
@@ -478,7 +478,6 @@ impl Plan {
             self.thing("micro-ondas", 0, placed_yaw(v3(x, 0.96, -133.6), 180.0), L_OPEN, Mesh::microwave)
         }
         self.thing("talheres", 0, placed_yaw(v3(-40.0, 0.96, -139.5), 90.0), L_OPEN, Mesh::cutlery);
-        self.light(v3(-42.0, 2.6, -141.0), v3(0.5, 1.0, 0.8), 2.1, 10.0, L_OPEN);
         // The tables.
         let mut i = 0;
         for x in [-26.0_f32, -20.0, -14.0, -8.0] {
@@ -491,7 +490,6 @@ impl Plan {
                 i += 1
             }
         }
-        self.light(v3(-18.0, 2.6, -144.0), v3(1.0, 0.82, 0.45), 2.2, 10.0, L_OPEN);
         self.plant(-70.9, -152.4, 1.3, L_OPEN);
         self.plant(-52.0, -133.7, 1.0, L_OPEN)
     }

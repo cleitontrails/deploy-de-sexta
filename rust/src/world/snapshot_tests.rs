@@ -33,6 +33,8 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         visited,
         sabotage,
         puzzles,
+        // Never saved: é do painel aberto.
+        briefing: _,
         arrival_time,
         announced,
         arrived,
@@ -184,8 +186,8 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
     saved!(all, case_open);
     let done: Vec<bool> = JOBS.iter().map(|job| sabotage.is_done(*job)).collect();
     saved!(all, done);
-    let Puzzles { read, terminal, typed, typed_len, cables, flipped, solutions: _, cursor: _, holding: _ } = puzzles;
-    saved!(all, read, terminal, typed, typed_len, cables, flipped);
+    let Puzzles { read, wanted, terminal, typed, typed_len, cables, flipped, solutions: _, cursor: _, holding: _ } = puzzles;
+    saved!(all, read, wanted, terminal, typed, typed_len, cables, flipped);
     all
 }
 
@@ -218,6 +220,7 @@ fn busy_night() -> Office {
     (o.player.crouching, o.player.crouch_latched, o.player.coffee_left) = (true, true, 6.0);
     (o.player.battery.charge, o.player.battery.is_on) = (33.0, true);
     o.puzzles.read_clue(Clue::Diagram);
+    o.puzzles.want(Job::Power);
     o.puzzles.terminal = [1, 2, 3, 4];
     (o.puzzles.typed, o.puzzles.typed_len) = ([7, 7, 0, 0], 2);
     o.puzzles.cables = [Some(2), None, None, None];

@@ -54,6 +54,11 @@ use partida::{Match, Turn};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+/// A cor atrás de tudo. `DEPLOY_FUNDO=1` a troca por magenta, para a varredura de fotos achar onde ela aparece.
+fn backdrop() -> Color {
+    if std::env::var_os("DEPLOY_FUNDO").is_some() { Color::linear_rgb(1.0, 0.0, 1.0) } else { camera::COLD.into() }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let arg = |i: usize| args.get(i).map_or("", String::as_str);
@@ -222,7 +227,7 @@ fn build(plan: Plan, mut session: Session, window: Option<Window>) -> App {
     }
     app.add_plugins(plugins)
         .add_plugins((camera::EyesPlugin, ar::AirPlugin, fisica::FisicaPlugin, retro::RetroPlugin, facho::FachoPlugin))
-        .insert_resource(ClearColor(camera::COLD.into()))
+        .insert_resource(ClearColor(backdrop()))
         .insert_resource(camera::ambient())
         .insert_resource(PointLightShadowMap { size: 1024 })
         .insert_resource(DirectionalLightShadowMap { size: 2048 })

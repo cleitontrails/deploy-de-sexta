@@ -32,6 +32,12 @@ pub struct Robot {
     pub seed: usize,
     /// Hurt and with no coffee within reach: it goes on as it is.
     pub no_cure: bool,
+    /// Não sabe onde estão os papéis: segue o lampejo à vista e a marca do mapa.
+    pub lost: bool,
+    /// Os lampejos de papel que já viu, e onde.
+    pub seen: Vec<(Clue, Vec3)>,
+    /// Os pontos de cada marca por onde já passou.
+    pub searched: Vec<(Clue, Vec3)>,
 }
 
 impl Default for Robot {
@@ -51,6 +57,9 @@ impl Default for Robot {
             hands: Fighter::Moves,
             seed: 1,
             no_cure: false,
+            lost: false,
+            seen: Vec::new(),
+            searched: Vec::new(),
         }
     }
 }
@@ -82,6 +91,9 @@ impl Robot {
 
     pub fn step(&mut self, o: &mut Office) {
         o.tick(STEP_SECONDS, self.keys);
+        if self.lost {
+            self.watch(o)
+        }
         self.keys = Controls { turn: 0.0, tilt: 0.0, use_pressed: false, light_pressed: false, step: 0, lift: 0, ..self.keys };
         if o.daniel.active {
             self.quietest = self.quietest.max(o.director.quiet_time);
@@ -238,7 +250,9 @@ impl Robot {
         let Some(job) = self.order.iter().copied().find(|job| !o.sabotage.is_done(*job)) else {
             return;
         };
-        if let Some(clue) = o.puzzles.missing(job) {
+        if self.lost && (!o.puzzles.knows(job) || self.seen.iter().any(|(clue, _)| !o.puzzles.has_read(*clue))) {
+            self.seek(o, job)
+        } else if let Some(clue) = o.puzzles.missing(job) {
             // Os três pedaços, o mais perto primeiro.
             let here = o.player.at;
             let gap = |c: &Clue| flat_distance(o.clue_place(*c).front, here);
@@ -837,5 +851,133 @@ impl Gunslinger {
             let c = self.controls(o);
             o.tick(STEP, c)
         }
+    }
+}
+
+// --- Sem saber onde estão os papéis
+/// Até que ângulo da frente um lampejo se nota andando.
+const SIGHT_SIDE: f32 = 1.0;
+/// De quanto em quanto, dentro de uma marca, para e olha em volta.
+const SEARCH_GRID: f32 = 3.0;
+
+impl Robot {
+    /// Guarda os lampejos de papel que entram na vista: ao alcance, na frente e sem nada na frente.
+    pub fn watch(&mut self, o: &Office) {
+        let eye = o.eye();
+        let ahead = forward_of(o.player.yaw);
+        for (at, clue) in o.glint_spots() {
+            let Some(clue) = clue else { continue };
+            if self.seen.iter().any(|(known, _)| *known == clue) || flat_distance(o.player.at, at) > GLINT_REACH {
+                continue;
+            }
+            let to = v3(at.x - eye.x, 0.0, at.z - eye.z).normalize_or_zero();
+            if ahead.dot(to).clamp(-1.0, 1.0).acos() <= SIGHT_SIDE && line_clear(&o.solids, eye, at, ON_WORLD | ON_COVER) {
+                self.seen.push((clue, at))
+            }
+        }
+    }
+
+    /// Um passo da procura: lê o que já viu; se não viu nada, abre o painel para saber o que falta e
+    /// vasculha a marca mais perto.
+    pub fn seek(&mut self, o: &mut Office, job: Job) {
+        let here = o.player.at;
+        let near = |a: &Vec3, b: &Vec3| flat_distance(*a, here).total_cmp(&flat_distance(*b, here));
+        let found = self.seen.iter().copied().filter(|(clue, _)| !o.puzzles.has_read(*clue)).min_by(|a, b| near(&a.1, &b.1));
+        if let Some((clue, at)) = found {
+            self.read_seen(o, clue, at);
+            return;
+        }
+        let mark = o.marks().into_iter().filter(|(clue, _)| clue.job() == job).min_by(|a, b| near(&a.1.center, &b.1.center));
+        let Some((clue, region)) = mark else {
+            // Ninguém disse ainda o que esta pede.
+            if self.travel(o, Errand::Task(job).stand(o), 0.35) {
+                self.use_it(o, Errand::Task(job).aim(o));
+                o.close_panel()
+            }
+            return;
+        };
+        let mut points = Vec::new();
+        let (area, mut z) = (region.area, region.area.z + 1.0);
+        while z < area.z + area.depth {
+            let mut x = area.x + 1.0;
+            while x < area.x + area.width {
+                let at = o.grid.nearest_point(v3(x, 0.0, z));
+                if region.holds(at) && !self.searched.iter().any(|(c, p)| *c == clue && flat_distance(*p, at) < 1.5) {
+                    points.push(at)
+                }
+                x += SEARCH_GRID;
+            }
+            z += SEARCH_GRID;
+        }
+        let Some(goal) = points.into_iter().min_by(near) else {
+            // Deu a volta sem ver: de novo.
+            self.searched.retain(|(c, _)| *c != clue);
+            self.step(o);
+            return;
+        };
+        let began = o.elapsed;
+        if self.travel(o, goal, 0.5) {
+            self.look_around(o)
+        }
+        // Interrompido no caminho, volta a ele; parado por um móvel, desiste do ponto.
+        if o.running && !self.is_chased(o) && !self.is_in_danger(o) {
+            self.searched.push((clue, goal))
+        }
+        if o.elapsed == began {
+            self.step(o)
+        }
+    }
+
+    /// Uma volta inteira no lugar, olhando.
+    fn look_around(&mut self, o: &mut Office) {
+        for k in 1..=8 {
+            if !o.running || self.is_chased(o) || self.is_in_danger(o) {
+                return;
+            }
+            let turn = turn_y(v3(0.0, 0.0, -3.0), k as f32 * TAU / 8.0);
+            self.look(o, o.eye().add(turn));
+            for _ in 0..12 {
+                self.step(o)
+            }
+        }
+    }
+
+    /// Vai até o lampejo que viu, por onde der para chegar nele, e lê.
+    fn read_seen(&mut self, o: &mut Office, clue: Clue, at: Vec3) {
+        let mut stands: Vec<(f32, Vec3)> = Vec::new();
+        for k in 0..16 {
+            for reach in [0.8, 1.1] {
+                let turn = turn_y(v3(0.0, 0.0, reach), k as f32 * TAU / 16.0);
+                let stand = o.grid.nearest_point(v3(at.x + turn.x, 0.0, at.z + turn.z));
+                let eye = stand.add(v3(0.0, 1.5, 0.0));
+                if flat_distance(stand, at) > 1.4 || !line_clear(&o.solids, eye, at, ON_WORLD) {
+                    continue;
+                }
+                let way = forward_way(o, o.player.at, stand);
+                if way.last().is_some_and(|end| flat_distance(*end, stand) < 0.3) {
+                    stands.push((length_of(&way), stand))
+                }
+            }
+        }
+        stands.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, stand) in stands.into_iter().step_by(3).take(5) {
+            if !self.travel(o, stand, 0.3) {
+                return;
+            }
+            self.use_it(o, at);
+            if o.puzzles.has_read(clue) {
+                for _ in 0..(READING_SECONDS / STEP_SECONDS) as usize {
+                    if !o.running || o.panel.is_none() || self.is_in_danger(o) || self.is_chased(o) {
+                        break;
+                    }
+                    self.step(o)
+                }
+                o.close_panel();
+                return;
+            }
+        }
+        // Não deu: esquece, até ver de novo.
+        self.seen.retain(|(c, _)| *c != clue);
+        self.step(o)
     }
 }

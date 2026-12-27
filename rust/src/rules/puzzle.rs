@@ -71,6 +71,19 @@ impl Clue {
         }
     }
 
+    /// Como a lista do que foi lido o chama.
+    pub fn name(self) -> &'static str {
+        match self {
+            Clue::MailStart => "senha do ponto, 1ª metade",
+            Clue::MailEnd => "senha do ponto, 2ª metade",
+            Clue::Diagram => "desenho dos cabos",
+            Clue::Order1 => "ordem 1/3",
+            Clue::Order2 => "ordem 2/3",
+            Clue::Order3 => "ordem 3/3",
+            Clue::PostIt => "papel amarelo",
+        }
+    }
+
     /// Qual dos três pedaços, de 0 a 2.
     pub fn piece(self) -> Option<usize> {
         match self {
@@ -106,6 +119,8 @@ pub enum Outcome {
 pub struct Puzzles {
     pub solutions: Solutions,
     pub read: [bool; CLUES.len()],
+    /// Os que um painel já pediu: estão a procurar.
+    pub wanted: [bool; CLUES.len()],
     pub terminal: [u8; CODE],
     pub typed: [u8; CODE],
     pub typed_len: usize,
@@ -127,6 +142,7 @@ impl Puzzles {
         Puzzles {
             solutions: Solutions::draw(seed),
             read: [false; CLUES.len()],
+            wanted: [false; CLUES.len()],
             terminal: [0; CODE],
             typed: [0; CODE],
             typed_len: 0,
@@ -145,6 +161,17 @@ impl Puzzles {
 
     pub fn has_read(&self, clue: Clue) -> bool {
         self.read[clue as usize]
+    }
+
+    pub fn is_wanted(&self, clue: Clue) -> bool {
+        self.wanted[clue as usize]
+    }
+
+    /// Um painel pediu o que falta para esta.
+    pub fn want(&mut self, job: Job) {
+        for clue in CLUES {
+            self.wanted[clue as usize] |= clue.job() == job && !self.has_read(clue);
+        }
     }
 
     pub fn read_clue(&mut self, clue: Clue) {

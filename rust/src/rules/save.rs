@@ -244,6 +244,7 @@ saved_fields! {
     jobs_done: [bool; 4] = [false; 4],
     /// Os puzzles: os papéis lidos e o que ficou feito em cada painel. As soluções saem da semente.
     clues_read: [bool; CLUES.len()] = [false; CLUES.len()],
+    clues_wanted: [bool; CLUES.len()] = [false; CLUES.len()],
     terminal: [u8; CODE] = [0; CODE],
     typed: [u8; CODE] = [0; CODE],
     typed_len: usize = 0,

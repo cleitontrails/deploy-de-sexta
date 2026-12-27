@@ -78,7 +78,11 @@ pub const WALL_OFFICE: Look = walls(T_WALL, v3(1.05, 0.78, 0.66));
 pub const FIRE_RED: Look = stuff(T_METAL, v3(1.15, 0.22, 0.16), 1.2);
 /// Glass that lets no shape through, between its metal profiles.
 pub const FROSTED: Look =
-    Look { glow: Vec3 { x: 0.5, y: 0.68, z: 0.66 }, energy: 0.09, ..stuff(T_PLAIN, v3(0.62, 0.82, 0.82), 0.8) };
+    Look { glow: Vec3 { x: 0.5, y: 0.68, z: 0.66 }, energy: 0.015, ..stuff(T_PLAIN, v3(0.62, 0.82, 0.82), 0.8) };
+/// The lit face of the spot over the sign, and the display of a coffee machine.
+pub const SIGN_SPOT: Look = Look { glow: Vec3 { x: 0.55, y: 0.7, z: 1.0 }, energy: 1.2, ..stuff(T_PLAIN, WHITE, 1.0) };
+pub const COFFEE_DISPLAY: Look =
+    Look { glow: Vec3 { x: 1.0, y: 0.62, z: 0.25 }, energy: 1.0, ..stuff(T_PLAIN, v3(0.3, 0.2, 0.1), 1.0) };
 /// Shut blinds behind the glass.
 pub const BLINDS: Look = stuff(T_METAL, v3(0.82, 0.82, 0.76), 1.2);
 pub const PANELLING: Look = walls(T_PANELLING, WHITE);
@@ -121,6 +125,11 @@ pub const TUBE: Look = shining(stuff(T_PLASTIC, v3(1.4, 1.5, 1.35), 1.0), 2.2);
 pub const BATTERY: Look = Look { tint: Vec3 { x: 0.9, y: 0.6, z: 0.12 }, glow: WHITE, energy: 0.35, ..PAINT };
 pub const WARM_BULB: Look = Look { glow: Vec3 { x: 1.0, y: 0.75, z: 0.4 }, energy: 1.6, ..PAINT };
 pub const BULB: Look = Look { glow: WHITE, energy: 2.4, ..PAINT };
+
+/// O lampejo do que se procura: se soma à imagem, sem receber luz nem sumir na névoa.
+pub const GLINT_PAPER: Look =
+    Look { glow: Vec3 { x: 1.0, y: 0.72, z: 0.22 }, energy: 5.0, finish: Finish::Flame, ..stuff(T_PLAIN, WHITE, 1.0) };
+pub const GLINT_ITEM: Look = Look { glow: Vec3 { x: 0.55, y: 0.78, z: 1.0 }, ..GLINT_PAPER };
 
 // These use the coordinates of the panel.
 pub const DIFFUSER: Look = Look { tile: T_DIFFUSER, ..PAINT };
