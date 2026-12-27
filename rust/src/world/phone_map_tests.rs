@@ -327,3 +327,31 @@ fn phone_panel_has_its_clue_beside_it_once_read() {
     }
     assert!(o.clue_card(Job::Network).is_some_and(|e| e.extra == Extra::Diagram));
 }
+
+#[test]
+fn phone_map_names_never_sit_on_a_wall_or_a_door() {
+    let mut o = night();
+    o.visited = [true; ZONES.len()];
+    let map = o.phone_map();
+    let font = font();
+    let mut seen = std::collections::HashSet::new();
+    for zone in 0..ZONES.len() {
+        let a = ZONES[zone].area;
+        let view = MapView::of(v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5), (0.0, 0.0), false);
+        for (text, x, y) in placed_names(&font, &map, &view) {
+            let size = font.layout(&text, 0.0, true);
+            // A caixa da tinta: a linha tem folga em cima e embaixo.
+            let (left, right) = (x - size.width * 0.5, x + size.width * 0.5);
+            let (top, bottom) = (y + 2.0, y + size.height - 2.0);
+            let crosses = |from: Vec3, to: Vec3| {
+                let ((ax, ay), (bx, by)) = (view.to_screen(from), view.to_screen(to));
+                ax.min(bx) < right && ax.max(bx) > left && ay.min(by) < bottom && ay.max(by) > top
+            };
+            assert!(map.walls.iter().all(|w| !crosses(w.from, w.to)), "{text} sobre parede, vendo {}", ZONES[zone].name);
+            assert!(map.doors.iter().all(|d| !crosses(d.at, d.at)), "{text} sobre porta, vendo {}", ZONES[zone].name);
+            seen.insert(text);
+        }
+    }
+    // Os três setores de mesas continuam com nome em algum ponto.
+    assert!(seen.contains("Mesas"), "{seen:?}");
+}

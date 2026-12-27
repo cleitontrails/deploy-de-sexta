@@ -600,6 +600,22 @@ impl Shots<'_> {
             self.session().hud = Hud::default();
             self.save(&format!("c-painel-com-pista-{name}"));
         }
+        // O sul em salas, em quatro pontos, nos dois zooms.
+        for (name, at) in [
+            ("corredor-oeste", v3(-13.5, 0.0, -12.0)),
+            ("corredor-leste", v3(7.5, 0.0, -45.0)),
+            ("salas-oeste", v3(-22.0, 0.0, -45.0)),
+            ("juridico-ti", v3(-22.0, 0.0, -10.0)),
+        ] {
+            self.pose(at, at.add(v3(0.0, 1.5, -10.0)), true);
+            self.office().without_daniel();
+            self.office().visited = [true; ZONES.len()];
+            self.session().hud = Hud::default();
+            self.office().player.handset = Handset::held(1.0);
+            self.save(&format!("c-sul-{name}"));
+        }
+        self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
+        self.office().without_daniel();
         // As trancas: uma já destrancada, o atalho barrado, a chave e o crachá nos bolsos; e a chave dos símbolos.
         self.office().visited = [true; ZONES.len()];
         self.office().unlock_door(D_STORAGE);

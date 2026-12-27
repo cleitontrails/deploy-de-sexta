@@ -62,47 +62,70 @@ fn name_area(zone: usize) -> Area {
 }
 
 /// Os nomes que cabem, cada um com o meio e o alto. No andar inteiro não há nomes.
+#[cfg(test)]
 pub fn placed_names(font: &Font, map: &PhoneMap, view: &MapView) -> Vec<(String, f32, f32)> {
+    names_clear_of(font, map, view, None)
+}
+
+/// Como `placed_names`, sem cair debaixo de `arrow`, a seta do jogador. Sem lugar livre, o nome não vai: o
+/// de onde se está já vai em cima do mapa.
+fn names_clear_of(font: &Font, map: &PhoneMap, view: &MapView, arrow: Option<Area>) -> Vec<(String, f32, f32)> {
     if view.scale < REGION_SCALE {
         return Vec::new();
     }
     let frame = view.frame;
-    let fits = |zone: usize| {
+    // As paredes e as portas, como retângulos na tela: nenhum nome cai sobre elas.
+    let mut lines: Vec<Area> = map
+        .walls
+        .iter()
+        .map(|w| (w.from, w.to))
+        .chain(map.doors.iter().map(|d| (d.at, d.at)))
+        .map(|(from, to)| {
+            let ((ax, ay), (bx, by)) = (view.to_screen(from), view.to_screen(to));
+            Area { x: ax.min(bx) - 1.0, z: ay.min(by) - 1.0, width: (bx - ax).abs() + 2.0, depth: (by - ay).abs() + 2.0 }
+        })
+        .collect();
+    lines.extend(arrow);
+    let crosses = |a: Area, b: &Area| a.x < b.x + b.width && b.x < a.x + a.width && a.z < b.z + b.depth && b.z < a.z + a.depth;
+    let mut taken: Vec<Area> = Vec::new();
+    let mut names = Vec::new();
+    for &zone in &map.named {
         let a = name_area(zone);
         let (left, top) = view.to_screen(v3(a.x, 0.0, a.z));
         let (right, bottom) = view.to_screen(v3(a.x + a.width, 0.0, a.z + a.depth));
         // O que da sala está à vista.
         let (left, top) = (left.max(frame.x), top.max(frame.z));
         let (right, bottom) = (right.min(frame.x + frame.width), bottom.min(frame.z + frame.depth));
-        map_labels(zone).into_iter().find_map(|label| {
+        let found = map_labels(zone).into_iter().find_map(|label| {
             let size = font.layout(&label, 0.0, true);
-            (size.width + 3.0 <= right - left && size.height + 2.0 <= bottom - top)
-                .then(|| (label, ((left + right) * 0.5).floor(), ((top + bottom - size.height) * 0.5).floor()))
-        })
-    };
-    map.named.iter().copied().filter_map(fits).collect()
+            let (width, height) = (size.width, size.height);
+            if width + 3.0 > right - left || height + 2.0 > bottom - top {
+                return None;
+            }
+            // O meio do que se vê; se há parede ali, o lugar livre mais perto dele.
+            let middle = (((left + right) * 0.5).floor(), ((top + bottom - height) * 0.5).floor());
+            let reach = (((right - left - width) * 0.5) as i32 / STEP, ((bottom - top - height) * 0.5) as i32 / STEP);
+            let mut spots: Vec<(i32, i32)> =
+                (-reach.0..=reach.0).flat_map(|i| (-reach.1..=reach.1).map(move |j| (i, j))).collect();
+            spots.sort_by_key(|(i, j)| i * i + j * j);
+            spots.into_iter().map(|(i, j)| (middle.0 + (i * STEP) as f32, middle.1 + (j * STEP) as f32)).find_map(|(x, y)| {
+                // A tinta, sem a folga de cima e de baixo da linha.
+                let ink = Area { x: x - width * 0.5, z: y + 2.0, width, depth: height - 4.0 };
+                let whole = Area { x: ink.x, z: y, width, depth: height };
+                let is_free = !lines.iter().any(|line| crosses(ink, line)) && !taken.iter().any(|t| crosses(whole, t));
+                is_free.then_some((label.clone(), x, y, whole))
+            })
+        });
+        if let Some((label, x, y, whole)) = found {
+            taken.push(whole);
+            names.push((label, x, y))
+        }
+    }
+    names
 }
 
-/// Para onde vai o nome que ficaria debaixo da seta do jogador: para cima ou para baixo dela, onde não caia
-/// sobre outro nome nem saia do quadro. Sem lugar, fica onde está.
-fn clear_of_arrow((px, py): (f32, f32), own: usize, names: &[Area], frame: Area) -> Option<f32> {
-    let name = names[own];
-    let is_under = (px - name.x - name.width * 0.5).abs() < name.width * 0.5 + ARROW
-        && py + ARROW > name.z
-        && py - ARROW < name.z + name.depth;
-    let free = |y: &f32| {
-        *y >= frame.z
-            && y + name.depth <= frame.z + frame.depth
-            && names.iter().enumerate().all(|(i, other)| {
-                i == own
-                    || other.x + other.width <= name.x
-                    || name.x + name.width <= other.x
-                    || other.z + other.depth <= *y
-                    || y + name.depth <= other.z
-            })
-    };
-    is_under.then(|| [py - ARROW - name.depth, py + ARROW].into_iter().find(free)).flatten()
-}
+/// De quantos em quantos pontos se procura um lugar livre para um nome.
+const STEP: i32 = 3;
 
 /// Metade do tamanho da seta, de perto.
 const ARROW: f32 = 6.0;
@@ -201,16 +224,8 @@ impl Interface {
             self.map_door(&view, *door)
         }
         let (px, py) = view.to_screen(at);
-        let names = placed_names(&self.font, &map, &view);
-        let boxes: Vec<Area> = names
-            .iter()
-            .map(|(text, x, y)| {
-                let size = self.font.layout(text, 0.0, true);
-                Area { x: x - size.width * 0.5, z: *y, width: size.width, depth: size.height }
-            })
-            .collect();
-        for (i, (text, x, mut y)) in names.into_iter().enumerate() {
-            y = clear_of_arrow((px, py), i, &boxes, view.frame).unwrap_or(y);
+        let arrow = Area { x: px - ARROW, z: py - ARROW, width: ARROW * 2.0, depth: ARROW * 2.0 };
+        for (text, x, y) in names_clear_of(&self.font, &map, &view, Some(arrow)) {
             self.text(&text, x, y, 0.0, Anchor::Middle, 1.0, shade(NAME_INK));
         }
         for (place, symbol) in &map.symbols {

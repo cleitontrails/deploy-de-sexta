@@ -24,6 +24,12 @@ No celular atual o desenho não dá para rever: a lista só dá o nome. Agora:
 Para você mudar: o cartão aparece sozinho (sem tecla) e a distância para "diante do painel" é de 2,5 m.
 Fotos em `pistas/`.
 
+## Mapa v4 (salas no sul)
+
+Junto ao `9bf7877`. As salas novas não têm nome próprio no mundo: ficam como divisórias dentro das áreas
+"Mesas", com um nome por área, que agora procura sozinho um lugar sem parede nem porta. A névoa continua
+por área: entrar numa sala mostra as divisórias da área inteira. Fotos em `sul.png` e `depois/c-sul-*`.
+
 ## Fotos
 
 - `antes-e-depois.png`: o mesmo lugar nas duas versões.
@@ -52,13 +58,10 @@ Fotos em `pistas/`.
   crescer ou subir. Nas salas de vidro ela fica colada no vidro, e parece solta.
 - Os avisos de fogo ainda dizem "Sala Grande 3" onde a placa e o mapa dizem um número.
 - Mensagens lidas não entram no salvamento (já não entravam).
-- **Mapa v4** ainda não está aqui: o celular lê `ZONES`, `WALLS` e `DOORS`, mas os nomes e a posição
-  deles dentro da recepção e do auditório (`name_area`, em `gfx/map.rs`) pedem uma olhada depois.
 - **FPS**: a máquina estava carregada (carga 20 a 33, outro jogo rodando). `medir parado` deu mediana
   de 36 e 29 ms; `medir celular`, 34 e 24 ms. O ruído é grande; nada indica que o celular custe quadros.
   Os números absolutos não valem.
 
 ## Testes
 
-`rust`: `./test.sh --tudo`, 458 passam, clippy limpo. `bevy`: 58 + 443 passam (24 ignorados), clippy
-limpo, build release.
+Depois do mapa v4: `./test.sh --tudo`, testes e clippy do `bevy` e build release passam.
