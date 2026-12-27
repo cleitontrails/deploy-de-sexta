@@ -93,3 +93,30 @@ fn closed_the_tall_dividers_hide_from_his_eyes() {
     eprintln!("atrás de biombo ou arquivo: escondido em {hidden} de {tried}");
     assert!(tried > 100 && hidden == tried, "{hidden} de {tried}");
 }
+
+/// Nothing of what closed the floor stands on a clue, on a panel, or where one stands to use them.
+#[test]
+fn closed_no_clue_and_no_panel_has_anything_built_over_it() {
+    let mut mine: Vec<Area> = dividers().into_iter().map(|(_, a)| a).collect();
+    mine.extend(CHOKES.map(|(_, a)| a));
+    for (x, shelves) in DIVISIONS {
+        mine.extend(shelves.map(|(north, south)| Area { x, z: north, width: SHELF_THICK, depth: south - north }));
+    }
+    // The fire doors, with what the leaf sweeps.
+    mine.extend(DOORS.iter().skip(FIRE_DOORS).map(|d| Area { x: d.0 - 0.7, z: d.1 - 1.3, width: 1.4, depth: 2.6 }));
+    let mut places: Vec<(String, Vec3)> = JOBS.iter().map(|j| (format!("painel {j:?}"), j.stand().at)).collect();
+    for clue in CLUES {
+        for room in 0..ROOMS_FOR_PIECES as u8 {
+            places.push((format!("papel {clue:?} na sala {room}"), clue_place(clue, [room; 3]).at));
+        }
+    }
+    let grid = empty_plan().navigation();
+    for (name, at) in places {
+        for a in &mine {
+            let near = v3(at.x.clamp(a.x, a.x + a.width), 0.0, at.z.clamp(a.z, a.z + a.depth));
+            assert!(flat_distance(at, near) > 0.4, "{name}: coisa em {}, {}", a.x, a.z);
+        }
+        let way = grid.nearest_point(at);
+        assert!(flat_distance(way, at) < 1.6 && grid.reached(MANAGER_ENTRY)[grid.cell_of(way)], "{name}");
+    }
+}

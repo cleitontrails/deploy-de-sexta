@@ -601,7 +601,7 @@ impl Plan {
     /// The red jambs and lintel on both faces of a fire door, so that it is told from the others.
     fn fire_frame(&mut self, at: Vec3, yaw: f32) {
         let place = placed_yaw(at, yaw);
-        for face in [-0.115_f32, 0.115] {
+        for face in [-0.165_f32, 0.165] {
             let off = place.transform_point3(v3(0.0, 0.0, face)).sub(at);
             let layers = zone_of(at.add(off.scale(3.0))).map_or(L_OPEN, layers_of);
             let top = v3(DOOR_WIDTH + 0.34, 0.16, 0.03);
