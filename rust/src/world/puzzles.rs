@@ -34,7 +34,7 @@ fn on_wall(x: f32, y: f32, z: f32, turn: f32, front: (f32, f32), hint: &'static 
     CluePlace { at: v3(x, y, z), turn, flat: false, front: v3(front.0, 0.0, front.1), hint }
 }
 
-/// Cada sala de vidro pelo número pintado junto à porta, o mesmo do mapa do celular.
+/// Cada sala de vidro pelo número pintado junto à porta, o mesmo da planta de papel.
 const ROOM_HINTS: [&str; ROOMS_FOR_PIECES] = [
     "Sala de vidro com o 3 na porta: mesa comprida.",
     "Sala de vidro com o 4 na porta: mesa comprida.",
@@ -237,8 +237,8 @@ impl Office {
         let Some(panel) = self.panel else {
             return c;
         };
-        // O celular e a mochila tomam o lugar dele.
-        if c.phone_pressed || c.pack_pressed || self.player.spot.is_some() {
+        // O celular, a planta e a mochila tomam o lugar dele.
+        if c.phone_pressed || c.plan_pressed || c.pack_pressed || self.player.spot.is_some() {
             self.close_panel();
             return c;
         }

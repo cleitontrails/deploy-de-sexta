@@ -74,6 +74,7 @@ struct Movers {
     locker_front: GpuMesh,
     badge: GpuMesh,
     lock_bar: GpuMesh,
+    fallen_plan: GpuMesh,
     drawer: GpuMesh,
     stash_door: GpuMesh,
     /// In the order of `THINGS`.
@@ -269,6 +270,7 @@ fn build_movers(detail: u8) -> Movers {
         locker_front: made(&|m| m.locker_front(HERE)),
         badge: made(&|m| m.badge(HERE)),
         lock_bar: made(&|m| m.lock_bar()),
+        fallen_plan: made(&|m| m.fallen_plan()),
         drawer: made(&|m| m.drawer_front()),
         stash_door: made(&|m| m.stash_door()),
         things: THINGS.map(|thing| made(&|m| m.thing_of(thing))),
@@ -868,6 +870,7 @@ impl Renderer {
                 LockPart::StashDoor => m.stash_door,
                 LockPart::Card => m.badge,
                 LockPart::Key => m.things[Thing::Key as usize],
+                LockPart::Plan => m.fallen_plan,
             };
             self.mover(mesh, at, glow);
         }

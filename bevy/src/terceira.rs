@@ -140,7 +140,8 @@ pub fn follow(
         return;
     }
     let delta = time.delta_secs();
-    let recentre = !chase.hiding && keys.is_some_and(|keys| keys.just_pressed(KeyCode::KeyX));
+    // Com a planta aberta, `X` é dela.
+    let recentre = !chase.hiding && !o.player.paper.is_open && keys.is_some_and(|keys| keys.just_pressed(KeyCode::KeyX));
     let yaw = now.camera.yaw;
 
     // Agachado, a câmera desce só um pouco: descendo junto, o corpo pareceria do mesmo tamanho.

@@ -143,7 +143,8 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | Espaço ou botão esquerdo do mouse, com a arma do final | atirar, fora do esconderijo; aí só R arremessa |
 | Q | bater a porta aberta ao lado, sem precisar olhar para ela |
 | F | lanterna |
-| Tab | tirar o celular do bolso e guardar; com ele na mão, Espaço ou o clique passa por mapa, notas e, depois do primeiro papel, pistas. O jogo continua: anda-se devagar, sem correr e sem lanterna |
+| Tab | tirar o celular do bolso e guardar; com ele na mão, Espaço ou o clique passa por Fazer, Msg e Pistas. O jogo continua: anda-se devagar, sem correr e sem lanterna |
+| M | abrir e guardar a planta de papel do andar, depois de achá-la caída no corredor principal, perto do depósito; `Z` troca de ala, `X` volta para a ala em que você está e Esc guarda. O jogo continua: anda-se devagar e sem correr |
 | B | abrir e fechar a mochila; o jogo continua |
 | 1 a 4 | pôr na mão o que está naquele espaço, ou guardar |
 | Esc | sai do painel aberto; pausa; fecha as opções |
@@ -160,6 +161,8 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | Embaixo das mesas | Qualquer mesa serve, agachado | a frente é aberta: a até 2,6 m, de frente e olhando para lá, ele vê você e vai tirá-lo dali |
 
 ## O andar
+
+O mapa do jogador é uma planta de papel (`src/world/paper_map.rs` e `src/gfx/paper.rs`). As paredes saem de `WALLS` e `DOORS`: mudou o andar, mudou a planta. Ela começa só com o impresso; o Leo anota à mão o que descobre: X na porta que tentou e continua trancada, laço com o nome no painel que viu, visto no que fez, `?` onde procurar um papel pedido. O que ele descobriu antes de achá-la já aparece anotado. As letras vêm de `assets/fonts/papel/`, geradas por `tools/generate_paper_letters.py`.
 
 A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte para cima: recepção, auditório, dez salas de vidro, três salas grandes, copa, cozinha e despensa (desenho v2, ajustado depois de jogar), além das mesas, da TI, do jurídico, do RH e dos banheiros. Testes comparam o andar construído com o desenho e conferem que se chega a pé a todos os lugares. Nenhuma mesa nem setor tem nome escrito no cenário. O mapa do celular mostra só as áreas já visitadas, com os nomes, onde você está e para onde olha, e rola quando o andar não cabe nele; no incêndio, também o trecho que fecha o caminho.
 

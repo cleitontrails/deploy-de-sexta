@@ -9,8 +9,6 @@ pub enum Extra {
     Nothing,
     /// O desenho dos cabos.
     Diagram,
-    /// A chave dos símbolos do mapa.
-    Legend,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -80,10 +78,9 @@ impl Office {
         self.speech.unread()
     }
 
-    /// As entradas de uma página de texto; o mapa não tem nenhuma.
+    /// As entradas de uma página.
     pub fn page_entries(&self, page: PhonePage) -> Vec<Entry> {
         match page {
-            PhonePage::Map => Vec::new(),
             PhonePage::Messages => self.message_entries(),
             PhonePage::Clues => self.clue_entries(),
             PhonePage::Objectives => self.objective_entries(),
@@ -153,7 +150,6 @@ impl Office {
         } else {
             all.push(entry("Agora", &self.objective(), Tone::Gold))
         }
-        all.push(Entry { heading: "Símbolos".to_string(), extra: Extra::Legend, ..Entry::default() });
         all
     }
 }

@@ -13,9 +13,11 @@ No Ubuntu 24.04:
   sudo apt install libx11-6 libxrandr2 libxinerama1 libxcursor1 libxi6 libgl1 libasound2t64
 
 Controles: WASD e mouse, Shift corre, Ctrl ou C agacha (um toque; em Opções dá para voltar a segurar), E usa, F lanterna, Esc pausa.
-Tab tira o celular do bolso, com o mapa; o clique troca para as notas, onde ficam os pedaços da senha.
-Com ele na mão o jogo continua, e você anda devagar, sem correr e sem lanterna. O mapa mostra só as
-áreas já visitadas e, no incêndio, o trecho em chamas que fecha o caminho.
+Tab tira o celular do bolso, com o que falta fazer; o clique troca para as mensagens e as pistas.
+Com ele na mão o jogo continua, e você anda devagar, sem correr e sem lanterna.
+M abre a planta de papel do andar, caída no corredor principal, perto do depósito. Z troca de ala, X volta
+para onde você está e M ou Esc guarda. O Leo anota nela o que descobre: X na porta trancada que tentou, um
+laço no painel que viu, um visto no que fez e, no incêndio, o trecho em chamas que fecha o caminho.
 B abre a mochila, de quatro espaços, também com o jogo correndo; 1 a 4 põem uma coisa na mão. Só
 funciona o que está na mão:
 - extintor: segure o clique para apagar um trecho do fogo por alguns segundos;

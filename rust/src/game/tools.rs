@@ -524,30 +524,113 @@ impl Shots<'_> {
         self.all_saved &= self.session().screen == Screen::Caught;
     }
 
-    /// O celular: cada página, o mapa nos dois zooms em três pontos e a mensagem que chega com ele na mão.
-    fn phone(&mut self) {
-        let places = [("sul", v3(7.4, 0.0, -30.0)), ("meio", v3(-4.0, 0.0, -72.0)), ("norte", v3(2.6, 0.0, -96.4))];
-        for (name, at) in places {
-            self.pose(at, at.add(v3(0.0, 1.5, -10.0)), true);
+    /// A planta de papel: caída no corredor, em branco, com o que se descobre e cada ala.
+    fn plan(&mut self) {
+        // No chão, antes de achar: de quem sai de onde a noite começa, de perto e no escuro.
+        for (name, at, torch) in [
+            ("da-porta", v3(5.0, 0.0, -25.5), true),
+            ("do-corredor", v3(7.4, 0.0, -21.5), true),
+            ("perto", v3(7.3, 0.0, -26.2), true),
+            ("perto-apagada", v3(7.3, 0.0, -26.2), false),
+        ] {
+            self.pose(at, PLAN_AT, torch);
             self.office().without_daniel();
-            self.office().visited = [true; ZONES.len()];
+            self.wait(40);
+            self.look(PLAN_AT);
+            self.pass_cues();
             self.session().hud = Hud::default();
-            self.office().player.handset = Handset::held(1.0);
-            self.save(&format!("c-mapa-regiao-{name}"));
-            self.office().player.handset.whole_floor = true;
-            self.save(&format!("c-mapa-andar-{name}"));
+            self.save(&format!("79-planta-{name}"));
         }
-        // Começo da noite: só o contorno e por onde se passou.
+        // De quem passa pela porta olhando para a parede: ela aparece ao lado do corpo.
+        for (name, at, look) in
+            [("entrando", v3(6.4, 0.0, -25.2), v3(8.9, 0.5, -25.6)), ("passando", v3(7.0, 0.0, -24.0), v3(7.6, 0.3, -27.0))]
+        {
+            self.pose(at, look, true);
+            self.office().without_daniel();
+            self.wait(40);
+            self.look(look);
+            self.pass_cues();
+            self.session().hud = Hud::default();
+            self.save(&format!("79-planta-{name}"));
+        }
+        // Acabou de pegar: abre em branco e diz a tecla.
+        self.office().take_find(Find::Plan);
+        self.office().player.paper.raise = 1.0;
+        self.pass_cues();
+        self.save("80-mapa-achado");
+        self.session().hud = Hud::default();
+        self.save("80-mapa-em-branco");
+        // No meio da noite: portas tentadas, dois painéis vistos, um feito, um papel que falta.
+        self.pose(v3(-3.0, 0.0, -25.5), v3(-3.0, 1.5, -35.0), true);
+        self.office().without_daniel();
+        self.office().pockets.take(Find::Plan);
+        for zone in [Z_CENTRE_DESKS, Z_MAIN_CORRIDOR, Z_RECEPTION, Z_WEST_CORRIDOR, Z_IT] {
+            self.office().visited[zone] = true
+        }
+        for door in [D_STORAGE, D_FIRE_SOUTH, D_LEGAL] {
+            self.office().doors[door].tried = true
+        }
+        for job in [Job::Mail, Job::Power] {
+            self.office().open_panel(job);
+            self.office().close_panel();
+        }
+        self.office().finish_job(Job::Mail);
+        self.pass_cues();
+        self.each_wing("81-mapa-no-meio");
+        // Tudo descoberto, e ele em cada ala.
+        self.office().visited = [true; ZONES.len()];
+        for door in &mut self.office().doors {
+            door.tried = true
+        }
+        self.office().finish_job(Job::Power);
+        self.pass_cues();
+        self.each_wing("82-mapa-cheio");
+        for (name, at) in [
+            ("copa", v3(-40.0, 0.0, -143.0)),
+            ("norte", v3(-14.0, 0.0, -112.0)),
+            ("centro", v3(-4.0, 0.0, -72.0)),
+            ("sul", v3(-13.5, 0.0, -30.0)),
+            ("beirada", v3(14.0, 0.0, -1.0)),
+        ] {
+            self.office().player.at = at;
+            self.office().player.paper = PaperMap::held(Wing::of(at));
+            self.save(&format!("83-mapa-estando-{name}"));
+        }
+        // Com o que se diz por cima, e no meio de abrir.
+        self.session().hud.take(&Cue::Notice("Trancada. Leitor de crachá.".to_string()), 5.0);
+        self.save("84-mapa-com-aviso");
+        self.session().hud = Hud::default();
+        self.office().player.paper.raise = 0.55;
+        self.save("84-mapa-abrindo");
+        self.office().player.battery.is_on = false;
+        self.office().player.paper.raise = 1.0;
+        self.save("84-mapa-sem-lanterna");
+        // O fogo marca o trecho que fecha a saída.
+        self.pose(v3(7.4, 0.0, -30.0), v3(7.4, 1.5, -40.0), true);
+        self.office().without_daniel();
+        self.office().start_fire();
+        self.wait(1000);
+        self.office().visited = [true; ZONES.len()];
+        self.session().hud = Hud::default();
+        self.office().player.paper = PaperMap::held(Wing::Floor);
+        self.save("84-mapa-com-fogo");
+        self.office().player.paper = PaperMap::default();
+    }
+
+    fn each_wing(&mut self, name: &str) {
+        self.session().hud = Hud::default();
+        for wing in WINGS {
+            self.office().player.paper = PaperMap::held(wing);
+            self.save(&format!("{name}-{}", format!("{wing:?}").to_lowercase()));
+        }
+        self.office().player.paper = PaperMap::default();
+    }
+
+    /// O celular: cada página, a pista de cada painel e a mensagem que chega com ele na mão.
+    fn phone(&mut self) {
         self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
         self.office().without_daniel();
-        for zone in [0, 2, 9, 16] {
-            self.office().visited[zone] = true;
-        }
         self.session().hud = Hud::default();
-        self.office().player.handset = Handset::held(1.0);
-        self.save("c-nevoa-regiao");
-        self.office().player.handset.whole_floor = true;
-        self.save("c-nevoa-andar");
         for (page, name) in
             [(PhonePage::Messages, "mensagens"), (PhonePage::Clues, "pistas"), (PhonePage::Objectives, "objetivos")]
         {
@@ -563,14 +646,6 @@ impl Shots<'_> {
                 self.save(&format!("c-pagina-{name}-{screen}"));
             }
         }
-        self.pose(v3(7.4, 0.0, -30.0), v3(7.4, 1.5, -40.0), true);
-        self.office().without_daniel();
-        self.office().start_fire();
-        self.wait(1000);
-        self.office().visited = [true; ZONES.len()];
-        self.session().hud = Hud::default();
-        self.office().player.handset = Handset::held(1.0);
-        self.save("c-mapa-com-fogo");
         self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
         self.office().without_daniel();
         // Diante do painel de rede: o celular abre na pista dele, e o painel a tem ao lado.
@@ -600,38 +675,6 @@ impl Shots<'_> {
             self.session().hud = Hud::default();
             self.save(&format!("c-painel-com-pista-{name}"));
         }
-        // O sul em salas, em quatro pontos, nos dois zooms.
-        for (name, at) in [
-            ("corredor-oeste", v3(-13.5, 0.0, -12.0)),
-            ("corredor-leste", v3(7.5, 0.0, -45.0)),
-            ("salas-oeste", v3(-22.0, 0.0, -45.0)),
-            ("juridico-ti", v3(-22.0, 0.0, -10.0)),
-        ] {
-            self.pose(at, at.add(v3(0.0, 1.5, -10.0)), true);
-            self.office().without_daniel();
-            self.office().visited = [true; ZONES.len()];
-            self.session().hud = Hud::default();
-            self.office().player.handset = Handset::held(1.0);
-            self.save(&format!("c-sul-{name}"));
-        }
-        self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
-        self.office().without_daniel();
-        // As trancas: uma já destrancada, o atalho barrado, a chave e o crachá nos bolsos; e a chave dos símbolos.
-        self.office().visited = [true; ZONES.len()];
-        self.office().unlock_door(D_STORAGE);
-        self.office().pockets.take(Find::StorageKey);
-        self.office().pockets.take(Find::Card);
-        self.session().hud = Hud::default();
-        for (at, name) in [(D_STORAGE, "deposito"), (D_RECEPTION, "recepcao"), (D_FIRE_WEST, "noroeste")] {
-            self.office().player.at = self.office().doors[at].spot.at.add(v3(2.5, 0.0, 3.0));
-            self.office().player.handset = Handset::held(1.0);
-            self.save(&format!("c-trancas-{name}"));
-        }
-        self.office().player.handset.whole_floor = true;
-        self.save("c-trancas-andar");
-        let last = self.office().page_entries(PhonePage::Objectives).len() - 1;
-        self.office().player.handset = Handset { page: PhonePage::Objectives, scroll: last, ..Handset::held(1.0) };
-        self.save("c-trancas-simbolos");
         self.office().player.handset = Handset::default();
         self.office().pack = Pack { is_open: true, ..Pack::default() };
         for find in FINDS {
@@ -642,13 +685,13 @@ impl Shots<'_> {
         self.office().pack = Pack::default();
         self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
         self.office().without_daniel();
-        // A mensagem chega com o mapa aberto, junto de um aviso e de uma legenda.
+        // A mensagem chega com ele na mão, junto de um aviso e de uma legenda.
         self.office().player.handset = Handset::held(1.0);
         self.office().post(Mail::new("Diretoria", line_of(FROM_THE_BOARD, 0), About::News));
         self.wait(2);
         self.pass_cues();
         self.session().hud.take(&Cue::Notice("Saia do fogo!".to_string()), 5.0);
-        self.save("c-chega-no-mapa");
+        self.save("c-chega-nos-objetivos");
         self.office().player.handset.page = PhonePage::Messages;
         self.save("c-chega-nas-mensagens");
         self.office().player.handset = Handset::default();
@@ -713,7 +756,7 @@ impl Shots<'_> {
         self.office().player.handset = Handset::default();
     }
 
-    /// Achar os papéis: o lampejo de longe, o painel sem a pista, o que se procura no celular e no mapa.
+    /// Achar os papéis: o lampejo de longe, o painel sem a pista, o que se procura no celular e na planta.
     fn search(&mut self) {
         // O primeiro papel, a três distâncias, com a lanterna apagada e acesa, no auge do lampejo.
         let paper = self.office().clue_place(Clue::PostIt).at;
@@ -758,13 +801,12 @@ impl Shots<'_> {
             self.office().player.handset = Handset { page: PhonePage::Clues, scroll: screen, ..Handset::held(1.0) };
             self.save(&format!("99-pistas-a-procurar-{name}"));
         }
-        self.office().player.handset = Handset::held(1.0);
-        self.save("99-mapa-com-marca");
-        // De perto das salas de vidro, a marca aparece inteira.
-        let (_, region) = *self.office().marks().last().expect("há o que procurar");
-        self.office().player.at = region.center;
-        self.save("99-mapa-com-marca-perto");
         self.office().player.handset = Handset::default();
+        for (wing, name) in [(Wing::Floor, "andar"), (Wing::South, "sul"), (Wing::North, "norte")] {
+            self.office().player.paper = PaperMap::held(wing);
+            self.save(&format!("99-mapa-com-marca-{name}"));
+        }
+        self.office().player.paper = PaperMap::default();
         // A plaquinha da sala 4, que dá para o corredor principal: de perto e de longe, com e sem a lanterna.
         let spots: Vec<DoorSpot> = self.office().doors.iter().map(|d| d.spot).collect();
         let plate = room_plates(&spots).into_iter().find(|p| zone_number(p.zone) == 4).expect("há a sala 4");
@@ -1260,6 +1302,7 @@ impl Game {
         shots.warnings();
         shots.showdown();
         shots.fire();
+        shots.plan();
         shots.phone();
         shots.movements();
         shots.puzzles();

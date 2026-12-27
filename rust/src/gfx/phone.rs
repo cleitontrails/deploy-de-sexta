@@ -17,16 +17,10 @@ pub const PAGE_BOTTOM: f32 = PHONE_KEYS_TOP - 1.0;
 const TEXT_LEFT: f32 = 3.0;
 pub const PAGE_WIDTH: f32 = WIDTH - 6.0;
 const ENTRY_GAP: f32 = 5.0;
-pub const LEGEND_HEIGHT: f32 = 60.0;
 pub const DIAGRAM_ROW: f32 = 18.0;
 
-/// As teclas de cada página, no rodapé.
-pub fn page_keys(page: PhonePage) -> &'static str {
-    match page {
-        PhonePage::Map => "Z zoom X centro Espaço>",
-        _ => "Setas rolam    Espaço >",
-    }
-}
+/// As teclas, no rodapé.
+pub const PAGE_KEYS: &str = "Setas rolam    Espaço >";
 
 fn bar() -> Color {
     ink(0.1, 0.17, 0.19, 1.0)
@@ -59,28 +53,19 @@ impl Interface {
         let scale = target.texture.width as f32 / WIDTH;
         rl::scale_drawing(scale, scale, 1.0);
         self.fill(0.0, 0.0, WIDTH, HEIGHT, ink(0.04, 0.07, 0.08, 1.0));
-        let hand = &o.player.handset;
-        let page = hand.page;
-        if page == PhonePage::Map {
-            self.paint_map(o)
-        } else {
-            self.paint_page(o)
-        }
-        // Por cima do que do mapa passa do quadro dele.
+        let page = o.player.handset.page;
+        self.paint_page(o);
         self.fill(0.0, 0.0, WIDTH, PHONE_STATUS, bar());
         self.paint_status(o);
-        if page != PhonePage::Map || !hand.whole_floor {
-            let title = match page {
-                PhonePage::Map => map_title(o.player.at),
-                PhonePage::Messages => "Mensagens".to_string(),
-                PhonePage::Clues => "Pistas".to_string(),
-                PhonePage::Objectives => "O que fazer".to_string(),
-            };
-            self.fill(0.0, PHONE_STATUS, WIDTH, PAGE_TOP - PHONE_STATUS - 2.0, ink(0.04, 0.07, 0.08, 1.0));
-            self.text(&title, TEXT_LEFT, PHONE_STATUS, 0.0, Anchor::Left, 1.0, ink(1.0, 0.92, 0.45, 1.0));
-        }
+        let title = match page {
+            PhonePage::Messages => "Mensagens",
+            PhonePage::Clues => "Pistas",
+            PhonePage::Objectives => "O que fazer",
+        };
+        self.fill(0.0, PHONE_STATUS, WIDTH, PAGE_TOP - PHONE_STATUS - 2.0, ink(0.04, 0.07, 0.08, 1.0));
+        self.text(title, TEXT_LEFT, PHONE_STATUS, 0.0, Anchor::Left, 1.0, ink(1.0, 0.92, 0.45, 1.0));
         self.fill(0.0, PHONE_KEYS_TOP, WIDTH, HEIGHT - PHONE_KEYS_TOP, ink(0.04, 0.07, 0.08, 1.0));
-        self.text(page_keys(page), WIDTH * 0.5, PHONE_KEYS_TOP, 0.0, Anchor::Middle, 1.0, dim());
+        self.text(PAGE_KEYS, WIDTH * 0.5, PHONE_KEYS_TOP, 0.0, Anchor::Middle, 1.0, dim());
         self.paint_tabs(page);
         rl::end_texture();
     }
@@ -135,7 +120,6 @@ impl Interface {
         let extra = match e.extra {
             Extra::Nothing => 0.0,
             Extra::Diagram => DIAGRAM_ROW * CABLES as f32,
-            Extra::Legend => LEGEND_HEIGHT,
         };
         tall(&e.heading) + tall(&e.text) + extra
     }
@@ -169,10 +153,6 @@ impl Interface {
                     self.draw_cable_map(&o.puzzles.solutions, TEXT_LEFT, y + 2.0, PAGE_WIDTH, DIAGRAM_ROW);
                     y += DIAGRAM_ROW * CABLES as f32
                 }
-                Extra::Legend => {
-                    self.paint_legend(y + 2.0);
-                    y += LEGEND_HEIGHT
-                }
             }
             y += ENTRY_GAP;
             shown += 1;
@@ -189,37 +169,6 @@ impl Interface {
         }
         if shown < entries.len() {
             point(PAGE_BOTTOM - 1.0, -1.0)
-        }
-    }
-
-    /// Os símbolos do mapa, em duas colunas.
-    fn paint_legend(&self, top: f32) {
-        let signs = [
-            (Sign::Todo, "sabotar"),
-            (Sign::Done, "feito"),
-            (Sign::Save, "salvar"),
-            (Sign::Exit, "saída"),
-            (Sign::Wanted, "papel"),
-        ];
-        let at = |i: usize| (if i % 2 == 0 { 8.0 } else { 78.0 }, top + 12.0 * (i / 2) as f32 + 6.0);
-        for (i, (sign, name)) in signs.into_iter().enumerate() {
-            let (x, y) = at(i);
-            self.sign(sign, x, y);
-            self.text(name, x + 8.0, y - 7.0, 0.0, Anchor::Left, 1.0, dim());
-        }
-        // "liberada" é a destrancada: a palavra inteira não cabe na coluna.
-        let doors = [
-            (DoorState::Closed, "porta"),
-            (DoorState::Unlocked, "liberada"),
-            (DoorState::Open, "aberta"),
-            (DoorState::Locked, "trancada"),
-            (DoorState::Barred, "barrada"),
-        ];
-        for (i, (state, name)) in doors.into_iter().enumerate() {
-            let (x, y) = at(signs.len() + i);
-            let view = MapView { scale: REGION_SCALE, center: (0.0, 0.0), frame: Area { x, z: y, width: 0.0, depth: 0.0 } };
-            self.map_door(&view, MapDoor { at: Vec3::ZERO, vertical: false, state });
-            self.text(name, x + 8.0, y - 7.0, 0.0, Anchor::Left, 1.0, dim());
         }
     }
 

@@ -735,7 +735,7 @@ pub fn room_plates(doors: &[DoorSpot]) -> Vec<RoomPlate> {
 }
 
 impl Plan {
-    /// O número de cada sala de vidro, o mesmo do mapa do celular; as pistas dos papéis o citam. Placa suja e
+    /// O número de cada sala de vidro, o mesmo da planta de papel; as pistas dos papéis o citam. Placa suja e
     /// gasta, que só se lê de perto e com luz.
     fn room_numbers(&mut self, plain: Lettering) {
         for plate in room_plates(&self.doors) {

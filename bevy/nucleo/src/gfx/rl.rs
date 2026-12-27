@@ -70,6 +70,8 @@ pub enum Owner {
     Game,
     /// As letras e as figuras pequenas, do tamanho em que a janela as mostra.
     Letters,
+    /// A planta de papel: a folha de agora, a de antes e o "eu".
+    Paper(u8),
 }
 
 /// Uma figura feita pelas telas, para quem desenha mandar à placa.

@@ -14,6 +14,8 @@ pub struct Interface {
     fine: Option<Fine>,
     /// The letters of the last text, used again for the next.
     layout: RefCell<Layout>,
+    /// The paper plan, as it was last painted.
+    pub(super) sheet: RefCell<PaperSheet>,
     /// The shape of the picture that is being drawn on.
     pub frame: Frame,
 }
@@ -86,7 +88,7 @@ fn texture_of(file: &[u8]) -> Option<Texture> {
     Some(Image::from_png(file)?.texture())
 }
 
-fn smooth(pixels: &mut [[u8; 4]], width: usize) -> Texture {
+pub(super) fn smooth(pixels: &mut [[u8; 4]], width: usize) -> Texture {
     let texture = rl::texture_from(pixels, width);
     crate::high::gl::filter(texture.id, true);
     texture
@@ -106,6 +108,7 @@ impl Interface {
             icons: [texture!("textures/badge")],
             fine: None,
             layout: RefCell::default(),
+            sheet: RefCell::default(),
             frame: Frame::default(),
         })
     }
@@ -120,6 +123,11 @@ impl Interface {
         if scale > 1 {
             self.fine = rl::owned_by(Owner::Letters, || self.fine_of(scale))
         }
+    }
+
+    /// Pixels of the window for each one of the block.
+    pub(super) fn sharpness(&self) -> f32 {
+        self.fine.as_ref().map_or(1.0, |fine| fine.scale as f32)
     }
 
     fn fine_of(&self, scale: i32) -> Option<Fine> {
@@ -253,6 +261,10 @@ impl Interface {
             }
             return;
         }
+        if o.shows_plan() {
+            self.draw_plan_words(h, o);
+            return;
+        }
         let sway = if h.shake_left > 0.0 { (h.shake_left * 62.8).sin().round() * (h.shake_left * 1.6).ceil() } else { 0.0 };
         let frame = self.frame;
         let ((aside, _), (_, low)) = (frame.middle(), frame.corner());
@@ -348,7 +360,7 @@ impl Interface {
     }
 
     /// How long the stairs still take to burn. Returns the height it took.
-    fn draw_fire(&self, fire: &Fire, (middle, limit): (f32, f32), sway: f32) -> f32 {
+    pub(super) fn draw_fire(&self, fire: &Fire, (middle, limit): (f32, f32), sway: f32) -> f32 {
         let left = fire.seconds_left();
         let color = if left < 10.0 { ink(1.0, 0.3, 0.2, 1.0) } else { ink(1.0, 0.7, 0.25, 1.0) };
         let text = format!("O fogo chega à saída em {:.0} s", left.ceil());
@@ -356,7 +368,7 @@ impl Interface {
     }
 
     /// How much the player still takes, at the bottom.
-    fn draw_heat(&self, fire: &Fire, (middle, bottom): (f32, f32), sway: f32) {
+    pub(super) fn draw_heat(&self, fire: &Fire, (middle, bottom): (f32, f32), sway: f32) {
         if fire.heat > 0.0 {
             self.fill(middle - 30.0 + sway, bottom - 14.0, 60.0, 2.0, ink(0.1, 0.1, 0.1, 0.7));
             self.fill(middle - 30.0 + sway, bottom - 14.0, 60.0 * fire.heat, 2.0, ink(1.0, 0.45, 0.1, 1.0));

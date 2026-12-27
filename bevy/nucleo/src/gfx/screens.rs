@@ -37,6 +37,9 @@ impl Screens {
             if o.shows_phone() && s.screen == Screen::Playing {
                 ui.paint_phone(self.phone, o)
             }
+            if s.screen == Screen::Playing {
+                ui.draw_plan(o)
+            }
             if o.pack.is_open && s.screen == Screen::Playing {
                 ui.draw_pack(o, &s.hud, &self.things)
             }
@@ -156,6 +159,6 @@ impl Screens {
 
 const KEYS: &str = "WASD anda   Shift corre   Ctrl/C agacha
 E usa   F lanterna   Q bate a porta   Esc pausa
-Tab celular   B mochila   1 a 4 põe na mão
+Tab celular   M mapa   B mochila   1 a 4 na mão
 Espaço usa a mão e atira   G mira   R arremessa
 Agachado + E: embaixo das mesas";

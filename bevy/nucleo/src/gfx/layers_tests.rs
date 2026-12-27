@@ -92,8 +92,8 @@ fn clear_of_each_other(told: &[rl::Told], name: &str) {
     }
 }
 
-fn hold_phone(o: &mut Office, page: PhonePage, scroll: usize, whole_floor: bool) {
-    o.player.handset = Handset { page, scroll, whole_floor, ..Handset::held(1.0) };
+fn hold_phone(o: &mut Office, page: PhonePage, scroll: usize) {
+    o.player.handset = Handset { page, scroll, ..Handset::held(1.0) };
 }
 
 #[test]
@@ -103,24 +103,23 @@ fn layers_every_page_of_the_phone_with_everything_being_said() {
     for (page, _) in PHONE_PAGES {
         let entries = s.session.office.page_entries(page).len().max(1);
         for scroll in 0..entries {
-            hold_phone(&mut s.session.office, page, scroll, false);
+            hold_phone(&mut s.session.office, page, scroll);
             s.check(&format!("{page:?} {scroll}"));
         }
     }
-    hold_phone(&mut s.session.office, PhonePage::Map, 0, true);
-    s.check("andar inteiro");
 }
 
 #[test]
-fn layers_the_close_map_all_over_the_floor() {
+fn layers_the_paper_plan_with_everything_being_said() {
     let mut s = Stage::new();
     s.busy();
-    for zone in 0..ZONES.len() {
-        let a = ZONES[zone].area;
-        s.session.office.player.at = v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5);
-        hold_phone(&mut s.session.office, PhonePage::Map, 0, false);
-        s.check(ZONES[zone].name);
+    for wing in WINGS {
+        s.session.office.player.paper = PaperMap::held(wing);
+        s.check(&format!("planta {wing:?}"));
     }
+    s.session.office.without_daniel();
+    s.session.office.start_fire();
+    s.check("planta com o fogo");
 }
 
 #[test]
@@ -131,7 +130,7 @@ fn layers_the_hud_alone_in_a_fire_and_in_the_fight() {
     s.session.office.without_daniel();
     s.session.office.start_fire();
     s.check("fogo");
-    hold_phone(&mut s.session.office, PhonePage::Messages, 0, false);
+    hold_phone(&mut s.session.office, PhonePage::Messages, 0);
     s.check("fogo com o celular");
     s.session.office.fire = None;
     s.session.office.take_gun();
@@ -139,7 +138,7 @@ fn layers_the_hud_alone_in_a_fire_and_in_the_fight() {
     s.session.office.summon(v3(6.6, 0.0, -46.6), 0.0);
     s.session.office.player.handset = Handset::default();
     s.check("luta");
-    hold_phone(&mut s.session.office, PhonePage::Map, 0, false);
+    hold_phone(&mut s.session.office, PhonePage::Objectives, 0);
     s.check("luta com o celular");
 }
 
@@ -185,7 +184,7 @@ fn layers_backpack_chest_panels_and_papers() {
 fn layers_pause_and_the_other_menus() {
     let mut s = Stage::new();
     s.busy();
-    hold_phone(&mut s.session.office, PhonePage::Messages, 0, false);
+    hold_phone(&mut s.session.office, PhonePage::Messages, 0);
     s.session.screen = Screen::Paused;
     s.check("pausa");
     s.session.in_options = true;

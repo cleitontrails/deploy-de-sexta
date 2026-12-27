@@ -38,8 +38,8 @@ const fn zone(
     Zone { name, area: Area { x, z, width, depth }, ground, layers, wall, is_room }
 }
 
-/// Each name is only here once: it is how the game tells the player where something is, on the phone and
-/// in the objectives. None of them is written anywhere on the floor.
+/// Each name is only here once: it is how the game tells the player where something is, on the phone,
+/// on the paper plan and in the objectives. None of them is written anywhere on the floor.
 /// The ones inside another come before it: the servers and the elevator before the reception, the stage
 /// before the auditorium.
 pub const ZONES: [Zone; 41] = [
@@ -93,7 +93,7 @@ pub const ORDER: [usize; ZONES.len()] = [
     3, 4, 5, 10, 11, 12, 13, 40,
 ];
 
-/// The number of each zone, on the map of the phone and painted by the doors of the glass rooms.
+/// The number of each zone, on the paper plan and painted by the doors of the glass rooms.
 pub fn zone_number(zone: usize) -> usize {
     ORDER.iter().position(|z| *z == zone).unwrap_or(0) + 1
 }
@@ -177,15 +177,6 @@ pub fn place_name(zone: usize) -> String {
         _ => capital(&w.to_lowercase()),
     };
     ZONES[zone].name.split(' ').map(word).collect::<Vec<_>>().join(" ")
-}
-
-/// Where somebody is; outside of the zones there is only a doorway.
-pub fn where_is(at: Vec3) -> String {
-    match zone_of(at) {
-        Some(zone) => place_name(zone),
-        None if flat_distance(at, ELEVATOR_AT) < flat_distance(at, EXIT_AT) => "Elevador".to_string(),
-        None => "Escada".to_string(),
-    }
 }
 
 const fn inside(zone: usize) -> Area {

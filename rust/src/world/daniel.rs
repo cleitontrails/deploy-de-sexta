@@ -500,6 +500,7 @@ impl Office {
         self.player.battery.turn_off();
         // In the hand, it would cover half of him.
         self.player.handset = Handset::default();
+        self.player.paper = PaperMap::default();
         self.close_panel()
     }
 }

@@ -198,7 +198,7 @@ impl Interface {
             self.fill(LEFT + 8.0, y + 4.0, 3.0, 3.0, gold);
             y += self.text(hint, LEFT + 16.0, y, WIDE - 26.0, Anchor::Left, 1.0, pale) + 5.0;
         }
-        self.text("Marcados no mapa do celular.", MIDDLE, TOP + TALL - 28.0, 0.0, Anchor::Middle, 1.0, gold);
+        self.text("Onde: no celular e na planta.", MIDDLE, TOP + TALL - 28.0, 0.0, Anchor::Middle, 1.0, gold);
     }
 
     fn draw_terminal(&self, p: &Puzzles, pale: Color, gold: Color) {

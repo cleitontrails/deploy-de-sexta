@@ -11,13 +11,16 @@ mod icons;
 mod interface;
 mod letters;
 mod loading;
-mod map;
 mod pack_screen;
 mod panel;
 mod packed;
 #[cfg(test)]
 mod packed_tests;
 mod paint;
+mod paper;
+#[cfg(test)]
+mod paper_tests;
+mod pen;
 mod phone;
 mod renderer;
 pub mod rl;
@@ -31,9 +34,9 @@ pub use hud::*;
 pub use interface::*;
 pub use letters::*;
 pub use loading::*;
-pub use map::*;
 pub use pack_screen::*;
 pub use packed::*;
 pub use paint::*;
+pub use paper::*;
 pub use phone::*;
 pub use renderer::*;

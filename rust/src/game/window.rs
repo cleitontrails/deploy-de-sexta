@@ -18,6 +18,7 @@ const KEY_Q: i32 = 81;
 const KEY_R: i32 = 82;
 const KEY_S: i32 = 83;
 const KEY_W: i32 = 87;
+const KEY_M: i32 = 77;
 const KEY_X: i32 = 88;
 const KEY_Z: i32 = 90;
 const KEY_ESCAPE: i32 = 256;
@@ -398,6 +399,7 @@ impl Game {
         if matches!(s.screen, Screen::Playing | Screen::Paused) {
             if s.screen == Screen::Playing {
                 ui.lay_phone_screen(self.renderer.phone, &s.office);
+                ui.draw_plan(&s.office)
             }
             if s.office.pack.is_open && s.screen == Screen::Playing {
                 ui.draw_pack(&s.office, &s.hud, &self.renderer.things)
@@ -439,7 +441,7 @@ impl Game {
                 title("DEPLOY DE SEXTA", 38.0, red);
                 let n = names();
                 line(&format!("{}. Sexta, seis da tarde. O {} caiu.", n.company_long, n.deploy_system), 68.0, 300.0, pale);
-                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Q bate a porta   Esc pausa\nTab celular   B mochila   1 a 4 põe na mão\nEspaço usa o que está na mão   R arremessa\nAgachado + E: embaixo das mesas";
+                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Q bate a porta   Esc pausa\nTab celular   M mapa   B mochila   1 a 4 na mão\nEspaço usa o que está na mão   R arremessa\nAgachado + E: embaixo das mesas";
                 line(keys, 176.0, 0.0, grey);
             }
             Screen::Playing => {}
@@ -525,10 +527,10 @@ pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i
         slot_pressed: (0..PACK_SLOTS).find(|slot| presses.has(&[KEY_1 + *slot as i32])),
         step: i32::from(presses.has(&[KEY_D, KEY_RIGHT])) - i32::from(presses.has(&[KEY_A, KEY_LEFT])),
         lift: i32::from(presses.has(&[KEY_S, KEY_DOWN])) - i32::from(presses.has(&[KEY_W, KEY_UP])),
-        pan: (axis(KEY_RIGHT, KEY_LEFT), axis(KEY_DOWN, KEY_UP)),
         list_step: i32::from(presses.has(&[KEY_DOWN])) - i32::from(presses.has(&[KEY_UP])),
-        zoom_pressed: presses.has(&[KEY_Z]),
-        center_pressed: presses.has(&[KEY_X]),
+        plan_pressed: presses.has(&[KEY_M]),
+        wing_pressed: presses.has(&[KEY_Z]),
+        here_pressed: presses.has(&[KEY_X]),
         turn: -moved.0 * slope,
         tilt: -moved.1 * slope,
     }

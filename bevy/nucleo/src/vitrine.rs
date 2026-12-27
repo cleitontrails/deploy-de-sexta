@@ -39,6 +39,8 @@ pub enum Shape {
     LockBar,
     Drawer,
     StashDoor,
+    /// A planta de papel, caída no corredor.
+    FallenPlan,
     /// O lampejo de um papel e o das outras coisas que se pegam.
     GlintPaper,
     GlintItem,
@@ -145,6 +147,7 @@ impl Shape {
             LockBar,
             Drawer,
             StashDoor,
+            FallenPlan,
             GlintPaper,
             GlintItem,
         ];
@@ -186,6 +189,7 @@ impl Shape {
             Shape::Note => m.clue_sheet(here, false),
             Shape::PostIt => m.clue_sheet(here, true),
             Shape::LockBar => m.lock_bar(),
+            Shape::FallenPlan => m.fallen_plan(),
             Shape::Drawer => m.drawer_front(),
             Shape::StashDoor => m.stash_door(),
             Shape::Litter(litter) => litter.build(&mut m),
@@ -283,6 +287,7 @@ pub fn shown(o: &Office, scene: &mut Scene, papers: &[Paper]) -> Vec<Shown> {
             LockPart::StashDoor => Shape::StashDoor,
             LockPart::Card => Shape::Badge,
             LockPart::Key => Shape::Thing(Thing::Key as usize),
+            LockPart::Plan => Shape::FallenPlan,
         };
         all.push(Shown { glow, ..one(shape, at) })
     }

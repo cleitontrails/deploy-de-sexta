@@ -455,8 +455,7 @@ fn map_remembers_every_place_that_was_visited() {
         s.advance(TICK, Input::default());
     }
     assert!(s.office.visited.iter().filter(|v| **v).count() == 4);
-    let named = s.office.phone_map().named;
-    assert!([Z_HR, Z_RECEPTION, Z_KITCHEN, Z_CENTRE_DESKS].iter().all(|zone| named.contains(zone)));
+    assert!([Z_HR, Z_RECEPTION, Z_KITCHEN, Z_CENTRE_DESKS].iter().all(|zone| s.office.visited[*zone]));
 }
 
 #[test]
