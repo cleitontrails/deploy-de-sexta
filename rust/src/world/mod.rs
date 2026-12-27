@@ -121,6 +121,8 @@ pub use hands::*;
 pub use handset::*;
 pub use haven::*;
 pub use hiding::*;
+// Só o desenho do Bevy usa.
+#[allow(unused_imports)]
 pub use interest::*;
 pub use light::*;
 pub use look::*;

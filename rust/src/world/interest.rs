@@ -1,5 +1,8 @@
 //! Para onde a cabeça de quem joga se vira, como em Silent Hill 3: o que há de usar por perto, ou o Daniel.
 //! É só desenho: nenhuma regra lê daqui.
+// Só o desenho do Bevy usa: no jogo da Macroquad nada chama.
+#![allow(dead_code)]
+
 use super::*;
 use crate::prelude::*;
 
@@ -46,7 +49,8 @@ impl Office {
         {
             return Some((Interest::Daniel, daniel));
         }
-        let found = self.usable().into_iter().filter(|(target, _)| !matches!(target, Target::Door(i) if !self.doors[*i].needs_key));
+        let found =
+            self.usable().into_iter().filter(|(target, _)| !matches!(target, Target::Door(i) if !self.doors[*i].needs_key));
         let mut best: Option<(f32, Interest, Vec3)> = None;
         for (target, b) in found {
             let at = b.lo.add(b.hi).scale(0.5);
