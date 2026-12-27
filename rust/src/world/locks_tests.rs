@@ -225,8 +225,13 @@ pub(super) struct Regions {
 
 impl Regions {
     pub(super) fn of(o: &Office) -> Regions {
+        Regions::split(o, |i| bolt_of(i) != Bolt::Free)
+    }
+
+    /// As regiões com estas portas fechadas.
+    pub(super) fn split(o: &Office, shut: impl Fn(usize) -> bool) -> Regions {
         let mut grid = o.grid.clone();
-        for (i, door) in o.doors.iter().enumerate().filter(|(i, _)| bolt_of(*i) != Bolt::Free) {
+        for (i, door) in o.doors.iter().enumerate().filter(|(i, _)| shut(*i)) {
             let (w, d) = if door.spot.yaw == 90.0 { (0.2, DOOR_WIDTH) } else { (DOOR_WIDTH, 0.2) };
             let area = Area {
                 x: door.spot.at.x - w * 0.5 - CLEARANCE,

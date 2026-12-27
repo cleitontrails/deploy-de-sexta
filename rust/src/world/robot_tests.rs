@@ -8,11 +8,15 @@ pub struct Tally {
     pub caught: usize,
     pub times: String,
     pub quietest: f32,
+    /// Quando cada noite teve a primeira sabotagem; sem nenhuma, o que se jogou.
+    pub first: Vec<f32>,
+    /// Quanto durou cada noite vencida.
+    pub nights: Vec<f32>,
 }
 
 impl Default for Tally {
     fn default() -> Tally {
-        Tally { wins: 0, caught: 0, times: "".to_string(), quietest: 0.0 }
+        Tally { wins: 0, caught: 0, times: "".to_string(), quietest: 0.0, first: Vec::new(), nights: Vec::new() }
     }
 }
 
@@ -45,6 +49,10 @@ fn play_as(first: usize, last: usize, how: Robot, with_daniel: bool, seconds: f3
         t.wins += usize::from(has_won(&o));
         t.caught += usize::from(caught_by(&o).is_some());
         t.quietest = t.quietest.max(r.quietest);
+        t.first.push(r.first_job.unwrap_or(f32::INFINITY));
+        if has_won(&o) {
+            t.nights.push(o.elapsed)
+        }
         assert!(o.arrived || careless || !with_daniel);
     }
     let who = if careless { "descuidado" } else { "cauteloso" };
@@ -128,4 +136,67 @@ fn hiding_every_hiding_place_is_entered_with_the_key_standing_or_crouched() {
             o.leave_hiding(true)
         }
     }
+}
+
+/// Só mede, para comparar um andar com outro: quando sai a primeira sabotagem e como acabam as noites.
+#[test]
+#[ignore = "medida: cargo test --release medida_ -- --ignored --nocapture"]
+fn medida_do_ritmo_da_noite() {
+    let middle = |mut all: Vec<f32>| {
+        all.sort_by(f32::total_cmp);
+        (all.first().copied().unwrap_or(0.0), all.get(all.len() / 2).copied().unwrap_or(0.0), all.last().copied().unwrap_or(0.0))
+    };
+    for (name, careless, lost, with_daniel) in [
+        ("sabe, com ele", false, false, true),
+        ("perdido, com ele", false, true, true),
+        ("perdido, sem ele", false, true, false),
+        ("correndo com luz", true, false, true),
+    ] {
+        let parts: Vec<Tally> = std::thread::scope(|all| {
+            let how = move || Robot { careless, lost, ..Default::default() };
+            let parts: Vec<_> =
+                (0..12).map(|i| all.spawn(move || play_as(1 + i * 4, 4 + i * 4, how(), with_daniel, 1800.0))).collect();
+            parts.into_iter().map(|part| part.join().unwrap()).collect()
+        });
+        let first = middle(parts.iter().flat_map(|t| t.first.clone()).collect());
+        let nights = middle(parts.iter().flat_map(|t| t.nights.clone()).collect());
+        let (wins, caught) = parts.iter().fold((0, 0), |(w, c), t| (w + t.wins, c + t.caught));
+        eprintln!("MEDIDA {name}: venceu {wins}/48, pego {caught}; 1a sabotagem {first:.0?}; noite vencida {nights:.0?}");
+    }
+}
+
+/// Só mede: das portas que se abrem, quantas dão para um lugar sem nada, e onde fica cada uma.
+#[test]
+#[ignore = "medida: cargo test --release medida_ -- --ignored --nocapture"]
+fn medida_das_portas_para_nada() {
+    let mut o = new_office(3);
+    o.without_daniel();
+    let regions = super::locks_tests::Regions::split(&o, |_| true);
+    let near = |at: Vec3| o.grid.nearest_open(at).map(|_| regions.at(at));
+    let mut useful: Vec<Vec3> = empty_plan().items.iter().map(|i| i.at).collect();
+    useful.extend(o.loose.iter().filter(|l| !matches!(l.thing, Thing::Mug | Thing::Stapler)).map(|l| l.at));
+    useful.extend(STASHES.map(|s| s.stand.point(v3(0.0, 0.0, 0.9))));
+    useful.extend(JOBS.map(|j| j.stand().point(v3(0.0, 0.0, 0.7))));
+    useful.extend((0..ROOMS_FOR_PIECES as u8).map(|room| table_of(room).0));
+    useful.extend(CLUES.map(|c| o.clue_place(c).front));
+    useful.extend(SAVE_SPOTS.map(|s| s.point(v3(0.0, 0.0, 1.0))));
+    useful.extend([PLAN_AT, START_AT, GUN_CASE.point(v3(0.0, 0.0, 0.7)), Errand::Reader.stand(&o)]);
+    let useful: std::collections::BTreeSet<usize> = useful.into_iter().filter_map(near).collect();
+    let hides: std::collections::BTreeSet<usize> =
+        o.hideouts[..o.closed_hideouts].iter().map(|h| regions.at(h.place.entrance)).collect();
+    let halls: std::collections::BTreeSet<usize> = [Z_MAIN_CORRIDOR, Z_WEST_CORRIDOR, Z_MIDDLE_CORRIDOR, Z_NORTH_WEST_CORRIDOR]
+        .into_iter()
+        .flat_map(|zone| (0..o.grid.open.len()).filter(|c| o.grid.open[*c]).map(|c| o.grid.center(c)).filter(move |p| zone_of(*p) == Some(zone)).step_by(7).collect::<Vec<_>>())
+        .map(|p| regions.at(p))
+        .collect();
+    let (mut nothing, mut only_hide) = (0, 0);
+    for (i, door) in o.doors.iter().enumerate() {
+        let empty = regions.sides(door).into_iter().find(|(_, r)| !useful.contains(r) && !halls.contains(r));
+        if let Some((_, r)) = empty {
+            let hide = hides.contains(&r);
+            (nothing, only_hide) = (nothing + usize::from(!hide), only_hide + usize::from(hide));
+            eprintln!("  porta {i} em {:.1}, {:.1}: {}", door.spot.at.x, door.spot.at.z, if hide { "só esconderijo" } else { "nada" });
+        }
+    }
+    eprintln!("MEDIDA portas {}: {nothing} para nada, {only_hide} só para um esconderijo", o.doors.len());
 }
