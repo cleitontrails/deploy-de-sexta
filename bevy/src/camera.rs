@@ -138,6 +138,7 @@ pub fn raise(mut commands: Commands, mut images: ResMut<Assets<Image>>, onto: Re
     let projection = PerspectiveProjection { near: 0.04, far: 60.0, ..default() };
     let mut eyes = commands.spawn((
         Eyes,
+        bevy::camera::visibility::RenderLayers::from_layers(&[0, crate::facho::LAYER]),
         Camera3d::default(),
         Hdr,
         Msaa::Off,
