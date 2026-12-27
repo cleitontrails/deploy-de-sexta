@@ -2,6 +2,8 @@
 
 #[path = "../../../../rust/src/gfx/close_up.rs"]
 mod close_up;
+#[path = "../../../../rust/src/gfx/coarse.rs"]
+mod coarse;
 #[path = "../../../../rust/src/gfx/font.rs"]
 mod font;
 #[cfg(test)]

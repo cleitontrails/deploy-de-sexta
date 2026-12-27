@@ -2,6 +2,7 @@
 //! Desenha cada tela de verdade, sem janela, e confere onde cada texto caiu.
 
 use crate::prelude::*;
+use super::rl::{Owner, Rect};
 
 /// Formas de janela: quadrada como o bloco, larga, muito larga e a de um monitor comum.
 const WINDOWS: [(f32, f32); 4] = [(960.0, 720.0), (1280.0, 720.0), (1920.0, 1080.0), (3440.0, 1440.0)];
@@ -196,4 +197,19 @@ fn layers_pause_and_the_other_menus() {
         s.session.screen = screen;
         s.check(&format!("{screen:?}"));
     }
+}
+
+/// Só aqui: na raylib isto pede uma placa de vídeo.
+#[test]
+fn coarse_a_figure_is_swapped_for_the_size_it_takes_in_whole_pixels_and_goes_with_its_owner() {
+    let owner = Owner::Panel(9);
+    let big = rl::owned_by(owner, || super::coarse::figure(&vec![[200, 100, 50, 255]; 300 * 200], 300));
+    let from = Rect { x: 30.0, y: 0.0, width: 90.0, height: 60.0 };
+    let to = Rect { x: 10.4, y: 5.6, width: 30.0, height: 20.0 };
+    let (small, piece, place) = super::coarse::on_grid(big, from, to);
+    assert_eq!((small.width, small.height), (100, 67));
+    assert_eq!((piece.x, piece.width, place.x, place.y, place.width), (10.0, 30.0, 10.0, 6.0, 30.0));
+    assert_eq!(super::coarse::on_grid(big, from, to).0.id, small.id, "a mesma versão serve de novo");
+    rl::release(owner);
+    assert_eq!(super::coarse::on_grid(big, from, to).0.id, big.id, "foi embora com o dono")
 }

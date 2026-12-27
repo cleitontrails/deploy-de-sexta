@@ -1,7 +1,8 @@
 //! O painel em close: o objeto diante dos olhos, as peças dele em movimento, o papel preso ao lado e a mão. Tudo no
 //! miolo de 320 por 240, por cima do jogo, que continua.
 
-use super::interface::{Anchor, Interface, ink, smooth};
+use super::interface::{Anchor, Interface, ink};
+use super::coarse::figure;
 use super::objects::*;
 use super::pen::Letters;
 use super::relief::GRAIN;
@@ -62,12 +63,12 @@ impl Bench {
         *self.tools.get_or_insert_with(|| {
             rl::owned_by(Owner::Panel(2), || {
                 let parts = paint_parts();
-                let (mut lights, lights_width) = paint_lights();
-                let (mut hand, hand_width) = paint_hand();
+                let (lights, lights_width) = paint_lights();
+                let (hand, hand_width) = paint_hand();
                 Tools {
-                    parts: smooth(&mut parts.lit(false), parts.width),
-                    lights: smooth(&mut lights, lights_width),
-                    hand: smooth(&mut hand, hand_width),
+                    parts: figure(&parts.lit(false), parts.width),
+                    lights: figure(&lights, lights_width),
+                    hand: figure(&hand, hand_width),
                 }
             })
         })
@@ -79,7 +80,7 @@ impl Bench {
             return Some(());
         }
         let sheets = sheets(self.letters()?, job);
-        let texture = |of: &Vec<[u8; 4]>| smooth(&mut of.clone(), sheets.width);
+        let texture = |of: &Vec<[u8; 4]>| figure(of, sheets.width);
         rl::release(Owner::Panel(0));
         self.shown = Some(rl::owned_by(Owner::Panel(0), || Shown {
             job,
@@ -95,9 +96,9 @@ impl Bench {
         if let Some((_, texture)) = self.scrap.as_ref().filter(|(now, _)| *now == scrap) {
             return Some(*texture);
         }
-        let (mut pixels, width) = paint_scrap(self.letters()?, &scrap, scrap.seed());
+        let (pixels, width) = paint_scrap(self.letters()?, &scrap, scrap.seed());
         rl::release(Owner::Panel(1));
-        let texture = rl::owned_by(Owner::Panel(1), || smooth(&mut pixels, width));
+        let texture = rl::owned_by(Owner::Panel(1), || figure(&pixels, width));
         self.scrap = Some((scrap, texture));
         Some(texture)
     }
@@ -150,7 +151,7 @@ impl Interface {
         }
         let tools = bench.tools();
         let alarm = (o.panel_alarm / ALARM_SECONDS).clamp(0.0, 1.0);
-        let jolt = if alarm > 0.3 { (o.panel_alarm * 75.0).sin() * 3.0 * alarm } else { 0.0 };
+        let jolt = if alarm > 0.3 { ((o.panel_alarm * 75.0).sin() * 3.0 * alarm).round() } else { 0.0 };
         // Sem a lanterna sobra a luz que houver.
         let light = if o.player.battery.is_on { 1.0 } else { 0.62 };
         let is_open = o.panel.is_some();
@@ -159,7 +160,7 @@ impl Interface {
             return;
         };
         self.in_middle(|| {
-            self.moved((0.0, (1.0 - up) * 236.0), || {
+            self.moved((0.0, ((1.0 - up) * 236.0).round()), || {
                 self.moved((jolt, 0.0), || {
                     let stage = Stage { ui: self, o, job, shown, tools, light, alarm, solved: !is_open };
                     stage.draw()
@@ -247,9 +248,9 @@ impl Stage<'_> {
         self.shine(FLARE, around(radius * 0.9), ink(1.0, 1.0, 0.9, 0.8 * level))
     }
 
-    /// Pisca devagar, para dizer onde a mão está.
+    /// Pisca devagar, em poucos degraus, para dizer onde a mão está.
     fn pulse(&self) -> f32 {
-        0.78 + 0.22 * (self.o.elapsed * 6.0).sin()
+        0.8 + 0.2 * ((self.o.elapsed * 6.0).sin() * 1.5).round() / 1.5
     }
 
     fn is_blinking(&self, speed: f32) -> bool {
@@ -323,7 +324,7 @@ impl Stage<'_> {
             };
             self.sign(sign, a, color);
             if column == p.cursor % CODE && !is_wrong && !self.solved && self.is_blinking(1.8) {
-                self.ui.fill(a.x + 3.0, a.z + a.depth + 0.7, a.width - 6.0, 1.6, colored(color, 1.0, 0.95))
+                self.ui.fill((a.x + 3.0).round(), (a.z + a.depth).round(), (a.width - 6.0).round(), 2.0, colored(color, 1.0, 0.95))
             }
         }
     }
@@ -357,9 +358,12 @@ impl Stage<'_> {
             // A haste encurta ao passar diante do eixo: vem na direção de quem olha.
             let (top, foot) = (y.min(LEVER_AXIS), y.max(LEVER_AXIS));
             if foot - top > 1.0 {
-                self.part(ARM, Area { x: x - 4.0, z: top, width: 8.0, depth: foot - top })
+                // Cortada, e não encolhida: os pontos dela continuam do mesmo tamanho.
+                let long = (foot - top).round();
+                self.part(Area { depth: long, ..ARM }, Area { x: x - 4.0, z: top, width: 8.0, depth: long })
             }
-            let near = 1.0 + 0.16 * (1.0 - (up * 2.0 - 1.0).abs());
+            // Em três tamanhos só.
+            let near = 1.0 + 0.08 * (2.0 * (1.0 - (up * 2.0 - 1.0).abs())).round();
             let (width, height) = (GRIP.width * near, GRIP.depth * near);
             let shade = Area { x: x - width * 0.5 + 2.5, z: y - height * 0.5 + 5.0, width, depth: height };
             rl::draw_texture(self.tools.parts, cut(GRIP, GRAIN), to_rect(shade), ink(0.0, 0.0, 0.0, 0.5));

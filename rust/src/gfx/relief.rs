@@ -231,12 +231,13 @@ impl Relief {
             }
         });
         let mut dice = Rng::seeded(u64::from(seed) + 71);
-        for _ in 0..age.scratches {
+        // Poucos e largos: um risco fino some na grade em que a figura é mostrada.
+        for _ in 0..age.scratches.div_ceil(5) {
             let from = (a.x + dice.unit_f32() * a.width, a.z + dice.unit_f32() * a.depth);
             let (way, long) =
-                (dice.range_f32(-0.6, 0.6) + if dice.unit_f32() < 0.3 { PI * 0.5 } else { 0.0 }, dice.range_f32(3.0, 26.0));
+                (dice.range_f32(-0.6, 0.6) + if dice.unit_f32() < 0.3 { PI * 0.5 } else { 0.0 }, dice.range_f32(8.0, 30.0));
             let to = (from.0 + way.cos() * long, from.1 + way.sin() * long);
-            let (strong, wide) = (dice.range_f32(0.12, 0.5), dice.range_f32(0.2, 0.55));
+            let (strong, wide) = (dice.range_f32(0.3, 0.6), dice.range_f32(0.7, 1.2));
             self.scratch(from, to, wide, strong)
         }
     }
@@ -310,7 +311,6 @@ impl Relief {
         let bright = (FROM.0 * FROM.0 + FROM.1 * FROM.1 + 0.36_f32).sqrt();
         let to_light = v3(FROM.0 / bright, FROM.1 / bright, 0.6 / bright);
         let half = v3(to_light.x, to_light.y, to_light.z + 1.0).normalize_or_zero();
-        let bayer = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
         in_rows(self.width, self.height, |i| {
             let dot = self.dots[i];
             if dot.solid <= 0.0 {
@@ -332,20 +332,19 @@ impl Relief {
             let worn = ((dot.height - mean[i] - 0.45) * 0.5).clamp(0.0, 0.4) * grit(column / 2, row / 2, 77);
             let color = mix(dot.color, [0.62, 0.58, 0.5], worn);
             let light = face.dot(to_light).max(0.0) / to_light.z * (1.0 - shade * 0.82);
-            let shine = face.dot(half).max(0.0).powi(22) * dot.gloss * (1.0 - shade);
+            let shine = face.dot(half).max(0.0).powi(8) * 0.45 * dot.gloss * (1.0 - shade);
             let beam = if torch {
                 let off = (column as f32 / wide as f32 - 0.44).hypot((row as f32 / tall as f32 - 0.4) * 0.92);
                 1.12 - 0.86 * smooth((off - 0.08) / 0.66)
             } else {
                 0.95
             };
-            let threshold = (bayer[((row & 3) * 4 + (column & 3)) as usize] + 0.5) / 16.0 - 0.5;
             let lamp = [1.0, 0.93, 0.79];
             let cold = [0.1, 0.125, 0.13];
             let level = |k: usize| {
                 let lit = color[k] * (cold[k] + 0.82 * lamp[k] * light * beam) * (1.0 - sunk) + shine * 0.5 * lamp[k] * beam;
-                // Trinta e dois tons por cor, com o pontilhado do aparelho da época.
-                ((lit.clamp(0.0, 1.0) * 31.0 + threshold * 0.9).round().clamp(0.0, 31.0) * 255.0 / 31.0) as u8
+                // Os poucos tons e o pontilhado são de `coarse.rs`.
+                (lit.clamp(0.0, 1.0) * 255.0) as u8
             };
             [level(0), level(1), level(2), (dot.solid * 255.0) as u8]
         })

@@ -1,6 +1,7 @@
 //! What the player sees.
 
 mod close_up;
+mod coarse;
 mod font;
 #[cfg(test)]
 mod font_tests;

@@ -169,7 +169,11 @@ impl Pages {
             let size = Extent3d { width, height, depth_or_array_layers: 1 };
             let data = picture.pixels.as_flattened().to_vec();
             let format = TextureFormat::Rgba8UnormSrgb;
-            let image = images.add(Image::new(size, TextureDimension::D2, data, format, RenderAssetUsages::RENDER_WORLD));
+            let mut image = Image::new(size, TextureDimension::D2, data, format, RenderAssetUsages::RENDER_WORLD);
+            if picture.coarse {
+                image.sampler = bevy::image::ImageSampler::nearest()
+            }
+            let image = images.add(image);
             let figure = figure_of(Some(image), UVec2::new(width, height).as_vec2(), materials);
             self.looks.insert(Sheet::Picture(picture.id), figure);
         }

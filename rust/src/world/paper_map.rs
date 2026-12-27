@@ -195,6 +195,7 @@ pub fn map_labels(zone: usize) -> Vec<String> {
             let n = zone_number(zone);
             vec![format!("SALA {n}"), n.to_string()]
         }
+        Z_PANTRY => all(&["DESPENSA", "DESP."]),
         _ => vec![ZONES[zone].name.to_string()],
     }
 }

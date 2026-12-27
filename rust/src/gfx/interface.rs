@@ -89,7 +89,8 @@ fn texture_of(file: &[u8]) -> Option<Texture> {
     Some(Image::from_png(file)?.texture())
 }
 
-pub(super) fn smooth(pixels: &mut [[u8; 4]], width: usize) -> Texture {
+/// Para letras e ícones da interface, lisos. O que é pintado vai por `coarse::figure`.
+fn smooth(pixels: &mut [[u8; 4]], width: usize) -> Texture {
     let texture = rl::texture_from(pixels, width);
     crate::high::gl::filter(texture.id, true);
     texture

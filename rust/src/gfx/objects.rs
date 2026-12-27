@@ -142,10 +142,10 @@ fn clock(r: &mut Relief, letters: &Letters, down: bool) {
     lens(r, right, 2.3, 0x1d3a1f);
     lens(r, wrong, 2.3, 0x4a1512);
     // A plaquinha da casa, entre as teclas e a fenda.
-    let badge = area(80.0, 164.8, 64.0, 9.4);
+    let badge = area(66.0, 163.6, 92.0, 11.8);
     r.block(badge, 1.5, 1.8, 1.0, stuff(0x9a917a, 0.7));
     r.weather(badge, Age { dirt: 0.4, rust: 0.0, scratches: 6 }, 27);
-    print(r, letters, &names().company_long, (112.0, 169.6), 9.0, tint(0x1c1912, 0.95), true);
+    print(r, letters, &names().company_long, (112.0, 169.8), 12.5, tint(0x1c1912, 0.95), true);
     for i in 0..KEYPAD.len() {
         let a = key_area(Job::Mail, i);
         let (color, sign) = match key_part(Job::Mail, i) {
@@ -202,8 +202,6 @@ fn board(r: &mut Relief, letters: &Letters) {
         r.block(area(x - 4.2, 63.0, 8.4, 70.0), 3.5, -4.5, 1.6, stuff(0x050504, 0.0));
         r.greasy(area(x - 9.0, 64.0, 18.0, 66.0), 0.35, 150 + i as u32);
         lens(r, (x, LAMP_Y), 3.0, 0x3b2a12);
-        r.screw((x - 9.5, 135.0), 1.5, i as f32 * 1.1);
-        r.screw((x + 9.5, 135.0), 1.5, i as f32 * 0.7 + 1.0);
         // A etiqueta de fita com o número a caneta.
         let lean = [0.0, -1.0, 0.6, -0.4, 1.0, -0.7][i];
         r.tape(area(x - 11.0, 142.0 + lean, 22.0, 14.0), 170 + i as u32);
@@ -460,8 +458,7 @@ pub fn paint_lights() -> (Vec<[u8; 4]>, usize) {
                     (u - ax - dx * t).abs() + (y - ay - dy * t).abs()
                 })
                 .fold(f32::MAX, f32::min);
-            let edge = u.min(24.0 - u).min(y).min(34.0 - y).clamp(0.0, 3.0) / 3.0;
-            ((1.75 - near) * 2.0).clamp(0.0, 1.0).max(0.34 * (1.0 - near / 5.5).max(0.0) * edge)
+            ((1.75 - near) * 2.0).clamp(0.0, 1.0)
         } else if x < FLARE.x + FLARE.width {
             let off = (x - FLARE.x - 12.0).hypot(y - 12.0) / 12.0;
             (1.0 - off).max(0.0).powi(2)
