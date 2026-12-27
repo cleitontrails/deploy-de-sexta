@@ -281,6 +281,7 @@ pub fn draw(
     // Os textos vão na janela inteira, qualquer que seja o tamanho em que o resto é desenhado.
     camera: Single<&Camera, With<PageCamera>>,
     view: Res<View>,
+    print: Res<crate::print::Notice>,
 ) {
     let projection = *eyes;
     let (Some(size), Some(pixels)) = (camera.logical_target_size(), camera.physical_target_size()) else { return };
@@ -321,6 +322,9 @@ pub fn draw(
     } else {
         // O resto da barra é da placa de vídeo, que prepara os programas dela.
         pages.screens.loading(making.map_or(0.9, |making| making.part() * 0.9))
+    }
+    if print.left > 0.0 {
+        pages.screens.print_notice(print.text)
     }
     runs(&rl::take_page(rl::SCREEN_PAGE), size_of, on_screen, &mut all);
     let count = all.len();
