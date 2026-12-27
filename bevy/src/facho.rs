@@ -9,8 +9,8 @@ use bevy::asset::{RenderAssetUsages, embedded_asset};
 use bevy::camera::visibility::NoFrustumCulling;
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::mesh::PrimitiveTopology;
-use bevy::platform::collections::HashMap;
 use bevy::pbr::{DistanceFog, ExtendedMaterial, FogFalloff, MaterialExtension};
+use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy::render::render_resource::{AsBindGroup, ShaderType};
 use bevy::shader::ShaderRef;
@@ -119,9 +119,9 @@ fn glaze(
     }
     for (entity, material) in &fresh {
         let Some(base) = plain.get(&material.0).filter(|base| base.alpha_mode == AlphaMode::Blend) else { continue };
-        let glass = made.entry(material.0.id()).or_insert_with(|| {
-            glasses.add(ExtendedMaterial { base: base.clone(), extension: Pane { cone: Cone::default() } })
-        });
+        let glass = made
+            .entry(material.0.id())
+            .or_insert_with(|| glasses.add(ExtendedMaterial { base: base.clone(), extension: Pane { cone: Cone::default() } }));
         commands.entity(entity).remove::<MeshMaterial3d<StandardMaterial>>().insert(MeshMaterial3d(glass.clone()));
     }
 }
