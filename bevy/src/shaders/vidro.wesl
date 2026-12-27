@@ -15,6 +15,8 @@ struct Cone {
     eyes: vec4<f32>,
     reach: vec4<f32>,
     color: vec4<f32>,
+    room: vec4<f32>,
+    inside: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> cone: Cone;
@@ -30,7 +32,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var out: FragmentOutput;
     out.color = main_pass_post_lighting_processing(input, apply_pbr_lighting(input));
     let at = in.world_position.xyz;
-    let dark = through(distance(at, cone.eyes.xyz), cone.reach.x, cone.reach.y);
+    var dark = through(distance(at, cone.eyes.xyz), cone.reach.x, cone.reach.y);
+    if all(at.xz >= cone.room.xy) && all(at.xz <= cone.room.zw) && at.y <= cone.inside.y {
+        dark = max(dark, cone.inside.x);
+    }
     let lit = through(distance(at, view.world_position), cone.reach.z, cone.reach.w);
     let aimed = smoothstep(cone.axis.w, cone.apex.w, dot(normalize(at - cone.apex.xyz), cone.axis.xyz));
     let cover = (1.0 - min(dark, lit) / max(lit, 0.0001)) * (1.0 - aimed * cone.eyes.w);

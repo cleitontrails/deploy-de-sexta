@@ -677,6 +677,37 @@ impl Shots<'_> {
         }
     }
 
+    /// Every area of the floor, from a point every 12 m of it, to the four sides, with and without the
+    /// flashlight. Only when asked for by name: `scripts/varredura-de-fundo.sh` looks in them for the
+    /// background showing through.
+    fn sweep(&mut self) {
+        if !self.wanted.iter().any(|part| part.contains("varredura")) {
+            return;
+        }
+        for (i, zone) in ZONES.iter().enumerate() {
+            let a = zone.area;
+            let count = (a.width.max(a.depth) / 12.0).ceil().max(1.0) as usize;
+            for part in 0..count {
+                let along = (part as f32 + 0.5) / count as f32;
+                let (x, z) = if a.width >= a.depth { (along, 0.5) } else { (0.5, along) };
+                for torch in [false, true] {
+                    self.pose(v3(a.x + a.width * x, 0.0, a.z + a.depth * z), Vec3::ZERO, torch);
+                    let at = self.office().player.at;
+                    let stand = self.office().grid.nearest_point(at);
+                    for (side, way) in
+                        [v3(0.0, 0.0, -4.0), v3(4.0, 0.0, 0.0), v3(0.0, 0.0, 4.0), v3(-4.0, 0.0, 0.0)].into_iter().enumerate()
+                    {
+                        self.office().player.at = stand;
+                        self.look(stand.add(way).add(v3(0.0, 1.6, 0.0)));
+                        self.session().hud = Hud::default();
+                        let state = if torch { "acesa" } else { "apagada" };
+                        self.save(&format!("varredura-{i:02}-{part}-{side}-{state}"));
+                    }
+                }
+            }
+        }
+    }
+
     /// An urgent message, with the small phone already up.
     fn receive(&mut self, sender: &str, text: &str) {
         let message = Cue::Message { sender: sender.to_string(), text: text.to_string(), urgent: true };
@@ -1056,6 +1087,7 @@ impl Game {
         shots.gestures();
         shots.rooms();
         shots.havens();
+        shots.sweep();
         shots.all_saved
     }
 
