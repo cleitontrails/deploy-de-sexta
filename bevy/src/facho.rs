@@ -1,5 +1,6 @@
-//! A névoa só abre para onde a lanterna aponta. A do Bevy é a mesma para todos os lados: ela vai até onde o
-//! facho leva, e um quadrado na tela toda fecha de novo o que ficou fora do cone.
+//! A névoa só abre para onde a lanterna aponta. A do Bevy é a mesma para todos os lados e se conta da lente:
+//! um quadrado na tela toda fecha de novo, a poucos metros de quem joga, o que ficou fora do cone, e tudo com
+//! ela apagada. O vidro, desenhado depois do quadrado, some pela mesma conta no material dele.
 
 use crate::camera::{Eyes, sight};
 use crate::materiais::vec;
@@ -8,7 +9,8 @@ use bevy::asset::{RenderAssetUsages, embedded_asset};
 use bevy::camera::visibility::NoFrustumCulling;
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::mesh::PrimitiveTopology;
-use bevy::pbr::{DistanceFog, FogFalloff};
+use bevy::pbr::{DistanceFog, ExtendedMaterial, FogFalloff, MaterialExtension};
+use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy::render::render_resource::{AsBindGroup, ShaderType};
 use bevy::shader::ShaderRef;
@@ -22,6 +24,7 @@ const BEHIND: f32 = 0.6;
 struct Cone {
     apex: Vec4,
     axis: Vec4,
+    eyes: Vec4,
     reach: Vec4,
     color: Vec4,
 }
@@ -59,12 +62,30 @@ impl Material for Mask {
     }
 }
 
+/// O que o material do vidro leva a mais.
+#[derive(Asset, TypePath, AsBindGroup, Clone)]
+pub struct Pane {
+    #[uniform(100)]
+    cone: Cone,
+}
+
+impl MaterialExtension for Pane {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://deploy_de_sexta_bevy/shaders/vidro.wesl".into()
+    }
+}
+
+type Glass = ExtendedMaterial<StandardMaterial, Pane>;
+
 pub struct FachoPlugin;
 
 impl Plugin for FachoPlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "shaders/facho.wesl");
-        app.add_plugins(MaterialPlugin::<Mask>::default()).add_systems(Startup, raise);
+        embedded_asset!(app, "shaders/vidro.wesl");
+        app.add_plugins((MaterialPlugin::<Mask>::default(), MaterialPlugin::<Glass>::default()))
+            .add_systems(Startup, raise)
+            .add_systems(PostUpdate, glaze);
     }
 }
 
@@ -79,36 +100,59 @@ fn raise(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut masks: Re
     commands.spawn((
         Mesh3d(meshes.add(mesh)),
         MeshMaterial3d(masks.add(Mask { cone: Cone::default() })),
-        Visibility::Hidden,
         NoFrustumCulling,
         NotShadowCaster,
         NotShadowReceiver,
     ));
 }
 
+/// Tudo o que é transparente e do material comum, o vidro, passa a sumir no escuro.
+fn glaze(
+    mut commands: Commands,
+    fresh: Query<(Entity, &MeshMaterial3d<StandardMaterial>), Changed<MeshMaterial3d<StandardMaterial>>>,
+    plain: Res<Assets<StandardMaterial>>,
+    mut glasses: ResMut<Assets<Glass>>,
+    mut made: Local<HashMap<AssetId<StandardMaterial>, Handle<Glass>>>,
+) {
+    if crate::camera::is_off("facho") {
+        return;
+    }
+    for (entity, material) in &fresh {
+        let Some(base) = plain.get(&material.0).filter(|base| base.alpha_mode == AlphaMode::Blend) else { continue };
+        let glass = made
+            .entry(material.0.id())
+            .or_insert_with(|| glasses.add(ExtendedMaterial { base: base.clone(), extension: Pane { cone: Cone::default() } }));
+        commands.entity(entity).remove::<MeshMaterial3d<StandardMaterial>>().insert(MeshMaterial3d(glass.clone()));
+    }
+}
+
 /// Depois de `camera::look`, que diz até onde a névoa vai.
 pub fn aim(
     now: Res<Match>,
-    fog: Single<(&Transform, &DistanceFog), With<Eyes>>,
-    mut quad: Single<(&MeshMaterial3d<Mask>, &mut Visibility)>,
+    fog: Single<&DistanceFog, With<Eyes>>,
+    quad: Single<&MeshMaterial3d<Mask>>,
     mut masks: ResMut<Assets<Mask>>,
+    mut glasses: ResMut<Assets<Glass>>,
 ) {
     let camera = &now.camera;
-    let (lens, fog) = *fog;
+    let fog = *fog;
     let is_lit = camera.torch > 0.0;
-    *quad.1 = if is_lit { Visibility::Inherited } else { Visibility::Hidden };
     let FogFalloff::Linear { start, end } = fog.falloff else { return };
-    let Some(mut mask) = masks.get_mut(&quad.0.0) else { return };
+    let Some(mut mask) = masks.get_mut(&quad.0) else { return };
     let office = now.office();
     let (eye, ahead) = (vec(camera.eye), vec(camera.ahead()));
-    let behind = lens.translation.distance(eye);
     let (clear, blind) = sight(false, office.player.battery.is_empty(), office.fire.is_some());
     let thick = 1.0 - 0.35 * now.smoke();
     let half = crate::luzes::half_angle(camera);
     mask.cone = Cone {
         apex: (eye - ahead * BEHIND).extend((half * SOFT.0).cos()),
         axis: ahead.extend((half * SOFT.1).cos()),
-        reach: Vec4::new(behind + clear, behind + blind * thick, start, end),
+        eyes: eye.extend(if is_lit { 1.0 } else { 0.0 }),
+        reach: Vec4::new(clear, blind * thick, start, end),
         color: fog.color.to_linear().to_vec4(),
+    };
+    let cone = mask.cone;
+    for (_, glass) in glasses.iter_mut() {
+        glass.extension.cone = cone
     }
 }

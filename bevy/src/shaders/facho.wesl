@@ -1,22 +1,34 @@
-// A névoa da câmera está aberta até onde a lanterna leva. Aqui o que está fora do cone volta à névoa de quem
-// está sem ela: um quadrado na tela toda, da cor da névoa, pela profundidade de cada ponto.
+// A névoa da câmera se conta da lente, que anda atrás de quem joga e acima: perto dela ainda se veria forro e
+// móvel longe dele. Aqui o que está fora do cone, ou tudo sem a lanterna, fecha a poucos metros de quem joga:
+// um quadrado na tela toda, da cor da névoa, pela profundidade de cada ponto. O que dá luz continua um ponto
+// fraco, sem mostrar o que está em volta.
 
 import bevy_pbr::render::mesh_view_bindings::view;
 import bevy_pbr::render::view_transformations::{position_ndc_to_world, frag_coord_to_ndc};
 @if(DEPTH_PREPASS)
 import bevy_pbr::prepass::utils::prepass_depth;
+@if(DEFERRED_PREPASS)
+import bevy_pbr::render::mesh_view_bindings::deferred_prepass_texture;
+@if(DEFERRED_PREPASS)
+import bevy_pbr::render::rgb9e5::rgb9e5_to_vec3_;
 
 struct Cone {
     /// A ponta, e o cosseno de onde começa a borda.
     apex: vec4<f32>,
     /// Para onde aponta, e o cosseno de onde ela acaba.
     axis: vec4<f32>,
-    /// Começo e fim da névoa sem a lanterna, e com ela.
+    /// Os olhos de quem joga, e 1 com a lanterna acesa.
+    eyes: vec4<f32>,
+    /// Começo e fim do escuro, contados dos olhos, e da névoa que a câmera já pôs, contados da lente.
     reach: vec4<f32>,
     color: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> cone: Cone;
+
+/// Quanto um ponto precisa emitir para se ver no escuro, e quanto dele sobra. A noite nas janelas fica abaixo.
+const GLOWS: vec2<f32> = vec2(0.35, 0.9);
+const LEFT: f32 = 0.45;
 
 @vertex
 fn vertex(@location(0) corner: vec3<f32>) -> @builtin(position) vec4<f32> {
@@ -36,11 +48,16 @@ fn fragment(@builtin(position) clip: vec4<f32>) -> @location(0) vec4<f32> {
         let ndc = frag_coord_to_ndc(clip);
         // Sem nada no ponto, a profundidade é zero: muito longe.
         let at = position_ndc_to_world(vec3(ndc.xy, max(prepass_depth(clip, 0u), 0.00001)));
-        let away = distance(at, view.world_position);
-        let dark = through(away, cone.reach.x, cone.reach.y);
-        let lit = through(away, cone.reach.z, cone.reach.w);
-        let inside = smoothstep(cone.axis.w, cone.apex.w, dot(normalize(at - cone.apex.xyz), cone.axis.xyz));
-        alpha = (1.0 - dark / max(lit, 0.0001)) * (1.0 - inside) * step(dark, lit);
+        let dark = through(distance(at, cone.eyes.xyz), cone.reach.x, cone.reach.y);
+        let lit = through(distance(at, view.world_position), cone.reach.z, cone.reach.w);
+        let aimed = smoothstep(cone.axis.w, cone.apex.w, dot(normalize(at - cone.apex.xyz), cone.axis.xyz));
+        // Nunca abre mais do que a câmera já abriu.
+        alpha = (1.0 - min(dark, lit) / max(lit, 0.0001)) * (1.0 - aimed * cone.eyes.w);
+    }
+    @if(DEFERRED_PREPASS)
+    {
+        let emitted = rgb9e5_to_vec3_(textureLoad(deferred_prepass_texture, vec2<i32>(clip.xy), 0).g);
+        alpha *= 1.0 - LEFT * smoothstep(GLOWS.x, GLOWS.y, max(emitted.r, max(emitted.g, emitted.b)));
     }
     return vec4(cone.color.rgb, clamp(alpha, 0.0, 1.0));
 }
