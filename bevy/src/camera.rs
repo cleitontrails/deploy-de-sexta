@@ -272,7 +272,9 @@ pub fn look(
     let behind = eye.distance(vec(now.camera.eye));
     let office = now.office();
     let (clear, blind) = sight(now.camera.torch > 0.0, office.player.battery.is_empty(), office.fire.is_some());
-    let end = behind + blind * (1.0 - 0.35 * smoke);
+    // Num plano fixo, a sala e a porta têm de se distinguir, ainda que no limite.
+    let far = if chase.active { chase.reach_of_shot * 1.25 } else { 0.0 };
+    let end = (behind + blind * (1.0 - 0.35 * smoke)).max(far * (1.0 - 0.35 * smoke));
     fog.falloff = FogFalloff::Linear { start: behind + clear, end };
     if let Some(mut film) = film {
         *film = Film {

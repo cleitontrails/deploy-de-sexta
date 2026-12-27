@@ -459,7 +459,8 @@ pub fn direct(
             since: 0.0,
             tick: None,
             arms: default(),
-            taken: 0,
+            // O grafo é de todos os corpos e guarda o que o anterior largou: a máscara é escrita de novo.
+            taken: u64::MAX,
             props: [None; 2],
             lamp: None,
         };
@@ -683,6 +684,127 @@ mod tests {
         assert_eq!(clock_of(IDLE, 7.3, 10.0), 0.0);
         assert_eq!(clock_of("agarrando", 0.08, 1.0), 0.0);
         assert_eq!(clock_of("agarrando", 1.55, 1.0), 0.5)
+    }
+
+    /// O programa só com os corpos: um Leo com todas as animações, sem a malha.
+    struct Stage {
+        app: App,
+        graph: Handle<AnimationGraph>,
+        walk: AnimationNodeIndex,
+    }
+
+    impl Stage {
+        fn new() -> Stage {
+            let mut graph = AnimationGraph::new();
+            let root = graph.root;
+            let names = crate::passos::CLIPS.into_iter().chain(gestos::CLIPS.map(|(name, _)| name)).chain([HIDE, HIDDEN]);
+            let clips: HashMap<String, _> =
+                names.map(|name| (name.to_string(), (graph.add_clip(Handle::default(), 1.0, root), 1.0))).collect();
+            let walk = clips["andando"].0;
+            let mut graphs = Assets::<AnimationGraph>::default();
+            let graph = graphs.add(graph);
+            let rig = Rig { scene: Handle::default(), graph: graph.clone(), clips };
+            let plan = jogo::Plan::build(jogo::Font { glyphs: Vec::new() });
+            let mut app = App::new();
+            app.insert_resource(Match::new(jogo::Session::new(&plan, 3)))
+                .insert_resource(Cast { waiting: Vec::new(), ready: [(Role::Player, rig)].into_iter().collect() })
+                .insert_resource(graphs)
+                .insert_resource(Time::<Real>::default())
+                .init_resource::<crate::terceira::Chase>()
+                .init_resource::<gestos::Lamp>()
+                .add_systems(Update, direct);
+            app.world_mut().spawn(Floor { id: 0 });
+            Stage { app, graph, walk }
+        }
+
+        fn office(&mut self) -> &mut jogo::Office {
+            &mut self.app.world_mut().resource_mut::<Match>().into_inner().session.office
+        }
+
+        /// Meio segundo numa das câmeras. O esqueleto de um corpo novo chega no primeiro quadro.
+        fn look(&mut self, third: bool) {
+            self.app.world_mut().resource_mut::<crate::terceira::Chase>().active = third;
+            for _ in 0..5 {
+                self.app.world_mut().resource_mut::<Time<Real>>().advance_by(std::time::Duration::from_millis(100));
+                self.app.update();
+                let world = self.app.world_mut();
+                let bare: Vec<Entity> = world
+                    .query::<(Entity, &Actor)>()
+                    .iter(world)
+                    .filter(|(_, actor)| actor.player.is_none())
+                    .map(|(entity, _)| entity)
+                    .collect();
+                for body in bare {
+                    let player = world.spawn(AnimationPlayer::default()).id();
+                    world.get_mut::<Actor>(body).unwrap().player = Some(player);
+                }
+            }
+        }
+
+        /// Os ossos que os passos largaram: no grafo, que é de todos, e o que os gestos do corpo usam.
+        fn arms(&mut self) -> (u64, u64) {
+            let world = self.app.world_mut();
+            let actor = world.query::<&Actor>().single(world).unwrap();
+            let player = actor.player.unwrap();
+            let playing = world.get::<AnimationPlayer>(player).unwrap();
+            let used = gestos::CLIPS
+                .into_iter()
+                .filter(|(name, _)| {
+                    let node = world.resource::<Cast>().ready[&Role::Player].clips[*name].0;
+                    playing.animation(node).is_some()
+                })
+                .fold(0, |mask, (_, groups)| mask | groups);
+            let graph = world.resource::<Assets<AnimationGraph>>().get(&self.graph).unwrap();
+            (graph.get(self.walk).unwrap().mask, used)
+        }
+    }
+
+    type State = (&'static str, fn(&mut jogo::Office), fn(&mut jogo::Office));
+
+    #[test]
+    fn switching_cameras_in_any_state_leaves_no_arm_behind() {
+        let states: [State; 7] = [
+            (
+                "lanterna",
+                |o| {
+                    o.player.battery.toggle();
+                },
+                |o| o.player.battery.turn_off(),
+            ),
+            ("celular", |o| o.player.handset = jogo::Handset::held(1.0), |o| o.player.handset = jogo::Handset::default()),
+            ("café", |o| o.pack.drinking = 1.0, |o| o.pack.drinking = 0.0),
+            ("mirando", |o| o.player.aiming = true, |o| o.player.aiming = false),
+            (
+                "ferido",
+                |o| {
+                    o.life.hurt(o.life.quarters - 1);
+                },
+                |_| {},
+            ),
+            ("agachado", |o| o.player.crouching = true, |o| o.player.crouching = false),
+            ("escondido", |o| o.player.spot = Some(0), |o| o.player.spot = None),
+        ];
+        for (name, start, stop) in states {
+            // Sai da terceira pessoa no meio do gesto e volta com ele, ou já sem ele.
+            for over_there in [false, true] {
+                let mut stage = Stage::new();
+                stage.look(true);
+                start(stage.office());
+                stage.look(true);
+                let (mask, used) = stage.arms();
+                assert_eq!(mask, used, "{name}");
+                stage.look(false);
+                if over_there {
+                    stop(stage.office());
+                }
+                stage.look(true);
+                let (mask, used) = stage.arms();
+                assert_eq!(mask, used, "{name}, voltando (parou lá: {over_there})");
+                stop(stage.office());
+                stage.look(true);
+                assert_eq!(stage.arms(), (0, 0), "{name}, depois");
+            }
+        }
     }
 
     #[test]

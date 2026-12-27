@@ -8,7 +8,7 @@
 
 use crate::materiais::vec;
 use crate::partida::Match;
-use crate::planos::{Cut, SHOTS, Threat, WALLS};
+use crate::planos::{Cut, Fixed, SHOTS, Threat, WALLS};
 use crate::porta::{self, Passage};
 use bevy::prelude::*;
 use nucleo::prelude as jogo;
@@ -62,6 +62,8 @@ pub struct Chase {
     pub instant: bool,
     /// Dentro de um esconderijo, ou entrando e saindo dele.
     pub hiding: bool,
+    /// Num plano fixo, até onde ele precisa ver; fora dele, zero.
+    pub reach_of_shot: f32,
     yaw: f32,
     /// De 0 a 1, quanto ela está no enquadramento de quem mira.
     aim: f32,
@@ -73,6 +75,8 @@ pub struct Chase {
     anchor: Vec3,
     height: f32,
     cut: Cut,
+    /// Os das salas fechadas e os dos esconderijos, que cortam secos.
+    fixed: Fixed,
     /// Como `reach`, para o plano encenado.
     staged: f32,
     snap_left: f32,
@@ -87,6 +91,7 @@ impl Default for Chase {
             ahead: Vec3::NEG_Z,
             instant: false,
             hiding: false,
+            reach_of_shot: 0.0,
             yaw: 0.0,
             aim: 0.0,
             peek: 0.0,
@@ -95,6 +100,7 @@ impl Default for Chase {
             anchor: Vec3::ZERO,
             height: 0.0,
             cut: Cut::default(),
+            fixed: Fixed::default(),
             staged: 1.0,
             snap_left: 0.0,
         }
@@ -203,6 +209,18 @@ pub fn follow(
         at = at.lerp(at.lerp(vec(chest), 0.5), chase.aim);
     }
 
+    // Mirando e no agarrão, volta às costas: é preciso ver os dois.
+    let still = chase.fixed.step(o).filter(|_| !o.player.aiming && o.grabbed_left <= 0.0);
+    chase.reach_of_shot = still.map_or(0.0, |still| still.reach);
+    if let Some(still) = still {
+        chase.cut.rest();
+        chase.staged = 1.0;
+        chase.eye = vec(still.eye);
+        let look = still.look.map_or(head - Vec3::Y * 0.4, vec);
+        chase.ahead = (look - chase.eye).normalize_or(ahead);
+        return;
+    }
+
     let step = if chase.instant { 10.0 } else { delta };
     chase.cut.step(o.player.at, threat(o), recentre, step);
     let blend = chase.cut.blend();
@@ -273,17 +291,20 @@ pub fn steer(
     mut held: Local<Option<(Vec2, f32)>>,
 ) {
     let o = now.office();
-    if !chase.active || chase.hiding || passage.is_running() {
+    if chase.mode == Mode::First {
         *held = None;
         return;
     }
     let c = &mut entered.0.controls;
+    // Em terceira pessoa o mouse não mexe em nada, nem escondido, nem atravessando uma porta, nem mirando.
+    (c.turn, c.tilt) = (0.0, -o.player.pitch);
+    if !chase.active || chase.hiding || passage.is_running() {
+        *held = None;
+        return;
+    }
     // Espaço atira, para não precisar do mouse.
     c.fire_pressed |= keys.just_pressed(KeyCode::Space);
     c.fire_held |= keys.pressed(KeyCode::Space);
-    // Mirando sem alvo, o mouse vira o corpo; com alvo, quem vira é a trava.
-    let free_turn = if o.player.aiming && o.lockable().is_none() { c.turn } else { 0.0 };
-    (c.turn, c.tilt) = (free_turn, -o.player.pitch);
     let push = Vec2::new(c.right, c.ahead);
     if push == Vec2::ZERO || o.pack.is_open {
         *held = None;
@@ -304,4 +325,59 @@ pub fn steer(
     c.turn = gap * (1.0 - (-STEER * time.delta_secs()).exp());
     c.right = 0.0;
     c.ahead = push.length().min(1.0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::entrada::Entered;
+
+    type State = (&'static str, fn(&mut jogo::Office));
+
+    /// O que as regras recebem de um mouse que se mexeu, com quem joga naquele estado.
+    fn moved(mode: Mode, active: bool, state: fn(&mut jogo::Office)) -> (f32, f32) {
+        let plan = jogo::Plan::build(jogo::Font { glyphs: Vec::new() });
+        let mut now = Match::new(jogo::Session::new(&plan, 3));
+        now.session.office.player.pitch = 0.2;
+        state(&mut now.session.office);
+        let mut entered = Entered::default();
+        (entered.0.controls.turn, entered.0.controls.tilt) = (0.5, 0.5);
+        let mut app = App::new();
+        app.insert_resource(Chase { mode, active, ..Chase::default() })
+            .insert_resource(now)
+            .insert_resource(entered)
+            .insert_resource(Time::<Real>::default())
+            .insert_resource(ButtonInput::<KeyCode>::default())
+            .init_resource::<Passage>()
+            .add_systems(Update, steer);
+        app.update();
+        let c = app.world().resource::<Entered>().0.controls;
+        (c.turn, c.tilt)
+    }
+
+    #[test]
+    fn in_third_person_the_mouse_never_turns_nor_tilts_anything() {
+        let states: [State; 8] = [
+            ("parado", |_| {}),
+            ("lanterna", |o| {
+                o.player.battery.toggle();
+            }),
+            ("celular", |o| o.player.handset = jogo::Handset::held(1.0)),
+            ("café", |o| o.pack.drinking = 1.0),
+            ("mirando", |o| o.player.aiming = true),
+            ("ferido", |o| {
+                o.life.hurt(o.life.quarters - 1);
+            }),
+            ("agachado", |o| o.player.crouching = true),
+            ("escondido", |o| o.player.spot = Some(0)),
+        ];
+        for (name, state) in states {
+            // Inclusive no primeiro quadro depois da primeira pessoa, antes de a câmera se armar.
+            for active in [false, true] {
+                assert_eq!(moved(Mode::Behind, active, state), (0.0, -0.2), "{name} {active}")
+            }
+            // Na primeira pessoa o mouse continua olhando.
+            assert_eq!(moved(Mode::First, false, state), (0.5, 0.5), "{name}")
+        }
+    }
 }

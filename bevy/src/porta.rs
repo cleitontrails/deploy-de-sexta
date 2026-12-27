@@ -27,7 +27,7 @@ pub fn room_of(at: jogo::Vec3) -> Option<usize> {
 }
 
 /// Do referencial da porta para o do andar: `x` ao longo dela, `z` através.
-fn beside(door: &jogo::Door, x: f32, z: f32) -> jogo::Vec3 {
+pub(crate) fn beside(door: &jogo::Door, x: f32, z: f32) -> jogo::Vec3 {
     door.spot.at.add(jogo::turn_y(jogo::v3(x, 0.0, z), jogo::radians(door.spot.yaw)))
 }
 
