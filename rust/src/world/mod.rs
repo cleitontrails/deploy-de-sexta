@@ -16,6 +16,9 @@ mod collision;
 #[cfg(test)]
 mod collision_tests;
 mod daniel;
+mod encaixe;
+#[cfg(test)]
+mod encaixe_tests;
 mod errands;
 #[cfg(test)]
 mod escape_tests;
@@ -130,6 +133,7 @@ pub use breakers::*;
 pub use brewer::*;
 pub use collision::*;
 pub use daniel::*;
+pub use encaixe::*;
 pub use errands::*;
 pub use fire::*;
 pub use fixtures::*;

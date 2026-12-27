@@ -64,6 +64,7 @@ tiles! {
     T_FLAME = |a| flame(a, 0);
     T_FLAME_2 = |a| flame(a, 1);
     T_FLAME_3 = |a| flame(a, 2);
+    T_FROSTED = frosted;
     T_FONT = letters;
 }
 
@@ -744,6 +745,23 @@ fn glass(a: &mut Art) {
         a.stroke((x - 2.0, y + 4.0), (x - 4.0, y + 26.0), 3.0, grey(0.24), 0.3)
     }
     a.grain(0.3, 386)
+}
+
+/// Sandblasted glass, from the ceiling to the floor: milky and even, with no paint on it to peel; only what ran
+/// down, the hands at the height of a chest and the grime over the skirting.
+fn frosted(a: &mut Art) {
+    a.each(|x, y, _| v3(0.6, 0.62, 0.64).scale(0.86 + 0.18 * cloud(x, y, 2, 431)));
+    a.each(|x, y, p| {
+        let run = noise(x, 0.0, 34, 1, 432).powi(4) * noise(x, y, 40, 3, 433);
+        let low = step(0.72, 1.0, y) * (0.3 + 0.7 * cloud(x, y, 6, 434));
+        let high = (1.0 - step(0.0, 0.16, y)) * cloud(x, y, 6, 435);
+        p.lerp(v3(0.2, 0.18, 0.15), run * 0.7 + low * 0.6 + high * 0.6)
+    });
+    for (x, y) in [(24.0, 74.0), (37.0, 79.0), (91.0, 70.0)] {
+        a.spot((x, y), (4.0, 3.2), v3(0.34, 0.33, 0.31), 0.45);
+        a.stroke((x - 1.0, y + 3.0), (x - 3.0, y + 20.0), 2.4, v3(0.38, 0.37, 0.35), 0.35)
+    }
+    a.grain(0.07, 436)
 }
 
 fn night_window(a: &mut Art) {

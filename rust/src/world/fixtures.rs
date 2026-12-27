@@ -57,17 +57,17 @@ impl Plan {
     pub fn fixtures(&mut self) {
         self.panel(0.55, 0.32, TERMINAL.point(v3(0.0, 1.07, -0.112)), SCREEN_BLANK, TERMINAL.yaw, L_IT);
         self.light(TERMINAL.point(v3(0.0, 1.2, 0.4)), v3(0.5, 1.0, 0.7), 1.1, 3.2, L_IT);
-        self.thing("interruptores", 0, PANEL.place(), L_OPEN, Mesh::switch_box);
+        self.mount("interruptores", PANEL, L_OPEN, Mesh::switch_box);
         for phone in PHONES {
-            self.thing("telefone", 0, phone.place(), L_OPEN, Mesh::phone)
+            self.mount("telefone", phone, L_OPEN, Mesh::phone)
         }
         // As sabotagens. Sem letreiro nenhum: cada uma se reconhece pela forma e pela luz.
-        self.thing("quadro geral", 0, POWER_BOARD.place(), L_OPEN, Mesh::main_board);
+        self.mount("quadro geral", POWER_BOARD, L_OPEN, Mesh::main_board);
         self.light(POWER_BOARD.point(v3(0.0, 2.3, 0.6)), v3(1.0, 0.62, 0.12), 1.3, 4.5, L_OPEN);
-        self.thing("painel de rede", 0, NETWORK_RACK.place(), L_SERVERS, Mesh::network_panel);
+        self.mount("painel de rede", NETWORK_RACK, L_SERVERS, Mesh::network_panel);
         self.light(NETWORK_RACK.point(v3(0.0, 1.7, 0.5)), v3(0.25, 1.0, 0.45), 1.0, 2.8, L_SERVERS);
-        self.thing("relógio de ponto", 0, MAIL_DESK.place(), L_HR, Mesh::time_clock);
-        self.panel(0.3, 0.14, MAIL_DESK.point(v3(0.0, 1.52, 0.128)), SCREEN_BLANK, MAIL_DESK.yaw, L_HR);
+        self.mount("relógio de ponto", MAIL_DESK, L_HR, Mesh::time_clock);
+        self.panel(0.3, 0.14, Job::Mail.stand().point(v3(0.0, 1.52, 0.128)), SCREEN_BLANK, MAIL_DESK.yaw, L_HR);
         self.light(MAIL_DESK.point(v3(0.0, 1.6, 0.6)), v3(0.5, 1.0, 0.7), 1.0, 3.0, L_HR);
     }
 }

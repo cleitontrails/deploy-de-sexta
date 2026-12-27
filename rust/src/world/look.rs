@@ -56,8 +56,9 @@ pub const PAINT: Look = Look {
     finish: Finish::Lit,
 };
 
-/// Once from the ceiling to the floor.
-const WALL_SCALE: Vec2 = Vec2 { x: 0.37, y: 0.37 };
+/// Once from the ceiling to the floor, whatever the wall is made of: the two colours of the paint meet at the
+/// same height in every room and go around the corners.
+const WALL_SCALE: Vec2 = Vec2 { x: 0.37, y: 1.0 / HEIGHT };
 
 const fn walls(tile: u32, tint: Vec3) -> Look {
     Look { tile, tint, scale: WALL_SCALE, ..PAINT }
@@ -78,7 +79,7 @@ pub const WALL_OFFICE: Look = walls(T_WALL, v3(1.05, 0.78, 0.66));
 pub const FIRE_RED: Look = stuff(T_METAL, v3(1.15, 0.22, 0.16), 1.2);
 /// Glass that lets no shape through, between its metal profiles.
 pub const FROSTED: Look =
-    Look { glow: Vec3 { x: 0.5, y: 0.68, z: 0.66 }, energy: 0.015, ..stuff(T_PLAIN, v3(0.62, 0.82, 0.82), 0.8) };
+    Look { glow: Vec3 { x: 0.72, y: 0.8, z: 0.9 }, energy: 0.02, ..walls(T_FROSTED, WHITE) };
 /// The lit face of the spot over the sign, and the display of a coffee machine.
 pub const SIGN_SPOT: Look = Look { glow: Vec3 { x: 0.55, y: 0.7, z: 1.0 }, energy: 1.2, ..stuff(T_PLAIN, WHITE, 1.0) };
 pub const COFFEE_DISPLAY: Look =
@@ -86,12 +87,13 @@ pub const COFFEE_DISPLAY: Look =
 /// Shut blinds behind the glass.
 pub const BLINDS: Look = stuff(T_METAL, v3(0.82, 0.82, 0.76), 1.2);
 pub const PANELLING: Look = walls(T_PANELLING, WHITE);
-pub const TILE_WALL: Look = walls(T_TILE_WALL, WHITE);
-pub const NIGHT_WINDOW: Look = Look { tile: T_NIGHT_WINDOW, scale: Vec2 { x: 0.5, y: 0.37 }, glow: WHITE, energy: 0.9, ..PAINT };
+/// The tiles are square: these repeat.
+pub const TILE_WALL: Look = Look { scale: Vec2 { x: 0.37, y: 0.37 }, ..walls(T_TILE_WALL, WHITE) };
+pub const NIGHT_WINDOW: Look = Look { tile: T_NIGHT_WINDOW, scale: Vec2 { x: 0.5, y: 1.0 / HEIGHT }, glow: WHITE, energy: 0.9, ..PAINT };
 pub const GLASS: Look = Look {
     tile: T_GLASS,
     tint: Vec3 { x: 0.62, y: 0.74, z: 0.7 },
-    scale: Vec2 { x: 0.4, y: 0.37 },
+    scale: Vec2 { x: 0.4, y: 1.0 / HEIGHT },
     offset: TOP,
     finish: Finish::Glass,
     ..PAINT

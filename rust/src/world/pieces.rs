@@ -761,10 +761,7 @@ impl Mesh {
             if variant == 0 { DIFFUSER } else { HOLE },
         );
         if variant != 0 {
-            // Broken in the middle: whole, it would come down to the height of a face.
-            let long = 0.5;
-            let fallen = placed(v3(-w * 0.5 + 0.05, -0.05, 0.0), v3(0.0, 0.0, -62.0));
-            self.box_of(fallen, v3(long, 0.012, d - 0.1), v3(long * 0.5, 0.0, 0.0), DIFFUSER);
+            // The diffuser is gone: hanging, from afar it was a sheet of paper in the air.
             self.wire(HERE, &[(0.2, 0.0, 0.1), (0.24, -0.14, 0.12), (0.18, -0.34, 0.1)], 0.007, 4, PLASTIC_DARK);
             for z in [-0.12, 0.12] {
                 self.wire(HERE, &[(-0.5, -0.03, z), (0.5, -0.03, z)], 0.016, 6, stuff(T_PLAIN, grey(0.6), 1.0))
@@ -772,13 +769,9 @@ impl Mesh {
         }
     }
 
-    /// A plate that fell: the dark above, what is left of it hanging, and a loose cable.
+    /// A plate that fell: the dark above, and a loose cable.
     pub fn fallen_plate(&mut self, variant: u64) {
         self.face_with(placed(v3(0.0, -0.006, 0.0), v3(90.0, 0.0, 0.0)), 0.6, 0.6, HOLE);
-        let plate = stuff(T_CEILING, grey(0.85), 0.8);
-        if variant != 1 {
-            self.box_of(placed(v3(-0.19, -0.24, 0.0), v3(0.0, 0.0, -66.0)), v3(0.56, 0.02, 0.58), NONE, plate)
-        }
         let long = 0.5 + 0.2 * variant as f32;
         let swing: Vec<_> = (0..9)
             .map(|i| {

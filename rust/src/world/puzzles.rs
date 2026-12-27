@@ -87,6 +87,11 @@ pub fn clue_place(clue: Clue, rooms: [u8; 3]) -> CluePlace {
     }
 }
 
+/// Largura e altura do papel.
+pub fn clue_size(clue: Clue) -> (f32, f32) {
+    if clue == Clue::PostIt { (0.16, 0.16) } else { (0.24, 0.33) }
+}
+
 /// O que está escrito no papel.
 pub fn clue_text(clue: Clue, s: &Solutions) -> (&'static str, Vec<String>) {
     let t = s.terminal;
@@ -134,7 +139,8 @@ impl CluePlace {
 impl Mesh {
     /// Um papel com pista: maior e mais claro que o lixo do chão, com as linhas escritas.
     pub fn clue_sheet(&mut self, at: Transform, post_it: bool) {
-        let (width, height, tint) = if post_it { (0.16, 0.16, v3(1.0, 0.82, 0.2)) } else { (0.24, 0.33, v3(0.96, 0.94, 0.84)) };
+        let (width, height) = clue_size(if post_it { Clue::PostIt } else { Clue::Diagram });
+        let tint = if post_it { v3(1.0, 0.82, 0.2) } else { v3(0.96, 0.94, 0.84) };
         self.panel(at.mul(placed_yaw(v3(0.0, 0.0, 0.004), 0.0)), width, height, Look { tint, ..SHEET });
         // A tarja vermelha separa a pista dos papéis de enfeite das mesas.
         if !post_it {
@@ -163,7 +169,8 @@ impl Mesh {
 
 impl Office {
     pub fn clue_place(&self, clue: Clue) -> CluePlace {
-        clue_place(clue, self.puzzles.solutions.rooms)
+        let hung = self.papers.iter().find(|(other, _)| *other == clue).map(|(_, place)| *place);
+        hung.unwrap_or_else(|| clue_place(clue, self.puzzles.solutions.rooms))
     }
 
     /// A caixa que `E` pega.

@@ -118,6 +118,9 @@ pub struct Plan {
     /// What is written on the walls, for the tests to read.
     #[cfg(test)]
     pub written: Vec<String>,
+    /// Os quadros, telas e placas chatos: o meio, para onde olham, a largura e a altura.
+    #[cfg(test)]
+    pub panels: Vec<(Stand, f32, f32)>,
     /// The furniture: what there is, and where each one stands.
     pub models: Vec<Model>,
     pub pieces: Vec<Fixture>,
@@ -137,6 +140,10 @@ pub struct Plan {
     pub barriers: Vec<Barrier>,
     /// Mugs and staplers to throw.
     pub loose: Vec<LooseSpot>,
+    /// O que ocupa um lugar nas paredes, para as portas não baterem nele.
+    pub hung: Vec<Solid>,
+    /// Os papéis de parede, já presos no que há atrás.
+    pub papers: Vec<(Clue, CluePlace)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -248,6 +255,8 @@ impl Plan {
             chunks: Vec::new(),
             #[cfg(test)]
             written: Vec::new(),
+            #[cfg(test)]
+            panels: Vec::new(),
             models: Vec::new(),
             pieces: Vec::new(),
             leaves: Vec::new(),
@@ -262,6 +271,8 @@ impl Plan {
             covers: Vec::new(),
             barriers: Vec::new(),
             loose: Vec::new(),
+            hung: Vec::new(),
+            papers: Vec::new(),
         };
         p.shell();
         p.raise_walls();
@@ -271,10 +282,14 @@ impl Plan {
         p.havens();
         p.breakers();
         p.locks();
+        p.readers();
         p.shade();
         p.loose_things();
         p.useful_things();
         p.texts();
+        p.hang_doors();
+        p.clear_loose();
+        p.settle_papers();
         p
     }
 
@@ -334,6 +349,8 @@ impl Plan {
     }
 
     pub fn panel(&mut self, width: f32, height: f32, center: Vec3, look: Look, yaw: f32, layers: u32) {
+        #[cfg(test)]
+        self.panels.push((Stand { at: center, yaw }, width, height));
         let i = self.chunk(layers, center, if look.finish == Finish::Beacon { Reach::Guide } else { Reach::Always });
         self.chunks[i].mesh.face_with(placed_yaw(center, yaw), width, height, look)
     }
@@ -702,6 +719,8 @@ impl Plan {
 
 /// Largura e altura da plaquinha do número de uma sala, em metros.
 pub const PLATE_SIZE: (f32, f32) = (0.15, 0.1);
+/// Do meio da parede até a face da plaquinha.
+const PLATE_OUT: f32 = 0.137;
 
 /// A plaquinha de uma sala de vidro, ao lado do batente da porta dela.
 #[derive(Clone, Copy)]
@@ -712,6 +731,8 @@ pub struct RoomPlate {
     /// O meio da placa.
     pub at: Vec3,
     pub yaw: f32,
+    /// Para que lado dela fica a parede livre: 1 à direita de quem a lê.
+    side: f32,
 }
 
 /// Por fora de cada sala de vidro e do lado do trinco, onde a folha aberta não a tapa.
@@ -726,9 +747,9 @@ pub fn room_plates(doors: &[DoorSpot]) -> Vec<RoomPlate> {
                 continue;
             }
             let beside = turn_y(v3(DOOR_WIDTH * 0.5 + 0.22, 0.0, 0.0), radians(door.yaw));
-            let at = door.at.add(beside).add(normal.scale(side * 0.135)).add(v3(0.0, 1.58, 0.0));
+            let at = door.at.add(beside).add(normal.scale(side * PLATE_OUT)).add(v3(0.0, 1.58, 0.0));
             let yaw = door.yaw + if side < 0.0 { 180.0 } else { 0.0 };
-            plates.push(RoomPlate { zone, door: door.at, at, yaw });
+            plates.push(RoomPlate { zone, door: door.at, at, yaw, side });
         }
     }
     plates
@@ -742,6 +763,12 @@ impl Plan {
             let front = turn_y(v3(0.0, 0.0, 1.0), radians(plate.yaw));
             let across = turn_y(v3(1.0, 0.0, 0.0), radians(plate.yaw));
             let (width, height) = PLATE_SIZE;
+            // O suporte dela, do batente para fora: o vidro atrás não a segura.
+            let long = DOOR_WIDTH * 0.5 + 0.22 + width * 0.5 + 0.02 - JAMB;
+            let middle = plate.at.sub(front.scale(PLATE_OUT)).sub(across.scale((long - width - 0.04) * 0.5 * plate.side));
+            let chunk = self.chunk(plain.layers, middle, Reach::Always);
+            let size = v3(long, height + 0.04, PLATE_OUT * 2.0 - 0.004);
+            self.chunks[chunk].mesh.box_of(placed_yaw(middle, plate.yaw), size, Vec3::ZERO, IRON);
             self.panel(width, height, plate.at, PLATE_METAL, plate.yaw, plain.layers);
             // A sujeira junta embaixo, cada placa de um jeito; e os dois parafusos.
             let lean = (zone_number(plate.zone) % 5) as f32 * 0.012 - 0.024;

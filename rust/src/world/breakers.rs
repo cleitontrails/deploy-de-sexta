@@ -49,8 +49,7 @@ impl Plan {
     pub fn breakers(&mut self) {
         for s in SECTORS {
             let layers = zone_of(s.breaker.point(v3(0.0, 0.0, 0.5))).map_or(L_OPEN, layers_of);
-            let place = s.breaker.place();
-            self.thing("disjuntor", 0, place, layers, Mesh::breaker_box);
+            self.mount("disjuntor", s.breaker, layers, Mesh::breaker_box);
         }
     }
 }

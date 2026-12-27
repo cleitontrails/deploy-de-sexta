@@ -198,6 +198,8 @@ pub struct Office {
     pub pickups: Vec<Pickup>,
     /// What can be thrown, what is in the hand and what is in the air.
     pub loose: Vec<LooseSpot>,
+    /// Os papéis de parede, onde o andar os prendeu.
+    pub papers: Vec<(Clue, CluePlace)>,
     pub pack: Pack,
     /// Chaves e o crachá provisório.
     pub pockets: Pockets,
@@ -344,6 +346,7 @@ impl Office {
             haven: None,
             chest: Chest::default(),
             loose: plan.loose.clone(),
+            papers: plan.papers.clone(),
             pack: Pack::default(),
             pockets: Pockets::default(),
             stashes: [false; STASHES.len()],

@@ -520,7 +520,7 @@ impl Office {
             }
         }
         for (i, s) in SECTORS.iter().enumerate() {
-            if let Some(t) = s.breaker.case(v3(0.5, 0.75, 0.25), v3(0.0, 1.45, 0.1)).hit(from, to)
+            if let Some(t) = s.breaker.on_wall().case(v3(0.5, 0.75, 0.25), v3(0.0, 1.45, 0.1)).hit(from, to)
                 && t < nearest
             {
                 nearest = t;

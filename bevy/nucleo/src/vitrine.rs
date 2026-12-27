@@ -320,7 +320,7 @@ fn openings(o: &Office, all: &mut Vec<Shown>) {
     }
     for (s, b) in SECTORS.iter().zip(&o.breakers) {
         let ready = b.dark_left + b.rest_left <= 0.0;
-        all.push(one(if ready { Shape::BreakerOn } else { Shape::BreakerOff }, s.breaker.place()))
+        all.push(one(if ready { Shape::BreakerOn } else { Shape::BreakerOff }, s.breaker.on_wall().place()))
     }
 }
 

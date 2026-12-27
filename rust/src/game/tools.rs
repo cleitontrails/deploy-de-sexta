@@ -103,6 +103,53 @@ impl Shots<'_> {
         self.glass_doors()
     }
 
+    /// O acabamento: as vistas que o usuário reprovou, cada coisa presa à parede e cada porta aberta.
+    fn finishing(&mut self) {
+        let views = [
+            ("a-inicio", v3(-3.86, 0.0, -26.62), 42.5),
+            ("a-mesas-leste", v3(16.16, 0.0, -35.48), -168.4),
+            ("a-porta-46", v3(10.03, 0.0, -54.27), 77.8),
+            ("a-vidro-fosco", v3(24.05, 0.0, -65.04), 330.1),
+            ("a-mesas-oeste", v3(-17.33, 0.0, -65.17), 355.7),
+        ];
+        let open_all = |shots: &mut Self| {
+            for door in &mut shots.office().doors {
+                (door.is_open, door.angle) = (true, door.spot.open_degrees)
+            }
+        };
+        for (name, at, yaw) in views {
+            let ahead = forward_of(radians(yaw));
+            self.pose(at, at.add(ahead.scale(3.0)).add(v3(0.0, 1.58, 0.0)), true);
+            open_all(self);
+            self.session().hud = Hud::default();
+            self.save(name)
+        }
+        let mut stands: Vec<(String, Stand)> = Vec::new();
+        stands.extend(PHONES.iter().enumerate().map(|(i, s)| (format!("telefone-{i}"), *s)));
+        stands.extend(SECTORS.iter().enumerate().map(|(i, s)| (format!("disjuntor-{i}"), s.breaker)));
+        stands.extend(JOBS.iter().map(|job| (format!("painel-{job:?}").to_lowercase(), job.stand())));
+        for clue in CLUES {
+            let place = self.office().clue_place(clue);
+            self.pose(place.front, place.at, true);
+            self.office().stashes[ST_HR] = true;
+            self.save(&format!("a-pista-{clue:?}").to_lowercase())
+        }
+        for (name, stand) in stands {
+            self.pose(stand.point(v3(0.5, 0.0, 1.5)), stand.point(v3(0.0, 1.4, 0.0)), true);
+            self.save(&format!("a-{name}"))
+        }
+        for i in 0..self.office().doors.len() {
+            let spot = self.office().doors[i].spot;
+            let side = -spot.open_degrees.signum();
+            let at = placed_yaw(spot.at, spot.yaw);
+            let (from, to) = (at.transform_point3(v3(0.9, 0.0, 2.2 * side)), at.transform_point3(v3(-0.5, 1.3, 0.4 * side)));
+            self.pose(from, to, true);
+            open_all(self);
+            self.session().hud = Hud::default();
+            self.save(&format!("a-aberta-{i:02}"))
+        }
+    }
+
     /// As trancas: cada porta com a sua luz, as gavetas, os armários, o crachá saindo e os atalhos.
     fn locks(&mut self) {
         let door = |shots: &mut Self, name: &str, i: usize, side: f32, far: f32| {
@@ -1313,6 +1360,7 @@ impl Game {
         shots.rooms();
         shots.havens();
         shots.locks();
+        shots.finishing();
         shots.sweep();
         shots.all_saved
     }

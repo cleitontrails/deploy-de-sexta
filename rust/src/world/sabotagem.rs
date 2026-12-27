@@ -47,12 +47,13 @@ impl Job {
     }
 
     pub fn stand(self) -> Stand {
-        match self {
+        let drawn = match self {
             Job::Power => POWER_BOARD,
             Job::Network => NETWORK_RACK,
             Job::Mail => MAIL_DESK,
             Job::Screen => PANEL,
-        }
+        };
+        drawn.on_wall()
     }
 
     /// O que se faz, no texto do `E`.

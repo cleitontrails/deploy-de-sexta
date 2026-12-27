@@ -98,6 +98,7 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         sees_in_the_dark: _,
         #[cfg(test)]
         fixed_lights: _,
+        papers: _,
         #[cfg(not(test))]
         fixed_lights: _,
     } = o;

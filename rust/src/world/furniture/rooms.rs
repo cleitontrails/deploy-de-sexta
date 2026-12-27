@@ -195,7 +195,7 @@ impl Plan {
         self.bulk(v3(0.9, 0.4, 0.5), v3(-5.0, 0.0, -70.4), Bulk::Table, L_OPEN);
         self.flower(v3(-5.0, 0.4, -70.4), L_OPEN);
         self.case(v3(3.2, 0.012, 2.4), v3(-5.0, 0.006, -70.0), FABRIC_DARK, L_OPEN);
-        self.thing("guirlanda", 0, placed_yaw(v3(-10.3, 1.65, -78.16), 180.0), L_OPEN, Mesh::wreath);
+        self.mount("guirlanda", Stand { at: v3(-11.3, 1.65, -78.16), yaw: 180.0 }, L_OPEN, Mesh::wreath);
         self.thing("árvore", 0, placed_yaw(TREE_AT, 0.0), L_OPEN, Mesh::christmas_tree);
         self.solid(TREE_AT.add(v3(0.0, 1.0, 0.0)), v3(1.0, 2.0, 1.0));
         self.solid(TREE_AT.add(v3(-0.9, 0.15, 0.5)), v3(0.4, 0.3, 0.36))
@@ -238,7 +238,7 @@ impl Plan {
     /// A small library on the north side, with four screens beside it: two on top of two.
     pub(super) fn it_props(&mut self) {
         // The top of the room is open: what stands there has a partition behind it.
-        self.case(v3(9.6, 2.3, 0.1), v3(-25.2, 1.15, -22.7), PANELLING, L_IT);
+        self.case(v3(9.6, 2.3, 0.1), v3(-25.2, 1.15, -22.7), Look { offset: Vec2::new(0.0, 1.0 - 1.15 / HEIGHT), ..PANELLING }, L_IT);
         self.solid(v3(-25.2, 1.15, -22.7), v3(9.6, 2.3, 0.1));
         self.shelf(v3(-27.5, 0.0, -22.25), 0.0, 4.0, 41, L_IT);
         self.bulk(v3(3.4, 0.62, 1.1), v3(-22.5, 0.0, -22.1), Bulk::DarkTable, L_IT);
@@ -299,7 +299,7 @@ impl Plan {
         for z in [-24.6_f32, -23.9, -23.2, -22.5] {
             self.cabinet(v3(15.65, 0.0, z), -90.0, L_HR)
         }
-        self.panel(1.6, 0.9, v3(12.5, 1.55, -25.88), WHITEBOARD, 0.0, L_HR);
+        self.hang(1.6, 0.9, Stand { at: v3(12.5, 1.55, -25.88), yaw: 0.0 }, WHITEBOARD, L_HR);
         self.plant(15.5, -25.4, 1.3, L_HR);
         self.plant(9.6, -15.6, 1.0, L_HR);
         self.flower(v3(12.9, 0.76, -23.1), L_HR)
@@ -333,7 +333,7 @@ impl Plan {
             self.sinks(v3(area.x + 0.3, 0.0, middle), 90.0, 3.0, layers)
         }
         for z in [-6.6_f32, -5.6, -4.6] {
-            self.thing("mictório", 0, placed_yaw(v3(15.9, 0.0, z), -90.0), L_MEN, Mesh::urinal);
+            self.mount("mictório", Stand { at: v3(15.9, 0.0, z), yaw: -90.0 }, L_MEN, Mesh::urinal);
             self.solid(v3(15.75, 0.6, z), v3(0.3, 1.0, 0.4))
         }
         // The two on the north: a row of stalls and a row of sinks.
@@ -351,7 +351,7 @@ impl Plan {
             self.sinks(v3(16.0, 0.0, a.z + a.depth - 0.4), 180.0, 4.0, layers)
         }
         for z in [-97.0_f32, -96.0, -95.0, -94.0] {
-            self.thing("mictório", 0, placed_yaw(v3(26.85, 0.0, z), -90.0), L_MEN, Mesh::urinal);
+            self.mount("mictório", Stand { at: v3(26.85, 0.0, z), yaw: -90.0 }, L_MEN, Mesh::urinal);
             self.solid(v3(26.7, 0.6, z), v3(0.3, 1.0, 0.4))
         }
         // The accessible one: wide, with bars by the bowl.
@@ -383,7 +383,7 @@ impl Plan {
             let x = (i as f32 + 0.5) * length / count as f32 - length * 0.5;
             self.thing("cuba", 0, placed_yaw(place.transform_point3(v3(x, 0.85, 0.0)), yaw), layers, Mesh::basin)
         }
-        self.panel(length - 0.2, 0.9, place.transform_point3(v3(0.0, 1.55, -0.27)), MIRROR, yaw, layers)
+        self.hang(length - 0.2, 0.9, Stand { at: place.transform_point3(v3(0.0, 1.55, -0.27)), yaw }, MIRROR, layers)
     }
 
     /// Rows of tables facing a raised stage and the screen.
@@ -442,7 +442,7 @@ impl Plan {
                 self.chair(v3(x - 2.65, 0.0, z + along), -90.0 + turn, L_OPEN);
                 self.chair(v3(x + 2.65, 0.0, z + along + 0.2), 90.0 - turn, L_OPEN)
             }
-            self.panel(2.4, 1.1, v3(a.x + 0.02, 1.5, z - 2.0), WHITEBOARD, 90.0, L_OPEN);
+            self.hang(2.4, 1.1, Stand { at: v3(a.x + 0.02, 1.5, z - 2.0), yaw: 90.0 }, WHITEBOARD, L_OPEN);
             self.plant(a.x + 0.6, a.z + 0.6, 1.3, L_OPEN);
             self.plant(a.x + 0.6, a.z + a.depth - 0.6, 1.0, L_OPEN)
         }
@@ -525,7 +525,7 @@ impl Plan {
             self.thing("micro-ondas", 0, placed_yaw(v3(8.6, 0.96, z), -90.0), L_OPEN, Mesh::microwave)
         }
         // Over the counter of the sink, against the east wall.
-        self.thing("armário de parede", 0, placed_yaw(v3(8.95, 1.65, -138.25), -90.0), L_OPEN, Mesh::cupboards);
+        self.mount("armário de parede", Stand { at: v3(8.95, 1.65, -138.25), yaw: -90.0 }, L_OPEN, Mesh::cupboards);
         self.thing("sanduicheira", 0, placed_yaw(v3(8.55, 0.96, -140.0), -90.0), L_OPEN, Mesh::sandwich_maker);
         self.shelf(v3(8.7, 0.0, -147.6), 90.0, 3.0, 90, L_OPEN);
         self.bulk(v3(1.0, 2.0, 0.76), v3(8.5, 0.0, -145.4), Bulk::Vending, L_OPEN);

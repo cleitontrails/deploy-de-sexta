@@ -72,7 +72,7 @@ impl Office {
             found.push((Target::Reader, EXIT.case(v3(1.8, 2.0, 0.3), v3(0.2, 1.0, 0.12))));
         }
         for (i, s) in SECTORS.iter().enumerate() {
-            found.push((Target::Breaker(i), s.breaker.case(v3(0.5, 0.75, 0.25), v3(0.0, 1.45, 0.1))));
+            found.push((Target::Breaker(i), s.breaker.on_wall().case(v3(0.5, 0.75, 0.25), v3(0.0, 1.45, 0.1))));
         }
         found
     }

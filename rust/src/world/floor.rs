@@ -466,7 +466,7 @@ pub enum Kind {
     Frosted,
     /// Of bare concrete, across a corridor, around a fire door.
     Fire,
-    /// Of the office: solid, with a band of frosted glass at the height of the head.
+    /// Of the office: solid, and painted as the masonry around it.
     Partition,
 }
 
@@ -722,13 +722,6 @@ impl Plan {
                 self.pierced(vertical, line + off, from, to, &inside, look, layers_of(zone))
             }
             self.hide(vertical, middle_line, from, to, inside.clone());
-            if kind == Kind::Partition {
-                let mut cursor = from;
-                for (start, end) in inside.iter().map(|g| (g.from, g.to)).chain([(to, to)]) {
-                    self.band(vertical, line, cursor, start, lit);
-                    cursor = end;
-                }
-            }
             if kind == Kind::Frosted {
                 let mut cursor = from;
                 for (start, end) in inside.iter().map(|g| (g.from, g.to)).chain([(to, to)]) {
@@ -748,30 +741,6 @@ impl Plan {
         }
     }
 
-    /// The band of frosted glass of a partition, and its two rails, on both of its faces.
-    fn band(&mut self, vertical: bool, line: f32, from: f32, to: f32, layers: u32) {
-        // Short of the frames of the doors.
-        let (from, to) = (from + 0.12, to - 0.12);
-        if to <= from {
-            return;
-        }
-        let pieces = ((to - from) / CHUNK).ceil().max(1.0);
-        let length = (to - from) / pieces;
-        for i in 0..pieces as usize {
-            let along = from + length * (i as f32 + 0.5);
-            let at = if vertical { v3(line, 0.0, along) } else { v3(along, 0.0, line) };
-            let place = placed_yaw(at, if vertical { 90.0 } else { 0.0 });
-            for face in [-WALL - 0.006, WALL + 0.006] {
-                let chunk = self.chunk(layers, at, Reach::Always);
-                let mesh = &mut self.chunks[chunk].mesh;
-                mesh.box_of(place, v3(length, 0.8, 0.012), v3(0.0, 1.75, face), FROSTED);
-                for y in [1.33, 2.17] {
-                    mesh.box_of(place, v3(length, 0.05, 0.03), v3(0.0, y, face), FRAME)
-                }
-            }
-        }
-    }
-
     /// The profiles of a run of frosted glass, in the pieces in which its wall was built.
     fn profiles(&mut self, vertical: bool, line: f32, from: f32, to: f32, layers: u32) {
         let pieces = ((to - from) / CHUNK).ceil().max(1.0);
@@ -779,7 +748,20 @@ impl Plan {
         for i in 0..pieces as usize {
             let along = from + length * (i as f32 + 0.5);
             let center = if vertical { v3(line, HEIGHT * 0.5, along) } else { v3(along, HEIGHT * 0.5, line) };
-            self.glass_frame(center, length, HEIGHT, vertical, layers, 2.0 * WALL + 0.04)
+            let deep = 2.0 * WALL + 0.04;
+            self.glass_frame(center, length, HEIGHT, vertical, layers, deep);
+            // O que diz que é um painel e não uma parede pintada: o rodapé de chapa, a travessa na altura das
+            // portas e os montantes grossos nas pontas.
+            let chunk = self.chunk(layers | L_OPEN, center, Reach::Always);
+            let mesh = &mut self.chunks[chunk].mesh;
+            let place = placed_yaw(center, if vertical { 90.0 } else { 0.0 });
+            let at = |x: f32, y: f32| v3(x, y - HEIGHT * 0.5, 0.0);
+            mesh.box_of(place, v3(length, 0.34, deep + 0.01), at(0.0, 0.17), IRON);
+            mesh.box_of(place, v3(length, 0.09, deep + 0.01), at(0.0, DOOR_HEIGHT + 0.05), IRON);
+            let ends = [(i == 0, -1.0), (i + 1 == pieces as usize, 1.0)];
+            for (_, side) in ends.into_iter().filter(|(is_end, _)| *is_end) {
+                mesh.box_of(place, v3(0.11, HEIGHT, deep + 0.02), at(side * (length * 0.5 - 0.055), HEIGHT * 0.5), IRON)
+            }
         }
     }
 

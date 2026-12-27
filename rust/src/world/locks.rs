@@ -369,8 +369,17 @@ pub enum LockPart {
 }
 
 /// A altura das luzes das portas, e a que o modelo da luz já traz.
-const LAMP_HEIGHT: f32 = 1.35;
+pub const LAMP_HEIGHT: f32 = 1.35;
 const LAMP_OF_THE_MODEL: f32 = 1.68;
+/// As costas da luz no modelo dela: ver `pilot_light`.
+const LAMP_BACK: f32 = 0.075;
+
+/// Do meio da porta `i` até a luz da tranca, ao longo da parede, e do meio da parede até as costas dela.
+/// Vermelha no batente vermelho das corta-fogo não se veria: ali ela vai na parede, logo depois dele.
+pub fn lamp_seat(i: usize) -> (f32, f32) {
+    let (beside, back) = if (FIRE_DOORS..ROOM_DOORS.start).contains(&i) { (0.26, 0.155) } else { (0.12, 0.137) };
+    (DOOR_WIDTH * 0.5 + beside, back)
+}
 
 impl Office {
     /// Luzes e barras das portas, gavetas, portas de armário e o que se pega para os bolsos.
@@ -381,9 +390,8 @@ impl Office {
             let lamp = if door.locked || door.his_lock { LockPart::Red } else { LockPart::Green };
             for face in [0.0, 180.0] {
                 let frame = placed_yaw(spot.at, spot.yaw + face);
-                // Vermelha no batente vermelho das corta-fogo não se veria: a luz vai na parede, logo depois dele.
-                let (beside, out) = if (FIRE_DOORS..ROOM_DOORS.start).contains(&i) { (0.26, 0.08) } else { (0.12, 0.06) };
-                let at = v3(DOOR_WIDTH * 0.5 + beside, LAMP_HEIGHT - LAMP_OF_THE_MODEL, out);
+                let (beside, back) = lamp_seat(i);
+                let at = v3(beside, LAMP_HEIGHT - LAMP_OF_THE_MODEL, back - LAMP_BACK);
                 all.push((lamp, frame.mul(placed_yaw(at, 0.0)), 1.6))
             }
             if door.locked && bolt_of(i) == Bolt::Bar {

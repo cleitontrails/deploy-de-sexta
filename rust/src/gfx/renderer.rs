@@ -841,7 +841,7 @@ impl Renderer {
         for (s, b) in SECTORS.iter().zip(&o.breakers) {
             if self.reaches(from, s.breaker.at.add(middle), 1.0, 18.0) {
                 let ready = b.dark_left + b.rest_left <= 0.0;
-                self.mover(if ready { m.breaker_on } else { m.breaker_off }, s.breaker.place(), 1.0);
+                self.mover(if ready { m.breaker_on } else { m.breaker_off }, s.breaker.on_wall().place(), 1.0);
             }
         }
         for p in &o.pack.foam {
