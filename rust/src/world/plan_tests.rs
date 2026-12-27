@@ -429,18 +429,18 @@ fn map_the_canteen_has_two_ways_through_each_division() {
 #[test]
 fn map_nothing_is_written_on_the_scenery_but_the_logo_and_the_screens() {
     let n = names();
-    let (deploy, projects, meetings, access) = (&n.deploy_system, &n.projects, &n.meetings, &n.access);
+    let (deploy, meetings, access) = (&n.deploy_system, &n.meetings, &n.access);
     let mut allowed = vec![
         n.company_long.clone(),
         format!("{deploy} 500"),
-        format!("{projects}\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta"),
-        format!("{projects}\nATRASADO\nsem dono"),
+        "Sala 2\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta".to_string(),
+        "ATRASADO\nsem dono".to_string(),
         "rolling".to_string(),
         format!("{deploy}\nERRO 500"),
-        format!("{projects}\n1 pendência"),
-        format!("{projects}\natrasado"),
+        "1 pendência".to_string(),
+        "atrasado".to_string(),
         format!("{meetings}\n9 não lidas"),
-        format!("{projects}\nvencido"),
+        "vencido".to_string(),
         format!("{access}\n47 alertas"),
         "Contrato\nminuta 38".to_string(),
     ];
