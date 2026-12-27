@@ -6,16 +6,29 @@ use crate::prelude::*;
 /// At arm's length of a phone: this many metres are one pixel of the picture.
 pub const PHONE_AWAY: f32 = 0.15;
 pub const PHONE_PIXEL: f32 = PHONE_AWAY * HALF_VIEW / 120.0;
-/// Of the screen of the phone, in pixels of the picture.
-pub const PHONE_SCREEN: (f32, f32) = (112.0, 200.0);
+/// The screen of the phone in its own points, the resolution of a phone of 2008.
+pub const PHONE_SCREEN: (f32, f32) = (144.0, 176.0);
+/// Each of those points in pixels of the picture: the letters are a quarter larger than the rest.
+pub const PHONE_ZOOM: f32 = 1.25;
+/// Of the screen, in pixels of the picture.
+pub const PHONE_SHOWN: (f32, f32) = (PHONE_SCREEN.0 * PHONE_ZOOM, PHONE_SCREEN.1 * PHONE_ZOOM);
+/// Where the line with the keys begins, in points of the phone.
+pub const PHONE_KEYS_TOP: f32 = 152.0;
 /// The corner of that screen once it is in front of the eyes, in the block of 320 by 240.
-const PHONE_CORNER: (f32, f32) = (188.0, 20.0);
+const PHONE_CORNER: (f32, f32) = (132.0, 10.0);
 /// Farther to the side than this, the phone would be seen askew and the hand would leave it.
 const PHONE_ASIDE: f32 = 40.0;
-const BEZEL: f32 = 6.0;
+pub const PHONE_BEZEL: f32 = 6.0;
 
 /// The left sleeve of who is always cold in the server room.
 const SLEEVE: Look = stuff(T_WEAVE, v3(0.42, 0.5, 0.62), 3.0);
+
+/// The phone with its shell, once it is in front of the eyes, in pixels of the picture.
+pub fn phone_shell(frame: Frame) -> Area {
+    let (x, y) = phone_corner(frame);
+    let edge = PHONE_BEZEL;
+    Area { x: x - edge, z: y - edge, width: PHONE_SHOWN.0 + edge * 2.0, depth: PHONE_SHOWN.1 + edge * 2.0 }
+}
 
 /// The corner of the screen of the phone in this picture: as far from its bottom as the hand is, and a little more
 /// to the right where there is room.
@@ -33,7 +46,7 @@ pub fn on_picture(frame: Frame, p: Vec3) -> Option<(f32, f32)> {
 /// The middle of the screen of the phone, from the pocket to the eyes. `sway` is in whole pixels, so
 /// that the letters stay sharp while walking.
 pub fn phone_pose(frame: Frame, raise: f32, sway: (f32, f32)) -> Transform {
-    let (width, height) = PHONE_SCREEN;
+    let (width, height) = PHONE_SHOWN;
     let corner = phone_corner(frame);
     let rest = v3(
         (corner.0 + (width - frame.width) * 0.5 + sway.0) * PHONE_PIXEL,
@@ -65,11 +78,11 @@ impl Mesh {
     /// The phone and the right hand around it, with the screen in the plane of Z = 0.
     pub fn phone_in_hand(&mut self) {
         let u = PHONE_PIXEL;
-        let (width, height) = ((PHONE_SCREEN.0 + BEZEL * 2.0) * u, (PHONE_SCREEN.1 + BEZEL * 2.0) * u);
+        let (width, height) = ((PHONE_SHOWN.0 + PHONE_BEZEL * 2.0) * u, (PHONE_SHOWN.1 + PHONE_BEZEL * 2.0) * u);
         let shell = Look { tint: v3(0.75, 0.8, 0.9), ..PLASTIC_DARK };
         self.soft(HERE, v3(width, height, 0.009), v3(0.0, 0.0, -0.005), 0.0042, shell);
         let glass = Look { tint: v3(0.04, 0.05, 0.06), ..PLASTIC_DARK };
-        self.box_of(HERE, v3(PHONE_SCREEN.0 * u, PHONE_SCREEN.1 * u, 0.0006), v3(0.0, 0.0, -0.0003), glass);
+        self.box_of(HERE, v3(PHONE_SHOWN.0 * u, PHONE_SHOWN.1 * u, 0.0006), v3(0.0, 0.0, -0.0003), glass);
         self.box_of(HERE, v3(0.002, 0.018, 0.004), v3(width * 0.5, 0.045, -0.005), IRON);
 
         let side = width * 0.5;

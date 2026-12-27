@@ -34,8 +34,8 @@ impl Screens {
     pub fn draw(&self, s: &Session) {
         let (ui, o) = (&self.ui, &s.office);
         if matches!(s.screen, Screen::Playing | Screen::Paused) {
-            if o.player.handset.is_in_hand() {
-                ui.paint_phone(self.phone, &s.hud, o)
+            if o.shows_phone() && s.screen == Screen::Playing {
+                ui.paint_phone(self.phone, o)
             }
             if o.pack.is_open && s.screen == Screen::Playing {
                 ui.draw_pack(o, &s.hud, &self.things)
@@ -110,7 +110,7 @@ impl Screens {
             Screen::Paused => {
                 title("PAUSA", 50.0, pale);
                 line(&s.jobs_text(), 142.0, 312.0, grey);
-                line(&s.office.objective(), 212.0, 296.0, green);
+                line(&s.office.short_objective(), 204.0, 296.0, green);
             }
             Screen::Caught => {
                 ui.text(defeat_heading(s.reason, s.attempts), 160.0, 14.0, 316.0, Anchor::Middle, 2.0, red);

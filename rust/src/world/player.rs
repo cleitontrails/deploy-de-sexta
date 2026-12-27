@@ -34,6 +34,12 @@ pub struct Controls {
     pub slot_pressed: Option<usize>,
     /// To the slot on the left or on the right, with the backpack or a panel open.
     pub step: i32,
+    /// Com o celular na mão: as setas correm o mapa (leste e sul positivos)...
+    pub pan: (f32, f32),
+    /// ...e passam as listas, uma entrada por toque.
+    pub list_step: i32,
+    pub zoom_pressed: bool,
+    pub center_pressed: bool,
     /// Up (-1) or down (1), with a panel open.
     pub lift: i32,
     pub turn: f32,
@@ -60,6 +66,10 @@ impl Default for Controls {
             pack_pressed: false,
             slot_pressed: None,
             step: 0,
+            pan: (0.0, 0.0),
+            list_step: 0,
+            zoom_pressed: false,
+            center_pressed: false,
             lift: 0,
             turn: 0.0,
             tilt: 0.0,

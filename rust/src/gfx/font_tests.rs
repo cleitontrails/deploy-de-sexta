@@ -15,33 +15,21 @@ fn the_font_table_is_read_accents_included() {
     assert!(f.glyph(66).is_none());
 }
 
-/// A message in the middle of the fight hid how many rounds were left.
+/// With the phone in the hand, what is told keeps to the left of it, in a column wide enough to read.
 #[test]
-fn the_phone_covers_neither_the_rounds_nor_the_way_to_the_box() {
+fn what_is_told_keeps_clear_of_the_phone() {
     let f = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
     for (width, height) in SHAPES {
         let frame = Frame::of(width, height);
-        let phone = phone_panel(frame, 1.0);
-        assert!(phone.x + phone.width <= frame.width && phone.y + phone.height <= frame.height + 6.0);
-        for busy in [phone.x, phone_corner(frame).0 - 2.0] {
-            let (middle, limit) = text_column(frame, Some(busy), SUBTITLE_WIDTH);
-            assert!(middle - limit * 0.5 >= 0.0 && middle + limit * 0.5 < busy, "{frame:?}");
-            // Never narrower than beside the phone in the block.
-            assert!(limit >= 176.0, "{limit}");
-        }
-        assert!(text_column(frame, None, 280.0) == (frame.width * 0.5, 280.0));
+        let shell = phone_shell(frame);
+        assert!(shell.x + shell.width <= frame.width && shell.z >= 0.0 && shell.z + shell.depth <= frame.height, "{frame:?}");
+        let (middle, limit) = text_column(frame, true, SUBTITLE_WIDTH);
+        assert!(middle - limit * 0.5 >= 0.0 && middle + limit * 0.5 < shell.x && limit >= 110.0, "{frame:?}: {limit}");
+        assert!(text_column(frame, false, 280.0) == (frame.width * 0.5, 280.0));
     }
-    let frame = Frame::default();
-    let phone = phone_panel(frame, 1.0);
     let boxes = ShowdownTuning::default().magazine as f32 * 9.0;
     let end = AMMO_LEFT + f.layout("Munição", 0.0, false).width + 5.0 + boxes;
-    assert!(end < phone.x, "{end}");
-    let (middle, limit) = text_column(frame, Some(phone.x), 280.0);
-    assert!(middle - limit * 0.5 >= 0.0 && middle + limit * 0.5 < phone.x);
-    // In one line, or it would run into the ammunition.
-    let hint = f.layout("Munição: 48 m à esquerda", limit, true);
-    assert!(hint.height == LINE_HEIGHT && f.layout("Sem munição.", limit, true).height == LINE_HEIGHT);
-    assert!(160.0 + hint.height <= AMMO_TOP);
+    assert!(end < phone_shell(Frame::default()).x, "{end}");
 }
 
 #[test]

@@ -487,6 +487,9 @@ impl Session {
             slot_pressed: controls.slot_pressed.or(self.pending.slot_pressed),
             step: controls.step + self.pending.step,
             lift: controls.lift + self.pending.lift,
+            list_step: controls.list_step + self.pending.list_step,
+            zoom_pressed: controls.zoom_pressed || self.pending.zoom_pressed,
+            center_pressed: controls.center_pressed || self.pending.center_pressed,
             turn: controls.turn * self.settings.mouse_sensitivity + self.pending.turn,
             tilt: controls.tilt * self.settings.mouse_sensitivity + self.pending.tilt,
             ..controls
@@ -511,6 +514,9 @@ impl Session {
                 slot_pressed: None,
                 step: 0,
                 lift: 0,
+                list_step: 0,
+                zoom_pressed: false,
+                center_pressed: false,
                 turn: 0.0,
                 tilt: 0.0,
                 ..c

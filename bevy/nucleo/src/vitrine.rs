@@ -352,7 +352,7 @@ fn sway_of(p: &Player) -> (f32, f32) {
 pub fn held(o: &Office, frame: Frame) -> Vec<Shown> {
     let p = &o.player;
     let mut all = Vec::new();
-    if p.handset.is_in_hand() {
+    if o.shows_phone() {
         all.push(one(Shape::Phone, phone_pose(frame, p.handset.raise, sway_of(p))));
         return all;
     }
@@ -374,7 +374,7 @@ pub fn held(o: &Office, frame: Frame) -> Vec<Shown> {
 pub fn phone_glass(o: &Office, frame: Frame) -> Option<(Transform, f32, f32)> {
     let p = &o.player;
     let at = phone_pose(frame, p.handset.raise, sway_of(p));
-    p.handset.is_in_hand().then_some((at, PHONE_SCREEN.0 * PHONE_PIXEL, PHONE_SCREEN.1 * PHONE_PIXEL))
+    o.shows_phone().then_some((at, PHONE_SHOWN.0 * PHONE_PIXEL, PHONE_SHOWN.1 * PHONE_PIXEL))
 }
 
 #[cfg(test)]

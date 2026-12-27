@@ -149,7 +149,7 @@ fn pause_time_stops_and_messages_notices_and_the_objective_wait() {
     run_for(&mut s, 1.0);
     assert!(s.screen == Screen::Playing && s.hud.message_left > 0.0 && s.hud.notice_left > 0.0);
     run_for(&mut s, 4.0);
-    assert!(s.hud.phone == 0.0 && s.hud.notice_left <= 0.0);
+    assert!(s.hud.notice_left <= 0.0);
 }
 
 #[test]
@@ -389,7 +389,7 @@ fn map_comes_out_of_the_pocket_with_tab_and_the_game_goes_on() {
     // The click changes the page and throws nothing.
     s.office.hold_only(Thing::Mug);
     walk(&mut s, 1, Controls { fire_pressed: true, ..Default::default() });
-    assert!(s.office.player.handset.page == PhonePage::Notes && s.office.held().is_some() && s.office.flight.is_none());
+    assert!(s.office.player.handset.page == PhonePage::Messages && s.office.held().is_some() && s.office.flight.is_none());
     press_tab(&mut s);
     assert!(!s.office.player.handset.is_out && !s.office.player.battery.is_on);
     walk(&mut s, 40, Controls::default());
@@ -437,7 +437,7 @@ fn phone_comes_up(frame: Frame) {
         assert!(now.translation.distance(last.translation) < 0.03 && now.x.dot(last.x) > 0.98 && now.z.dot(last.z) > 0.98);
         last = now;
     }
-    let (width, height) = PHONE_SCREEN;
+    let (width, height) = PHONE_SHOWN;
     let corner = |u: f32, v: f32| last.transform_point3(v3(u * width * PHONE_PIXEL * 0.5, v * height * PHONE_PIXEL * 0.5, 0.0));
     let near = |a: Option<(f32, f32)>, b: (f32, f32)| a.is_some_and(|a| (a.0 - b.0).abs() < 0.05 && (a.1 - b.1).abs() < 0.05);
     let (left, top) = phone_corner(frame);
@@ -447,47 +447,16 @@ fn phone_comes_up(frame: Frame) {
 }
 
 #[test]
-fn map_shows_only_what_was_visited_with_its_names() {
+fn map_remembers_every_place_that_was_visited() {
     let mut s = playing_session();
     s.advance(TICK, Input::default());
-    let names = |s: &Session| known_zones(&s.office).into_iter().map(place_name).collect::<Vec<_>>();
-    assert!(names(&s) == ["Mesas do Centro"]);
-    for (at, name) in [(v3(12.0, 0.0, -20.0), "RH"), (v3(-6.0, 0.0, -72.0), "Recepção"), (v3(2.0, 0.0, -144.0), "Cozinha")] {
+    for at in [v3(12.0, 0.0, -20.0), v3(-6.0, 0.0, -72.0), v3(2.0, 0.0, -144.0)] {
         s.office.player.at = at;
         s.advance(TICK, Input::default());
-        assert!(names(&s).iter().any(|known| known == name), "{name}");
     }
-    assert!(names(&s).len() == 4 && s.office.visited.iter().filter(|v| **v).count() == 4);
-}
-
-/// Everything fits across, north is up, and the player is always in the strip.
-#[test]
-fn map_the_whole_floor_fits_on_the_phone() {
-    let mut o = playing_session().office;
-    o.visited = [true; ZONES.len()];
-    let font = Font::parse(include_str!("../../../assets/fonts/deploy_pixel.fnt"));
-    let known = known_zones(&o);
-    assert!(known.len() == ZONES.len());
-    for (i, zone) in known.iter().enumerate() {
-        assert!(zone_number(*zone) == i + 1);
-        let wide = font.layout(&name_on_map(*zone), 0.0, false).width;
-        assert!(wide + 2.0 <= PHONE_SCREEN.0, "{}: {wide}", name_on_map(*zone));
-        let tall = font.layout(&place_name(*zone), PHONE_SCREEN.0 - 6.0, false).height;
-        assert!(12.0 + tall <= MAP_TOP, "{}: {tall}", place_name(*zone));
-    }
-    for z in &ZONES {
-        let a = z.area;
-        let at = v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5);
-        o.player.at = at;
-        let ((left, top), (right, bottom)) = (on_map(v3(a.x, 0.0, a.z), at), on_map(v3(a.x + a.width, 0.0, a.z + a.depth), at));
-        // The floor is wider than the phone: the map scrolls, and only a wider zone goes out of it.
-        assert!(left < right && top < bottom);
-        assert!(a.width > 40.0 || (left >= 0.0 && right <= PHONE_SCREEN.0), "{}: {left} a {right}", z.name);
-        let (x, y) = on_map(at, at);
-        assert!(x > 0.0 && x < PHONE_SCREEN.0 && (MAP_TOP..=MAP_BOTTOM).contains(&y));
-        let named = named_zones(&o);
-        assert!(named.len() == NAMED && !named.contains(&zone_of(at).unwrap()));
-    }
+    assert!(s.office.visited.iter().filter(|v| **v).count() == 4);
+    let named = s.office.phone_map().named;
+    assert!([Z_HR, Z_RECEPTION, Z_KITCHEN, Z_CENTRE_DESKS].iter().all(|zone| named.contains(zone)));
 }
 
 #[test]
@@ -498,9 +467,7 @@ fn map_tells_where_the_fire_closes_the_way_even_if_never_visited() {
     let zone = 3;
     fire.blocked = fire.pieces.iter().position(|p| p.zone == zone);
     o.visited = [false; ZONES.len()];
-    assert!(known_zones(&o) == [zone] && closed_piece(&o).unwrap().zone == zone && named_zones(&o)[0] == zone);
-    o.visited[0] = true;
-    assert!(known_zones(&o).len() == 2);
+    assert!(closed_piece(&o).unwrap().zone == zone);
 }
 
 #[test]

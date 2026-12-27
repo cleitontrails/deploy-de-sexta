@@ -1,204 +1,256 @@
-//! The plan of the floor on the phone: only what has already been visited, with north up.
+//! A planta do andar na tela do celular, com o norte em cima. O que aparece vem de `world/phone_map.rs`.
 
 use super::interface::{Anchor, Interface, ink};
+use super::rl::Color;
 use crate::prelude::*;
 
-/// Pixels of each metre.
-const SCALE: f32 = 2.0;
-const NORTH_WEST: (f32, f32) = (-71.5, -153.0);
-const SOUTH: f32 = 3.5;
-const EAST: f32 = 29.0;
-/// The strip of the screen of the phone where the plan is: it follows the player north and south.
-pub const MAP_TOP: f32 = 36.0;
-pub const MAP_BOTTOM: f32 = 150.0;
-const NAME_HEIGHT: f32 = 12.0;
-/// How many places are named under the plan.
-pub const NAMED: usize = 3;
-/// The line of the floor at the top of the strip.
-fn north_edge(player: Vec3) -> f32 {
-    let tall = (MAP_BOTTOM - MAP_TOP) / SCALE;
-    (player.z - tall * 0.5).clamp(NORTH_WEST.1, SOUTH - tall)
+/// Os desenhos pequenos do mapa, de 7 por 7.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Sign {
+    Todo,
+    Done,
+    Save,
+    Exit,
+    Wanted,
+    Lock,
 }
 
-/// The line of the floor at the left of the screen: the floor is wider than it too.
-fn west_edge(player: Vec3) -> f32 {
-    let wide = PHONE_SCREEN.0 / SCALE;
-    (player.x - wide * 0.5).clamp(NORTH_WEST.0, EAST - wide)
-}
-
-/// In the screen of the phone, with the player where they are.
-pub fn on_map(at: Vec3, player: Vec3) -> (f32, f32) {
-    (((at.x - west_edge(player)) * SCALE).round(), ((at.z - north_edge(player)) * SCALE).round() + MAP_TOP)
-}
-
-/// The piece of the floor whose flames close the way out.
-pub fn closed_piece(o: &Office) -> Option<&Piece> {
-    let fire = o.fire.as_ref()?;
-    Some(&fire.pieces[fire.blocked?])
-}
-
-/// The zones with a name on the map, in the order of their numbers: what was visited, and where the fire
-/// closes the way, which whoever has to go around it needs to know.
-pub fn known_zones(o: &Office) -> Vec<usize> {
-    let closed = closed_piece(o).map(|p| p.zone);
-    ORDER.into_iter().filter(|zone| o.visited[*zone] || closed == Some(*zone)).collect()
-}
-
-/// The places named under the plan: where the fire closes the way, and then the nearest ones.
-pub fn named_zones(o: &Office) -> Vec<usize> {
-    let closed = closed_piece(o).map(|p| p.zone);
-    let here = zone_of(o.player.at);
-    let at = o.player.at;
-    let gap = |zone: usize| {
-        let a = ZONES[zone].area;
-        flat_distance(at, v3(at.x.clamp(a.x, a.x + a.width), 0.0, at.z.clamp(a.z, a.z + a.depth)))
-    };
-    let mut all: Vec<_> = known_zones(o).into_iter().filter(|zone| here != Some(*zone) || closed == Some(*zone)).collect();
-    all.sort_by(|a, b| (closed != Some(*a), gap(*a)).partial_cmp(&(closed != Some(*b), gap(*b))).unwrap());
-    all.truncate(NAMED);
-    all
-}
-
-/// As short as the phone needs.
-pub fn name_on_map(zone: usize) -> String {
-    format!(
-        "{} {}",
-        zone_number(zone),
-        place_name(zone)
-            .replace("Corredor", "Corr.")
-            .replace("Banheiro", "Banh.")
-            .replace("Feminino", "Fem.")
-            .replace("Masculino", "Masc.")
-    )
-}
-
-fn color_of(zone: usize) -> (f32, f32, f32) {
-    match zone {
-        Z_CENTRE_DESKS..=Z_EAST_DESKS => (0.24, 0.28, 0.26),
-        Z_MAIN_CORRIDOR..=Z_MIDDLE_CORRIDOR | Z_NORTH_WEST_CORRIDOR | Z_FOYER => (0.38, 0.38, 0.35),
-        Z_RECEPTION | Z_CANTEEN | Z_KITCHEN => (0.36, 0.29, 0.2),
-        Z_HALL_1.. => (0.17, 0.32, 0.38),
-        _ => (0.3, 0.25, 0.36),
+impl Sign {
+    fn rows(self) -> [&'static str; 7] {
+        match self {
+            Sign::Todo => ["#######", "###.###", "###.###", "###.###", "#######", "###.###", "#######"],
+            Sign::Done => [".......", "......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."],
+            Sign::Save => ["######.", "#.##.##", "#.##..#", "#.....#", "#.###.#", "#.###.#", "#######"],
+            Sign::Exit => ["...#...", "...##..", "######.", "#######", "######.", "...##..", "...#..."],
+            Sign::Wanted => [".####..", "##..##.", "....##.", "...##..", "..##...", ".......", "..##..."],
+            Sign::Lock => [".......", "..###..", ".#...#.", ".#####.", ".##.##.", ".#####.", "......."],
+        }
     }
+
+    fn color(self) -> (f32, f32, f32) {
+        match self {
+            Sign::Todo | Sign::Wanted => (1.0, 0.75, 0.2),
+            Sign::Done | Sign::Exit => (0.35, 0.9, 0.45),
+            Sign::Save => (0.92, 0.94, 0.9),
+            Sign::Lock => (1.0, 0.32, 0.25),
+        }
+    }
+}
+
+const BACK: (f32, f32, f32) = (0.04, 0.07, 0.08);
+const FLOOR: (f32, f32, f32) = (0.13, 0.19, 0.2);
+const WALL_INK: (f32, f32, f32) = (0.8, 0.83, 0.74);
+const GLASS_INK: (f32, f32, f32) = (0.28, 0.6, 0.66);
+const DOOR_INK: (f32, f32, f32) = (0.82, 0.58, 0.3);
+const NAME_INK: (f32, f32, f32) = (0.62, 0.72, 0.7);
+
+fn shade((r, g, b): (f32, f32, f32)) -> Color {
+    ink(r, g, b, 1.0)
+}
+
+/// A parte de uma zona em que o nome dela cabe sem cair em cima das que estão dentro.
+fn name_area(zone: usize) -> Area {
+    match zone {
+        Z_RECEPTION => Area { x: -8.5, z: -78.0, width: 14.5, depth: 10.0 },
+        Z_AUDITORIUM => Area { x: 9.0, z: -80.5, width: 18.0, depth: 12.5 },
+        _ => ZONES[zone].area,
+    }
+}
+
+/// Os nomes que cabem, cada um com o meio e o alto. No andar inteiro não há nomes.
+pub fn placed_names(font: &Font, map: &PhoneMap, view: &MapView) -> Vec<(String, f32, f32)> {
+    if view.scale < REGION_SCALE {
+        return Vec::new();
+    }
+    let frame = view.frame;
+    let fits = |zone: usize| {
+        let a = name_area(zone);
+        let (left, top) = view.to_screen(v3(a.x, 0.0, a.z));
+        let (right, bottom) = view.to_screen(v3(a.x + a.width, 0.0, a.z + a.depth));
+        // O que da sala está à vista.
+        let (left, top) = (left.max(frame.x), top.max(frame.z));
+        let (right, bottom) = (right.min(frame.x + frame.width), bottom.min(frame.z + frame.depth));
+        map_labels(zone).into_iter().find_map(|label| {
+            let size = font.layout(&label, 0.0, true);
+            (size.width + 3.0 <= right - left && size.height + 2.0 <= bottom - top)
+                .then(|| (label, ((left + right) * 0.5).floor(), ((top + bottom - size.height) * 0.5).floor()))
+        })
+    };
+    map.named.iter().copied().filter_map(fits).collect()
 }
 
 impl Interface {
-    fn area(&self, player: Vec3, a: Area, inset: f32, color: (f32, f32, f32)) {
-        let (x, y) = on_map(v3(a.x, 0.0, a.z), player);
-        let (width, height) = (a.width * SCALE, a.depth * SCALE);
-        self.fill(x + inset, y + inset, width - inset * 2.0, height - inset * 2.0, ink(color.0, color.1, color.2, 1.0))
-    }
-
-    pub fn paint_map(&self, o: &Office) {
-        let pale = ink(0.86, 0.86, 0.8, 1.0);
-        let pale_of_fire = (1.0, 0.92, 0.6);
-        let known = known_zones(o);
-        let at = o.player.at;
-        // The first ones are inside the last ones.
-        for zone in (0..ZONES.len()).rev() {
-            if o.visited[zone] {
-                self.area(at, ZONES[zone].area, 0.0, (0.62, 0.64, 0.6));
-                self.area(at, ZONES[zone].area, 1.0, color_of(zone))
-            } else if zone == Z_SERVERS && o.visited[Z_RECEPTION] {
-                self.area(at, ZONES[zone].area, 1.0, (0.04, 0.04, 0.04))
-            }
-        }
-        if let Some(fire) = &o.fire {
-            if let Some(p) = closed_piece(o) {
-                self.area(at, p.area, -1.0, pale_of_fire)
-            }
-            for (i, p) in fire.pieces.iter().enumerate() {
-                if fire.strength(i) > 0.0 && (o.visited[p.zone] || fire.blocked == Some(i)) {
-                    self.area(at, p.area, 1.0, (0.95, 0.35 + 0.15 * (o.elapsed * 9.0 + i as f32).sin(), 0.08))
+    /// Um desenho com o meio em `(x, y)`, sobre uma borda escura.
+    pub fn sign(&self, sign: Sign, x: f32, y: f32) {
+        self.fill(x - 4.0, y - 4.0, 9.0, 9.0, shade(BACK));
+        let color = shade(sign.color());
+        for (row, line) in sign.rows().iter().enumerate() {
+            for (column, pixel) in line.bytes().enumerate() {
+                if pixel == b'#' {
+                    self.fill(x - 3.0 + column as f32, y - 3.0 + row as f32, 1.0, 1.0, color)
                 }
             }
         }
-        for d in &o.doors {
-            let near = |side: f32| placed_yaw(d.spot.at, d.spot.yaw).transform_point3(v3(0.0, 0.0, side * 0.6));
-            if [near(-1.0), near(1.0)].into_iter().filter_map(zone_of).any(|zone| o.visited[zone]) {
-                let (x, y) = on_map(d.spot.at, at);
-                self.fill(x - 1.0, y - 1.0, 2.0, 2.0, ink(0.85, 0.5, 0.2, 1.0))
+    }
+
+    fn floor_piece(&self, view: &MapView, a: Area, color: Color) {
+        let (left, top) = view.to_screen(v3(a.x, 0.0, a.z));
+        let (right, bottom) = view.to_screen(v3(a.x + a.width, 0.0, a.z + a.depth));
+        self.fill(left, top, right - left, bottom - top, color)
+    }
+
+    /// Uma parede reta, de `thick` pontos.
+    fn map_line(&self, view: &MapView, from: Vec3, to: Vec3, thick: f32, color: Color) {
+        let (x, y) = view.to_screen(from);
+        let (to_x, to_y) = view.to_screen(to);
+        let half = (thick * 0.5).floor();
+        self.fill(x.min(to_x) - half, y.min(to_y) - half, (to_x - x).abs() + thick, (to_y - y).abs() + thick, color)
+    }
+
+    /// Fechada: uma barra no vão. Aberta: o vão livre e a folha em L. Trancada: barra vermelha com cadeado.
+    pub fn map_door(&self, view: &MapView, door: MapDoor) {
+        let (x, y) = view.to_screen(door.at);
+        if view.scale < REGION_SCALE {
+            if door.state == DoorState::Locked {
+                self.fill(x - 1.0, y - 1.0, 3.0, 3.0, shade(Sign::Lock.color()))
             }
+            return;
         }
-        if o.visited[Z_RECEPTION] {
-            let (x, y) = on_map(EXIT_AT, at);
-            self.fill(x - 4.0, y - 2.0, 5.0, 5.0, ink(0.2, 0.9, 0.4, 1.0))
-        }
-        for zone in known.iter().copied() {
-            // Of a zone never visited there is only the piece on fire.
-            let a = closed_piece(o).filter(|_| !o.visited[zone]).map_or(ZONES[zone].area, |p| p.area);
-            // The middle of the reception is beside the elevator.
-            let middle = if zone == Z_RECEPTION && o.visited[zone] {
-                v3(-2.0, 0.0, -74.0)
-            } else {
-                v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5)
-            };
-            let (x, y) = on_map(middle, at);
-            self.text(&zone_number(zone).to_string(), x, y - 6.0, 0.0, Anchor::Middle, 1.0, pale);
-        }
-        self.draw_marks_on_map(o);
-        self.draw_player_on_map(o);
-        // Over what of the plan goes past the strip.
-        let (width, height) = PHONE_SCREEN;
-        let back = ink(0.06, 0.08, 0.1, 1.0);
-        self.fill(0.0, 0.0, width, MAP_TOP, back);
-        self.fill(0.0, MAP_BOTTOM, width, height - MAP_BOTTOM, back);
-        self.text(&where_is(at), 3.0, 12.0, width - 6.0, Anchor::Left, 1.0, ink(1.0, 0.92, 0.4, 1.0));
-        let closed = closed_piece(o).map(|p| p.zone);
-        for (i, zone) in named_zones(o).into_iter().enumerate() {
-            let color = if closed == Some(zone) { ink(1.0, 0.55, 0.15, 1.0) } else { pale };
-            self.text(&name_on_map(zone), 1.0, MAP_BOTTOM + 1.0 + NAME_HEIGHT * i as f32, 0.0, Anchor::Left, 1.0, color);
+        let half = (DOOR_WIDTH * 0.5 * view.scale).round();
+        let (along, across) = if door.vertical { ((0.0, 1.0), (1.0, 0.0)) } else { ((1.0, 0.0), (0.0, 1.0)) };
+        // `length` para o lado de `way`, a partir de `from`.
+        let bar = |from: (f32, f32), way: (f32, f32), length: f32, thick: f32, color: Color| {
+            let side = (thick * 0.5).floor();
+            let width = if way.0 != 0.0 { length } else { thick };
+            let height = if way.0 != 0.0 { thick } else { length };
+            let left = from.0 - if way.0 != 0.0 { 0.0 } else { side };
+            let top = from.1 - if way.0 != 0.0 { side } else { 0.0 };
+            self.fill(left, top, width, height, color)
+        };
+        let jamb = (x - along.0 * half, y - along.1 * half);
+        match door.state {
+            DoorState::Open => bar(jamb, across, half * 2.0, 1.0, shade(DOOR_INK)),
+            DoorState::Closed => bar(jamb, along, half * 2.0 + 1.0, 3.0, shade(DOOR_INK)),
+            DoorState::Locked => {
+                bar(jamb, along, half * 2.0 + 1.0, 3.0, shade(Sign::Lock.color()));
+                self.sign(Sign::Lock, x, y)
+            }
         }
     }
 
-    /// Onde procurar os papéis pedidos: o contorno da sala ou do círculo, piscando. Fora da tela, um
-    /// ponto na beirada do lado em que fica.
-    fn draw_marks_on_map(&self, o: &Office) {
+    pub fn paint_map(&self, o: &Office) {
+        let hand = &o.player.handset;
         let at = o.player.at;
+        let view = MapView::of(at, hand.pan, hand.whole_floor);
+        let close = !hand.whole_floor;
+        let map = o.phone_map();
+        for piece in &map.floors {
+            self.floor_piece(&view, *piece, shade(FLOOR))
+        }
+        self.map_fire(o, &view);
+        let thick = if close { 2.0 } else { 1.0 };
+        // O vidro primeiro: nos cantos, a parede cheia fica por cima.
+        for glass in [true, false] {
+            for wall in map.walls.iter().filter(|w| w.is_glass == glass) {
+                let color = shade(if glass { GLASS_INK } else { WALL_INK });
+                self.map_line(&view, wall.from, wall.to, thick, color)
+            }
+        }
+        for door in &map.doors {
+            self.map_door(&view, *door)
+        }
+        for (text, x, y) in placed_names(&self.font, &map, &view) {
+            self.text(&text, x, y, 0.0, Anchor::Middle, 1.0, shade(NAME_INK));
+        }
+        for (place, symbol) in &map.symbols {
+            let (x, y) = view.to_screen(*place);
+            let sign = match symbol {
+                Symbol::Job { done: false, .. } => Sign::Todo,
+                Symbol::Job { done: true, .. } => Sign::Done,
+                Symbol::Save => Sign::Save,
+                Symbol::Exit => Sign::Exit,
+            };
+            if view.shows((x, y)) {
+                self.sign(sign, x, y)
+            }
+        }
+        self.map_marks(o, &view);
+        self.map_player(o, &view);
+    }
+
+    fn map_fire(&self, o: &Office, view: &MapView) {
+        let Some(fire) = &o.fire else { return };
+        if let Some(p) = closed_piece(o) {
+            self.floor_piece(view, p.area, ink(1.0, 0.92, 0.6, 1.0))
+        }
+        for (i, p) in fire.pieces.iter().enumerate() {
+            if fire.strength(i) > 0.0 && (o.visited[p.zone] || fire.blocked == Some(i)) {
+                let glow = 0.35 + 0.15 * (o.elapsed * 9.0 + i as f32).sin();
+                self.floor_piece(view, p.area, ink(0.95, glow, 0.08, 1.0))
+            }
+        }
+    }
+
+    /// Onde procurar os papéis pedidos: o contorno da sala ou do círculo, piscando. Fora da vista, um
+    /// quadrado na beirada do lado em que fica.
+    fn map_marks(&self, o: &Office, view: &MapView) {
         let bright = 0.7 + 0.3 * (o.elapsed * 4.0).sin();
         let gold = ink(1.0, 0.75, 0.2, bright.clamp(0.0, 1.0));
+        let frame = view.frame;
         for (_, region) in o.marks() {
-            let (x, y) = on_map(region.center, at);
-            let inside = (0.0..PHONE_SCREEN.0).contains(&x) && (MAP_TOP..MAP_BOTTOM).contains(&y);
-            if !inside {
-                let (x, y) = (x.clamp(3.0, PHONE_SCREEN.0 - 4.0), y.clamp(MAP_TOP + 3.0, MAP_BOTTOM - 4.0));
-                self.fill(x - 3.0, y - 3.0, 7.0, 7.0, ink(0.0, 0.0, 0.0, 1.0));
+            let (x, y) = view.to_screen(region.center);
+            if !view.shows((x, y)) {
+                let x = x.clamp(frame.x + 4.0, frame.x + frame.width - 5.0);
+                let y = y.clamp(frame.z + 4.0, frame.z + frame.depth - 5.0);
+                self.fill(x - 3.0, y - 3.0, 7.0, 7.0, shade(BACK));
                 self.fill(x - 2.0, y - 2.0, 5.0, 5.0, gold);
                 continue;
             }
             if region.round {
-                let radius = region.area.width * 0.5 * SCALE;
+                let radius = region.area.width * 0.5 * view.scale;
                 for k in 0..24 {
                     let turn = k as f32 * TAU / 24.0;
                     self.fill((x + radius * turn.cos()).floor() - 1.0, (y + radius * turn.sin()).floor() - 1.0, 2.0, 2.0, gold)
                 }
             } else {
-                let (left, top) = on_map(v3(region.area.x, 0.0, region.area.z), at);
-                let (width, height) = (region.area.width * SCALE, region.area.depth * SCALE);
-                for (bx, by, bw, bh) in [
-                    (left, top, width, 2.0),
-                    (left, top + height - 2.0, width, 2.0),
-                    (left, top, 2.0, height),
-                    (left + width - 2.0, top, 2.0, height),
+                let a = region.area;
+                let corner = |x: f32, z: f32| v3(x, 0.0, z);
+                let (north_west, south_east) = (corner(a.x, a.z), corner(a.x + a.width, a.z + a.depth));
+                for (from, to) in [
+                    (north_west, corner(a.x + a.width, a.z)),
+                    (north_west, corner(a.x, a.z + a.depth)),
+                    (corner(a.x, a.z + a.depth), south_east),
+                    (corner(a.x + a.width, a.z), south_east),
                 ] {
-                    self.fill(bx, by, bw, bh, gold)
+                    self.map_line(view, from, to, 2.0, gold)
                 }
             }
-            // Acima do número da sala.
-            self.text("?", x, y - 17.0, 0.0, Anchor::Middle, 1.0, gold);
+            // Abaixo do nome da sala.
+            let drop = if view.scale < REGION_SCALE { 0.0 } else { 12.0 };
+            self.sign(Sign::Wanted, x, y + drop);
         }
     }
 
-    /// An arrow that points to where the player looks.
-    fn draw_player_on_map(&self, o: &Office) {
-        let (x, y) = on_map(o.player.at, o.player.at);
+    /// Uma seta que aponta para onde o jogador olha.
+    fn map_player(&self, o: &Office, view: &MapView) {
+        let (x, y) = view.to_screen(o.player.at);
+        if !view.shows((x, y)) {
+            return;
+        }
         let ahead = forward_of(o.player.yaw);
-        let color = ink(1.0, 0.92, 0.25, 1.0);
-        for (size, shade) in [(2.0, ink(0.0, 0.0, 0.0, 1.0)), (0.0, color)] {
-            self.fill((x - 1.0 - size * 0.5).floor(), (y - 1.0 - size * 0.5).floor(), 3.0 + size, 3.0 + size, shade);
-            for step in 3..=8 {
-                let (tip_x, tip_y) = (x + ahead.x * step as f32, y + ahead.z * step as f32);
-                self.fill((tip_x - size * 0.5).floor(), (tip_y - size * 0.5).floor(), 1.0 + size, 1.0 + size, shade)
+        let (side_x, side_y) = (-ahead.z, ahead.x);
+        // Um triângulo, primeiro a borda escura e por cima o amarelo.
+        for (grow, color) in [(1.0, shade(BACK)), (0.0, ink(1.0, 0.92, 0.25, 1.0))] {
+            for step in 0..=9 {
+                let along = 5.0 - step as f32;
+                let wide = step as f32 * 0.45;
+                let (cx, cy) = (x + ahead.x * along, y + ahead.z * along);
+                let mut across = -wide;
+                while across <= wide {
+                    let (px, py) = ((cx + side_x * across).round(), (cy + side_y * across).round());
+                    self.fill(px - grow, py - grow, 1.0 + grow * 2.0, 1.0 + grow * 2.0, color);
+                    across += 0.5;
+                }
             }
         }
     }

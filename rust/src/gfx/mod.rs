@@ -31,7 +31,6 @@ pub use hud::*;
 pub use interface::*;
 pub use letters::*;
 pub use loading::*;
-#[cfg(test)]
 pub use map::*;
 pub use pack_screen::*;
 pub use packed::*;

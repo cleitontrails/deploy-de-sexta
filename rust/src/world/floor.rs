@@ -540,7 +540,7 @@ pub fn has_glass(zone: usize) -> bool {
 }
 
 /// The line cut where the zones beside it change.
-fn cuts(vertical: bool, line: f32, from: f32, to: f32) -> Vec<f32> {
+pub(crate) fn cuts(vertical: bool, line: f32, from: f32, to: f32) -> Vec<f32> {
     let mut all = vec![from, to];
     for z in &ZONES {
         let a = z.area;
@@ -714,7 +714,7 @@ impl Plan {
 }
 
 /// The floor of a zone without what another one inside it covers.
-fn ground_of(zone: usize) -> Vec<Area> {
+pub(crate) fn ground_of(zone: usize) -> Vec<Area> {
     let part = |x: f32, z: f32, width: f32, depth: f32| Area { x, z, width, depth };
     match zone {
         // Without the servers and the elevator.

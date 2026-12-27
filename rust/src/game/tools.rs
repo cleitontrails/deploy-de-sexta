@@ -319,7 +319,6 @@ impl Shots<'_> {
         self.look(GUN_CASE.point(v3(0.5, 1.4, 0.0)));
         self.pass_cues();
         self.session().hud.message_left = 0.0;
-        self.session().hud.phone = 0.0;
         self.session().hud.notice_left = 0.0;
         self.save("60-caixa-aberta");
         self.office().player.at = GUN_CASE.point(v3(0.1, 0.0, 1.0));
@@ -378,7 +377,6 @@ impl Shots<'_> {
         hud.sender = names().access.clone();
         hud.message = "Seu crachá não saiu do prédio. Hora extra não autorizada.".to_string();
         hud.message_left = 5.0;
-        hud.phone = 1.0;
         self.save("64-sem-municao-celular");
         self.session().hud = Hud::default();
     }
@@ -418,7 +416,6 @@ impl Shots<'_> {
         };
         let calm = |s: &mut Self| {
             s.session().hud.message_left = 0.0;
-            s.session().hud.phone = 0.0;
         };
         begin(self, v3(7.4, 0.0, -24.0), v3(7.4, 1.2, -14.0), true);
         self.wait(300);
@@ -472,7 +469,7 @@ impl Shots<'_> {
             self.office().visited[zone] = true;
         }
         self.save("80-mapa");
-        self.office().player.handset.page = PhonePage::Notes;
+        self.office().player.handset.page = PhonePage::Messages;
         self.save("80-notas");
         self.pose(v3(7.4, 0.0, -30.0), v3(7.4, 1.5, -40.0), true);
         self.office().without_daniel();
@@ -585,7 +582,7 @@ impl Shots<'_> {
         self.office().visited = [true; ZONES.len()];
         self.session().hud = Hud::default();
         for (screen, name) in [(0, "a"), (1, "b")] {
-            self.office().player.handset = Handset { page: PhonePage::Clues, clue_screen: screen, ..Handset::held(1.0) };
+            self.office().player.handset = Handset { page: PhonePage::Clues, scroll: screen, ..Handset::held(1.0) };
             self.save(&format!("99-pistas-a-procurar-{name}"));
         }
         self.office().player.handset = Handset::held(1.0);
@@ -613,7 +610,7 @@ impl Shots<'_> {
             self.save(&format!("82-celular-{i}"));
         }
         self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
-        self.office().player.handset = Handset { page: PhonePage::Notes, ..Handset::held(1.0) };
+        self.office().player.handset = Handset { page: PhonePage::Messages, ..Handset::held(1.0) };
         self.save("89-notas");
         self.receive("Diretoria", line_of(FROM_THE_BOARD, 0));
         self.save("89-notas-e-mensagem");
@@ -712,7 +709,6 @@ impl Shots<'_> {
     fn receive(&mut self, sender: &str, text: &str) {
         let message = Cue::Message { sender: sender.to_string(), text: text.to_string(), urgent: true };
         self.session().hud.take(&message, 5.0);
-        self.session().hud.phone = 1.0
     }
 
     /// Puts on the screen what the simulation has just told.

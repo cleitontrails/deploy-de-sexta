@@ -130,7 +130,7 @@ fn canvas(frame: Frame, scale: i32) -> (RenderTexture, RenderTexture, [RenderTex
         let side = THING_PIXELS * if scale > 1 { scale * 2 } else { 1 };
         (
             sized(frame.width as i32 * scale, frame.height as i32 * scale),
-            sized(PHONE_SCREEN.0 as i32 * scale, PHONE_SCREEN.1 as i32 * scale),
+            sized((PHONE_SHOWN.0 * scale as f32) as i32, (PHONE_SHOWN.1 * scale as f32) as i32),
             [(); PACK_SLOTS].map(|_| sized(side, side)),
         )
     })

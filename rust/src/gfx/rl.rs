@@ -214,6 +214,9 @@ macro_rules! calls {
     };
 }
 
+/// Só a versão sem janela anota onde cada texto caiu, para o teste das camadas.
+pub fn note_text(_: Rect, _: &str) {}
+
 calls! {
     close_window() = CloseWindow;
     should_close() -> bool = WindowShouldClose;

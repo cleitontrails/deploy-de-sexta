@@ -1,0 +1,190 @@
+//! A regra das camadas: em nenhuma tela um texto cai em cima de outro, e nada de fora entra no aparelho.
+//! Desenha cada tela de verdade, sem janela, e confere onde cada texto caiu.
+
+use crate::prelude::*;
+
+/// Formas de janela: quadrada como o bloco, larga, muito larga e a de um monitor comum.
+const WINDOWS: [(f32, f32); 4] = [(960.0, 720.0), (1280.0, 720.0), (1920.0, 1080.0), (3440.0, 1440.0)];
+
+const LINE: &str = "Sem energia no andar: use a lanterna (F). Saída só com crachá. O seu está no bolso dele.";
+
+struct Stage {
+    screens: Screens,
+    session: Session,
+}
+
+impl Stage {
+    fn new() -> Stage {
+        let font = Font::parse(include_str!("../../../../assets/fonts/deploy_pixel.fnt"));
+        let plan = Plan::build(font.clone());
+        let mut session = Session::new(&plan, 1);
+        session.with_daniel = false;
+        session.start_attempt();
+        session.office.visited = [true; ZONES.len()];
+        for clue in CLUES {
+            session.office.puzzles.read_clue(clue);
+        }
+        let screens = Screens::new(font).expect("as figuras fazem parte do programa");
+        Stage { screens, session }
+    }
+
+    /// Tudo o que se quer dizer ao mesmo tempo.
+    fn busy(&mut self) {
+        let h = &mut self.session.hud;
+        h.take(&Cue::Line { who: Speaker::Leo, text: LINE.to_string(), seconds: 5.0, subtitle: true }, 5.0);
+        h.take(&Cue::Notice("Os painéis pedem o que está em papéis pelo andar. O celular anota.".to_string()), 5.0);
+        h.take(&Cue::Message { sender: "Portaria".to_string(), text: LINE.to_string(), urgent: true }, 5.0);
+        h.show_objective(LINE);
+        let o = &mut self.session.office;
+        for (sender, text) in [("Portaria", LINE), ("Diretoria", "Precisamos mostrar segunda.")] {
+            o.speech.read.push((sender.to_string(), text.to_string()));
+        }
+        o.send("Portaria", "Mais uma.");
+    }
+
+    /// Desenha e confere. `name` diz qual tela falhou.
+    fn check(&mut self, name: &str) {
+        for (width, height) in WINDOWS {
+            let frame = Frame::of(width, height);
+            self.screens.fit(frame);
+            rl::take_told();
+            self.screens.draw(&self.session);
+            let told = rl::take_told();
+            let name = format!("{name} em {width}x{height}");
+            clear_of_each_other(&told, &name);
+            let o = &self.session.office;
+            let phone = o.shows_phone() && self.session.screen == Screen::Playing;
+            let shell = phone_shell(frame);
+            for t in &told {
+                let (page_width, page_height) =
+                    if t.page == rl::SCREEN_PAGE { (frame.width, frame.height) } else { PHONE_SCREEN };
+                let r = t.to;
+                assert!(
+                    r.x >= -1.0 && r.y >= -1.0 && r.x + r.width <= page_width + 1.0 && r.y + r.height <= page_height + 1.0,
+                    "{name}: «{}» sai da tela: {r:?}",
+                    t.text
+                );
+                if phone && t.page == rl::SCREEN_PAGE {
+                    let out = r.x + r.width <= shell.x
+                        || r.x >= shell.x + shell.width
+                        || r.y + r.height <= shell.z
+                        || r.y >= shell.z + shell.depth;
+                    assert!(out, "{name}: «{}» cobre o aparelho: {r:?} em {shell:?}", t.text);
+                }
+            }
+            assert!(!phone || told.iter().any(|t| t.page != rl::SCREEN_PAGE), "{name}: o celular não foi pintado");
+        }
+    }
+}
+
+fn clear_of_each_other(told: &[rl::Told], name: &str) {
+    for (i, a) in told.iter().enumerate() {
+        for b in &told[i + 1..] {
+            // A linha tem folga em cima e embaixo da tinta.
+            let slack = 2.0;
+            let apart = a.page != b.page
+                || a.to.x + a.to.width <= b.to.x + 1.0
+                || b.to.x + b.to.width <= a.to.x + 1.0
+                || a.to.y + a.to.height <= b.to.y + slack
+                || b.to.y + b.to.height <= a.to.y + slack;
+            assert!(apart, "{name}: «{}» em cima de «{}»: {:?} e {:?}", a.text, b.text, a.to, b.to);
+        }
+    }
+}
+
+fn hold_phone(o: &mut Office, page: PhonePage, scroll: usize, whole_floor: bool) {
+    o.player.handset = Handset { page, scroll, whole_floor, ..Handset::held(1.0) };
+}
+
+#[test]
+fn layers_every_page_of_the_phone_with_everything_being_said() {
+    let mut s = Stage::new();
+    s.busy();
+    for (page, _) in PHONE_PAGES {
+        let entries = s.session.office.page_entries(page).len().max(1);
+        for scroll in 0..entries {
+            hold_phone(&mut s.session.office, page, scroll, false);
+            s.check(&format!("{page:?} {scroll}"));
+        }
+    }
+    hold_phone(&mut s.session.office, PhonePage::Map, 0, true);
+    s.check("andar inteiro");
+}
+
+#[test]
+fn layers_the_close_map_all_over_the_floor() {
+    let mut s = Stage::new();
+    s.busy();
+    for zone in 0..ZONES.len() {
+        let a = ZONES[zone].area;
+        s.session.office.player.at = v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5);
+        hold_phone(&mut s.session.office, PhonePage::Map, 0, false);
+        s.check(ZONES[zone].name);
+    }
+}
+
+#[test]
+fn layers_the_hud_alone_in_a_fire_and_in_the_fight() {
+    let mut s = Stage::new();
+    s.busy();
+    s.check("andando");
+    s.session.office.without_daniel();
+    s.session.office.start_fire();
+    s.check("fogo");
+    hold_phone(&mut s.session.office, PhonePage::Messages, 0, false);
+    s.check("fogo com o celular");
+    s.session.office.fire = None;
+    s.session.office.take_gun();
+    s.session.office.showdown.rounds = 0;
+    s.session.office.summon(v3(6.6, 0.0, -46.6), 0.0);
+    s.session.office.player.handset = Handset::default();
+    s.check("luta");
+    hold_phone(&mut s.session.office, PhonePage::Map, 0, false);
+    s.check("luta com o celular");
+}
+
+#[test]
+fn layers_backpack_chest_panels_and_papers() {
+    let mut s = Stage::new();
+    s.busy();
+    s.session.office.pack.is_open = true;
+    for thing in [Thing::Extinguisher, Thing::Key, Thing::Coffee, Thing::Fuse] {
+        s.session.office.stow(Carried { thing, charge: 0.6 });
+    }
+    s.check("mochila");
+    s.session.office.pack.is_open = false;
+    s.session.office.chest.is_open = true;
+    s.check("baú");
+    s.session.office.chest.is_open = false;
+    for clue in CLUES {
+        s.session.office.panel = Some(Panel::Clue(clue));
+        s.check(&format!("papel {clue:?}"));
+    }
+    for job in JOBS {
+        s.session.office.panel = Some(Panel::Job(job));
+        s.check(&format!("painel {job:?}"));
+    }
+    // Sem os papéis, o painel diz o que falta.
+    s.session.office.puzzles = Puzzles::new(1);
+    for job in JOBS {
+        s.session.office.panel = None;
+        s.session.office.open_panel(job);
+        s.check(&format!("painel sem pista {job:?}"));
+    }
+}
+
+#[test]
+fn layers_pause_and_the_other_menus() {
+    let mut s = Stage::new();
+    s.busy();
+    hold_phone(&mut s.session.office, PhonePage::Messages, 0, false);
+    s.session.screen = Screen::Paused;
+    s.check("pausa");
+    s.session.in_options = true;
+    s.check("opções");
+    s.session.in_options = false;
+    for screen in [Screen::Caught, Screen::Won, Screen::Title] {
+        s.session.screen = screen;
+        s.check(&format!("{screen:?}"));
+    }
+}
