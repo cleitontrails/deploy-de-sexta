@@ -518,7 +518,7 @@ fn cuts(vertical: bool, line: f32, from: f32, to: f32) -> Vec<f32> {
 }
 
 /// The doors and the other ways through a wall, in order.
-fn gaps_in(vertical: bool, line: f32, from: f32, to: f32) -> Vec<Gap> {
+pub(crate) fn gaps_in(vertical: bool, line: f32, from: f32, to: f32) -> Vec<Gap> {
     let mut all: Vec<Gap> = Vec::new();
     for (i, d) in DOORS.iter().enumerate() {
         let (across, along) = if d.2 { (d.0, d.1) } else { (d.1, d.0) };

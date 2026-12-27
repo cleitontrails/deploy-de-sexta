@@ -61,6 +61,7 @@ mod monster_tests;
 mod navigation;
 #[cfg(test)]
 mod noise_tests;
+mod obstruction;
 mod office;
 #[cfg(test)]
 mod office_tests;
@@ -76,6 +77,8 @@ mod plan_tests;
 mod player;
 #[cfg(test)]
 mod reach_tests;
+#[cfg(test)]
+mod through_wall_tests;
 #[cfg(test)]
 mod robot;
 #[cfg(test)]

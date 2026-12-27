@@ -26,11 +26,18 @@ impl Office {
 
     /// O que `E` usa na terceira pessoa.
     pub fn near_target(&self) -> Option<Target> {
-        self.usable()
+        self.within_hand()
             .into_iter()
-            .filter_map(|(target, b)| self.near(b.lo, b.hi).map(|gap| (target, gap)))
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(target, _)| target)
+    }
+
+    /// O que a mão alcança, e quanto falta andar até cada coisa.
+    pub(crate) fn within_hand(&self) -> Vec<(Target, f32)> {
+        let near = |(target, b): (Target, Solid)| {
+            self.near(b.lo, b.hi).filter(|_| self.is_unobstructed(target)).map(|gap| (target, gap))
+        };
+        self.usable().into_iter().filter_map(near).collect()
     }
 
     /// Tudo o que se usa ou se pega, com a caixa de cada coisa: o `E` e o olhar da cabeça tiram daqui.

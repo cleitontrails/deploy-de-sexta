@@ -520,11 +520,12 @@ impl Office {
             for i in self.closed_hideouts..self.hideouts.len() {
                 let h = self.hideouts[i].place;
                 if h.at.distance(self.player.at) < 3.0 && self.open_desk_box(i).hit(from, to).is_some_and(|t| t < nearest) {
-                    return Some((Target::Place(i), from.lerp(to, nearest.min(1.0) * 0.6)));
+                    let place = Target::Place(i);
+                    return self.is_unobstructed(place).then_some((place, from.lerp(to, nearest.min(1.0) * 0.6)));
                 }
             }
         }
-        best.map(|target| (target, from.lerp(to, nearest)))
+        best.filter(|target| self.is_unobstructed(*target)).map(|target| (target, from.lerp(to, nearest)))
     }
 
     /// The boxes of the rescue that answer right now.
