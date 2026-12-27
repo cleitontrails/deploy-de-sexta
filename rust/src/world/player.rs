@@ -556,10 +556,10 @@ impl Office {
         }
         for i in 0..HAVEN_ZONES.len() {
             if self.player.at.distance(SAVE_SPOTS[i].at) < 5.0 {
-                boxes.push((Target::SaveSpot(i), SAVE_SPOTS[i].case(v3(0.82, 1.2, 0.72), v3(0.0, 0.7, 0.36))))
+                boxes.push((Target::SaveSpot(i), printer_box(i)))
             }
             if self.player.at.distance(CHESTS[i].at) < 5.0 {
-                boxes.push((Target::Chest(i), CHESTS[i].case(v3(0.96, 0.75, 0.62), v3(0.0, 0.38, 0.31))))
+                boxes.push((Target::Chest(i), chest_box(i)))
             }
         }
         if let Some(at) = self.badge_on_body() {

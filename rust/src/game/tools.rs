@@ -592,6 +592,16 @@ impl Shots<'_> {
         self.office().without_daniel();
         self.session().hud = Hud::default();
         self.save("95-salvar-perto");
+        // As whoever comes in sees it.
+        for (name, from, stand) in [
+            ("95-salvar-porta-deposito", v3(9.55, 0.0, -29.0), SAVE_SPOTS[0]),
+            ("95-salvar-porta-despensa", v3(-32.5, 0.0, -132.3), SAVE_SPOTS[1]),
+        ] {
+            self.pose(from, stand.point(v3(0.0, 0.8, 0.3)), false);
+            self.office().without_daniel();
+            self.session().hud = Hud::default();
+            self.save(name);
+        }
         self.pose(v3(13.7, 0.0, -28.0), CHESTS[0].point(v3(0.0, 0.5, 0.3)), true);
         self.session().hud = Hud::default();
         let o = self.office();
