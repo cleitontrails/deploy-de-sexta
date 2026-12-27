@@ -21,6 +21,7 @@ pub fn play_seeds(first: usize, last: usize, careless: bool, seconds: f32) -> Ta
     let plan = empty_plan();
     for seed in first..=last {
         let mut o = Office::new(plan, seed);
+        o.he_locks = std::env::var("SEM_TRANCA").is_err();
         o.begin();
         let mut r = Robot { careless, seed, order: order_for(seed), ..Default::default() };
         r.play(&mut o, seconds);
