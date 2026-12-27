@@ -23,8 +23,8 @@ pub const DIAGRAM_ROW: f32 = 11.0;
 /// As teclas de cada página, no rodapé.
 pub fn page_keys(page: PhonePage) -> &'static str {
     match page {
-        PhonePage::Map => "Z zoom X centro  Espaço",
-        _ => "Setas rolam     Espaço",
+        PhonePage::Map => "Z zoom X centro Espaço>",
+        _ => "Setas rolam    Espaço >",
     }
 }
 
@@ -71,7 +71,7 @@ impl Interface {
         self.paint_status(o);
         if page != PhonePage::Map || !hand.whole_floor {
             let title = match page {
-                PhonePage::Map => where_is(o.player.at),
+                PhonePage::Map => map_title(o.player.at),
                 PhonePage::Messages => "Mensagens".to_string(),
                 PhonePage::Clues => "Pistas".to_string(),
                 PhonePage::Objectives => "O que fazer".to_string(),

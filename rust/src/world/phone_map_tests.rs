@@ -229,3 +229,10 @@ fn phone_objectives_say_what_is_left_in_plain_words() {
     o.finish_job(Job::Power);
     assert!(o.page_entries(PhonePage::Objectives).iter().any(|e| e.tone == Tone::Done));
 }
+
+#[test]
+fn phone_title_names_a_numbered_room_as_the_map_does() {
+    let zone = Z_HALL_3;
+    let title = map_title(inside_of(zone));
+    assert_eq!(title, map_labels(zone)[0]);
+}

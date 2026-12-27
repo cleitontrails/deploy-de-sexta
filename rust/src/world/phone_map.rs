@@ -130,6 +130,14 @@ pub fn map_labels(zone: usize) -> Vec<String> {
     }
 }
 
+/// O nome do lugar em que se está, em cima do mapa: o mesmo que a planta escreve nas salas numeradas.
+pub fn map_title(at: Vec3) -> String {
+    match zone_of(at) {
+        Some(zone) if (Z_HALL_1..Z_NORTH_WEST_CORRIDOR).contains(&zone) => format!("Sala {}", zone_number(zone)),
+        _ => where_is(at),
+    }
+}
+
 /// O pedaço do chão cujas chamas fecham o caminho da saída.
 pub fn closed_piece(o: &Office) -> Option<&Piece> {
     let fire = o.fire.as_ref()?;

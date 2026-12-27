@@ -1,0 +1,10 @@
+pronto em 6.1 s
+80-mapa: 575 malhas, salvo = true
+80-notas: 575 malhas, salvo = true
+81-mapa-com-fogo: 970 malhas, salvo = true
+89-notas: 573 malhas, salvo = true
+89-notas-e-mensagem: 573 malhas, salvo = true
+g-olha-nada: None
+g-olha-esquerda: Some((Thing(Item(0)), Vec3 { x: 5.9, y: 1.02, z: -29.9 }))
+g-olha-direita: Some((Thing(Item(0)), Vec3 { x: 9.1, y: 1.02, z: -29.9 }))
+g-olha-daniel: None

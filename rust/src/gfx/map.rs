@@ -79,6 +79,15 @@ pub fn placed_names(font: &Font, map: &PhoneMap, view: &MapView) -> Vec<(String,
     map.named.iter().copied().filter_map(fits).collect()
 }
 
+/// O nome que ficaria debaixo da seta do jogador sobe para cima dela.
+fn clear_of_arrow((px, py): (f32, f32), x: f32, y: f32, width: f32, height: f32) -> f32 {
+    let is_under = (px - x).abs() < width * 0.5 + ARROW && py + ARROW > y && py - ARROW < y + height;
+    if is_under { py - ARROW - height } else { y }
+}
+
+/// Metade do tamanho da seta, de perto.
+const ARROW: f32 = 6.0;
+
 impl Interface {
     /// Um desenho com o meio em `(x, y)`, sobre uma borda escura.
     pub fn sign(&self, sign: Sign, x: f32, y: f32) {
@@ -159,7 +168,10 @@ impl Interface {
         for door in &map.doors {
             self.map_door(&view, *door)
         }
+        let (px, py) = view.to_screen(at);
         for (text, x, y) in placed_names(&self.font, &map, &view) {
+            let size = self.font.layout(&text, 0.0, true);
+            let y = clear_of_arrow((px, py), x, y, size.width, size.height);
             self.text(&text, x, y, 0.0, Anchor::Middle, 1.0, shade(NAME_INK));
         }
         for (place, symbol) in &map.symbols {
@@ -239,10 +251,12 @@ impl Interface {
         }
         let ahead = forward_of(o.player.yaw);
         let (side_x, side_y) = (-ahead.z, ahead.x);
+        // No andar inteiro, menor: os símbolos ao lado continuam à vista.
+        let steps = if view.scale < REGION_SCALE { 6 } else { 9 };
         // Um triângulo, primeiro a borda escura e por cima o amarelo.
         for (grow, color) in [(1.0, shade(BACK)), (0.0, ink(1.0, 0.92, 0.25, 1.0))] {
-            for step in 0..=9 {
-                let along = 5.0 - step as f32;
+            for step in 0..=steps {
+                let along = (steps / 2 + 1) as f32 - step as f32;
                 let wide = step as f32 * 0.45;
                 let (cx, cy) = (x + ahead.x * along, y + ahead.z * along);
                 let mut across = -wide;

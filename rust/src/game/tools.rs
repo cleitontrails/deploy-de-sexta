@@ -460,17 +460,43 @@ impl Shots<'_> {
         self.all_saved &= self.session().screen == Screen::Caught;
     }
 
-    /// The plan with a few places known, and with all of them during the fire.
-    fn map(&mut self) {
+    /// O celular: cada página, o mapa nos dois zooms em três pontos e a mensagem que chega com ele na mão.
+    fn phone(&mut self) {
+        let places = [("sul", v3(7.4, 0.0, -30.0)), ("meio", v3(-4.0, 0.0, -72.0)), ("norte", v3(2.6, 0.0, -96.4))];
+        for (name, at) in places {
+            self.pose(at, at.add(v3(0.0, 1.5, -10.0)), true);
+            self.office().without_daniel();
+            self.office().visited = [true; ZONES.len()];
+            self.session().hud = Hud::default();
+            self.office().player.handset = Handset::held(1.0);
+            self.save(&format!("c-mapa-regiao-{name}"));
+            self.office().player.handset.whole_floor = true;
+            self.save(&format!("c-mapa-andar-{name}"));
+        }
+        // Começo da noite: só o contorno e por onde se passou.
         self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
-        self.session().hud = Hud::default();
-        self.office().player.handset = Handset::held(1.0);
+        self.office().without_daniel();
         for zone in [0, 2, 9, 16] {
             self.office().visited[zone] = true;
         }
-        self.save("80-mapa");
-        self.office().player.handset.page = PhonePage::Messages;
-        self.save("80-notas");
+        self.session().hud = Hud::default();
+        self.office().player.handset = Handset::held(1.0);
+        self.save("c-nevoa-regiao");
+        self.office().player.handset.whole_floor = true;
+        self.save("c-nevoa-andar");
+        for (page, name) in [(PhonePage::Messages, "mensagens"), (PhonePage::Clues, "pistas"), (PhonePage::Objectives, "objetivos")] {
+            self.office().player.handset = Handset { page, ..Handset::held(1.0) };
+            self.save(&format!("c-pagina-{name}-vazia"));
+        }
+        for clue in CLUES {
+            self.office().puzzles.read_clue(clue);
+        }
+        for (page, name) in [(PhonePage::Clues, "pistas"), (PhonePage::Objectives, "objetivos")] {
+            for screen in [0, 1] {
+                self.office().player.handset = Handset { page, scroll: screen, ..Handset::held(1.0) };
+                self.save(&format!("c-pagina-{name}-{screen}"));
+            }
+        }
         self.pose(v3(7.4, 0.0, -30.0), v3(7.4, 1.5, -40.0), true);
         self.office().without_daniel();
         self.office().start_fire();
@@ -478,8 +504,20 @@ impl Shots<'_> {
         self.office().visited = [true; ZONES.len()];
         self.session().hud = Hud::default();
         self.office().player.handset = Handset::held(1.0);
-        self.save("81-mapa-com-fogo");
+        self.save("c-mapa-com-fogo");
+        self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
+        self.office().without_daniel();
+        // A mensagem chega com o mapa aberto, junto de um aviso e de uma legenda.
+        self.office().player.handset = Handset::held(1.0);
+        self.office().post(Mail::new("Diretoria", line_of(FROM_THE_BOARD, 0), About::News));
+        self.wait(2);
+        self.pass_cues();
+        self.session().hud.take(&Cue::Notice("Saia do fogo!".to_string()), 5.0);
+        self.save("c-chega-no-mapa");
+        self.office().player.handset.page = PhonePage::Messages;
+        self.save("c-chega-nas-mensagens");
         self.office().player.handset = Handset::default();
+        self.save("c-guardado-com-mensagem");
     }
 
     /// The four panels, the papers where they lie, one of them in close and the page of the phone.
@@ -1074,7 +1112,7 @@ impl Game {
         shots.warnings();
         shots.showdown();
         shots.fire();
-        shots.map();
+        shots.phone();
         shots.movements();
         shots.puzzles();
         shots.search();
