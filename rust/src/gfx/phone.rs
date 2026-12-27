@@ -17,7 +17,6 @@ pub const PAGE_BOTTOM: f32 = PHONE_KEYS_TOP - 1.0;
 const TEXT_LEFT: f32 = 3.0;
 pub const PAGE_WIDTH: f32 = WIDTH - 6.0;
 const ENTRY_GAP: f32 = 5.0;
-pub const DIAGRAM_ROW: f32 = 18.0;
 
 /// As teclas, no rodapé.
 pub const PAGE_KEYS: &str = "Setas rolam    Espaço >";
@@ -117,11 +116,7 @@ impl Interface {
     /// A altura de uma entrada, com o que vem junto.
     fn entry_height(&self, e: &Entry) -> f32 {
         let tall = |text: &str| if text.is_empty() { 0.0 } else { self.font.layout(text, PAGE_WIDTH, false).height };
-        let extra = match e.extra {
-            Extra::Nothing => 0.0,
-            Extra::Diagram => DIAGRAM_ROW * CABLES as f32,
-        };
-        tall(&e.heading) + tall(&e.text) + extra
+        tall(&e.heading) + tall(&e.text)
     }
 
     /// Da entrada em que a rolagem está até onde couber; uma seta diz que há mais.
@@ -146,13 +141,6 @@ impl Interface {
             }
             if !e.text.is_empty() {
                 y += self.text(&e.text, TEXT_LEFT, y, PAGE_WIDTH, Anchor::Left, 1.0, body);
-            }
-            match e.extra {
-                Extra::Nothing => {}
-                Extra::Diagram => {
-                    self.draw_cable_map(&o.puzzles.solutions, TEXT_LEFT, y + 2.0, PAGE_WIDTH, DIAGRAM_ROW);
-                    y += DIAGRAM_ROW * CABLES as f32
-                }
             }
             y += ENTRY_GAP;
             shown += 1;

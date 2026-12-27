@@ -17,6 +17,8 @@ pub struct Interface {
     pub(super) sheet: RefCell<PaperSheet>,
     /// O painel em close, como foi pintado da última vez.
     pub(super) bench: RefCell<Bench>,
+    /// O objeto que se lê de perto, como foi pintado por último.
+    pub(super) clue: RefCell<ClueSheet>,
     /// The shape of the picture that is being drawn on.
     pub frame: Frame,
 }
@@ -113,6 +115,7 @@ impl Interface {
             layout: RefCell::default(),
             sheet: RefCell::default(),
             bench: RefCell::default(),
+            clue: RefCell::default(),
             frame: Frame::default(),
         })
     }
@@ -314,7 +317,8 @@ impl Interface {
         // A panel in close is all there is to read.
         if o.panel.is_some() {
             if let Some(Panel::Clue(clue)) = o.panel {
-                self.in_middle(|| self.draw_clue(o, clue))
+                self.in_middle(|| self.draw_clue(o, clue));
+                self.draw_under_a_clue(h)
             }
             return;
         }

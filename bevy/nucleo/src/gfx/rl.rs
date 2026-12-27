@@ -70,7 +70,7 @@ pub enum Owner {
     Game,
     /// As letras e as figuras pequenas, do tamanho em que a janela as mostra.
     Letters,
-    /// A planta de papel: a folha de agora, a de antes e o "eu".
+    /// A planta de papel: a folha de agora, a de antes e o "eu"; e o objeto que se lê de perto.
     Paper(u8),
     /// O painel em close: o objeto, o papel ao lado e as peças soltas.
     Panel(u8),

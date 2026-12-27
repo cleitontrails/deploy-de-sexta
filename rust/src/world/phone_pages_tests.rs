@@ -88,28 +88,67 @@ fn read_everything(o: &mut Office) {
     }
 }
 
+/// Guarda o que se leu com as palavras do objeto, e só o que se leu.
 #[test]
-fn phone_clues_show_the_cable_drawing_first_once_it_is_read() {
+fn phone_clues_keep_only_what_was_read_in_the_words_of_the_object() {
     let mut o = night();
+    assert_eq!(clue_page(&o)[0].heading, "Nada ainda");
+    o.open_panel(Job::Mail);
+    o.close_panel();
+    assert_eq!(clue_page(&o)[0].heading, "Nada ainda", "o painel não põe pista no celular");
     o.puzzles.read_clue(Clue::PostIt);
-    assert!(clue_page(&o).iter().all(|e| e.extra != Extra::Diagram));
-    o.puzzles.read_clue(Clue::Diagram);
-    let first = &clue_page(&o)[0];
-    assert!(first.extra == Extra::Diagram && first.job == Some(Job::Network), "{}", first.heading);
+    o.puzzles.read_clue(Clue::Menu);
+    let page = clue_page(&o);
+    assert_eq!(page.len(), 2);
+    for (entry, clue) in page.iter().zip([Clue::PostIt, Clue::Menu]) {
+        let (name, lines) = clue_text(clue, &o.puzzles.solutions);
+        assert!(entry.heading == name && entry.text == lines.join("\n"));
+    }
 }
 
+/// Nem com tudo lido ele junta as partes, em nenhuma página nem no canto do painel.
 #[test]
-fn phone_clues_show_what_each_paper_says_never_only_its_name() {
+fn phone_never_puts_an_answer_together() {
+    for seed in 0..40 {
+        let mut o = new_office(seed);
+        o.visited = [true; ZONES.len()];
+        read_everything(&mut o);
+        let s = o.puzzles.solutions;
+        let digits = |all: &[u8], add: u8| all.iter().map(|d| (d + add).to_string()).collect::<String>();
+        let cables: String = CABLE_NAMES.iter().zip(s.cables).map(|(name, port)| format!("{name}{}", port + 1)).collect();
+        let answers = [digits(&s.terminal, 0), digits(&s.breakers, 1), cables];
+        let mut entries: Vec<Entry> =
+            [PhonePage::Objectives, PhonePage::Messages, PhonePage::Clues].into_iter().flat_map(|p| o.page_entries(p)).collect();
+        entries.extend(JOBS.iter().filter_map(|job| o.clue_card(*job)));
+        for e in entries {
+            let bare: String = format!("{}{}", e.heading, e.text).to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect();
+            for answer in &answers {
+                assert!(!bare.contains(answer), "semente {seed}: «{}» traz {answer}", e.text);
+            }
+        }
+    }
+}
+
+/// Antes de ler qualquer coisa, nenhuma página diz onde está chave, senha ou objeto.
+#[test]
+fn phone_tells_no_place_before_anything_is_read() {
     let mut o = night();
-    read_everything(&mut o);
-    let s = o.puzzles.solutions;
-    let spaced = |digits: &[u8]| digits.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(" ");
-    let page = clue_page(&o);
-    let of = |job| page.iter().find(|e| e.job == Some(job)).expect("há a pista").text.clone();
-    assert_eq!(of(Job::Mail), spaced(&s.terminal));
-    assert_eq!(of(Job::Screen), spaced(&s.keypad));
-    assert_eq!(of(Job::Power), spaced(&s.breakers.map(|b| b + 1)));
-    assert!(page.iter().all(|e| e.heading != "Lidos"));
+    for door in [D_STORAGE, D_FIRE_SOUTH, D_PANTRY] {
+        (o.doors[door].tried, o.doors[door].locked) = (true, true);
+    }
+    for job in JOBS {
+        o.open_panel(job);
+        o.close_panel();
+    }
+    let pages = [PhonePage::Objectives, PhonePage::Messages, PhonePage::Clues];
+    let all: Vec<Entry> = pages.into_iter().flat_map(|p| o.page_entries(p)).collect();
+    assert!(all.iter().any(|e| e.text == "Achar um jeito de abrir o depósito."));
+    for e in &all {
+        let said = format!("{} {}", e.heading, e.text).to_lowercase();
+        for word in ["gaveta", "jurídico", "estante", "armário", "mesa comprida", "balcão", "mural", "a procurar"] {
+            assert!(!said.contains(word), "{said}");
+        }
+    }
 }
 
 #[test]
@@ -139,7 +178,7 @@ fn phone_tab_with_the_panel_open_goes_to_the_clue_of_that_panel() {
     o.open_panel(Job::Network);
     press(&mut o, Controls { phone_pressed: true, ..Controls::default() });
     assert!(o.panel.is_none() && o.player.handset.page == PhonePage::Clues);
-    assert!(clue_page(&o)[o.player.handset.scroll].extra == Extra::Diagram);
+    assert!(clue_page(&o)[o.player.handset.scroll].job == Some(Job::Network));
 }
 
 #[test]
@@ -154,5 +193,4 @@ fn phone_panel_has_its_clue_beside_it_once_read() {
     for job in JOBS {
         assert!(o.clue_card(job).is_some_and(|e| e.job == Some(job)), "{job:?}");
     }
-    assert!(o.clue_card(Job::Network).is_some_and(|e| e.extra == Extra::Diagram));
 }

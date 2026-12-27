@@ -15,7 +15,6 @@ mod letters;
 mod loading;
 mod objects;
 mod pack_screen;
-mod panel;
 mod packed;
 #[cfg(test)]
 mod packed_tests;
@@ -32,6 +31,7 @@ mod scrap;
 #[cfg(test)]
 mod scrap_tests;
 pub mod shaders;
+mod sheets;
 
 pub use close_up::*;
 pub use font::*;
@@ -48,3 +48,4 @@ pub use paint::*;
 pub use paper::*;
 pub use phone::*;
 pub use renderer::*;
+pub use sheets::*;

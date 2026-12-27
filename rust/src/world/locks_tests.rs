@@ -85,12 +85,12 @@ fn lock_the_drawer_has_the_storeroom_key() {
 #[test]
 fn lock_a_jammed_cabinet_asks_for_the_crowbar_in_the_hand() {
     let mut o = locked_office(3);
-    assert!(!o.is_clue_out(Clue::MailEnd));
+    assert!(!o.is_clue_out(Clue::Card));
     o.open_stash(ST_HR);
     assert!(!o.stashes[ST_HR]);
     o.hold_only(Thing::Crowbar);
     o.open_stash(ST_HR);
-    assert!(o.stashes[ST_HR] && o.is_clue_out(Clue::MailEnd));
+    assert!(o.stashes[ST_HR] && o.is_clue_out(Clue::Card));
     // O pé de cabra não se gasta.
     assert_eq!(o.held(), Some(Thing::Crowbar));
 }
@@ -358,8 +358,8 @@ fn every_order(o: &Office) {
                 Act::Take(Find::Card) => has(done, Act::Job(Job::Mail)),
                 Act::Take(Find::StorageKey) => has(done, Act::Drawer),
                 Act::Cabinet => has(done, Act::Crowbar),
-                Act::Read(Clue::MailEnd) => has(done, Act::Cabinet),
-                Act::Job(job) => CLUES.into_iter().filter(|c| c.job() == job).all(|c| has(done, Act::Read(c))),
+                Act::Read(Clue::Card) => has(done, Act::Cabinet),
+                Act::Job(job) => CLUES.into_iter().filter(|c| c.is_needed_for(job)).all(|c| has(done, Act::Read(c))),
                 _ => true,
             };
             if ready && here.contains(&spots[n]) {

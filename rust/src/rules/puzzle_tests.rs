@@ -1,4 +1,4 @@
-//! Os quatro painéis e os papéis, sem andar nem desenho.
+//! Os quatro painéis e os objetos, sem andar nem desenho.
 
 use crate::prelude::*;
 
@@ -36,11 +36,14 @@ fn puzzle_the_answers_are_drawn_again_in_each_match() {
         assert!(Solutions::draw(seed) == all[seed]);
     }
     let different = |key: fn(&Solutions) -> Vec<u8>| all.iter().map(key).collect::<std::collections::HashSet<_>>().len();
-    assert!(different(|s| s.terminal.to_vec()) > 300);
-    assert!(different(|s| s.keypad.to_vec()) > 300);
+    // Um aniversário tem 336 respostas possíveis, e uma hora da noite, 360.
+    assert!(different(|s| s.terminal.to_vec()) > 200);
+    assert!(different(|s| s.keypad.to_vec()) > 200);
+    assert_eq!(different(|s| s.services.to_vec()), 24);
+    assert!(different(|s| s.lever_rooms.to_vec()) > 250);
     assert_eq!(different(|s| s.cables.to_vec()), 24);
     assert!(different(|s| s.breakers.to_vec()) > 250);
-    // Three rooms hold the pieces: every order of them comes out.
+    // Dois objetos em três salas: saem todos os arranjos.
     assert_eq!(different(|s| s.rooms.to_vec()), 6);
     for s in &all {
         let mut ports = s.cables;
@@ -49,8 +52,12 @@ fn puzzle_the_answers_are_drawn_again_in_each_match() {
         let mut levers = s.breakers;
         levers.sort();
         assert_eq!(levers, [0, 1, 2, 3, 4, 5]);
-        let [a, b, c] = s.rooms;
-        assert!(a != b && b != c && a != c && s.rooms.iter().all(|r| (*r as usize) < ROOMS_FOR_PIECES));
+        let (day, month) = s.birthday();
+        assert!((1..=28).contains(&day) && (1..=12).contains(&month));
+        let [h, i, j, k] = s.keypad;
+        assert!((18..24).contains(&(h * 10 + i)) && j * 10 + k < 60);
+        let [a, b] = s.rooms;
+        assert!(a != b && s.rooms.iter().all(|r| (*r as usize) < ROOMS_FOR_PIECES));
     }
 }
 
@@ -119,10 +126,26 @@ fn puzzle_a_clue_is_known_only_after_it_was_read() {
     for job in JOBS {
         assert!(p.knows(job));
     }
-    // Faltando um dos três pedaços, não se sabe a ordem.
+    // Faltando uma das partes, não se sabe a ordem.
     let mut p = Puzzles::new(4);
-    p.read_clue(Clue::Order1);
-    p.read_clue(Clue::Order3);
+    p.read_clue(Clue::WorkOrder);
+    p.read_clue(Clue::Legend);
     assert!(!p.knows(Job::Power));
-    assert_eq!(p.missing(Job::Power), Some(Clue::Order2));
+    assert_eq!(p.missing(Job::Power), Some(Clue::Minutes));
+}
+
+/// De objeto em objeto, só pelo que cada um cita, chega-se a tudo o que cada painel pede.
+#[test]
+fn puzzle_the_first_object_of_each_panel_leads_to_all_the_others() {
+    for job in JOBS {
+        let mut p = Puzzles::new(1);
+        p.want(job);
+        let mut steps = 0;
+        while let Some(next) = CLUES.into_iter().find(|c| p.is_wanted(*c) && !p.has_read(*c)) {
+            p.read_clue(next);
+            steps += 1;
+        }
+        assert!(p.knows(job), "{job:?}: o percurso para em {:?}", p.missing(job));
+        assert!(steps >= 2, "{job:?}: um objeto só dá a resposta");
+    }
 }

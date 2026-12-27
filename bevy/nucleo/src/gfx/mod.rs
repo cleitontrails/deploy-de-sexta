@@ -44,8 +44,6 @@ mod paper;
 mod paper_tests;
 #[path = "../../../../rust/src/gfx/pen.rs"]
 mod pen;
-#[path = "../../../../rust/src/gfx/panel.rs"]
-mod panel;
 #[path = "../../../../rust/src/gfx/phone.rs"]
 mod phone;
 #[path = "../../../../rust/src/gfx/relief.rs"]
@@ -57,6 +55,8 @@ mod scrap;
 #[path = "../../../../rust/src/gfx/scrap_tests.rs"]
 mod scrap_tests;
 mod screens;
+#[path = "../../../../rust/src/gfx/sheets.rs"]
+mod sheets;
 
 pub use close_up::*;
 pub use font::*;
@@ -73,3 +73,4 @@ pub use paint::*;
 pub use paper::*;
 pub use phone::*;
 pub use screens::*;
+pub use sheets::*;

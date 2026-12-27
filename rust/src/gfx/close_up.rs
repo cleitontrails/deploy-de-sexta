@@ -1,13 +1,13 @@
 //! O painel em close: o objeto diante dos olhos, as peças dele em movimento, o papel preso ao lado e a mão. Tudo no
 //! miolo de 320 por 240, por cima do jogo, que continua.
 
-use super::interface::{Anchor, Interface, ink};
 use super::coarse::figure;
+use super::interface::{Anchor, Interface, ink};
 use super::objects::*;
 use super::pen::Letters;
 use super::relief::GRAIN;
 use super::rl::{self, Color, Owner, Rect, Texture};
-use super::scrap::{FINE_GRAIN, Said, Scrap, paint_scrap};
+use super::scrap::{Said, Scrap, paint_scrap};
 use crate::prelude::*;
 use std::sync::{Once, OnceLock};
 
@@ -40,6 +40,7 @@ struct Tools {
     parts: Texture,
     lights: Texture,
     hand: Texture,
+    flash: Texture,
 }
 
 /// O que já foi pintado para os painéis e fica guardado entre um quadro e outro.
@@ -65,10 +66,12 @@ impl Bench {
                 let parts = paint_parts();
                 let (lights, lights_width) = paint_lights();
                 let (hand, hand_width) = paint_hand();
+                let (flash, flash_width) = paint_flash();
                 Tools {
                     parts: figure(&parts.lit(false), parts.width),
                     lights: figure(&lights, lights_width),
                     hand: figure(&hand, hand_width),
+                    flash: figure(&flash, flash_width),
                 }
             })
         })
@@ -118,21 +121,20 @@ fn colored(code: u32, light: f32, cover: f32) -> Color {
     ink(part(16).min(1.0), part(8).min(1.0), part(0).min(1.0), cover)
 }
 
-/// O que o papel ao lado diz: o que já se leu e o que ainda falta.
-fn scrap_of(o: &Office, job: Job) -> Option<Scrap> {
+/// O que o papel ao lado diz: o que ele anotou dos objetos lidos ou, sem nada, o que o painel pede e a suspeita dele.
+fn scrap_of(o: &Office, job: Job) -> Scrap {
     let mut said = Vec::new();
     if let Some(card) = o.clue_card(job) {
-        said.push(Said::Title(card.heading.clone()));
-        if card.extra == Extra::Diagram {
-            said.push(Said::Cables(o.puzzles.solutions.cables))
-        }
-        if !card.text.is_empty() {
-            said.push(Said::of(card.text))
-        }
+        said.push(Said::Title(card.heading.to_lowercase()));
+        said.extend(card.text.lines().map(|line| Said::Text(line.to_string())))
+    } else {
+        let (title, hints) = o.briefing_text(job);
+        said.push(Said::Title(title.to_lowercase()));
+        said.extend(hints.into_iter().map(|hint| Said::Doubt(hint.to_string())));
+        said.push(Said::Warning("Errar aqui faz barulho.".to_string()))
     }
-    said.extend(o.briefing_text(job).1.into_iter().map(|hint| Said::Missing(hint.to_string())));
     let yellow = job == Job::Screen && o.puzzles.knows(job);
-    (!said.is_empty()).then_some(Scrap { width: NOTE.width, height: NOTE.depth, yellow, said })
+    Scrap { width: NOTE.width, height: NOTE.depth, yellow, said }
 }
 
 impl Interface {
@@ -155,7 +157,7 @@ impl Interface {
         // Sem a lanterna sobra a luz que houver.
         let light = if o.player.battery.is_on { 1.0 } else { 0.62 };
         let is_open = o.panel.is_some();
-        let paper = if is_open { scrap_of(o, job).and_then(|scrap| bench.paper(scrap)) } else { None };
+        let paper = if is_open { bench.paper(scrap_of(o, job)) } else { None };
         let Some(shown) = &bench.shown else {
             return;
         };
@@ -197,16 +199,6 @@ impl Interface {
         let color = if over { ink(1.0, 0.8, 0.35, 1.0) } else { grey };
         self.text("[Esc] sai", LEAVE.x + LEAVE.width * 0.5, LEAVE.z + 1.0, 0.0, Anchor::Middle, 1.0, color);
     }
-
-    /// Um papel de pista de perto, no lugar do painel.
-    pub(super) fn draw_scrap(&self, scrap: Scrap, middle: f32, top: f32) {
-        let (width, height) = (scrap.width, scrap.height);
-        if let Some(paper) = self.bench.borrow_mut().paper(scrap) {
-            let whole = cut(Area { x: 0.0, z: 0.0, width, depth: height }, FINE_GRAIN);
-            let to = Rect { x: middle - width * 0.5, y: top, width, height };
-            rl::draw_texture(paper, whole, to, ink(1.0, 1.0, 1.0, 1.0))
-        }
-    }
 }
 
 /// Um quadro do objeto.
@@ -236,6 +228,13 @@ impl Stage<'_> {
     /// Uma das figuras de luz, que não depende da lanterna.
     fn shine(&self, from: Area, to: Area, color: Color) {
         rl::draw_texture(self.tools.lights, cut(from, GRAIN), to_rect(to), color)
+    }
+
+    /// O clarão por cima do objeto todo, no meio dele.
+    fn flash(&self, color: Color) {
+        let of = self.tools.flash;
+        let whole = Rect { x: 0.0, y: 0.0, width: of.width as f32, height: of.height as f32 };
+        rl::draw_texture(of, whole, Rect { x: -46.0, y: -52.0, width: FLASH, height: FLASH }, color)
     }
 
     fn lamp(&self, (x, y): (f32, f32), radius: f32, color: u32, level: f32) {
@@ -290,10 +289,10 @@ impl Stage<'_> {
         }
         if self.alarm > 0.0 {
             // O clarão vermelho por cima do objeto.
-            self.shine(FLARE, Area { x: -46.0, z: -46.0, width: 316.0, depth: 316.0 }, colored(0xff2a12, 1.0, 0.25 * self.alarm));
+            self.flash(colored(0xff2a12, 1.0, 0.4 * self.alarm))
         }
         if self.solved {
-            self.shine(FLARE, Area { x: -46.0, z: -46.0, width: 316.0, depth: 316.0 }, colored(0x59d060, 1.0, 0.16))
+            self.flash(colored(0x59d060, 1.0, 0.22))
         }
         let [right, wrong] = signal_lamps(self.job);
         self.lamp(right, 2.4, 0x5dff6a, f32::from(self.solved));
@@ -324,7 +323,13 @@ impl Stage<'_> {
             };
             self.sign(sign, a, color);
             if column == p.cursor % CODE && !is_wrong && !self.solved && self.is_blinking(1.8) {
-                self.ui.fill((a.x + 3.0).round(), (a.z + a.depth).round(), (a.width - 6.0).round(), 2.0, colored(color, 1.0, 0.95))
+                self.ui.fill(
+                    (a.x + 3.0).round(),
+                    (a.z + a.depth).round(),
+                    (a.width - 6.0).round(),
+                    2.0,
+                    colored(color, 1.0, 0.95),
+                )
             }
         }
     }

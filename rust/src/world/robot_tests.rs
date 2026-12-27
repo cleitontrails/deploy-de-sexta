@@ -95,7 +95,7 @@ fn wins_of_48(lost: bool, with_daniel: bool) -> usize {
     })
 }
 
-/// Sem saber onde os papéis estão, só com o que o jogo mostra: o lampejo, a marca no mapa.
+/// Sem saber onde os objetos estão, só com o que o jogo mostra: o lampejo, a marca no mapa.
 #[test]
 #[ignore = "lento: ./test.sh --tudo"]
 fn robot_lost_with_nobody_around_ends_the_night_in_nearly_all_of_48() {
@@ -115,6 +115,26 @@ fn robot_lost_ends_the_whole_night_in_most_of_the_nights_of_who_knows() {
 fn a_lost_player_finds_every_paper_of_a_night() {
     let t = play_as(2, 2, Robot { lost: true, ..Default::default() }, false, 1800.0);
     assert_eq!(t.wins, 1, "{}", t.times);
+}
+
+#[test]
+fn a_player_who_knows_the_floor_reads_his_way_through_a_night() {
+    let t = play_as(2, 2, Robot::default(), false, 1800.0);
+    assert_eq!(t.wins, 1, "{}", t.times);
+}
+
+/// Uma amostra de 12 noites de cada robô, para não esperar as 48.
+#[test]
+#[ignore = "medida: cargo test --release medida_ -- --ignored --nocapture"]
+fn medida_de_doze_noites_de_cada_robo() {
+    std::thread::scope(|all| {
+        for i in 0..4 {
+            for (lost, with_daniel) in [(false, false), (true, false), (false, true), (true, true)] {
+                let how = Robot { lost, ..Default::default() };
+                all.spawn(move || play_as(1 + i * 3, 3 + i * 3, how, with_daniel, 1800.0));
+            }
+        }
+    })
 }
 
 /// By the key and the eyes, not by calling what the key does.

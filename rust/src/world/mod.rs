@@ -44,6 +44,7 @@ mod panel_hand;
 #[cfg(test)]
 mod panel_hand_tests;
 mod paper_map;
+mod papers;
 #[cfg(test)]
 mod paper_map_tests;
 mod phone_pages;
@@ -147,6 +148,7 @@ pub use habits::*;
 pub use hands::*;
 pub use handset::*;
 pub use paper_map::*;
+pub use papers::*;
 pub use phone_pages::*;
 pub use haven::*;
 pub use hiding::*;

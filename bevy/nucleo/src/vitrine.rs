@@ -32,9 +32,8 @@ pub enum Shape {
     PanelTube,
     StripTube,
     Paper,
-    /// Um papel com pista, e o post-it.
-    Note,
-    PostIt,
+    /// Um objeto que se lê, pelo lugar dele em `CLUES`.
+    Paperwork(usize),
     /// A barra de um atalho, a gaveta que sai e a folha de um armário.
     LockBar,
     Drawer,
@@ -142,8 +141,6 @@ impl Shape {
             PanelTube,
             StripTube,
             Paper,
-            Note,
-            PostIt,
             LockBar,
             Drawer,
             StashDoor,
@@ -152,6 +149,7 @@ impl Shape {
             GlintItem,
         ];
         all.extend((0..THINGS.len()).map(Thing));
+        all.extend((0..CLUES.len()).map(Paperwork));
         all.extend(self::Litter::ALL.map(Shape::Litter));
         all
     }
@@ -187,8 +185,7 @@ impl Shape {
             Shape::Paper => sheet_of_paper(&mut m),
             Shape::GlintPaper => m.glint(here, GLINT_PAPER),
             Shape::GlintItem => m.glint(here, GLINT_ITEM),
-            Shape::Note => m.clue_sheet(here, false),
-            Shape::PostIt => m.clue_sheet(here, true),
+            Shape::Paperwork(i) => m.clue_object(here, CLUES[i]),
             Shape::LockBar => m.lock_bar(),
             Shape::FallenPlan => m.fallen_plan(),
             Shape::Drawer => m.drawer_front(),
@@ -272,8 +269,7 @@ pub fn shown(o: &Office, scene: &mut Scene, papers: &[Paper]) -> Vec<Shown> {
     all.extend(papers.iter().map(|p| one(Shape::Paper, placed(p.at, p.turn))));
     openings(o, &mut all);
     for clue in CLUES.into_iter().filter(|clue| o.is_clue_out(*clue)) {
-        let shape = if clue == Clue::PostIt { Shape::PostIt } else { Shape::Note };
-        all.push(Shown { glow: 1.8, ..one(shape, o.clue_place(clue).place()) })
+        all.push(Shown { glow: 1.8, ..one(Shape::Paperwork(clue as usize), o.clue_place(clue).place()) })
     }
     for lamp in &o.lamps {
         let shape = if lamp.spot.strip { Shape::StripTube } else { Shape::PanelTube };

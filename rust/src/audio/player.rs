@@ -165,6 +165,10 @@ impl Audio {
                     self.start(id, Source { gain: gain_of(db), from: Origin::Point(at) }, 1.0, o, ear);
                 }
             }
+            // O zumbido de recusa do painel, que se ouve de longe.
+            Cue::Mistake { at, .. } => {
+                self.start(S_PANEL_WRONG, Source { gain: gain_of(8.0), from: Origin::Point(at) }, 1.0, o, ear)
+            }
             Cue::Stop(id) => {
                 if let Some(mut mixer) = self.mixer() {
                     mixer.stop(id);

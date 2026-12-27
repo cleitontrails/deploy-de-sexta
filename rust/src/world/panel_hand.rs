@@ -327,7 +327,6 @@ impl Office {
                     (Some(Part::Port(port)), Some(cable)) => self.hand.plugs[cable] = (port_x(port), PLUG_IN),
                     _ => {}
                 }
-                self.sound(S_PANEL_WRONG, at, 3.0);
                 self.fail_panel(job)
             }
         }

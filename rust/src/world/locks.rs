@@ -144,28 +144,11 @@ impl Office {
         }
         if !self.pockets.opens(bolt_of(i)) {
             self.refuse_door(i);
-            self.hint_at(i);
             return false;
         }
         self.unlock_door(i);
         self.sound(S_KEY, at, 2.0);
         true
-    }
-
-    /// Onde procurar, contado uma vez por quem atende a portaria.
-    fn hint_at(&mut self, i: usize) {
-        let (hint, text) = match bolt_of(i) {
-            Bolt::Key(Key::Storage) => (0, "A chave do depósito fica numa gaveta do jurídico."),
-            Bolt::Key(Key::Pantry) => (1, "A chave da despensa ficou numa sala de vidro."),
-            Bolt::Badge if !self.pockets.has(Find::Card) => {
-                (2, "Sem o seu crachá, só um provisório. O relógio de ponto imprime quando o ponto for apagado.")
-            }
-            _ => return,
-        };
-        if !self.hinted[hint] {
-            self.hinted[hint] = true;
-            self.post(Mail::new("Portaria", text, About::Anything))
-        }
     }
 
     pub fn door_prompt(&self, i: usize) -> String {
@@ -236,9 +219,9 @@ impl Office {
         self.daniel.path_target = None
     }
 
-    /// O papel do armário só aparece com ele aberto.
+    /// O cartão do armário só aparece com ele aberto.
     pub fn is_clue_out(&self, clue: Clue) -> bool {
-        clue != Clue::MailEnd || self.stashes[ST_HR]
+        clue != Clue::Card || self.stashes[ST_HR]
     }
 
     /// As portas que quem joga não passa, saindo dali com o que tem.
@@ -264,7 +247,7 @@ impl Office {
         match STASHES[i].is_jammed {
             false => "[E] Abrir a gaveta".to_string(),
             true if self.held() == Some(Thing::Crowbar) => "[E] Forçar com o pé de cabra".to_string(),
-            true if i == ST_HR => "Armário emperrado: há um papel preso na fresta".to_string(),
+            true if i == ST_HR => "Armário emperrado: algo colorido na fresta".to_string(),
             true => "Armário emperrado".to_string(),
         }
     }

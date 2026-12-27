@@ -134,7 +134,14 @@ impl Shots<'_> {
             let place = self.office().clue_place(clue);
             self.pose(place.front, place.at, true);
             self.office().stashes[ST_HR] = true;
-            self.save(&format!("a-pista-{clue:?}").to_lowercase())
+            self.save(&format!("a-pista-{clue:?}").to_lowercase());
+            // E o objeto sem ninguém na frente: quem olha fica de lado.
+            let back = v3(place.front.x - place.at.x, 0.0, place.front.z - place.at.z).normalize_or_zero();
+            let side = v3(back.z, 0.0, -back.x);
+            let from = self.office().grid.nearest_point(place.at.add(back.scale(1.5)).add(side.scale(1.1)));
+            self.pose(from, place.at, true);
+            self.office().stashes[ST_HR] = true;
+            self.save(&format!("a-objeto-{clue:?}").to_lowercase())
         }
         for (name, stand) in stands {
             self.pose(stand.point(v3(0.5, 0.0, 1.5)), stand.point(v3(0.0, 1.4, 0.0)), true);
@@ -822,7 +829,7 @@ impl Shots<'_> {
             self.at_panel(job, true);
             self.panel_photo(name, "fechado");
             // No meio, com as setas.
-            for _ in 0..[7, 9, 8, 5][i] {
+            for _ in 0..[7, 9, 2, 2][i] {
                 self.known_touch(job);
                 self.wait(6);
             }
@@ -888,9 +895,11 @@ impl Shots<'_> {
             self.look(at);
             self.session().hud = Hud::default();
             self.save(&format!("91-lugar-{name}"));
-            self.office().read_clue(clue);
-            self.pass_cues();
             self.session().hud = Hud::default();
+            self.office().read_clue(clue);
+            // O tempo de ele começar a comentar.
+            self.wait(60);
+            self.pass_cues();
             self.save(&format!("92-papel-{name}"));
         }
         self.pose(v3(-3.0, 0.0, -34.5), v3(-14.0, 1.5, -34.5), true);
@@ -941,12 +950,12 @@ impl Shots<'_> {
             self.office().open_panel(job);
             self.office().close_panel();
         }
-        self.office().puzzles.read_clue(Clue::MailStart);
+        self.office().puzzles.read_clue(Clue::Email);
         self.office().visited = [true; ZONES.len()];
         self.session().hud = Hud::default();
         for (screen, name) in [(0, "a"), (1, "b")] {
             self.office().player.handset = Handset { page: PhonePage::Clues, scroll: screen, ..Handset::held(1.0) };
-            self.save(&format!("99-pistas-a-procurar-{name}"));
+            self.save(&format!("99-pistas-lidas-{name}"));
         }
         self.office().player.handset = Handset::default();
         for (wing, name) in [(Wing::Floor, "andar"), (Wing::South, "sul"), (Wing::North, "norte")] {

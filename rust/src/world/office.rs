@@ -41,6 +41,13 @@ pub enum Cue {
     Notice(String),
     Vibrate,
     Caught(Reason),
+    /// Uma resposta errada num painel, e onde: `audio/player.rs` toca a recusa, e o painel treme e fica vermelho
+    /// enquanto `panel_alarm` dura. O barulho que chama o Daniel já foi feito nas regras.
+    Mistake {
+        #[allow(dead_code)]
+        job: Job,
+        at: Vec3,
+    },
     /// The printer of a safe room was used.
     Save,
     /// He grabbed and the player got loose, with less life.
@@ -208,7 +215,6 @@ pub struct Office {
     /// Gavetas e armários abertos.
     pub stashes: [bool; STASHES.len()],
     /// O que a portaria já contou sobre as trancas.
-    pub hinted: [bool; 3],
     /// Há quanto tempo se segura o crachá numa porta que ele trancou.
     pub unlocking: f32,
     pub he_locks: bool,
@@ -357,7 +363,6 @@ impl Office {
             pack: Pack::default(),
             pockets: Pockets::default(),
             stashes: [false; STASHES.len()],
-            hinted: [false; 3],
             unlocking: 0.0,
             he_locks: HE_LOCKS_DOORS,
             flight: None,
@@ -420,7 +425,7 @@ impl Office {
         self.running = true;
         // Só no começo da noite: quem continua um salvamento já sabe.
         if self.intro_sent == 0 {
-            self.notice("Os painéis pedem o que está em papéis pelo andar. O celular anota.")
+            self.notice("O que você ler pelo andar fica guardado no celular.")
         }
     }
 

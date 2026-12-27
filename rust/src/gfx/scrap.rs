@@ -1,4 +1,5 @@
-//! Um pedaço de papel escrito à mão: o que se anotou, preso com fita ao lado do painel, ou o papel achado, de perto.
+//! Um pedaço de papel escrito à mão: o que se anotou, preso com fita ao lado do painel. Os objetos lidos de perto
+//! estão em `gfx/sheets.rs`.
 
 use super::pen::{Face, Leaf, Letters, Tint, shake, tint};
 use super::relief::{clouds, in_rows};
@@ -10,28 +11,15 @@ pub const FINE_GRAIN: f32 = 4.0;
 const BLUE: Tint = tint(0x21357a, 1.0);
 const RED: Tint = tint(0x8f140e, 1.0);
 const PENCIL: Tint = tint(0x3a3733, 0.9);
-/// As cores dos cabos em caneta; o branco é só o contorno.
-const PENS: [u32; CABLES] = [0xb3261a, 0xc99712, 0x2450a8, 0xe9e4d4];
-const PEN_NAMES: [&str; CABLES] = ["vermelho", "amarelo", "azul", "branco"];
-
 /// O que vai escrito, de cima para baixo.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Said {
     Title(String),
-    /// Uma senha ou uma ordem: grande, do tamanho que couber.
-    Answer(String),
     Text(String),
-    /// O que ainda falta achar, a lápis.
-    Missing(String),
-    /// A porta de cada cabo.
-    Cables([u8; CABLES]),
-}
-
-impl Said {
-    /// Só números e lacunas são a resposta; o resto é recado.
-    pub fn of(text: String) -> Said {
-        if text.chars().all(|c| c.is_ascii_digit() || " _-".contains(c)) { Said::Answer(text) } else { Said::Text(text) }
-    }
+    /// O que ele só supõe, a lápis.
+    Doubt(String),
+    /// O que ele não quer esquecer, em vermelho.
+    Warning(String),
 }
 
 /// Um papel: o tamanho dele no bloco, a cor e o que diz.
@@ -90,71 +78,29 @@ impl Writer<'_> {
         for line in lines_of(self.letters, text, size, self.limit) {
             let wide = self.letters.width_of(Face::Hand, &line, size);
             let x = if centred { self.left + self.limit * 0.5 } else { self.left + wide * 0.5 + shake(&mut self.dice, 3.0) };
-            self.leaf.hand(self.letters, &mut self.dice, &line, (x, self.y + size * 0.5), size, color);
+            // Duas passadas com a mesma mão: o traço fica com um ponto inteiro na grade.
+            let again = self.dice;
+            for off in [-0.6, 0.6] {
+                self.dice = again;
+                self.leaf.hand(self.letters, &mut self.dice, &line, (x + off, self.y + size * 0.5), size, color)
+            }
             self.y += size * 0.86
         }
     }
 
-    fn cables(&mut self, ports: [u8; CABLES]) {
-        let size = 11.0 * self.scale * FINE_GRAIN;
-        let row = size * 2.05;
-        let (from, to) = (self.left + size * 0.9, self.left + self.limit - size * 0.9);
-        let top = self.y + size * 0.9;
-        let at = |i: usize| top + row * i as f32;
-        for i in 0..CABLES {
-            let port = usize::from(ports[i]).min(CABLES - 1);
-            let bend = [
-                (from + size * 0.5, at(i)),
-                (from + (to - from) * 0.5, at(i)),
-                (to - (to - from) * 0.2, at(port)),
-                (to - size * 0.7, at(port)),
-            ];
-            let pen = tint(PENS[i], 1.0);
-            // O branco não aparece no papel sem o contorno a lápis.
-            self.leaf.stroke(&mut self.dice, &bend, 11.0, tint(0x2b2722, 0.85), 0.8);
-            self.leaf.stroke(&mut self.dice, &bend, 6.5, pen, 0.8);
-            self.leaf.ring(&mut self.dice, (from, at(i)), (size * 0.42, size * 0.42), size * 0.5, tint(0x2b2722, 0.9));
-            self.leaf.ring(&mut self.dice, (from, at(i)), (size * 0.3, size * 0.3), size * 0.55, pen);
-        }
-        for i in 0..CABLES {
-            let half = size * 0.62;
-            let (x, y) = (to, at(i));
-            let corners =
-                [(x - half, y - half), (x + half, y - half), (x + half, y + half), (x - half, y + half), (x - half, y - half)];
-            self.leaf.stroke(&mut self.dice, &corners, 3.0, PENCIL, 1.0);
-            self.leaf.hand(self.letters, &mut self.dice, &(i + 1).to_string(), (x, y), size * 1.15, BLUE);
-            let name = PEN_NAMES[i];
-            let small = size * 0.85;
-            let x = from + size * 0.62 + self.letters.width_of(Face::Hand, name, small) * 0.5;
-            self.leaf.hand(self.letters, &mut self.dice, name, (x, y - size * 0.5), small, PENCIL)
-        }
-        self.y = at(CABLES)
-    }
-
     fn all(&mut self, said: &[Said]) {
         let gap = 5.0 * self.scale * FINE_GRAIN;
-        for (i, what) in said.iter().enumerate() {
+        for what in said {
             match what {
                 Said::Title(text) => {
-                    self.write(&legible(text), 14.0, BLUE, true);
+                    self.write(&legible(text), 18.0, BLUE, true);
                     let (y, half) = (self.y + 3.0, self.limit * 0.36);
                     let middle = self.left + self.limit * 0.5;
                     self.leaf.stroke(&mut self.dice, &[(middle - half, y + 2.0), (middle + half, y - 2.0)], 3.0, BLUE, 1.6);
                 }
-                Said::Answer(text) => {
-                    let text = legible(text);
-                    let wide = self.letters.width_of(Face::Hand, &text, FINE_GRAIN * self.scale);
-                    let size = (self.limit * 0.96 / wide.max(1.0)).min(27.0);
-                    self.write(&text, size, RED, true)
-                }
-                Said::Text(text) => self.write(&legible(text), 12.0, BLUE, true),
-                Said::Missing(text) => {
-                    if !matches!(said.get(i.wrapping_sub(1)), Some(Said::Missing(_))) {
-                        self.write("falta achar:", 12.0, RED, false)
-                    }
-                    self.write(&format!("- {}", legible(text)), 10.5, PENCIL, false)
-                }
-                Said::Cables(ports) => self.cables(*ports),
+                Said::Text(text) => self.write(&legible(text), 15.0, BLUE, false),
+                Said::Doubt(text) => self.write(&legible(text), 14.0, PENCIL, false),
+                Said::Warning(text) => self.write(&legible(text), 14.0, RED, false),
             }
             self.y += gap
         }
@@ -182,14 +128,14 @@ fn written<'a>(letters: &'a Letters, scrap: &Scrap, scale: f32, seed: u64) -> Wr
 pub fn paint_scrap(letters: &Letters, scrap: &Scrap, seed: u64) -> (Vec<[u8; 4]>, usize) {
     let mut w = written(letters, scrap, 1.0, seed);
     let most = (scrap.height - 9.0) * FINE_GRAIN;
-    for scale in [0.88, 0.78, 0.68, 0.6] {
+    for scale in [0.93, 0.87, 0.8, 0.74, 0.68, 0.6] {
         if w.y <= most {
             break;
         }
         w = written(letters, scrap, scale, seed)
     }
     let mut leaf = w.leaf;
-    leaf.wear(&mut Rng::seeded(seed + 1), leaf.width * leaf.height / 60, 2.2, [0.5, 0.25]);
+    leaf.wear(&mut Rng::seeded(seed + 1), leaf.width * leaf.height / 300, 3.0, [0.4, 0.2]);
     let (width, height) = (leaf.width, leaf.height);
     let (across, down) = (width as f32, height as f32);
     let ground = if scrap.yellow { tint(0xc9a63a, 1.0) } else { tint(0xbfb08a, 1.0) };

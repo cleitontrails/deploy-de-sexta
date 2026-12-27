@@ -430,6 +430,20 @@ pub fn sign_picture(sign: char) -> Option<Area> {
 pub const FLARE: Area = area(24.0 * SIGNS.len() as f32, 0.0, 24.0, 24.0);
 pub const ROUND: Area = area(24.0 * SIGNS.len() as f32 + 25.0, 1.0, 14.0, 14.0);
 
+/// O lado do clarão que banha o objeto inteiro, em medidas do bloco: um ponto em cada uma, para a trama dele ser a
+/// mesma do resto.
+pub const FLASH: f32 = 316.0;
+
+pub fn paint_flash() -> (Vec<[u8; 4]>, usize) {
+    let side = FLASH as usize;
+    let dot = |i: usize| {
+        let off = ((i % side) as f32 + 0.5 - FLASH * 0.5).hypot((i / side) as f32 + 0.5 - FLASH * 0.5) / (FLASH * 0.5);
+        // Nem no meio ele fecha: o que se errou continua à vista.
+        [255, 255, 255, (0.5 * (1.0 - off).max(0.0) * 255.0) as u8]
+    };
+    ((0..side * side).map(dot).collect(), side)
+}
+
 pub fn paint_lights() -> (Vec<[u8; 4]>, usize) {
     let (wide, tall) = ((LIGHTS.0 * GRAIN) as usize, (LIGHTS.1 * GRAIN) as usize);
     // Os traços, do de cima em roda até o do meio, com o visor um pouco inclinado.

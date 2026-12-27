@@ -152,7 +152,7 @@ fn the_whole_night_is_played_with_the_keyboard_and_the_mouse() {
     desk.office().without_daniel();
     // Até o armário do RH: a chave do depósito, o depósito e o pé de cabra.
     for errand in [
-        Errand::Read(Clue::MailStart),
+        Errand::Read(Clue::Email),
         Errand::Open(jogo::ST_DRAWER),
         Errand::Take(jogo::Find::StorageKey),
         Errand::Crowbar,
@@ -168,16 +168,19 @@ fn the_whole_night_is_played_with_the_keyboard_and_the_mouse() {
     }
     for errand in [
         Errand::Open(jogo::ST_HR),
-        Errand::Read(Clue::MailEnd),
+        Errand::Read(Clue::Card),
+        Errand::Read(Clue::Roster),
         Errand::Task(Job::Mail),
         Errand::Take(jogo::Find::Card),
-        Errand::Read(Clue::Diagram),
+        Errand::Read(Clue::Planner),
+        Errand::Read(Clue::Tag),
         Errand::Task(Job::Network),
-        Errand::Read(Clue::Order1),
-        Errand::Read(Clue::Order2),
-        Errand::Read(Clue::Order3),
+        Errand::Read(Clue::WorkOrder),
+        Errand::Read(Clue::Minutes),
+        Errand::Read(Clue::Legend),
         Errand::Task(Job::Power),
         Errand::Read(Clue::PostIt),
+        Errand::Read(Clue::Photo),
         Errand::Task(Job::Screen),
         Errand::Gun,
     ] {

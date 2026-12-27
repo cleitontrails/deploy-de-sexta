@@ -77,14 +77,14 @@ fn closed_no_clue_and_no_panel_has_anything_built_over_it() {
     let mut places: Vec<(String, Vec3)> = JOBS.iter().map(|j| (format!("painel {j:?}"), j.stand().at)).collect();
     for clue in CLUES {
         for room in 0..ROOMS_FOR_PIECES as u8 {
-            places.push((format!("papel {clue:?} na sala {room}"), clue_place(clue, [room; 3]).at));
+            places.push((format!("papel {clue:?} na sala {room}"), clue_place(clue, [room; 2]).at));
         }
     }
     let grid = empty_plan().navigation();
     for (name, at) in places {
         for a in &mine {
             // O primeiro papel da noite está pregado, de propósito, na divisória em frente do começo.
-            if name.starts_with("papel MailStart") && a.holds(v3(at.x, 0.0, -28.0)) {
+            if name.starts_with("papel Email") && a.holds(v3(at.x, 0.0, -28.0)) {
                 continue;
             }
             let near = v3(at.x.clamp(a.x, a.x + a.width), 0.0, at.z.clamp(a.z, a.z + a.depth));

@@ -253,9 +253,10 @@ saved_fields! {
     life: u8 = LifeTuning::default().full,
     case_open: bool = false,
     jobs_done: [bool; 4] = [false; 4],
-    /// Os puzzles: os papéis lidos e o que ficou feito em cada painel. As soluções saem da semente.
-    clues_read: [bool; CLUES.len()] = [false; CLUES.len()],
-    clues_wanted: [bool; CLUES.len()] = [false; CLUES.len()],
+    /// Os puzzles: os objetos lidos e o que ficou feito em cada painel. As soluções saem da semente. São listas, e
+    /// não um número certo deles, para que um objeto novo não estrague os salvamentos.
+    papers_read: Vec<bool> = Vec::new(),
+    papers_wanted: Vec<bool> = Vec::new(),
     terminal: [u8; CODE] = [0; CODE],
     typed: [u8; CODE] = [0; CODE],
     typed_len: usize = 0,
@@ -271,7 +272,6 @@ saved_fields! {
     /// As que ela mostra com a seta.
     doors_crossed: Vec<bool> = Vec::new(),
     stashes: [bool; 3] = [false; 3],
-    hinted: [bool; 3] = [false; 3],
     pickups_taken: Vec<bool> = Vec::new(),
     loose: Vec<SavedLoose> = Vec::new(),
     pack: [Option<Carried>; PACK_SLOTS] = [None; PACK_SLOTS],

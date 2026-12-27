@@ -734,7 +734,7 @@ fn paint_me(letters: &Letters) -> Leaf {
         let mut dice = dice_of(80, i);
         let (x, y) = (ME * ((i % 2) as f32 + 0.5), ME * ((i / 2) as f32 + 0.5));
         let at = |dx: f32, dy: f32| (x + dx * right, y + dy * down);
-        leaf.ring(&mut dice, (x, y), (9.0, 9.0), 6.0, BLUE);
+        leaf.ring(&mut dice, (x, y), (11.0, 11.0), 5.0, BLUE);
         leaf.stroke(&mut dice, &[at(12.0, 11.0), at(38.0, 36.0)], 4.5, BLUE, 1.0);
         leaf.stroke(&mut dice, &[at(27.0, 14.0), at(12.0, 11.0), at(15.0, 26.0)], 4.5, BLUE, 1.0);
         leaf.hand(letters, &mut dice, "eu", at(54.0, 52.0), 54.0, BLUE)
