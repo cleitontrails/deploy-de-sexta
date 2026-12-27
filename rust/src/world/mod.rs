@@ -10,6 +10,8 @@ mod breakers;
 mod brewer;
 #[cfg(test)]
 mod brewer_tests;
+#[cfg(test)]
+mod closed_tests;
 mod collision;
 #[cfg(test)]
 mod collision_tests;
