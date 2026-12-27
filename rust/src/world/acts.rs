@@ -306,11 +306,11 @@ impl Office {
         self.acting = Acting::default()
     }
 
-    /// Alguém a interrompeu: o som corta no meio e não há o do fim.
+    /// Alguém a interrompeu: o som corta no meio e não há o do fim. O que já se fez na porta que ele trancou
+    /// fica, como o do café: só essas duas são longas.
     pub fn drop_act(&mut self) {
         self.hush_act();
         self.working = None;
-        self.unlocking = 0.0;
         self.acting = Acting::default()
     }
 

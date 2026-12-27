@@ -195,3 +195,53 @@ fn acts_in_first_person_the_short_ones_stay_a_single_press() {
     o.use_breaker(0);
     assert!(o.breakers[0].dark_left > 0.0)
 }
+
+/// Apertar de novo, ou soltar no meio, não joga fora o que já se fez na porta que ele trancou.
+#[test]
+fn acts_his_lock_gives_way_even_to_who_keeps_pressing() {
+    for assisted in [true, false] {
+        let mut o = office();
+        o.assisted = assisted;
+        o.pockets.take(Find::Card);
+        let d = o.doors[D_FIRE_SOUTH].spot;
+        (o.doors[D_FIRE_SOUTH].his_lock, o.doors[D_FIRE_SOUTH].tried) = (true, true);
+        o.player.at = placed_yaw(d.at, d.yaw).transform_point3(v3(0.0, 0.0, 0.9));
+        o.tick(TICK, Bot::look_at(&o, d.at.add(v3(0.0, 1.1, 0.0))));
+        let mut steps = 0;
+        while o.doors[D_FIRE_SOUTH].his_lock {
+            steps += 1;
+            assert!(steps < 600, "não cedeu, em terceira pessoa: {assisted}");
+            o.tick(TICK, Controls { use_pressed: steps % 40 == 1, use_held: true, ..Controls::default() });
+        }
+    }
+}
+
+/// O som da mão trabalhando é só de quem joga: ele a dois passos não o ouve.
+#[test]
+fn acts_the_hands_at_work_do_not_call_him() {
+    for (target, at) in [
+        (Target::Stash(ST_DRAWER), STASHES[ST_DRAWER].stand),
+        (Target::Breaker(0), SECTORS[0].breaker),
+        (Target::SaveSpot(0), SAVE_SPOTS[0]),
+    ] {
+        let mut o = office();
+        stand_before(&mut o, at, 0.0, 0.9);
+        let beside = o.player.at;
+        assert!(o.start_work(target), "{target:?}");
+        let mut worked = 0;
+        for _ in 0..200 {
+            o.tick_player(TICK, Controls::default());
+            if o.doing().is_none_or(|now| now.done > 0.97) {
+                if worked > 0 {
+                    break;
+                }
+                continue;
+            }
+            worked += 1;
+            o.daniel.active = true;
+            o.daniel.at = beside.add(v3(1.0, 0.0, 1.0));
+            assert!(o.daniel.noise.is_none(), "{target:?}")
+        }
+        assert!(worked > 20, "{target:?}: {worked}")
+    }
+}

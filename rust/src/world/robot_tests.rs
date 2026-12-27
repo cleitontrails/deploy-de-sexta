@@ -35,8 +35,9 @@ fn play_as(first: usize, last: usize, how: Robot, with_daniel: bool, seconds: f3
         if !with_daniel {
             o.without_daniel()
         }
+        o.assisted = how.third;
         o.begin();
-        let mut r = Robot { careless, lost, seed, order: order_for(seed), ..Default::default() };
+        let mut r = Robot { careless, lost, third: how.third, seed, order: order_for(seed), ..Default::default() };
         r.play(&mut o, seconds);
         let ending = if has_won(&o) {
             "venceu".to_string()
@@ -54,6 +55,7 @@ fn play_as(first: usize, last: usize, how: Robot, with_daniel: bool, seconds: f3
             t.nights.push(o.elapsed)
         }
         assert!(o.arrived || careless || !with_daniel);
+        assert_eq!(r.mistakes, 0, "quem leu não erra o painel: noite {seed}");
     }
     let who = if careless { "descuidado" } else { "cauteloso" };
     let knows = if lost { "perdido" } else { "sabe" };
@@ -83,6 +85,19 @@ fn robot_running_with_the_light_on_caught_in_half_or_more() {
     });
     let caught: usize = parts.iter().map(|t| t.caught).sum();
     assert!(caught >= 24, "{caught}");
+}
+
+/// Com o corpo à vista cada ação leva o tempo do gesto, e `E` pega o que estiver mais perto.
+#[test]
+#[ignore = "lento: ./test.sh --tudo"]
+fn robot_in_third_person_leaves_in_as_many_nights() {
+    let wins: usize = std::thread::scope(|all| {
+        let how = || Robot { third: true, ..Default::default() };
+        let parts: Vec<_> =
+            (0..6).map(|i| all.spawn(move || play_as(1 + i * 8, 8 + i * 8, how(), true, 1200.0))).collect();
+        parts.into_iter().map(|part| part.join().unwrap().wins).sum()
+    });
+    assert!(wins >= 16, "{wins}");
 }
 
 /// Quantas das 48 noites um robô vence.
@@ -166,14 +181,18 @@ fn medida_do_ritmo_da_noite() {
         all.sort_by(f32::total_cmp);
         (all.first().copied().unwrap_or(0.0), all.get(all.len() / 2).copied().unwrap_or(0.0), all.last().copied().unwrap_or(0.0))
     };
-    for (name, careless, lost, with_daniel) in [
-        ("sabe, com ele", false, false, true),
-        ("perdido, com ele", false, true, true),
-        ("perdido, sem ele", false, true, false),
-        ("correndo com luz", true, false, true),
+    for (name, careless, lost, with_daniel, third) in [
+        ("sabe, com ele", false, false, true, false),
+        ("perdido, com ele", false, true, true, false),
+        ("perdido, sem ele", false, true, false, false),
+        ("correndo com luz", true, false, true, false),
+        ("sabe, com ele, terceira pessoa", false, false, true, true),
+        ("perdido, com ele, terceira pessoa", false, true, true, true),
+        ("perdido, sem ele, terceira pessoa", false, true, false, true),
+        ("correndo com luz, terceira pessoa", true, false, true, true),
     ] {
         let parts: Vec<Tally> = std::thread::scope(|all| {
-            let how = move || Robot { careless, lost, ..Default::default() };
+            let how = move || Robot { careless, lost, third, ..Default::default() };
             let parts: Vec<_> =
                 (0..12).map(|i| all.spawn(move || play_as(1 + i * 4, 4 + i * 4, how(), with_daniel, 1800.0))).collect();
             parts.into_iter().map(|part| part.join().unwrap()).collect()

@@ -273,7 +273,7 @@ pub struct SliceTuning {
 impl Default for SliceTuning {
     fn default() -> SliceTuning {
         SliceTuning {
-            arrival_delay: 75.0,
+            arrival_delay: 70.0,
             elevator_lead: 4.0,
             elevator_hurry: 19.0,
             intro_message_delay: 2.0,

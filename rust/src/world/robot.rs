@@ -34,12 +34,16 @@ pub struct Robot {
     pub no_cure: bool,
     /// Não sabe onde estão os papéis: segue o lampejo à vista e a marca do mapa.
     pub lost: bool,
+    /// Joga em terceira pessoa: `E` pega o mais perto, e as ações levam tempo.
+    pub third: bool,
     /// Os lampejos de papel que já viu, e onde.
     pub seen: Vec<(Clue, Vec3)>,
     /// Os pontos de cada marca por onde já passou.
     pub searched: Vec<(Clue, Vec3)>,
     /// Em que segundo da noite fez a primeira sabotagem.
     pub first_job: Option<f32>,
+    /// Quantas vezes errou num painel.
+    pub mistakes: usize,
 }
 
 impl Default for Robot {
@@ -60,9 +64,11 @@ impl Default for Robot {
             seed: 1,
             no_cure: false,
             lost: false,
+            third: false,
             seen: Vec::new(),
             searched: Vec::new(),
             first_job: None,
+            mistakes: 0,
         }
     }
 }
@@ -90,7 +96,9 @@ impl Robot {
     }
 
     pub fn step(&mut self, o: &mut Office) {
+        let alarm = o.panel_alarm;
         o.tick(STEP_SECONDS, self.keys);
+        self.mistakes += usize::from(o.panel_alarm > alarm);
         if self.lost {
             self.watch(o)
         }
@@ -126,10 +134,30 @@ impl Robot {
         }
         self.look(o, point);
         self.step(o);
+        // Na terceira pessoa a mão alcança menos do que o olhar, e pega o que estiver mais perto: chega junto,
+        // até não ser mais a porta do lado. Portas são de `steer`.
+        for _ in 0..40 {
+            if !o.assisted || !o.running || !matches!(o.target(), None | Some(Target::Door(_))) {
+                break;
+            }
+            self.look(o, point);
+            self.keys.ahead = 1.0;
+            self.step(o)
+        }
+        self.keys.ahead = 0.0;
         self.keys.use_pressed = true;
         self.step(o);
         self.step(o);
+        self.finish_work(o);
         self.finish_passage(o)
+    }
+
+    /// Na terceira pessoa as mãos levam tempo. Se ele aparece, larga com outro toque.
+    fn finish_work(&mut self, o: &mut Office) {
+        while o.running && o.working.is_some() {
+            self.keys.use_pressed = !self.careless && (self.is_in_danger(o) || self.is_chased(o));
+            self.step(o)
+        }
     }
 
     /// In or out of a hiding place, there is nothing else to do.
@@ -472,14 +500,21 @@ impl Robot {
         if self.door_rest > 0 {
             self.door_rest -= 1;
         }
-        // A que o gerente trancou: parado, segurando.
+        // Com as mãos ocupadas, qualquer toque larga o que elas fazem.
+        self.keys.use_held = false;
+        if o.working.is_some() {
+            self.keys.ahead = 0.0;
+            return;
+        }
+        // A que o gerente trancou: tenta, e depois fica parado segurando, sem apertar de novo.
         if let Some(Target::Door(i)) = o.target()
             && o.doors[i].his_lock
         {
             self.keys.ahead = 0.0;
             self.keys.use_held = true;
-        } else {
-            self.keys.use_held = false;
+            if o.doors[i].tried && !o.assisted && !o.is_groping() {
+                return;
+            }
         }
         if self.door_rest == 0 && o.is_groping() && !o.player.battery.is_on {
             self.keys.light_pressed = true;
@@ -1066,6 +1101,8 @@ impl Robot {
                 o.close_panel();
                 return;
             }
+            // Abriu outra coisa, que estava mais perto da mão: fecha e tenta de outro lado.
+            o.close_panel()
         }
         // Não deu: esquece, até ver de novo.
         self.seen.retain(|(c, _)| *c != clue);
