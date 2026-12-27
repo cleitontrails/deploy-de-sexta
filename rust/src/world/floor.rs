@@ -169,8 +169,11 @@ pub fn layers_of(zone: usize) -> u32 {
 
 const SHORT_WORDS: [&str; 5] = ["DA", "DAS", "DE", "DO", "E"];
 
-/// The name of a zone as it is written in a sentence.
+/// The name of a zone as it is written in a sentence. The glass rooms go by the number at their doors.
 pub fn place_name(zone: usize) -> String {
+    if (Z_HALL_1..Z_ROOM_1 + 10).contains(&zone) {
+        return format!("Sala {}", zone_number(zone));
+    }
     let word = |w: &str| match w {
         "TI" | "RH" => w.to_string(),
         _ if SHORT_WORDS.contains(&w) => w.to_lowercase(),

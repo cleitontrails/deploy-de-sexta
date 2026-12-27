@@ -26,7 +26,7 @@ fn names_the_file_may_come_from_any_editor() {
 #[test]
 fn names_none_is_missing_from_the_file_of_the_program() {
     let n = Names::parse("");
-    let all = [&n.company, &n.company_long, &n.manager, &n.deploy_system, &n.projects, &n.meetings, &n.access];
+    let all = [&n.company, &n.company_long, &n.manager, &n.deploy_system, &n.meetings, &n.access];
     assert!(all.into_iter().all(|name| !name.is_empty()));
 }
 

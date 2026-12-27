@@ -11,7 +11,6 @@ pub struct Names {
     pub company_long: String,
     pub manager: String,
     pub deploy_system: String,
-    pub projects: String,
     pub meetings: String,
     pub access: String,
 }
@@ -69,7 +68,6 @@ impl Names {
             "empresa_completa" => &mut self.company_long,
             "gerente" => &mut self.manager,
             "sistema_deploy" => &mut self.deploy_system,
-            "sistema_projetos" => &mut self.projects,
             "sistema_reunioes" => &mut self.meetings,
             "sistema_acesso" => &mut self.access,
             _ => return None,

@@ -419,9 +419,9 @@ fn escape_with_a_coffee_is_easier() {
     let balance = Balance { coffee: true, ..new_balance() };
     let with = told("com café", balance, Conduct::Flees).escapes();
     let without = flees_today().escapes();
-    // With the floor in rooms and locked more get away without it (62% -> 67% with it): the margin went
-    // from 0.1 to 0.04, seven chases of the 142.
-    assert!(with > without + 0.04, "{without} -> {with}");
+    assert!(with > without + 0.1, "{without} -> {with}");
+    // Nor is it a way out by itself.
+    assert!(with < 0.85, "{with}");
 }
 
 /// Why he got faster: at the speed he had, running without end got away almost every time.

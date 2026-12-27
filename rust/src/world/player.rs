@@ -290,6 +290,7 @@ impl Office {
         let crouch = c.crouch || is_low;
         self.player.crouching = crouch;
         self.player.running = c.run && !crouch && c.ahead > 0.0;
+        let hurried = self.player.coffee_left > 0.0 && !crouch;
         let speed = if crouch {
             tuning.crouch_speed
         } else if self.player.aiming {
@@ -299,13 +300,14 @@ impl Office {
         } else {
             tuning.walk_speed
         } * if self.player.paper.is_in_hand() { READING_PACE } else { self.player.handset.pace() }
-            * if self.player.coffee_left > 0.0 && !crouch { tuning.coffee_pace } else { 1.0 };
+            * if hurried { tuning.coffee_pace } else { 1.0 };
         let ahead = forward_of(self.player.yaw);
         let mut wish = ahead.scale(c.ahead).add(v3(-ahead.z, 0.0, ahead.x).scale(c.right));
         if wish.length() > 1.0 {
             wish = wish.normalize_or_zero();
         }
-        self.player.velocity = move_toward_flat(self.player.velocity, wish.scale(speed), tuning.acceleration * delta);
+        let acceleration = tuning.acceleration * if hurried { tuning.coffee_grip } else { 1.0 };
+        self.player.velocity = move_toward_flat(self.player.velocity, wish.scale(speed), acceleration * delta);
         let before = self.player.at;
         self.player.at =
             slide(&self.solids, before, self.player.velocity.scale(delta), tuning.radius, self.player.height, BLOCKS_BODY);

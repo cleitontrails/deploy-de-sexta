@@ -270,7 +270,7 @@ impl Office {
             LOG_SECONDS,
             t,
         );
-        let tv = rolling(&[&n.access, "  sem rede", &n.projects, "  0%", &n.meetings, "  47 novas"], 4, TV_SECONDS, t);
+        let tv = rolling(&[&n.access, "  sem rede", &n.deploy_system, "  0%", &n.meetings, "  47 novas"], 4, TV_SECONDS, t);
         vec![
             Board {
                 how: Lettering {

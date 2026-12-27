@@ -121,6 +121,12 @@ fn pack_coffee_hurries_for_a_while_and_leaves_a_mug() {
     assert!(o.held() == Some(Thing::Coffee) && o.player.coffee_left == 0.0, "it takes a while");
     go_on(&mut o, DRINK_SECONDS * 0.6, NOTHING);
     assert!(o.held() == Some(Thing::Mug) && o.player.coffee_left > 0.0);
+    // Not only faster: it is up to speed sooner, which is what counts from one door to the next.
+    let mut sober = quiet_office(3);
+    for one in [&mut o, &mut sober] {
+        go_on(one, 0.1, Controls { ahead: 1.0, run: true, ..NOTHING })
+    }
+    assert!(o.player.velocity.length() > sober.player.velocity.length() * 1.5);
     let seconds = o.player.tuning.coffee_seconds;
     go_on(&mut o, seconds, NOTHING);
     assert!(o.player.coffee_left == 0.0, "it wears off");

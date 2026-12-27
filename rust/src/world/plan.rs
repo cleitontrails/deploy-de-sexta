@@ -640,8 +640,8 @@ impl Plan {
             },
         );
         self.write(
-            &format!("{}\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta", n.projects),
-            Lettering { at: v3(-3.15, 1.9, -88.76), yaw: -90.0, pixel: 0.0142, color: pale, centered: false, ..plain },
+            &format!("Sala {}\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta", zone_number(Z_ROOM_1 + 2)),
+            Lettering { at: PLAN_TV.point(v3(-0.74, 1.9, 0.0)), yaw: PLAN_TV.yaw, pixel: 0.0142, color: pale, centered: false, ..plain },
         );
         // Big, with a light of its own to be read through the fog.
         self.write(
@@ -656,15 +656,15 @@ impl Plan {
         self.light(LOGO.point(v3(0.0, 2.9, 1.4)), v3(0.55, 0.7, 1.0), 1.0, 5.5, L_OPEN);
         // Lit monitors; an empty text is a screen of code, and only some give light.
         let monitors: [(String, bool); 12] = [
-            (format!("{}\nATRASADO\nsem dono", n.projects), true),
+            ("ATRASADO\nsem dono".to_string(), true),
             ("rolling".to_string(), true),
             (format!("{}\nERRO 500", n.deploy_system), true),
-            (format!("{}\n1 pendência", n.projects), false),
+            ("1 pendência".to_string(), false),
             ("".to_string(), true),
-            (format!("{}\natrasado", n.projects), false),
+            ("atrasado".to_string(), false),
             ("".to_string(), true),
             (format!("{}\n9 não lidas", n.meetings), true),
-            (format!("{}\nvencido", n.projects), false),
+            ("vencido".to_string(), false),
             ("".to_string(), true),
             (format!("{}\n47 alertas", n.access), false),
             ("Contrato\nminuta 38".to_string(), true),
@@ -758,8 +758,10 @@ impl Plan {
     }
 }
 
-/// The screen of a glass room where the systems complain, by its face.
-pub const ROOM_TV: Stand = Stand { at: Vec3 { x: -2.86, y: 0.0, z: -89.5 }, yaw: 90.0 };
+/// The screen of room 1, where the systems complain, by its face. See `glass_room_props`.
+pub const ROOM_TV: Stand = Stand { at: Vec3 { x: -4.65, y: 0.0, z: -89.5 }, yaw: -90.0 };
+/// The one of room 3, with what is late.
+pub const PLAN_TV: Stand = Stand { at: Vec3 { x: -3.15, y: 0.0, z: -101.5 }, yaw: -90.0 };
 
 impl Area {
     pub fn holds(&self, p: Vec3) -> bool {

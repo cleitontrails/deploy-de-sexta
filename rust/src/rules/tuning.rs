@@ -158,6 +158,9 @@ pub struct PlayerTuning {
     /// How long a coffee hurries whoever drank it, and by how much.
     pub coffee_seconds: f32,
     pub coffee_pace: f32,
+    /// How much harder the legs push while it lasts. The pace alone is worth little on a floor of rooms: at
+    /// every door and corner whoever runs faster only overshoots.
+    pub coffee_grip: f32,
     pub battery_seconds: f32,
     pub battery_low_ratio: f32,
     pub battery_pickup_ratio: f32,
@@ -191,6 +194,7 @@ impl Default for PlayerTuning {
             crouch_blend_speed: 9.0,
             coffee_seconds: 10.0,
             coffee_pace: 1.18,
+            coffee_grip: 2.0,
             battery_seconds: 300.0,
             battery_low_ratio: 0.2,
             battery_pickup_ratio: 0.5,

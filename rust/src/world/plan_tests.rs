@@ -424,23 +424,35 @@ fn map_the_canteen_has_two_ways_through_each_division() {
     }
 }
 
+/// What the televisions of the glass rooms say is on them, and not in the air where they once were.
+#[test]
+fn map_the_words_of_the_televisions_are_on_their_screens() {
+    let plan = empty_plan();
+    let screens: Vec<Vec3> =
+        plan.pieces.iter().filter(|p| plan.models[p.model].name == "televisão").map(|p| p.at.translation).collect();
+    for (tv, room) in [(ROOM_TV, Z_ROOM_1), (PLAN_TV, Z_ROOM_1 + 2)] {
+        assert!(screens.iter().any(|at| flat_distance(*at, tv.at) < 0.1), "{room}");
+        assert!(zone_of(tv.point(v3(0.0, 0.0, 0.5))) == Some(room));
+    }
+}
+
 /// Everything written on the scenery: the company's name and what the screens show. A new sign or poster
 /// has to be asked for, and then listed here. The exit signs are pictures, not writing.
 #[test]
 fn map_nothing_is_written_on_the_scenery_but_the_logo_and_the_screens() {
     let n = names();
-    let (deploy, projects, meetings, access) = (&n.deploy_system, &n.projects, &n.meetings, &n.access);
+    let (deploy, meetings, access) = (&n.deploy_system, &n.meetings, &n.access);
     let mut allowed = vec![
         n.company_long.clone(),
         format!("{deploy} 500"),
-        format!("{projects}\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta"),
-        format!("{projects}\nATRASADO\nsem dono"),
+        "Sala 3\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta".to_string(),
+        "ATRASADO\nsem dono".to_string(),
         "rolling".to_string(),
         format!("{deploy}\nERRO 500"),
-        format!("{projects}\n1 pendência"),
-        format!("{projects}\natrasado"),
+        "1 pendência".to_string(),
+        "atrasado".to_string(),
         format!("{meetings}\n9 não lidas"),
-        format!("{projects}\nvencido"),
+        "vencido".to_string(),
         format!("{access}\n47 alertas"),
         "Contrato\nminuta 38".to_string(),
     ];
