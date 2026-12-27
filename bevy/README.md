@@ -36,6 +36,12 @@ cargo fmt -p deploy-de-sexta-bevy
 
 `cargo fmt` sem `-p` segue as ligações do núcleo e muda arquivos de `../rust`.
 
+## Teclas
+
+As da [versão oficial](../rust/README.md#controles), e o jogo inteiro se joga sem mouse em terceira pessoa:
+`G` segurado mira e o espaço usa o que está na mão, ou atira. Mirando, a arma trava no Daniel se o vê; sem
+alvo, `A` e `D` viram o corpo. Os botões direito e esquerdo do mouse continuam valendo para mirar e atirar.
+
 ## Personagens com esqueleto
 
 Um arquivo em `modelos/`, ao lado do programa, troca o corpo feito por código, sem recompilar. Quem não tem arquivo continua com o corpo de antes.
@@ -56,10 +62,10 @@ A que faltar vira `parado`; sem `caindo`, ele tomba de costas. Em `andando` e `c
 
 ## Câmera
 
-Em terceira pessoa a câmera segue quem joga de longe e do alto, também nos esconderijos; em seis áreas (entrada, um trecho do corredor principal, SALA 1,
-SALA GRANDE 1 e os banheiros) um plano encenado toma o lugar dela. Com Daniel a menos de 14 m, à vista ou
-perseguindo, ela volta a seguir. `X` recentra atrás do personagem e `V` troca para a primeira pessoa. A tabela
-dos planos está em `src/planos.rs`.
+Em terceira pessoa a câmera segue quem joga de longe e do alto; em quatro áreas (entrada, um trecho do
+corredor principal, SALA 1 e SALA GRANDE 1) um plano encenado toma o lugar dela. Com Daniel a menos de 14 m, à
+vista ou perseguindo, ela volta a seguir. Nas salas fechadas e nos esconderijos a câmera fica parada e só
+gira. `X` recentra atrás do personagem e `V` troca para a primeira pessoa. Os planos estão em `src/planos.rs`.
 
 Cruzar a porta aberta de uma sala de paredes opacas (depósito, RH, banheiros, servidores e despensa) corta a cena; onde há parede de vidro não há corte, porque já se vê o que está dentro. No corte, escurece, soa a porta e a imagem volta do outro lado, com a câmera do mesmo lado de quem joga. O jogo para durante o corte e o gerente leva 1,2 s para poder pegar alguém. As regras estão em `src/porta.rs`.
 

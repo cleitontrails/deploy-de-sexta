@@ -135,15 +135,15 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 | WASD e mouse | andar e olhar |
 | Shift, dos dois lados | correr |
 | Ctrl, dos dois lados, ou C | agachar: um toque abaixa e outro levanta, ou segurando (em Opções) |
-| Botão direito do mouse, com a arma, em terceira pessoa | mirar: trava no Daniel se o vê, anda devagar, de lado e de ré |
+| G segurado, ou o botão direito do mouse, com a arma, em terceira pessoa (só no Bevy) | mirar: trava no Daniel se o vê, anda devagar, de lado e de ré; sem alvo, A e D viram o corpo |
 | E | usar portas, esconderijos, computador, totem, ramais e disjuntores; abrir os painéis e ler os papéis; guardar na mochila o que está solto; passar para a próxima fala; confirmar nos menus |
 | Ctrl ou C + E | entrar embaixo de qualquer mesa |
-| Botão esquerdo do mouse | usar o que está na mão: borrifar o extintor (segurando), beber o café, arremessar a caneca ou o grampeador |
+| Espaço ou botão esquerdo do mouse | usar o que está na mão: borrifar o extintor (segurando), beber o café, arremessar a caneca ou o grampeador |
 | R | arremessar a caneca ou o grampeador; na mochila, largar no chão |
-| Botão esquerdo do mouse, com a arma do final | atirar, fora do esconderijo; aí só R arremessa |
+| Espaço ou botão esquerdo do mouse, com a arma do final | atirar, fora do esconderijo; aí só R arremessa |
 | Q | bater a porta aberta ao lado, sem precisar olhar para ela |
 | F | lanterna |
-| Tab | tirar o celular do bolso e guardar; com ele na mão, o clique passa por mapa, notas e, depois do primeiro papel, pistas. O jogo continua: anda-se devagar, sem correr e sem lanterna |
+| Tab | tirar o celular do bolso e guardar; com ele na mão, Espaço ou o clique passa por mapa, notas e, depois do primeiro papel, pistas. O jogo continua: anda-se devagar, sem correr e sem lanterna |
 | B | abrir e fechar a mochila; o jogo continua |
 | 1 a 4 | pôr na mão o que está naquele espaço, ou guardar |
 | Esc | sai do painel aberto; pausa; fecha as opções |

@@ -197,7 +197,7 @@ impl Office {
         self.daniel.voice_left = 6.0;
         self.cut_in(Speaker::Daniel, HE_FIGHTS, &[1]);
         self.sting(S_SPOTTED, -5.0);
-        self.notice("Clique atira.")
+        self.notice("Espaço atira.")
     }
 
     /// Runs before Daniel's own step.

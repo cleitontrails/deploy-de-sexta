@@ -23,13 +23,14 @@ pub fn controls(keys: &ButtonInput<KeyCode>, mouse: &ButtonInput<MouseButton>, m
         run: keys.any_pressed([ShiftLeft, ShiftRight]),
         crouch: keys.any_pressed([ControlLeft, ControlRight, KeyC]),
         crouch_pressed: keys.any_just_pressed([ControlLeft, ControlRight, KeyC]),
-        aim: mouse.pressed(MouseButton::Right),
+        // Sem mouse: `G` mira e o espaço atira. Os botões continuam valendo.
+        aim: keys.pressed(KeyG) || mouse.pressed(MouseButton::Right),
         use_pressed: keys.just_pressed(KeyE),
         use_held: keys.pressed(KeyE),
         light_pressed: keys.just_pressed(KeyF),
         throw_pressed: keys.just_pressed(KeyR),
-        fire_pressed: mouse.just_pressed(MouseButton::Left),
-        fire_held: mouse.pressed(MouseButton::Left),
+        fire_pressed: keys.just_pressed(Space) || mouse.just_pressed(MouseButton::Left),
+        fire_held: keys.pressed(Space) || mouse.pressed(MouseButton::Left),
         slam_pressed: keys.just_pressed(KeyQ),
         phone_pressed: keys.just_pressed(Tab),
         pack_pressed: keys.just_pressed(KeyB),
@@ -125,6 +126,13 @@ mod tests {
         assert!(with(&[KeyCode::KeyR], &[]).throw_pressed && !with(&[KeyCode::KeyR], &[]).slam_pressed);
         assert!(with(&[KeyCode::KeyQ], &[]).slam_pressed && !with(&[KeyCode::KeyQ], &[]).throw_pressed);
         assert!(with(&[], &[MouseButton::Left]).fire_pressed && !with(&[], &[MouseButton::Left]).throw_pressed)
+    }
+
+    #[test]
+    fn g_aims_and_space_fires_like_the_buttons_of_the_mouse() {
+        assert!(with(&[KeyCode::KeyG], &[]).aim && with(&[], &[MouseButton::Right]).aim);
+        let c = with(&[KeyCode::Space], &[]);
+        assert!(c.fire_pressed && c.fire_held && !c.aim)
     }
 
     #[test]

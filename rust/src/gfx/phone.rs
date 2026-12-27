@@ -51,7 +51,7 @@ impl Interface {
         };
         self.text(name, WIDTH - 20.0, 0.0, 0.0, Anchor::Middle, 1.0, pale);
         self.fill(0.0, HINT_TOP, WIDTH, HEIGHT - HINT_TOP, ink(0.1, 0.16, 0.2, 1.0));
-        self.text(&format!("Clique: {other}"), WIDTH * 0.5, HINT_TOP - 1.0, 0.0, Anchor::Middle, 1.0, grey);
+        self.text(&format!("Espaço: {other}"), WIDTH * 0.5, HINT_TOP - 1.0, 0.0, Anchor::Middle, 1.0, grey);
         if h.message_left > 0.0 && page == PhonePage::Notes {
             let (top, text) = message_under_notes(&self.font, h, o);
             self.fill(0.0, top, WIDTH, HINT_TOP - top, ink(0.35, 0.6, 0.68, 1.0));

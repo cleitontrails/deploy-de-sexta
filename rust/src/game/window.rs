@@ -435,7 +435,7 @@ impl Game {
                 title("DEPLOY DE SEXTA", 38.0, red);
                 let n = names();
                 line(&format!("{}. Sexta, seis da tarde. O {} caiu.", n.company_long, n.deploy_system), 68.0, 300.0, pale);
-                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Q bate a porta   Esc pausa\nTab celular   B mochila   1 a 4 põe na mão\nClique usa o que está na mão   R arremessa\nAgachado + E: embaixo das mesas";
+                let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Q bate a porta   Esc pausa\nTab celular   B mochila   1 a 4 põe na mão\nEspaço usa o que está na mão   R arremessa\nAgachado + E: embaixo das mesas";
                 line(keys, 176.0, 0.0, grey);
             }
             Screen::Playing => {}
@@ -513,8 +513,8 @@ pub fn read_controls(moved: (f32, f32), presses: rl::Presses, is_down: impl Fn(i
         use_held: is_down(KEY_E),
         light_pressed: presses.has(&[KEY_F]),
         throw_pressed: presses.has(&[KEY_R]),
-        fire_pressed: presses.click,
-        fire_held: rl::is_button_down(0),
+        fire_pressed: presses.click || presses.has(&[KEY_SPACE]),
+        fire_held: is_down(KEY_SPACE) || rl::is_button_down(0),
         slam_pressed: presses.has(&[KEY_Q]),
         phone_pressed: presses.has(&[KEY_TAB]),
         pack_pressed: presses.has(&[KEY_B]),

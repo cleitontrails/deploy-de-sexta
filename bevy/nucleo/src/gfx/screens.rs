@@ -157,5 +157,5 @@ impl Screens {
 const KEYS: &str = "WASD anda   Shift corre   Ctrl/C agacha
 E usa   F lanterna   Q bate a porta   Esc pausa
 Tab celular   B mochila   1 a 4 põe na mão
-Clique usa o que está na mão   R arremessa
+Espaço usa a mão e atira   G mira   R arremessa
 Agachado + E: embaixo das mesas";

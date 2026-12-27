@@ -101,7 +101,8 @@ impl Desk {
             self.tap(KeyCode::KeyF, None)
         }
         // As setas do painel: um toque por comando.
-        for (wanted, key) in [(c.step < 0, KeyCode::KeyA), (c.step > 0, KeyCode::KeyD), (c.lift < 0, KeyCode::KeyW), (c.lift > 0, KeyCode::KeyS)]
+        for (wanted, key) in
+            [(c.step < 0, KeyCode::KeyA), (c.step > 0, KeyCode::KeyD), (c.lift < 0, KeyCode::KeyW), (c.lift > 0, KeyCode::KeyS)]
         {
             if wanted {
                 self.tap(key, None)
@@ -180,6 +181,42 @@ fn the_whole_night_is_played_with_the_keyboard_and_the_mouse() {
     }
     desk.frame();
     assert!(desk.session().screen == Screen::Won)
+}
+
+#[test]
+fn one_aims_and_shoots_with_the_keyboard_alone() {
+    let mut desk = Desk::new();
+    desk.tap(KeyCode::Enter, None);
+    desk.frame();
+    desk.keep(KeyCode::Enter, false);
+    let o = desk.office();
+    o.take_gun();
+    // A terceira pessoa, onde se mira: quem a liga é a câmera, que aqui não há.
+    o.assisted = true;
+    o.summon(jogo::v3(7.4, 0.0, -36.0), 0.0);
+    o.showdown.stun_left = 600.0;
+    o.player.at = o.grid.nearest_point(o.daniel.at.add(jogo::v3(0.0, 0.0, 4.0)));
+    // De costas para ele: a trava é que vira o corpo.
+    o.player.yaw = 180_f32.to_radians();
+    desk.tap(KeyCode::KeyF, None);
+    desk.frame();
+    let rounds = desk.office().showdown.rounds;
+    desk.keep(KeyCode::KeyG, true);
+    for _ in 0..90 {
+        desk.frame()
+    }
+    let o = desk.office();
+    assert!(o.player.aiming && o.locked_aim().is_some(), "G não mirou");
+    assert!(jogo::angle_difference(o.player.yaw, 0.0).abs() < 0.1, "a mira não acompanhou o alvo");
+    desk.tap(KeyCode::Space, None);
+    for _ in 0..30 {
+        desk.frame()
+    }
+    assert_eq!(desk.office().showdown.rounds, rounds - 1, "Espaço não atirou");
+    desk.keep(KeyCode::KeyG, false);
+    desk.frame();
+    assert!(!desk.office().player.aiming);
+    assert!(!desk.clicking, "o mouse não entrou nisso")
 }
 
 #[test]

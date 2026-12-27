@@ -25,9 +25,9 @@ pub fn use_of(thing: Thing) -> &'static str {
     match thing {
         Thing::Mug => "Arremesse com [R]. O barulho atrai, e ela quebra.",
         Thing::Stapler => "Arremesse com [R]. Dá para pegar de volta.",
-        Thing::Extinguisher => "Segure o clique contra o fogo. Apaga um trecho por alguns segundos.",
+        Thing::Extinguisher => "Segure Espaço contra o fogo. Apaga um trecho por alguns segundos.",
         Thing::Fuse => "[E] num disjuntor: religa as luzes do setor.",
-        Thing::Coffee => "O clique bebe: pernas mais rápidas por 10 s. Sobra a caneca.",
+        Thing::Coffee => "Espaço bebe: pernas mais rápidas por 10 s. Sobra a caneca.",
         Thing::Key => "[E] numa porta trancada à chave.",
     }
 }
@@ -173,9 +173,9 @@ impl Interface {
                 format!("{}: [R] arremessa", capital(thing.name()))
             }
             Some(Carried { thing: Thing::Extinguisher, charge }) => {
-                format!("Extintor {:.0}%: clique apaga", (charge * 100.0).ceil())
+                format!("Extintor {:.0}%: Espaço apaga", (charge * 100.0).ceil())
             }
-            Some(Carried { thing: Thing::Coffee, .. }) => "Café: clique bebe".to_string(),
+            Some(Carried { thing: Thing::Coffee, .. }) => "Café: Espaço bebe".to_string(),
             Some(Carried { thing: Thing::Fuse, .. }) => "Fusível: [E] no disjuntor".to_string(),
             Some(Carried { thing: Thing::Key, .. }) => "Chave: [E] na porta".to_string(),
             None => "[B] Mochila".to_string(),

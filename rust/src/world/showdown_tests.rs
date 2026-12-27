@@ -582,5 +582,5 @@ fn showdown_nothing_tells_how_much_he_still_takes_and_the_ammunition_does_not_sh
         assert!(o.objective().starts_with("Derrube"));
     }
     let told = notices(&o);
-    assert!(told == "Clique atira.|", "{told}");
+    assert!(told == "Espaço atira.|", "{told}");
 }

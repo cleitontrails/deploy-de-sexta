@@ -276,6 +276,8 @@ fn threat(o: &jogo::Office) -> Threat {
     Threat { distance: Some(distance), seen, chasing: d.brain.mood == jogo::Mood::Chase }
 }
 
+/// Mirando sem alvo, o que `A` e `D` viram o corpo, em radianos por segundo.
+const AIM_TURN: f32 = 2.4;
 /// Com que pressa o corpo vira para onde se vai.
 const STEER: f32 = 14.0;
 
@@ -302,9 +304,6 @@ pub fn steer(
         *held = None;
         return;
     }
-    // Espaço atira, para não precisar do mouse.
-    c.fire_pressed |= keys.just_pressed(KeyCode::Space);
-    c.fire_held |= keys.pressed(KeyCode::Space);
     let push = Vec2::new(c.right, c.ahead);
     if push == Vec2::ZERO || o.pack.is_open {
         *held = None;
@@ -315,7 +314,12 @@ pub fn steer(
     *held = Some((push, base));
     let ahead = jogo::forward_of(base);
     let way = ahead.scale(push.y).add(jogo::v3(-ahead.z, 0.0, ahead.x).scale(push.x));
-    // Mirando, o corpo não vira: anda-se de lado e de costas sem deixar de encarar.
+    // Mirando sem alvo (no escuro, ou sem o ver), `A` e `D` viram o corpo: sem mouse, é o que o aponta.
+    if o.player.aiming && o.lockable().is_none() {
+        (c.turn, c.ahead, c.right) = (-push.x * AIM_TURN * time.delta_secs(), push.y, 0.0);
+        return;
+    }
+    // Com alvo, o corpo não vira: anda-se de lado e de costas sem deixar de encarar.
     if o.player.aiming {
         let front = jogo::forward_of(o.player.yaw);
         (c.ahead, c.right) = (way.x * front.x + way.z * front.z, way.z * front.x - way.x * front.z);
