@@ -640,6 +640,11 @@ impl Plan {
             &n.company_long,
             Lettering { at: LOGO.point(v3(0.0, 1.55, 0.0)), yaw: LOGO.yaw, pixel: 0.11, color: pale, ..plain },
         );
+        // The spot over the sign, hung from the ceiling: its shade and the lit face under it.
+        let (head, rod) = (LOGO.point(v3(0.0, 3.06, 1.4)), HEIGHT - 3.12);
+        self.case(v3(0.03, rod, 0.03), v3(head.x, 3.12 + rod * 0.5, head.z), METAL, L_OPEN);
+        self.case(v3(0.34, 0.12, 0.34), head, METAL, L_OPEN);
+        self.case(v3(0.26, 0.03, 0.26), head.sub(v3(0.0, 0.075, 0.0)), SIGN_SPOT, L_OPEN);
         self.light(LOGO.point(v3(0.0, 2.9, 1.4)), v3(0.55, 0.7, 1.0), 1.0, 5.5, L_OPEN);
         // Lit monitors; an empty text is a screen of code, and only some give light.
         let monitors: [(String, bool); 12] = [

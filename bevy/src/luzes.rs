@@ -269,25 +269,6 @@ fn hanging(light: &jogo::Light, point: &PointLight, is_soft: bool) -> (SpotLight
     (cone, Transform::from_translation(vec(light.at)).looking_to(Vec3::NEG_Y, Vec3::Z))
 }
 
-/// Mais longe que isto de tudo o que brilha, uma luz não tem de onde vir.
-const SOURCE_NEAR: f32 = 2.0;
-
-/// As luzes fixas do andar sem nada aceso por perto: só se via a mancha delas no chão e nas paredes. O Daniel
-/// continua contando com elas (`rules`); aqui só não se desenham.
-pub fn sourceless(plan: &jogo::Plan) -> Vec<Vec3> {
-    let glows = |g: jogo::Vec3| g.x.max(g.y).max(g.z) >= 0.01;
-    let mut lit: Vec<Vec3> =
-        plan.chunks.iter().flat_map(|c| &c.mesh.vertices).filter(|v| glows(v.glow)).map(|v| vec(v.at)).collect();
-    for piece in &plan.pieces {
-        let model = &plan.models[piece.model];
-        let mut mesh = jogo::Mesh::default();
-        (model.build)(&mut mesh, model.variant);
-        lit.extend(mesh.vertices.iter().filter(|v| glows(v.glow)).map(|v| vec(piece.at.transform_point3(v.at))));
-    }
-    let lone = |at: Vec3| !lit.iter().any(|from| from.distance_squared(at) < SOURCE_NEAR * SOURCE_NEAR);
-    plan.lights.iter().map(|l| vec(l.at)).filter(|at| lone(*at)).collect()
-}
-
 /// As luzes deste momento, com as que fazem sombra primeiro.
 fn chosen(lights: &mut Vec<jogo::Light>, eye: Vec3, ahead: Vec3, casters: usize) -> usize {
     lights.retain(|l| l.color.x.max(l.color.y).max(l.color.z) > 0.0 && vec(l.at).distance(eye) < FAR + l.reach);
@@ -304,7 +285,6 @@ pub fn light_up(
     now: Res<Match>,
     grade: Res<Grade>,
     mut lamps: ResMut<Lamps>,
-    mut lone: Local<Option<Vec<Vec3>>>,
     mut points: Query<
         (&mut PointLight, &mut Transform, &mut Visibility),
         (Without<Bounce>, Without<DoorGlow>, Without<SpotLight>),
@@ -318,8 +298,6 @@ pub fn light_up(
     let lamps = &mut *lamps;
     lamps.lights.clear();
     now.office().lights(&mut lamps.lights);
-    let lone = lone.get_or_insert_with(|| sourceless(&jogo::Plan::build(jogo::Font { glyphs: Vec::new() })));
-    lamps.lights.retain(|l| !lone.contains(&vec(l.at)));
     let casting = chosen(&mut lamps.lights, vec(now.camera.eye), vec(now.camera.ahead()), grade.casters());
     let mut hung = 0;
     let mut round = 0;
@@ -424,13 +402,28 @@ mod tests {
         assert!((here - 0.6 * LAMP_GAIN / SAME_AT).abs() < 0.01, "{here}")
     }
 
+    /// Toda luz fixa do andar tem uma coisa acesa por perto. Uma sem fonte seria uma mancha no chão, ou, sem se
+    /// desenhar, um ponto escuro na tela em que o Daniel vê o jogador.
     #[test]
-    fn the_canteen_lights_come_from_nowhere_and_are_not_drawn() {
+    fn every_fixed_light_has_something_lit_beside_it() {
+        /// Mais longe que isto de tudo o que brilha, uma luz não tem de onde vir.
+        const NEAR: f32 = 2.0;
         let plan = jogo::Plan::build(jogo::Font { glyphs: Vec::new() });
-        let lone = sourceless(&plan);
-        eprintln!("{} de {} luzes sem fonte: {lone:?}", lone.len(), plan.lights.len());
-        assert!(lone.iter().any(|at| at.distance(Vec3::new(-42.0, 2.6, -141.0)) < 0.1), "a verde da copa");
-        // O que tem lâmpada ou tela continua aceso.
-        assert!(lone.len() < plan.lights.len() / 2);
+        let glows = |g: jogo::Vec3| g.x.max(g.y).max(g.z) >= 0.01;
+        let mut lit: Vec<Vec3> =
+            plan.chunks.iter().flat_map(|c| &c.mesh.vertices).filter(|v| glows(v.glow)).map(|v| vec(v.at)).collect();
+        for piece in &plan.pieces {
+            let model = &plan.models[piece.model];
+            let mut mesh = jogo::Mesh::default();
+            (model.build)(&mut mesh, model.variant);
+            lit.extend(mesh.vertices.iter().filter(|v| glows(v.glow)).map(|v| vec(piece.at.transform_point3(v.at))));
+        }
+        let lone: Vec<Vec3> = plan
+            .lights
+            .iter()
+            .map(|l| vec(l.at))
+            .filter(|at| !lit.iter().any(|from| from.distance_squared(*at) < NEAR * NEAR))
+            .collect();
+        assert!(lone.is_empty(), "{lone:?}");
     }
 }
