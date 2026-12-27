@@ -33,6 +33,11 @@ struct Cone {
 /// Quanto um ponto precisa emitir para se ver no escuro, e quanto dele sobra. A noite nas janelas fica abaixo.
 const GLOWS: vec2<f32> = vec2(0.35, 0.9);
 const LEFT: f32 = 0.45;
+/// A claridade de olhos acostumados, em volta de quem joga: a cor de cada coisa vezes isto, sem direção nem
+/// brilho. Nada preso ao corpo ilumina.
+const ADAPTED: f32 = 0.028;
+/// No escuro os olhos quase não veem cor: o quanto dela fica.
+const HUE: f32 = 0.5;
 /// Para baixo, a borda desce mais: o que está abaixo do facho conta como se estivesse mais perto dele. Só para
 /// baixo, e o cone não alarga. Sem isso, o chão acenderia num corte reto a uns metros.
 const BELOW: f32 = 0.6;
@@ -50,6 +55,7 @@ fn through(away: f32, start: f32, end: f32) -> f32 {
 @fragment
 fn fragment(@builtin(position) clip: vec4<f32>) -> @location(0) vec4<f32> {
     var alpha = 0.0;
+    var seen = 0.0;
     @if(DEPTH_PREPASS)
     {
         let ndc = frag_coord_to_ndc(clip);
@@ -61,6 +67,10 @@ fn fragment(@builtin(position) clip: vec4<f32>) -> @location(0) vec4<f32> {
             dark = max(dark, cone.inside.x);
         }
         let lit = through(distance(at, view.world_position), cone.reach.z, cone.reach.w);
+        seen = through(distance(at, cone.eyes.xyz), cone.reach.x, cone.reach.y);
+        if all(at.xz >= cone.room.xy) && all(at.xz <= cone.room.zw) && at.y <= cone.inside.y {
+            seen = max(seen, cone.inside.x);
+        }
         let toward = at - cone.apex.xyz;
         let up = normalize(vec3(0.0, 1.0, 0.0) - cone.axis.xyz * cone.axis.y);
         let rise = dot(toward, up);
@@ -73,10 +83,18 @@ fn fragment(@builtin(position) clip: vec4<f32>) -> @location(0) vec4<f32> {
             alpha = 1.0;
         }
     }
+    var adapted = vec3(0.0);
     @if(DEFERRED_PREPASS)
     {
-        let emitted = rgb9e5_to_vec3_(textureLoad(deferred_prepass_texture, vec2<i32>(clip.xy), 0).g);
+        let stored = textureLoad(deferred_prepass_texture, vec2<i32>(clip.xy), 0);
+        // A cor da coisa, como o passe adiado a guarda.
+        let paint = vec3(f32(stored.r & 0xFFu), f32((stored.r >> 8u) & 0xFFu), f32((stored.r >> 16u) & 0xFFu)) / 255.0;
+        let own = pow(paint, vec3(2.2));
+        adapted = mix(vec3(dot(own, vec3(0.3, 0.59, 0.11))), own, HUE) * ADAPTED * seen;
+        let emitted = rgb9e5_to_vec3_(stored.g);
         alpha *= 1.0 - LEFT * smoothstep(GLOWS.x, GLOWS.y, max(emitted.r, max(emitted.g, emitted.b)));
     }
-    return vec4(cone.color.rgb, clamp(alpha, 0.0, 1.0));
+    alpha = clamp(alpha, 0.0, 1.0);
+    // Cor já multiplicada: o escuro cobre, e a claridade se soma.
+    return vec4(cone.color.rgb * alpha + adapted, alpha);
 }

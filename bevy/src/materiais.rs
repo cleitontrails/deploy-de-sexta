@@ -199,29 +199,7 @@ pub enum Way {
     /// Só o que é claro na pintura: as luzes da cidade, sem o azul do céu.
     Lights,
     Relief,
-    /// Onde o verniz está gasto, brilha menos.
-    Worn,
 }
-
-/// De 0 a 1, o quanto cada textura do jogo brilha. Pisos acima de 0,4 também refletem a sala.
-fn gloss_of(tile: u32) -> f32 {
-    use jogo::*;
-    match tile {
-        T_PLANKS => 0.62,
-        T_TILE => 0.75,
-        T_TILE_WALL => 0.6,
-        T_SCREEN_OFF | T_VENDING => 0.8,
-        T_METAL | T_LAMINATE => 0.38,
-        T_PLASTIC | T_WOOD | T_DOOR | T_PANELLING => 0.28,
-        T_SKIN | T_ALIVE | T_FACE | T_FACE_HOODED | T_FACE_STUBBLE | T_FACE_LONGBEARD | T_FACE_YOUNG => 0.3,
-        T_HAIR => 0.22,
-        T_BLOOD => 0.9,
-        T_PLAIN | T_WHITEBOARD => 0.2,
-        _ => 0.03,
-    }
-}
-
-const WORN_FROM: f32 = 0.4;
 
 /// A lanterna fica a um palmo do que está na mão, e a luz dela cai com o quadrado da distância.
 const BESIDE_TORCH: f32 = 0.1;
@@ -232,7 +210,6 @@ fn ways_of(look: Look) -> &'static [Way] {
         1 => &[Way::Glass],
         2 | 4 => &[Way::Colour],
         3 => &[Way::Letters],
-        _ if gloss_of(look.tile()) > WORN_FROM => &[Way::Colour, Way::Relief, Way::Worn],
         _ => &[Way::Colour, Way::Relief],
     }
 }
@@ -254,7 +231,6 @@ fn picture(sheet: &jogo::Sheet, tile: u32, way: Way) -> Image {
         Way::Lights => (own.iter().map(|p| lamp_of(*p)).collect(), TextureFormat::Rgba8UnormSrgb),
         Way::Letters => (own.iter().map(|p| [255, 255, 255, p[0]]).collect(), TextureFormat::Rgba8UnormSrgb),
         Way::Relief => (slopes(own, side), TextureFormat::Rgba8Unorm),
-        Way::Worn => (roughness(own, gloss_of(tile)), TextureFormat::Rgba8Unorm),
     };
     with_mips(pixels, side, format)
 }
@@ -296,7 +272,6 @@ impl Paint {
         let own = |way| self.pictures.get(&(tile, way)).cloned();
         let [r, g, b] = look.glow();
         let emissive = LinearRgba::rgb(r, g, b);
-        let gloss = gloss_of(tile);
         // O que dá luz e não recebe: preto por baixo.
         let dark =
             StandardMaterial { base_color: Color::BLACK, emissive, perceptual_roughness: 1.0, reflectance: 0.0, ..default() };
@@ -306,8 +281,8 @@ impl Paint {
                 base_color: Color::linear_rgb(0.12, 0.12, 0.12),
                 base_color_texture: own(Way::Glass),
                 alpha_mode: AlphaMode::Blend,
-                perceptual_roughness: 0.12,
-                reflectance: 0.5,
+                perceptual_roughness: 1.0,
+                reflectance: 0.0,
                 ..default()
             },
             2 => StandardMaterial { emissive_texture: own(Way::Colour), ..dark },
@@ -316,8 +291,8 @@ impl Paint {
                 base_color: Color::linear_rgb(0.13, 0.13, 0.13),
                 base_color_texture: own(Way::Letters),
                 alpha_mode: AlphaMode::Mask(0.5),
-                perceptual_roughness: 0.22,
-                reflectance: 0.6,
+                perceptual_roughness: 1.0,
+                reflectance: 0.0,
                 ..default()
             },
             3 => StandardMaterial {
@@ -336,7 +311,6 @@ impl Paint {
                 ..dark
             },
             _ => {
-                let worn = own(Way::Worn);
                 let strong = match (look.shaded, tile) {
                     (false, _) => 1.0,
                     // O metal da pistola é escuro, e mesmo assim devolve quase toda a luz.
@@ -347,10 +321,10 @@ impl Paint {
                     base_color: Color::linear_rgb(strong, strong, strong),
                     base_color_texture: own(Way::Colour),
                     normal_map_texture: own(Way::Relief),
-                    perceptual_roughness: if worn.is_some() { 1.0 } else { 0.95 - gloss * 0.9 },
-                    metallic_roughness_texture: worn,
+                    // Fosco, como no PS1: um brilho de quem segura a lanterna anda junto e se lê como outra luz.
+                    perceptual_roughness: 1.0,
                     metallic: 0.0,
-                    reflectance: (0.35 + gloss * 0.55) * if look.shaded { 0.25 } else { 1.0 },
+                    reflectance: 0.0,
                     emissive,
                     // A janela da noite só dá a luz das lâmpadas lá fora: o vidro, quem ilumina é a lanterna.
                     emissive_texture: if r + g + b > 0.0 { own(Way::Lights).or_else(|| own(Way::Colour)) } else { None },
@@ -380,15 +354,6 @@ fn slopes(own: &[[u8; 4]], side: usize) -> Vec<[u8; 4]> {
             [packed(n.x), packed(n.y), packed(n.z), 255]
         })
         .collect()
-}
-
-/// No verde, como no glTF.
-fn roughness(own: &[[u8; 4]], gloss: f32) -> Vec<[u8; 4]> {
-    let one = |p: &[u8; 4]| {
-        let worn = 1.0 - (brightness(*p) * 1.6).clamp(0.0, 1.0);
-        [0, ((0.5 - gloss * 0.5 + worn * 0.24).clamp(0.08, 1.0) * 255.0) as u8, 0, 255]
-    };
-    own.iter().map(one).collect()
 }
 
 #[cfg(test)]
