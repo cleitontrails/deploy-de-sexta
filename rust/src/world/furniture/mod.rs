@@ -148,8 +148,8 @@ impl Plan {
     fn exit_sign(&mut self, at: Vec3, yaw: f32) {
         let place = placed_yaw(at, yaw);
         self.thing("placa", 0, place, L_OPEN, Mesh::sign_frame);
-        self.panel(1.18, 0.46, place.transform_point3(v3(0.0, 0.0, 0.03)), EXIT_SIGN, yaw, L_OPEN);
-        self.panel(1.18, 0.46, place.transform_point3(v3(0.0, 0.0, -0.03)), EXIT_SIGN, yaw + 180.0, L_OPEN)
+        self.panel(0.76, 0.3, place.transform_point3(v3(0.0, 0.0, 0.03)), EXIT_SIGN, yaw, L_OPEN);
+        self.panel(0.76, 0.3, place.transform_point3(v3(0.0, 0.0, -0.03)), EXIT_SIGN, yaw + 180.0, L_OPEN)
     }
 
     // --- Pieces

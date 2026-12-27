@@ -820,13 +820,13 @@ impl Mesh {
 
     /// Over the corridors, without the signs themselves.
     pub fn sign_frame(&mut self, _: u64) {
-        for x in [-0.3, 0.3] {
-            self.wire(HERE, &[(x, 0.2, 0.0), (x, 0.42, 0.0)], 0.013, 4, IRON)
+        for x in [-0.2, 0.2] {
+            self.wire(HERE, &[(x, 0.13, 0.0), (x, 0.42, 0.0)], 0.013, 4, IRON)
         }
-        self.soft(HERE, v3(1.24, 0.5, 0.05), NONE, 0.015, IRON);
+        self.soft(HERE, v3(0.82, 0.34, 0.05), NONE, 0.015, IRON);
         for turn in [0.0, 180.0] {
             let face = placed(NONE, v3(0.0, turn, 0.0)).mul(placed(v3(0.0, 0.0, 0.027), NONE));
-            self.border(face, (1.2, 0.475), 0.009, METAL)
+            self.border(face, (0.79, 0.32), 0.009, METAL)
         }
     }
 }

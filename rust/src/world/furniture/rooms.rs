@@ -99,7 +99,7 @@ impl Plan {
         }
         // The way out, hanging over the corridors: across Z, then across X.
         for (x, z) in [
-            (7.5, -12.0),
+            (7.5, -9.5),
             (7.5, -29.0),
             (7.5, -46.0),
             (7.5, -62.0),
