@@ -139,20 +139,22 @@ fn hiding_puts_the_phone_away_and_the_flashlight_stays_off() {
     assert!(o.player.handset.raise == 1.0 && o.player.spot == Some(0));
 }
 
-/// What shows over a piece of furniture is what he can see: the head as high as the body is drawn.
+/// What shows over a piece of furniture is what he can see: the head as high as the body is drawn. Still and
+/// crouched it goes under the top of a desk; on the move it shows over it.
 #[test]
 fn hiding_behind_low_furniture_only_what_shows_over_it_is_seen() {
     let mut o = before(0);
     let (stand, crouch) = (o.player.tuning.stand_height, o.player.tuning.crouch_height);
-    for (top, seen) in [(DESK_HEIGHT, [false, true]), (1.25, [false, true]), (2.1, [false, false])] {
+    // The top of the furniture, and whether he sees the head: crouched still, crouched walking and standing.
+    for (top, seen) in [(DESK_HEIGHT, [false, true, true]), (1.14, [false, false, true]), (2.1, [false; 3])] {
         o.solids = vec![Solid::centered(v3(0.0, top * 0.5, 0.0), v3(3.0, top, 0.7), ON_WORLD)];
         o.daniel.at = v3(0.0, 0.0, -2.5);
         o.player.at = v3(0.0, 0.0, 0.65);
-        for (height, seen) in [(crouch, seen[0]), (stand, seen[1])] {
-            o.player.height = height;
+        for ((height, speed), seen) in [(crouch, 0.0), (crouch, 1.0), (stand, 0.0)].into_iter().zip(seen) {
+            (o.player.height, o.player.velocity) = (height, v3(speed, 0.0, 0.0));
             o.daniel.sight.left = 0.0;
             assert!(o.check_sight(STEP));
-            assert_eq!(o.daniel.sight.head, seen, "{top} {height}");
+            assert_eq!(o.daniel.sight.head, seen, "{top} {height} {speed}");
         }
     }
 }
