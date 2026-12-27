@@ -21,6 +21,7 @@ mod estoque;
 mod facho;
 mod fisica;
 mod fotos;
+mod gestos;
 mod interface;
 mod luzes;
 mod materiais;

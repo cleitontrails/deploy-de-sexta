@@ -586,6 +586,88 @@ impl Shots<'_> {
         }
     }
 
+    /// Os gestos do corpo, e quem se esconde atrás e embaixo dos móveis. Depois de tudo, pelo mesmo motivo.
+    fn gestures(&mut self) {
+        let (at, look) = (v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0));
+        for (name, torch, raise, drinking, hurt) in [
+            ("g-lanterna", true, 0.0, 0.0, false),
+            ("g-ler-meio", false, 0.5, 0.0, false),
+            ("g-ler", false, 1.0, 0.0, false),
+            ("g-cafe-1", false, 0.0, 1.1, false),
+            ("g-cafe-2", false, 0.0, 0.7, false),
+            ("g-ferido", false, 0.0, 0.0, true),
+            ("g-ferido-lanterna", true, 0.0, 0.0, true),
+        ] {
+            self.pose(at, look, torch);
+            self.session().hud = Hud::default();
+            self.office().player.handset = if raise > 0.0 { Handset::held(raise) } else { Handset::default() };
+            if drinking > 0.0 {
+                self.office().hold_only(Thing::Coffee);
+                self.office().pack.drinking = drinking;
+            }
+            if hurt {
+                let life = &mut self.office().life;
+                life.hurt(life.quarters - 1);
+            }
+            self.save(name);
+        }
+        self.pose(at, look, false);
+        let life = &mut self.office().life;
+        life.hurt(life.quarters - 1);
+        for i in 0..4 {
+            for _ in 0..9 {
+                self.office().tick(TICK, Controls { ahead: 1.0, ..Controls::default() });
+            }
+            self.session().hud = Hud::default();
+            self.save(&format!("g-manca-{i}"));
+        }
+        let low = |o: &Office, open: bool| {
+            (0..o.hideouts.len()).find(|i| o.hideouts[*i].place.low && o.hideouts[*i].place.open == open)
+        };
+        for (name, open) in [("g-mesa-aberta", true), ("g-mesa-fechada", false)] {
+            let Some(i) = low(self.office(), open) else { continue };
+            let place = self.office().hideouts[i].place;
+            let start = placed_yaw(place.at, place.yaw).transform_point3(v3(0.35, 0.0, 1.5));
+            self.pose(start, place.at.add(v3(0.0, 1.0, 0.0)), true);
+            self.session().hud = Hud::default();
+            self.office().start_hiding(i);
+            for part in 0..4 {
+                self.wait(14);
+                self.save(&format!("{name}-entra-{part}"));
+            }
+            self.wait(60);
+            self.session().hud = Hud::default();
+            self.save(&format!("{name}-dentro"));
+            self.office().start_leaving(true);
+            for part in 0..2 {
+                self.wait(16);
+                self.save(&format!("{name}-sai-{part}"));
+            }
+        }
+        // Atrás de um móvel: agachado a cabeça some, de pé aparece.
+        for (name, height) in [("g-atras-mesa", DESK_HEIGHT), ("g-atras-balcao", 0.96), ("g-atras-divisoria", 1.25)] {
+            let found = self
+                .office()
+                .solids
+                .iter()
+                .find(|s| (s.hi.y - height).abs() < 0.01 && s.lo.y < 0.1 && s.hi.x - s.lo.x > 1.2 && s.hi.z - s.lo.z < 2.0);
+            let Some(solid) = found.copied() else {
+                eprintln!("{name}: nenhum móvel com essa altura");
+                continue;
+            };
+            let x = (solid.lo.x + solid.hi.x) * 0.5;
+            let at = v3(x, 0.0, solid.hi.z + 0.45);
+            for (suffix, crouching) in [("abaixo", true), ("acima", false)] {
+                self.pose(at, v3(x, 1.2, solid.lo.z - 2.0), false);
+                for _ in 0..60 {
+                    self.office().tick(TICK, Controls { crouch: crouching, ..Controls::default() });
+                }
+                self.session().hud = Hud::default();
+                self.save(&format!("{name}-{suffix}"));
+            }
+        }
+    }
+
     fn menus(&mut self) {
         self.session().screen = Screen::Paused;
         self.save("30-pausa");
@@ -709,6 +791,7 @@ impl Game {
         shots.movements();
         shots.menus();
         shots.far_away();
+        shots.gestures();
         shots.all_saved
     }
 

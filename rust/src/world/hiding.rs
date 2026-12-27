@@ -22,9 +22,17 @@ pub struct Passage {
 
 /// How far in front of the locker it is waited for the door, out of the arc it makes.
 const DOOR_ROOM: f32 = 0.2;
-/// How far the body goes down to fit under the top of a desk.
+/// The way under an open desk goes by the side of the chair, not through it: across the desk from its middle, and
+/// how far in front of it it is left and reached.
 #[allow(dead_code)] // Only the Bevy version draws the body.
-const DESK_SINK: f32 = 0.5;
+const LANE: f32 = -0.44;
+#[allow(dead_code)] // Only the Bevy version draws the body.
+const LANE_START: f32 = 1.15;
+#[allow(dead_code)] // Only the Bevy version draws the body.
+const LANE_END: f32 = 0.35;
+#[allow(dead_code)] // Only the Bevy version draws the body.
+/// Up to this much of the way down, whoever gets under a desk is still facing out of it.
+const FACING_OUT: f32 = 0.6;
 
 /// The body as somebody outside sees it. The rules go on by `player.at`; this is only what is drawn.
 #[allow(dead_code)] // Only the Bevy version draws the body.
@@ -33,8 +41,8 @@ pub struct Figure {
     pub at: Vec3,
     pub yaw: f32,
     pub speed: f32,
-    /// Low, for a desk.
-    pub crouched: bool,
+    /// On the way under a desk: from 0, standing, to 1, curled up in there. 0 anywhere else.
+    pub under: f32,
 }
 
 #[allow(dead_code)] // Only the Bevy version draws the body.
@@ -89,23 +97,20 @@ impl Office {
     }
 
     #[allow(dead_code)] // Only the Bevy version draws the body.
-    /// Walks in facing the locker or the desk and turns round inside; comes out the same way, and in the
-    /// third person ends up looking where it looked when it went in.
+    /// Walks in facing the locker and turns round inside; comes out the same way, and in the third person ends up
+    /// looking where it looked when it went in. Under a desk it turns round first and goes in backwards, curling
+    /// up before the head gets to the top.
     pub fn figure(&self) -> Figure {
         let p = &self.player;
         let index = p.spot.or_else(|| p.passage.map(|way| way.place));
         let Some(place) = index.map(|i| self.hideouts[i].place) else {
             let speed = v3(p.velocity.x, 0.0, p.velocity.z).length();
-            return Figure { at: p.at, yaw: p.yaw, speed, crouched: false };
+            return Figure { at: p.at, yaw: p.yaw, speed, under: 0.0 };
         };
         let inside = v3(place.view.x, 0.0, place.view.z);
-        let front = v3(place.entrance.x - inside.x, 0.0, place.entrance.z - inside.z).normalize_or_zero();
-        let stand = if place.low { place.entrance } else { place.entrance.add(front.scale(DOOR_ROOM)) };
-        let (inward, outward) = (radians(place.yaw), radians(place.yaw + 180.0));
-        let sunk = if place.low { DESK_SINK } else { 0.0 };
-        let mut all = Figure { at: inside, yaw: outward, speed: 0.0, crouched: place.low };
+        let outward = radians(place.yaw + 180.0);
+        let mut all = Figure { at: inside, yaw: outward, speed: 0.0, under: if place.low { 1.0 } else { 0.0 } };
         let Some(way) = p.passage else {
-            all.at.y -= sunk;
             return all;
         };
         let t = way.done;
@@ -114,8 +119,42 @@ impl Office {
             let speed = if is_moving { flat_distance(from, to) / ((end - begin) * seconds) } else { 0.0 };
             (from.lerp(to, span(t, begin, end)), speed.min(p.tuning.walk_speed))
         };
+        let inward = radians(place.yaw);
+        if place.low {
+            // By the desk: across it and in front of it.
+            let spot = placed_yaw(place.at, place.yaw);
+            let point = |x: f32, z: f32| {
+                let at = spot.transform_point3(v3(x, 0.0, z));
+                v3(at.x, 0.0, at.z)
+            };
+            let stand = if place.open { point(LANE, LANE_START) } else { place.entrance };
+            let mouth = if place.open { point(LANE, LANE_END) } else { inside.lerp(place.entrance, 0.5) };
+            if way.is_entering {
+                let step = stand.sub(way.feet);
+                let heading = if flat_distance(way.feet, stand) > 0.2 { yaw_of(step) } else { inward };
+                if t < 0.35 {
+                    (all.at, all.speed) = walk(way.feet, stand, 0.0, 0.35, HIDE_SECONDS);
+                    all.yaw = turned(way.from_yaw, heading, span(t, 0.0, 0.1));
+                } else {
+                    all.at = stand.lerp(mouth, span(t, 0.45, 0.7)).lerp(inside, span(t, 0.7, 0.85));
+                    all.yaw = turned(heading, outward, span(t, 0.35, 0.5));
+                }
+                all.under = FACING_OUT * span(t, 0.35, 0.65) + (1.0 - FACING_OUT) * span(t, 0.8, 1.0);
+            } else {
+                let out = if place.open { place.entrance } else { stand };
+                all.at = inside.lerp(mouth, span(t, 0.1, 0.3)).lerp(stand, span(t, 0.3, 0.55));
+                if t > 0.75 {
+                    (all.at, all.speed) = walk(stand, out, 0.75, 0.9, LEAVE_SECONDS);
+                }
+                all.yaw = turned(outward, if self.assisted { p.came_yaw } else { outward }, span(t, 0.8, 1.0));
+                all.under = 1.0 - (1.0 - FACING_OUT) * span(t, 0.0, 0.2) - FACING_OUT * span(t, 0.5, 0.8);
+            }
+            return all;
+        }
+        let front = v3(place.entrance.x - inside.x, 0.0, place.entrance.z - inside.z).normalize_or_zero();
+        let stand = place.entrance.add(front.scale(DOOR_ROOM));
         if way.is_entering {
-            let (reach, go, gone) = if place.low { (0.35, 0.45, 0.8) } else { (0.3, 0.45, 0.72) };
+            let (reach, go, gone) = (0.3, 0.45, 0.72);
             if t < go {
                 (all.at, all.speed) = walk(way.feet, stand, 0.0, reach, HIDE_SECONDS);
                 let step = stand.sub(way.feet);
@@ -124,13 +163,11 @@ impl Office {
             } else {
                 (all.at, all.speed) = walk(stand, inside, go, gone, HIDE_SECONDS);
                 all.yaw = turned(inward, outward, span(t, gone, gone + 0.12));
-                all.at.y -= sunk * span(t, go, gone);
             }
         } else {
-            let (go, gone) = if place.low { (0.0, 0.6) } else { (0.3, 0.65) };
+            let (go, gone) = (0.3, 0.65);
             (all.at, all.speed) = walk(inside, stand, go, gone, LEAVE_SECONDS);
             all.yaw = turned(outward, if self.assisted { p.came_yaw } else { outward }, span(t, gone, gone + 0.25));
-            all.at.y -= sunk * (1.0 - span(t, go, gone));
         }
         all
     }
