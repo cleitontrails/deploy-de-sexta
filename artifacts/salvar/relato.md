@@ -97,7 +97,8 @@ interruptores.
 Ficou:
 - Logo "Grupo Koch" e placas de saída.
 - Cartazes de piada: "Férias: só em sexta sem deploy", "Leia antes de assinar", "SGL: 0 dias sem deploy na
-  sexta", "EM CASO DE REUNIÃO" e "Pague aqui R$ 7,00" no totem.
+  sexta", e "Pague aqui R$ 7,00" no totem. (O letreiro "EM CASO DE
+  REUNIÃO", sobre a caixa da arma, saiu depois, a pedido; a caixa fica só com a forma e a cor.)
 - Telas (salas de vidro, telão, terminal e monitores). **Elas ainda mostram nomes de sistema**, inclusive
   "Gestão de Projetos"; se isso também soar como setor, troco.
 

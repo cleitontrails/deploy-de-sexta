@@ -637,16 +637,6 @@ impl Plan {
         ] {
             self.write(&text, Lettering { at: v3(x, 1.5, z), yaw, pixel: 0.016, layers, ..plain })
         }
-        self.write(
-            "EM CASO DE\nREUNIÃO",
-            Lettering {
-                at: GUN_CASE.point(v3(0.0, 2.05, 0.04)),
-                yaw: GUN_CASE.yaw,
-                pixel: 0.022,
-                color: v3(0.95, 0.35, 0.3),
-                ..plain
-            },
-        );
         // Big, with a light of its own to be read through the fog.
         self.write(
             &n.company_long,
