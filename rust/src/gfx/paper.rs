@@ -959,15 +959,10 @@ impl Interface {
         }
     }
 
-    /// Por cima da folha só fica o que não espera, numa tarja escura: o fogo, o aviso, a fala e a tecla.
+    /// Por cima da folha só fica o que não espera, numa tarja escura: o aviso, a fala e a tecla.
     pub(super) fn draw_plan_words(&self, h: &Hud, o: &Office) {
         let middle = (self.frame.width * 0.5).floor();
         let limit = (self.frame.width - 40.0).min(300.0);
-        if let Some(fire) = &o.fire {
-            self.draw_heat(fire, (middle, self.frame.height), 0.0);
-            self.fill(middle - 100.0, 0.0, 200.0, 17.0, ink(0.0, 0.0, 0.0, 0.8));
-            self.draw_fire(fire, (middle, limit), 0.0);
-        }
         let mut bottom = self.frame.height - 17.0;
         let mut above = |text: &str, color| {
             if text.is_empty() {

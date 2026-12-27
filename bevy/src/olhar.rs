@@ -51,7 +51,9 @@ pub fn turn(
     around: Query<&GlobalTransform>,
 ) {
     let o = now.office();
-    let found = if chase.active { o.interest(look.before) } else { None };
+    // Com as mãos ocupadas ele olha para elas, ou para onde a animação mandar.
+    let looks = chase.active && o.doing().is_none();
+    let found = if looks { o.interest(look.before) } else { None };
     look.before = found.map(|(interest, _)| interest);
     let ahead = jogo::forward_of(o.player.yaw);
     let ahead = Vec3::new(ahead.x, ahead.y, ahead.z);

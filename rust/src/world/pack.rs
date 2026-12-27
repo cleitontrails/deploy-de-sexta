@@ -13,6 +13,10 @@ pub const SPRAY_SECONDS: f32 = 6.0;
 pub const SOAK_SECONDS: f32 = 1.4;
 /// What was put out catches fire again.
 pub const QUENCHED_SECONDS: f32 = 12.0;
+/// How long the screen tells what is in the hand, after it changes.
+pub const TOLD_SECONDS: f32 = 3.5;
+/// With less than this in the extinguisher, the jet fails.
+pub const LAST_OF_TANK: f32 = 0.25;
 const SPRAY_REACH: f32 = 4.5;
 /// How many small clouds there may be in the air.
 const PUFFS: usize = 28;
@@ -53,6 +57,9 @@ pub struct Pack {
     pub is_spraying: bool,
     pub spray_clock: f32,
     pub foam: Vec<Puff>,
+    /// What the hand and the bag had when that was last told on the screen, and for how much longer it is.
+    pub told: (Option<usize>, [Option<Thing>; PACK_SLOTS]),
+    pub told_left: f32,
 }
 
 impl Pack {
@@ -173,14 +180,25 @@ impl Office {
         let pack = &mut self.pack;
         if pack.shown != wanted {
             pack.raise = move_toward(pack.raise, 0.0, delta / LOWER_SECONDS);
-            // Coffee turns into a mug without leaving the hand.
-            if pack.raise <= 0.0 || (pack.shown == Some(Thing::Coffee) && wanted == Some(Thing::Mug)) {
+            if pack.raise <= 0.0 {
                 pack.shown = wanted
             }
         } else if wanted.is_some() {
             pack.raise = move_toward(pack.raise, 1.0, delta / RAISE_SECONDS)
         }
+        let now = (pack.hand, pack.slots.map(|slot| slot.map(|carried| carried.thing)));
+        if pack.told != now {
+            (pack.told, pack.told_left) = (now, TOLD_SECONDS)
+        } else if !pack.is_open {
+            pack.told_left = (pack.told_left - delta).max(0.0)
+        }
         c
+    }
+
+    /// Whether the screen shows the slots and what the thing in the hand does: for a while after it
+    /// changes, and never with the hands busy.
+    pub fn tells_hand(&self) -> bool {
+        self.pack.told_left > 0.0 && self.doing().is_none()
     }
 
     fn browse_pack(&mut self, c: Controls) {
@@ -206,9 +224,8 @@ impl Office {
             return;
         }
         self.pack.drinking = 0.0;
-        if let Some(Some(held)) = self.pack.hand.map(|slot| &mut self.pack.slots[slot]) {
-            held.thing = Thing::Mug
-        }
+        // Sem caneca de sobra: a máquina de café daria arremessos sem fim.
+        self.spend_held();
         self.player.coffee_left = self.player.tuning.coffee_seconds;
         self.life.heal(self.life.tuning.coffee_heal)
     }
@@ -222,7 +239,9 @@ impl Office {
         }
         self.pack.foam.retain(|p| p.age < 0.9);
         let Some(slot) = self.pack.hand.filter(|_| sprays) else {
-            self.pack.is_spraying = false;
+            if std::mem::replace(&mut self.pack.is_spraying, false) {
+                self.hush_spray()
+            }
             return;
         };
         let Some(Some(held)) = self.pack.slots.get_mut(slot) else { return };
@@ -233,6 +252,8 @@ impl Office {
             return;
         }
         held.charge = (held.charge - delta / SPRAY_SECONDS).max(0.0);
+        let is_last = held.charge <= 0.0;
+        let gap = if held.charge < LAST_OF_TANK { 0.16 } else { 0.05 };
         if !self.pack.is_spraying {
             self.pack.is_spraying = true;
             self.pack.spray_clock = 0.0
@@ -242,20 +263,34 @@ impl Office {
         let every = |seconds: f32| before == 0.0 || (before / seconds) as usize != ((before + delta) / seconds) as usize;
         let gaze = self.player.gaze();
         if every(0.4) {
-            self.sound(S_SPRAY, self.eye().add(gaze.scale(0.5)), 0.0);
             self.make_noise(self.player.at, 5.0)
         }
-        if every(0.05) && self.pack.foam.len() < PUFFS {
+        self.cues.push(Cue::Keep { id: S_SPRAY, at: self.eye().add(gaze.scale(0.5)), db: 0.0 });
+        if is_last {
+            self.hush_spray()
+        }
+        if every(gap) && self.pack.foam.len() < PUFFS {
             let right = v3(-forward_of(self.player.yaw).z, 0.0, forward_of(self.player.yaw).x);
             let mut stray = || self.rng.range_f32(-0.6, 0.6);
             let stray = v3(stray(), stray(), stray());
-            let at = self.eye().add(gaze.scale(0.6)).add(right.scale(0.14)).sub(v3(0.0, 0.14, 0.0));
+            let at = if self.assisted {
+                // Do bico, na mão esquerda.
+                self.player.at.add(forward_of(self.player.yaw).scale(0.72)).sub(right.scale(0.15)).add(v3(0.0, 1.06, 0.0))
+            } else {
+                self.eye().add(gaze.scale(0.6)).add(right.scale(0.14)).sub(v3(0.0, 0.14, 0.0))
+            };
             // At the foot of the flames, when there are any.
             let way = self.burning_ahead().map_or(gaze, |(_, foot)| foot.add(v3(0.0, 0.4, 0.0)).sub(at).normalize_or_zero());
             let velocity = way.scale(6.5).add(stray);
             self.pack.foam.push(Puff { at, velocity, age: 0.0 })
         }
         self.soak_fire(delta)
+    }
+
+    /// O jato para e a válvula estala.
+    fn hush_spray(&mut self) {
+        self.cues.push(Cue::Stop(S_SPRAY));
+        self.sting(S_SWITCH, -8.0)
     }
 
     /// The nearest burning piece of the floor in front, and where to aim: where it begins, but never at the player's own feet.

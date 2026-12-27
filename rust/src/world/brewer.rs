@@ -5,8 +5,6 @@ use crate::prelude::*;
 
 /// One on the counter of the reception, one on the counter of the kitchen.
 pub const BREWERS: [Vec3; 2] = [Vec3 { x: -1.6, y: 0.96, z: -43.9 }, Vec3 { x: 4.25, y: 0.96, z: -78.5 }];
-/// Where each cup is left, on the same counter.
-const CUPS: [Vec3; 2] = [Vec3 { x: -2.2, y: 0.97, z: -43.6 }, Vec3 { x: 4.1, y: 0.97, z: -77.6 }];
 /// Between two noises of the grinding.
 const NOISE_EVERY: f32 = 1.0;
 
@@ -32,7 +30,6 @@ impl Office {
         }
         let t = self.life.tuning;
         let at = BREWERS[i].add(v3(0.0, 0.2, 0.0));
-        self.cues.push(Cue::Keep { id: S_SPRAY, at, db: -3.0 });
         self.brewers.noise_left -= delta;
         if self.brewers.noise_left <= 0.0 {
             self.brewers.noise_left = NOISE_EVERY;
@@ -40,14 +37,17 @@ impl Office {
         }
         self.brewers.progress[i] = (self.brewers.progress[i] + delta / t.brew_seconds).min(1.0);
         if self.brewers.progress[i] < 1.0 {
+            self.keep_doing(Act::Brew, Target::Brewer(i), self.brewers.progress[i], at);
             return;
         }
-        self.cues.push(Cue::Stop(S_SPRAY));
+        self.finish_act();
         self.brewers.progress[i] = 0.0;
         self.brewers.rest_left[i] = t.brew_rest_seconds;
         self.brewers.noise_left = 0.0;
-        self.sound(S_PICKUP, at, 0.0);
-        self.loose.push(LooseSpot { thing: Thing::Coffee, at: CUPS[i], yaw: 0.0, thrown: false, charge: 1.0 })
+        self.sound(S_BREW_DONE, at, 2.0);
+        // A caneca fica onde encheu.
+        let cup = brewer_place(i).transform_point3(MUG_SPOT);
+        self.loose.push(LooseSpot { thing: Thing::Coffee, at: cup, yaw: 0.0, thrown: false, charge: 1.0 })
     }
 
     pub fn tick_brewers(&mut self, delta: f32) {
@@ -58,7 +58,7 @@ impl Office {
 
     pub fn brewer_prompt(&self, i: usize) -> String {
         if self.brewers.is_ready(i) {
-            hold_prompt("fazer um café", self.brewers.progress[i])
+            "[E] Segure: fazer um café".to_string()
         } else {
             "A máquina está esquentando.".to_string()
         }

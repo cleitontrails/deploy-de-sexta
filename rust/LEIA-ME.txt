@@ -23,7 +23,7 @@ B abre a mochila, de quatro espaços, também com o jogo correndo; 1 a 4 põem u
 funciona o que está na mão:
 - extintor: segure o clique para apagar um trecho do fogo por alguns segundos;
 - fusível: E num disjuntor religa as luzes do setor;
-- café: o clique bebe e devolve o fôlego; sobra a caneca;
+- café: o clique bebe e devolve o fôlego;
 - chave: E numa porta trancada à chave.
 
 O que fazer:

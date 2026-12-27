@@ -61,7 +61,7 @@ impl Office {
         self.briefing = !self.puzzles.knows(job);
         self.panel = Some(Panel::Job(job));
         self.panel_alarm = 0.0;
-        self.working = None;
+        self.drop_act();
         self.settle_hand();
         self.sting(S_FLASHLIGHT, -12.0)
     }
@@ -73,7 +73,7 @@ impl Office {
             self.chat(Speaker::Leo, LEO_READS, clue as usize)
         }
         self.panel = Some(Panel::Clue(clue));
-        self.working = None;
+        self.drop_act();
         self.sting(S_PICKUP, -6.0)
     }
 

@@ -423,6 +423,218 @@ def breathing(i):
     update()
 
 
+# ---------------------------------------------------------------- as ações demoradas
+
+# O que as mãos fazem em rust/src/world/acts.rs: cada animação vai de 0 a 1 junto com a ação, com os segundos
+# de lá. O corpo está parado diante da coisa, à distância de `act_stand`: aqui ela fica em (lado, frente,
+# altura) a partir dos pés. Só a de duas mãos mexe no braço da lanterna.
+ACT_SECONDS = {'cafe': 8.0, 'cracha': 1.2, 'chave': 1.6, 'barra': 1.5, 'alavanca': .9, 'fusivel': 1.4,
+               'gaveta': .9, 'pe_de_cabra': 2.4, 'revistar': 1.8, 'imprimir': 1.6}
+FORWARD, UPWARD, LEFT, RIGHT, DOWN = (0, 1, 0), (0, 0, 1), (-1, 0, 0), (1, 0, 0), (0, 0, -1)
+
+
+def stand(lean=0.0, drop=0.0, back=0.0, twist=0.0, looks=0.0, shift=0.0, turn_head=0.0):
+    """De pé com os pés no lugar; o quadril desce `drop`, vai `back` para trás e `shift` para a direita."""
+    reset()
+    hips = REST['pelvis']
+    torso((hips.x + shift, hips.y - back, hips.z - drop), lean=lean, twist=twist, nod=looks)
+    for s, sign in SIDES:
+        keep_foot(s, place(REST[f'foot_{s}'].x, REST[f'foot_{s}'].y, REST[f'foot_{s}'].z), forward + right * sign * .15)
+    if turn_head:
+        for bone in ('neck_01', 'head'):
+            turn(bone, Quaternion(UP, math.radians(turn_head / 2)))
+
+
+def palm_of(side, fingers, thumb):
+    f = V(fingers).normalized()
+    t = (V(thumb) - f * V(thumb).dot(f)).normalized()
+    return f, f.cross(t) * (-1 if side == 'r' else 1), t
+
+
+def grab(side, target, fingers, thumb, offset=(.095, .025, .0)):
+    """O punho que deixa em `target` o ponto da mão que está a `offset` dele: (punho, dedos, polegar)."""
+    f, p, t = palm_of(side, fingers, thumb)
+    wrist = V(target) - f * offset[0] - p * offset[1] - t * offset[2]
+    return tuple(wrist), tuple(f), tuple(t)
+
+
+FREE = (None, None, None)
+
+
+def reach(side, keys, t, pole=None):
+    pole = pole or (right * (-.7 if side == 'l' else .7) - UP * .9 - forward * .25)
+    lerp_hand(side, [(when, *key) for when, key in keys], t, pole)
+
+
+def act_coffee(t):
+    """Põe a caneca, aperta o botão, espera com a mão no balcão, olha para trás e pega."""
+    lean, looks, back, turned, shift = curve([
+        (0, 6, 8, .0, 0, 0), (.07, 27, 8, .08, 0, 0), (.11, 27, 8, .08, 0, 0), (.16, 20, 2, .05, 0, 0),
+        (.20, 20, 2, .05, 0, 0), (.27, 9, 16, .0, 0, .02), (.42, 9, 16, .0, 0, .035), (.46, 7, 2, .0, 62, .03),
+        (.55, 7, 2, .0, 66, .03), (.60, 9, 16, .0, 0, .0), (.74, 11, 18, .0, 0, -.03), (.78, 7, 2, .0, -48, -.03),
+        (.83, 7, 2, .0, -48, -.03), (.88, 12, 16, .02, 0, 0), (1, 25, 10, .07, 0, 0)], t)
+    stand(lean, back=back, looks=looks, shift=shift, turn_head=turned)
+    cup = objetos.MUG_AT
+    mug = grab('l', (-.10, .64, 1.027), (.75, .66, 0), UPWARD, cup)
+    over = grab('l', (-.13, .50, 1.13), (.8, .6, 0), UPWARD, cup)
+    chest = grab('l', (-.12, .28, 1.12), (1, .25, 0), UPWARD, cup)
+    button = grab('l', (-.01, .715, 1.31), (.12, 1, .05), (1, -.1, .2), (.20, .0, .0))
+    before = grab('l', (-.04, .62, 1.30), (.12, 1, .05), (1, -.1, .2), (.20, .0, .0))
+    counter = grab('l', (-.33, .40, .975), (-.15, 1, -.05), (1, .15, 0), (.09, .02, 0))
+    reach('l', [(0, chest), (.05, over), (.085, mug), (.105, mug), (.125, over), (.155, before), (.17, button),
+                (.185, button), (.20, before), (.27, counter), (.86, counter), (.93, over), (.975, mug), (1, mug)], t)
+
+
+def act_card(t):
+    """Leva o crachá ao leitor, encosta e segura até ele aceitar."""
+    lean, looks = curve([(0, 0, 0), (.3, 7, 4), (.9, 7, 4), (1, 4, 2)], t)
+    stand(lean, looks=looks)
+    flat = ((.25, 1, .1), (.1, -.1, 1))
+    low = grab('l', (-.18, .30, 1.10), *flat, objetos.CARD_AT)
+    near = grab('l', (-.15, .42, 1.33), *flat, objetos.CARD_AT)
+    on = grab('l', (-.15, .475, 1.35), *flat, objetos.CARD_AT)
+    slid = grab('l', (-.15, .475, 1.32), *flat, objetos.CARD_AT)
+    reach('l', [(0, FREE), (.12, low), (.26, near), (.34, on), (.6, slid), (.9, on), (1, near)], t)
+
+
+def act_key(t):
+    """Enfia a chave, gira, puxa e baixa a maçaneta."""
+    lean, looks = curve([(0, 0, 0), (.25, 13, 12), (.7, 13, 12), (.85, 9, 6), (1, 9, 4)], t)
+    stand(lean, back=.02, looks=looks)
+    level, turned = ((0, 1, 0), (0, 0, 1)), ((0, 1, 0), (.95, 0, .25))
+    tip = (objetos.KEY_AT[0] + .05, objetos.KEY_AT[1], objetos.KEY_AT[2])
+    low = grab('l', (-.18, .36, 1.05), *level, tip)
+    before = grab('l', (-.15, .52, 1.19), *level, tip)
+    inside = grab('l', (-.15, .59, 1.19), *level, tip)
+    twisted = grab('l', (-.15, .59, 1.19), *turned, tip)
+    out_again = grab('l', (-.15, .50, 1.19), *level, tip)
+    grip_at = (.105, .025, .0)
+    # a maçaneta vai do eixo para o lado das dobradiças
+    handle = grab('l', (-.21, .555, 1.30), (.25, .95, -.05), (1, -.2, 0), grip_at)
+    pressed = grab('l', (-.20, .555, 1.23), (.25, .9, -.35), (1, -.2, .1), grip_at)
+    reach('l', [(0, FREE), (.12, low), (.24, before), (.33, inside), (.42, inside), (.50, twisted), (.56, inside),
+                (.63, twisted), (.67, twisted), (.73, out_again), (.81, handle), (.95, pressed), (1, pressed)], t)
+
+
+def act_bar(t):
+    """As duas mãos por baixo da barra: solta, levanta e puxa para si."""
+    up, near = smooth((t - .35) / .4), smooth((t - .6) / .4)
+    effort = math.sin(math.pi * min(max((t - .25) / .4, 0), 1))
+    lean, drop, back = curve([(0, 0, 0, 0), (.25, 17, .07, .05), (.35, 17, .08, .05), (.75, 5, .02, .05), (1, -3, .01, .05)], t)
+    stand(lean, drop, back, looks=8 - 3 * up)
+    y, z = .55 - .16 * near, 1.05 + .20 * up - .035
+    for side, sign in SIDES:
+        outward = LEFT if side == 'l' else RIGHT
+        held = grab(side, (sign * .25, y, z), (0, 1, .15), outward, (.085, .012, .0))
+        ready = grab(side, (sign * .25, .42, .97), (0, 1, .1), outward, (.085, .012, .0))
+        reach(side, [(0, FREE), (.16, ready), (.26, held), (1, held)], t,
+              right * sign * (.55 + .2 * effort) - UP * .8 - forward * .5)
+
+
+def lever_tip(degrees):
+    """A ponta da alavanca a `degrees` de estar em pé: ver `breaker_lever`."""
+    a = math.radians(degrees)
+    return -.15, .70 - .095 - .165 * math.sin(a), 1.4 + .165 * math.cos(a)
+
+
+def act_lever(t):
+    """Segura a alavanca no alto e a puxa para baixo com o peso do corpo."""
+    pulled = smooth((t - .45) / .5)
+    lean, drop, back = curve([(0, 0, 0, 0), (.38, 6, 0, -.01), (.45, 4, 0, 0), (.95, 13, .06, .03), (1, 12, .05, .03)], t)
+    stand(lean, drop, back, looks=-4 + 12 * pulled)
+    keys = [(0, FREE), (.18, grab('l', (-.17, .38, 1.45), (0, 1, .5), RIGHT, (.09, .035, 0)))]
+    # a ponta anda em arco: um ponto a cada passo
+    for i in range(11):
+        k = smooth(i / 10)
+        tilt = (0, 1, .35 - .75 * k)
+        keys.append((.38 if i == 0 else .45 + .05 * i, grab('l', lever_tip(30 + 120 * k), tilt, RIGHT, (.09, .035, 0))))
+    reach('l', keys, t)
+
+
+def act_fuse(t):
+    """Encaixa o fusível com um empurrão e gira."""
+    lean, looks = curve([(0, 0, 0), (.3, 8, 4), (.55, 6, 4), (.68, 14, 6), (1, 8, 4)], t)
+    stand(lean, looks=looks)
+    a, b = ((.05, 1, 0), (0, 0, 1)), ((.05, 1, 0), (1, 0, .2))
+    low = grab('l', (-.18, .34, 1.15), *a, objetos.FUSE_AT)
+    before = grab('l', (-.15, .47, 1.33), *a, objetos.FUSE_AT)
+    pushed = grab('l', (-.15, .57, 1.33), *a, objetos.FUSE_AT)
+    twisted = grab('l', (-.15, .57, 1.33), *b, objetos.FUSE_AT)
+    reach('l', [(0, FREE), (.15, low), (.34, before), (.50, before), (.62, pushed), (.70, pushed), (.88, twisted),
+                (1, twisted)], t)
+
+
+def act_drawer(t):
+    """Curva-se, pega o puxador e puxa a gaveta."""
+    out = smooth((t - .4) / .6)
+    lean, drop, back = curve([(0, 0, 0, 0), (.36, 38, .13, .10), (1, 24, .10, .10)], t)
+    stand(lean, drop, back, looks=2)
+    pull = grab('l', (-.15, .645 - .30 * out, .855), (0, 1, -.2), RIGHT, (.10, .02, 0))
+    near = grab('l', (-.16, .46, .95), (0, 1, -.3), RIGHT, (.10, .02, 0))
+    reach('l', [(0, FREE), (.22, near), (.36, pull), (1, pull)], t)
+
+
+def act_pry(t):
+    """Enfia a unha na fresta e dá três trancos."""
+    heave = t * 3 % 1 if t < 1 else 1.0
+    pulled = smooth((heave - .35) / .25) * (1 - smooth((heave - .7) / .2)) if t < 1 else 1.0
+    enter = smooth(t / .1)
+    stand(16 - 13 * pulled, .07 + .02 * pulled, .03 + .07 * pulled, twist=16 * pulled, looks=6, shift=-.03 * pulled)
+    tip = V((.30, .64, 1.08))
+    # da mão à unha: quase de través diante do peito, e puxado para si no tranco
+    way = V((.88, .42, -.10)).lerp(V((.72, .66, -.04)), pulled).normalized()
+    middle = tip - way * .40 - V((0, .12, 0)) * (1 - enter)
+    fingers = V((-1, 0, .1)) - way * V((-1, 0, .1)).dot(way)
+    wrist, f, th = grab('r', middle, fingers, way, objetos.BAR_AT)
+    hand('r', place(*wrist), right * .8 - UP * .7 - forward * .5, V(f), V(th))
+    other = middle - way * .17
+    wrist, f, th = grab('l', other, V((1, 0, .15)) - way * V((1, 0, .15)).dot(way), way, (.09, .03, 0))
+    hand('l', place(*wrist), -right * .8 - UP * .7 - forward * .3, V(f), V(th))
+
+
+def act_search(t):
+    """Um joelho no chão, a mão no bolso dele, e volta com o crachá."""
+    down = smooth(t / .32)
+    up = smooth((t - .82) / .18) * .35
+    k = down - up
+    reset()
+    torso((REST['pelvis'].x, -.10 * k, REST['pelvis'].z - .47 * k), lean=34 * k, nod=22 * k)
+    keep_foot('l', V(REST['foot_l']) + forward * .16 * k, forward - right * .25)
+    keep_foot('r', planted(.13, -.24 * k, 62 * k, 'r'), forward + right * .1 - UP * .3 * k, 62 * k)
+    dip = math.sin(math.tau * 2 * t) * .02
+    pocket = grab('l', (-.05 + dip, .56, .24), (.1, .7, -.8), (1, .1, 0), (.15, .02, 0))
+    above = grab('l', (-.10, .48, .46), (.1, .8, -.6), (1, .1, 0), (.15, .02, 0))
+    found = grab('l', (-.10, .38, .95), (.4, .8, .3), (0, -.2, 1), objetos.CARD_AT)
+    reach('l', [(0, FREE), (.28, above), (.38, pocket), (.68, pocket), (.76, above), (1, found)], t)
+
+
+def act_print(t):
+    """Aperta a tecla da impressora e acompanha o papel com a mão."""
+    lean, drop, back = curve([(0, 0, 0, 0), (.2, 26, .05, .07), (.35, 26, .05, .07), (.9, 20, .04, .06), (1, 14, .03, .04)], t)
+    stand(lean, drop, back, looks=8)
+    key = ((.05, 1, -.45), RIGHT)
+    before = grab('l', (-.04, .53, .98), *key, (.19, .0, .0))
+    pressed = grab('l', (-.04, .56, .915), *key, (.19, .0, .0))
+    wait = [grab('l', (-.14 - .02 * (i % 2), .52, .95), (.1, 1, -.25), RIGHT, (.10, .03, 0)) for i in range(4)]
+    reach('l', [(0, FREE), (.15, before), (.21, pressed), (.27, pressed), (.36, before)]
+          + [(.48 + .14 * i, w) for i, w in enumerate(wait)] + [(1, wait[-1])], t)
+
+
+def spray(t):
+    """Ergue o extintor pela alça e o aponta para a frente; o fim é para o jogo tremer em cima dele."""
+    reset()
+    ready = grab('l', (-.17, .34, 1.12), (.12, 1, -.05), UPWARD, objetos.TANK_AT)
+    side = grab('l', (-.30, .10, .82), (.05, 1, -.3), UPWARD, objetos.TANK_AT)
+    kick = .012 * math.sin(math.tau * (t - .7) / .15) if t > .7 else 0
+    reach('l', [(0, FREE), (.25, side), (.7, ready), (1, ready)], t)
+    if kick:
+        turn('lowerarm_l', pitch(-kick * 160))
+
+
+ACTS = {'cafe': act_coffee, 'cracha': act_card, 'chave': act_key, 'barra': act_bar, 'alavanca': act_lever,
+        'fusivel': act_fuse, 'gaveta': act_drawer, 'pe_de_cabra': act_pry, 'revistar': act_search,
+        'imprimir': act_print}
+
 # ---------------------------------------------------------------- os clips
 
 PATHS = 13
@@ -437,7 +649,11 @@ CLIPS = {
     'mancando_correndo': ([lambda i=i: limp('mancando_correndo', i / CYCLE) for i in range(CYCLE + 1)], LIMP_RUN),
     'esconder': ([lambda i=i: under_desk(i / (PATHS + 3)) for i in range(PATHS + 4)], None),
     'escondido': ([lambda i=i: breathing(i) for i in range(BREATH + 1)], None),
+    'extintor': ([lambda i=i: spray(i / (PATHS - 1)) for i in range(PATHS)], None),
 }
+for act, seconds in ACT_SECONDS.items():
+    last = round(seconds * FPS)
+    CLIPS[act] = ([lambda i=i, last=last, pose=ACTS[act]: pose(i / last) for i in range(last + 1)], None)
 
 
 def sample():
@@ -512,7 +728,19 @@ eye = bpy.data.objects.new('c', camera)
 scene.collection.objects.link(eye)
 scene.camera = eye
 scene.render.resolution_x, scene.render.resolution_y = 300, 440
-SHOWN = {'celular': ('iluminar', 'ler'), 'caneca': ('beber',)}
+SHOWN = {'celular': ('iluminar', 'ler'), 'caneca': ('beber', 'cafe'), 'cracha': ('cracha', 'revistar'),
+         'chave': ('chave',), 'fusivel': ('fusivel',), 'extintor': ('extintor',), 'pe_de_cabra': ('pe_de_cabra',)}
+# Só em parte da ação, como em gestos.rs: (de, até).
+PART = {('caneca', 'cafe'): (0, .1), ('chave', 'chave'): (.08, .74), ('cracha', 'revistar'): (.68, 1),
+        ('cracha', 'cracha'): (.08, 1), ('fusivel', 'fusivel'): (.08, 1), ('extintor', 'extintor'): (.3, 1)}
+# Onde fica a coisa em cada ação, só para as prévias: (centro, tamanho).
+STAGE = {'cafe': [((0, .58, .48), (1.6, .6, .96)), ((-.10, .88, 1.17), (.34, .32, .42))],
+         'cracha': [((0, .72, 1.1), (1.2, .1, 2.2)), ((-.15, .66, 1.35), (.08, .06, .12))],
+         'chave': [((0, .67, 1.1), (1.2, .05, 2.2)), ((-.215, .555, 1.29), (.13, .025, .025))],
+         'barra': [((0, .69, 1.1), (1.2, .05, 2.2))],
+         'alavanca': [((-.15, .66, 1.45), (.42, .08, .6))], 'fusivel': [((-.15, .66, 1.45), (.42, .08, .6))],
+         'gaveta': [((-.15, .95, .5), (.66, .6, 1.0))], 'pe_de_cabra': [((-.09, .79, .85), (.8, .26, 1.7))],
+         'imprimir': [((-.3, .69, .76), (1.0, .42, .24))], 'revistar': [((0, .75, .1), (1.4, .4, .2))]}
 
 
 def look(degrees):
@@ -536,15 +764,27 @@ for clip, (poses, _) in CLIPS.items():
     if wanted and clip not in wanted:
         continue
     for o in bpy.data.objects:
-        if o.type == 'MESH' and o.name != 'chao':
+        if o.type == 'MESH' and o.name != 'chao' and not o.name.startswith('cena'):
             o.hide_render = o is not body and clip not in SHOWN.get(o.name, ())
+    for old in [o for o in bpy.data.objects if o.name.startswith('cena')]:
+        bpy.data.objects.remove(old)
+    for centre, size in STAGE.get(clip, ()):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=centre)
+        bpy.context.object.name, bpy.context.object.scale = 'cena', size
+        bpy.context.object.display_type = 'WIRE'
+        bpy.context.object.color = (.5, .5, .5, 1)
+        wire = bpy.context.object.modifiers.new('w', 'WIREFRAME')
+        wire.thickness = .012 / max(size)
     count = len(poses)
     picks = sorted({round(k * (count - 1) / 7) for k in range(8)})
     rows = []
-    for view in (20, 90):
+    for view in ((-35, -90) if clip in ACTS or clip == 'extintor' else (20, 90)):
         tiles = []
         for i in picks:
             poses[i]()
+            for name in SHOWN:
+                first, last = PART.get((name, clip), (0, 1))
+                bpy.data.objects[name].hide_render = clip not in SHOWN[name] or not first <= i / (count - 1) <= last
             look(view)
             path = os.path.join(out, '_q.png')
             scene.render.filepath = path

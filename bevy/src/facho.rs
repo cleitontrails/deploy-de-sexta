@@ -45,7 +45,7 @@ struct Cone {
 fn guides() -> ([Vec4; 2], [Vec4; 2]) {
     let sign = jogo::EXIT.point(jogo::v3(0.0, jogo::DOOR_HEIGHT + 0.27, 0.115));
     let button = jogo::ELEVATOR.point(jogo::v3(1.1, 1.35, 0.146));
-    ([vec(sign).extend(2.6), vec(button).extend(1.8)], [Vec4::new(0.30, 0.03, 0.02, 0.0), Vec4::new(0.03, 0.24, 0.08, 0.0)])
+    ([vec(sign).extend(2.6), vec(button).extend(1.8)], [Vec4::new(0.30, 0.03, 0.02, 0.0), Vec4::new(0.15, 0.09, 0.045, 0.0)])
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Clone)]

@@ -10,6 +10,7 @@ pub fn every_pool() -> Vec<Pool> {
         LEO_READS_THE_PLAN,
         LEO_FINDS_NOTHING,
         LEO_READS,
+        LEO_FINDS_IT_LOCKED,
         LEO_IN_THE_DARK,
         LEO_AFRAID,
         LEO_HIDDEN,

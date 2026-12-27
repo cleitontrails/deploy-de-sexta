@@ -63,20 +63,6 @@ impl Office {
                 decay: 1.0,
             });
         }
-        if self.exit.lock != Lock::Unlocking || self.exit.unlock_left.max(0.0).rem_euclid(0.4) > 0.2 {
-            let color = match self.exit.lock {
-                Lock::Locked => v3(1.0, 0.12, 0.08),
-                Lock::Unlocking => v3(1.0, 0.7, 0.2),
-                Lock::Open => v3(0.2, 1.0, 0.4),
-            };
-            lights.push(Light {
-                at: EXIT.point(v3(0.9, 1.25, 0.34)),
-                color: to_linear(color).scale(0.9),
-                reach: 1.6,
-                layers: L_OPEN | L_MOVING,
-                decay: 1.0,
-            });
-        }
         if self.is_gun_offered() {
             lights.push(Light {
                 at: GUN_CASE.point(v3(0.0, 1.7, 0.6)),
@@ -132,8 +118,10 @@ impl Office {
             return true;
         }
         let shines = match target {
-            Target::Task(_) | Target::Breaker(_) | Target::Brewer(_) | Target::SaveSpot(_) | Target::Chest(_) => true,
+            Target::Task(_) | Target::Brewer(_) | Target::SaveSpot(_) | Target::Chest(_) => true,
             Target::Place(i) => self.gap_to_hideout(i) <= BY_HAND,
+            // Sem luz própria, a caixa se acha pelo tato, como um armário.
+            Target::Breaker(i) => flat_distance(self.player.at, SECTORS[i].breaker.at) <= BY_HAND,
             _ => false,
         };
         shines || self.is_lit(p)

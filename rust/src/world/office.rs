@@ -203,7 +203,9 @@ pub struct Office {
     pub brewers: Brewers,
     /// The crouch key flips instead of being held: the player's choice.
     pub crouch_toggle: bool,
+    /// O que as mãos fazem agora: veja `acts.rs`.
     pub working: Option<Target>,
+    pub acting: Acting,
     pub pickups: Vec<Pickup>,
     /// What can be thrown, what is in the hand and what is in the air.
     pub loose: Vec<LooseSpot>,
@@ -353,6 +355,7 @@ impl Office {
             brewers: Brewers::default(),
             crouch_toggle: false,
             working: None,
+            acting: Acting::default(),
             his_grid: his_navigation(&grid),
             grid,
             seed,
@@ -743,7 +746,8 @@ impl Office {
             }
         } else if self.doors[i].locked && bolt_of(i) == Bolt::Bar {
             // A barra sai de vez.
-            self.unlock_door(i)
+            self.unlock_door(i);
+            self.sound(S_BAR_DONE, self.doors[i].spot.at.add(Vec3::Y), 2.0)
         }
         self.doors[i].close_left = 0.0;
         if is_open && !self.is_doorway_clear(i) {

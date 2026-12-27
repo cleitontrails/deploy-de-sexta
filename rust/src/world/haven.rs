@@ -101,7 +101,7 @@ impl Office {
     /// The printer. With the gun already taken there is no going back.
     pub fn use_save_spot(&mut self) {
         if self.can_save() {
-            self.sting(S_SWITCH, -4.0);
+            self.sting(S_PRINT_DONE, -2.0);
             self.cues.push(Cue::Save)
         } else {
             self.notice("Agora não dá para salvar.")

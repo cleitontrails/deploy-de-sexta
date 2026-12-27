@@ -58,7 +58,7 @@ fn light_things_in_the_dark_are_found_only_with_the_flashlight() {
     assert!(in_the_dark >= 4, "{in_the_dark}");
 }
 
-/// The reader, the case of the gun, the screens and the switches do not need it.
+/// O leitor, a caixa da arma, as telas e os botões não precisam dela; o disjuntor, sem luz, só de perto.
 #[test]
 fn light_what_shines_by_itself_answers_without_the_flashlight() {
     let mut o = dark_office(3);
@@ -79,6 +79,7 @@ fn light_what_shines_by_itself_answers_without_the_flashlight() {
         put(&mut o, near);
         look(&mut o, s.breaker.point(v3(0.0, 1.45, 0.1)));
         assert!(matches!(o.target(), Some(Target::Breaker(_))), "{}", s.name);
+        assert!(flat_distance(o.player.at, s.breaker.at) <= 1.0);
     }
 }
 
