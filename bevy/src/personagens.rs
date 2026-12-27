@@ -225,6 +225,8 @@ fn player_cue(o: &jogo::Office) -> Cue {
 const GRIP: &str = "agarrao_";
 /// De agachado até encolhido embaixo de uma mesa: fica no ponto que as regras pedem.
 const HIDE: &str = "esconder";
+/// Já lá embaixo, parado: respira, em volta.
+const HIDDEN: &str = "escondido";
 
 /// No agarrão os dois partem do mesmo ponto, e a animação em par os põe um diante do outro. O Daniel segue nela
 /// enquanto está parado; quem joga, só até se soltar.
@@ -276,6 +278,13 @@ pub fn direct(
         {
             cue.clip = HIDE;
             cue.held = Some(cue.under * seconds);
+        }
+        if cue.clip == HIDE
+            && now.office().player.spot.is_some()
+            && let Some(&(_, seconds)) = cast.ready[&cue.role].clips.get(HIDDEN)
+        {
+            cue.clip = HIDDEN;
+            cue.held = Some(time.elapsed_secs() % seconds);
         }
     }
     let tick = (time.elapsed_secs_f64() * f64::from(POSES)) as u64;
@@ -333,6 +342,12 @@ pub fn direct(
                             animation.set_weight(0.0);
                         }
                     }
+                    // As outras de corpo inteiro param, para não se misturarem a esta.
+                    for (other, (old, _)) in &rig.clips {
+                        if *old != node && is_whole(other) {
+                            player.stop(*old);
+                        }
+                    }
                     // Sem gesto: o que toca agora é do corpo inteiro.
                     for (name, _) in gestos::CLIPS {
                         if let Some(&(node, _)) = rig.clips.get(name) {
@@ -348,8 +363,8 @@ pub fn direct(
                 }
                 continue;
             }
-            if actor.playing.starts_with(GRIP) || actor.playing == HIDE {
-                for (_, (node, _)) in rig.clips.iter().filter(|(name, _)| name.starts_with(GRIP) || *name == HIDE) {
+            if is_whole(&actor.playing) {
+                for (_, (node, _)) in rig.clips.iter().filter(|(name, _)| is_whole(name)) {
                     player.stop(*node);
                 }
                 actor.playing.clear();
@@ -443,6 +458,11 @@ pub fn direct(
         // Os arquivos olham para -Z, como tudo no jogo.
         commands.spawn((WorldAssetRoot(rig.scene.clone()), ChildOf(actor))).observe(find_player);
     }
+}
+
+/// As animações do corpo inteiro que ficam num ponto pedido pelas regras.
+fn is_whole(clip: &str) -> bool {
+    clip.starts_with(GRIP) || clip == HIDE || clip == HIDDEN
 }
 
 /// Tira dos passos os grupos de ossos que um gesto vai usar, e devolve os que ele largou.

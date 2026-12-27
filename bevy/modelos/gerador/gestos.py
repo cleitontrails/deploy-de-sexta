@@ -410,6 +410,19 @@ def curled_up():
     under_desk(1.0)
 
 
+BREATH = 36  # poses de uma respiração: três segundos
+
+
+def breathing(i):
+    """Encolhido e parado, as costas sobem e descem um pouco."""
+    curled_up()
+    full = .5 - .5 * math.cos(math.tau * i / BREATH)
+    for bone, degrees in (('spine_01', -2.5), ('spine_03', -2.0), ('neck_01', 3.0)):
+        b = arm.pose.bones[bone]
+        b.matrix_basis = b.matrix_basis @ Matrix.Rotation(math.radians(degrees * full), 4, 'X')
+    update()
+
+
 # ---------------------------------------------------------------- os clips
 
 PATHS = 13
@@ -423,6 +436,7 @@ CLIPS = {
     'mancando': ([lambda i=i: limp('mancando', i / CYCLE) for i in range(CYCLE + 1)], LIMP_WALK),
     'mancando_correndo': ([lambda i=i: limp('mancando_correndo', i / CYCLE) for i in range(CYCLE + 1)], LIMP_RUN),
     'esconder': ([lambda i=i: under_desk(i / (PATHS + 3)) for i in range(PATHS + 4)], None),
+    'escondido': ([lambda i=i: breathing(i) for i in range(BREATH + 1)], None),
 }
 
 
