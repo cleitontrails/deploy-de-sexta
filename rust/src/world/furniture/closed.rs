@@ -22,7 +22,7 @@ pub enum Tall {
 /// ends to the east. Together the two halves leave no line of sight along the street, and between them
 /// there is a way through.
 const ZIGZAGS: [(f32, f32); 8] =
-    [(-5.5, -3.0), (-15.5, -3.0), (-35.5, -5.6), (-45.5, -3.0), (-55.5, -2.2), (-40.5, 15.0), (-50.5, 17.0), (-60.5, 15.6)];
+    [(-5.5, -3.0), (-15.5, -3.0), (-35.5, -5.6), (-45.5, -3.0), (-55.5, -2.2), (-40.5, 14.0), (-50.5, 16.0), (-60.5, 15.6)];
 /// The screens that go across the islands, by the line where the backs of their desks meet.
 const CENTRE_SCREENS: [f32; 6] = [-8.0, -18.0, -28.0, -38.0, -48.0, -58.0];
 const EAST_SCREENS: [f32; 3] = [-38.0, -48.0, -58.0];
