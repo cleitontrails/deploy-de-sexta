@@ -1,6 +1,6 @@
 # Parte 2: puzzles nas sabotagens
 
-Branch `leonardoksn/puzzles`, já com a `terceira-pessoa` (2991d14) mesclada. Commits locais, sem push.
+Branch `leonardoksn/puzzles`, já com a `terceira-pessoa` (ba5dae9) mesclada. Commits locais, sem push.
 
 ## O que foi feito
 
@@ -15,8 +15,8 @@ Branch `leonardoksn/puzzles`, já com a `terceira-pessoa` (2991d14) mesclada. Co
 
 ## Verificação (árvore mesclada)
 
-- `rust/`: 391 testes, com os lentos, todos passam; clippy limpo.
-- `bevy/`: 50 + 373 testes passam (22 lentos ignorados); clippy limpo; `build --release` ok.
+- `rust/`: 392 testes, com os lentos, todos passam; clippy limpo.
+- `bevy/`: 50 + 374 testes passam (22 lentos ignorados); clippy limpo; `build --release` ok.
 - Nenhum limite de teste foi afrouxado.
 - Fotos em `artifacts/puzzles/`, tiradas sem abrir janela. O jogo não foi lançado na sua tela.
 
@@ -28,6 +28,9 @@ Antes = `terceira-pessoa` 2991d14 sem os puzzles; depois = com eles.
 |---|---|---|---|---|
 | Cauteloso (limite do teste: 16) | 39 | 36 | 331 s (286–480) | 537 s (416–692) |
 | Descuidado | 18 | 11 | 149 s (142–219) | 224 s (183–268) |
+
+Os números foram medidos sobre 2991d14; os commits que entraram depois só tiram cartazes e um
+letreiro do cenário.
 
 A noite fica cerca de 60% mais longa. O robô leva 3 s em cada papel; uma pessoa lendo e procurando
 deve levar mais que isso.
