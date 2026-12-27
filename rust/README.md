@@ -155,7 +155,7 @@ xvfb-run -a -s "-screen 0 960x720x24" target/release/deploy-de-sexta measure dan
 
 | Jeito | O que faz | Limite |
 | --- | --- | --- |
-| Arremessar | O Daniel vai ver o que caiu. A caneca se ouve a 15 m e quebra; o grampeador, a 11 m, e dá para pegar de novo | ele recolhe o grampeador que foi investigar, no chão ou num móvel; se acertar nele, ele sabe de onde veio |
+| Arremessar | São só seis coisas no andar, duas por ato. O Daniel vai ver o que caiu. A caneca se ouve a 15 m e quebra; o grampeador, a 11 m, e dá para pegar de novo | ele recolhe o grampeador que foi investigar, no chão ou num móvel; se acertar nele, ele sabe de onde veio |
 | Bater a porta | Segura o Daniel por 3 s, se ele estiver do outro lado | a mesma porta só segura de novo depois de 30 s; quando ela abre, ele procura você como se tivesse acabado de perdê-lo de vista; faz barulho a 8 m |
 | Disjuntor | São 8, um por setor. Apaga as luzes por 25 s, e ele enxerga metade da distância | não vale com a lanterna acesa; descansa 45 s, ou 20 s se o setor tiver fusível; faz barulho a 6 m |
 | Embaixo das mesas | Qualquer mesa serve, agachado | a frente é aberta: a até 2,6 m, de frente e olhando para lá, ele vê você e vai tirá-lo dali |
@@ -183,7 +183,7 @@ O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que 
 
 ## Alas e trancas
 
-O andar abre aos poucos. O crachá do Leo está bloqueado: apagar o ponto imprime um crachá provisório, que abre o corta-fogo do corredor principal. Derrubar a rede solta as fechaduras eletrônicas da ala norte. Duas portas são barradas e abrem só por um lado (atalhos de volta). O depósito e a despensa pedem chave, e o pé de cabra, que fica no depósito, força os armários emperrados. Toda porta com tranca tem uma luz: vermelha trancada, verde destrancada. Do estágio 1 em diante o Daniel tranca os corta-fogo atrás de si (segurar `E` destranca). Detalhes e planta em [`docs/superpowers/specs/2026-12-27-alas-e-trancas-design.md`](../docs/superpowers/specs/2026-12-27-alas-e-trancas-design.md).
+O andar abre aos poucos. Nenhuma luz diz que uma porta está trancada: ao tentar, a maçaneta trava, o Leo diz por quê uma vez e a planta ganha o X. O crachá do Leo está bloqueado: apagar o ponto imprime um crachá provisório, que abre o corta-fogo do corredor principal. Derrubar a rede solta as fechaduras eletrônicas da ala norte. Duas portas são barradas e abrem só por um lado (atalhos de volta). O depósito e a despensa pedem chave, e o pé de cabra, que fica no depósito, força os armários emperrados. Toda porta com tranca tem uma luz: vermelha trancada, verde destrancada. Do estágio 1 em diante o Daniel tranca os corta-fogo atrás de si (segurar `E` destranca). Detalhes e planta em [`docs/superpowers/specs/2026-12-27-alas-e-trancas-design.md`](../docs/superpowers/specs/2026-12-27-alas-e-trancas-design.md).
 
 ## O Daniel por estágios
 
@@ -220,7 +220,7 @@ São quatro espaços. Lanterna, celular e o que é da missão ficam nos bolsos. 
 | --- | --- | --- |
 | Extintor | apaga um trecho do fogo, até o que fecha o caminho | 6 s de carga; 1,4 s por trecho, que volta a queimar depois de 12 s |
 | Fusível | no disjuntor, religa as luzes do setor: você enxerga sem lanterna, e o Daniel enxerga você melhor | uma vez |
-| Café | devolve metade da vida, deixa 18% mais rápido por 10 s e vira caneca, que se arremessa | 1,4 s para beber; são quatro no andar |
+| Café | devolve metade da vida, deixa 18% mais rápido por 10 s; não sobra caneca | 1,4 s para beber; são quatro no andar |
 | Chave | abre a sala 1; vai direto para o bolso | não se gasta |
 | Pé de cabra | força armário ou gaveta emperrada | faz barulho; o Daniel ouve |
 | Caneca e grampeador | arremessar | ver abaixo |
@@ -247,7 +247,7 @@ A tela só avisa o que não dá para perceber de outro jeito, em poucas palavras
 
 ## No escuro
 
-Sem a lanterna só aparecem telas, placas, o celular e poucas lâmpadas. Portas, itens e avisos só respondem com luz: a da lanterna, a de uma lâmpada por perto ou a do fogo. O que brilha sozinho, como telas e disjuntores, responde sempre. Armários e mesas também, a até 1 m: quem foge com a lanterna apagada consegue se esconder. A pilha dura 300 s; quando acaba, sobra a luz do celular, fraca e curta, que ainda serve para tudo.
+Sem a lanterna só aparecem telas, placas, o celular e poucas lâmpadas. Portas, itens e avisos só respondem com luz: a da lanterna, a de uma lâmpada por perto ou a do fogo. O que brilha sozinho, como as telas, responde sempre. Armários, mesas e disjuntores também, a até 1 m: quem foge com a lanterna apagada consegue se esconder. A pilha dura 300 s; quando acaba, sobra a luz do celular, fraca e curta, que ainda serve para tudo.
 
 ## O confronto
 

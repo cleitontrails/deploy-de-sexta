@@ -140,12 +140,8 @@ impl Mesh {
         self.grommet(at_point(at, -0.3, 0.763, -0.28));
         let mouse = at.mul(placed_yaw(v3(0.28, 0.775, 0.14), rng.range_f32(-30.0, 30.0)));
         self.ball(mouse, v3(0.03, 0.02, 0.052), 8, PLASTIC_DARK);
-        self.finer_mouse(mouse);
-        if rng.unit_f32() < 0.55 {
-            // The corner nearer the chair is for what can be picked up: see `loose_things`.
-            let place = at_point(at, rng.range_f32(0.4, 0.58), 0.763, rng.range_f32(-0.16, 0.0));
-            self.cup(place, stuff(T_PLASTIC, v3(1.5, 1.42, 1.25), 3.0))
-        }
+        // Nenhuma caneca de enfeite: a que se vê numa mesa é a que se pega. Ver `loose_things`.
+        self.finer_mouse(mouse)
     }
 
     /// The top, the divider and the legs.

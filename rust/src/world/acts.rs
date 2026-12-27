@@ -100,7 +100,10 @@ impl Office {
     pub fn act_of(&self, target: Target) -> Option<Act> {
         match target {
             Target::Brewer(i) => self.brewers.is_ready(i).then_some(Act::Brew),
-            Target::Door(i) if self.doors[i].his_lock => self.pockets.has(Find::Card).then_some(Act::Card),
+            // A que o Daniel trancou só se sabe trancada depois de tentada.
+            Target::Door(i) if self.doors[i].his_lock => {
+                (self.doors[i].tried && self.pockets.has(Find::Card)).then_some(Act::Card)
+            }
             _ if !self.assisted => None,
             Target::Door(i) if self.is_locked_to_player(i) => {
                 let act = if bolt_of(i) == Bolt::Badge { Act::Card } else { Act::Key };
@@ -168,9 +171,10 @@ impl Office {
                 let side = door.side_of(self.player.at);
                 let face = placed_yaw(door.spot.at, door.spot.yaw + if side < 0.0 { 180.0 } else { 0.0 });
                 match act {
-                    Act::Card => {
-                        let (beside, back) = lamp_seat(i);
-                        before(face, v3(beside, 0.0, back), LEFT_HAND, 0.55)
+                    // Sem leitor, o crachá vai na maçaneta.
+                    Act::Card if READER_DOORS.contains(&i) => {
+                        let reader = reader_places(&door.spot)[usize::from(side < 0.0)];
+                        before(reader, v3(READER_X, 0.0, 0.15), LEFT_HAND, 0.55)
                     }
                     Act::Bar => before(face, v3(0.0, 0.0, 0.1), 0.0, 0.55),
                     // A maçaneta: do outro lado, no outro canto.
@@ -342,7 +346,7 @@ impl Office {
         }
         match self.near_target()? {
             Target::Brewer(i) if self.brewers.is_ready(i) => Some("[E] Fazer um café".to_string()),
-            Target::Door(i) if self.doors[i].his_lock && self.pockets.has(Find::Card) => {
+            Target::Door(i) if self.doors[i].his_lock && self.act_of(Target::Door(i)).is_some() => {
                 Some("[E] Destrancar com o crachá".to_string())
             }
             _ => None,

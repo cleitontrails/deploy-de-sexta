@@ -98,7 +98,7 @@ fn acts_each_one_lasts_its_time_and_ends_with_its_own_sound() {
             |o| {
                 o.pockets.take(Find::Card);
                 let d = o.doors[D_FIRE_SOUTH].spot;
-                o.doors[D_FIRE_SOUTH].his_lock = true;
+                (o.doors[D_FIRE_SOUTH].his_lock, o.doors[D_FIRE_SOUTH].tried) = (true, true);
                 o.player.at = placed_yaw(d.at, d.yaw).transform_point3(v3(0.0, 0.0, 0.9))
             },
             |o| !o.doors[D_FIRE_SOUTH].his_lock,

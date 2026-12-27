@@ -152,7 +152,7 @@ impl Shots<'_> {
         }
     }
 
-    /// As trancas: cada porta com a sua luz, as gavetas, os armários, o crachá saindo e os atalhos.
+    /// As trancas: cada porta antes e depois, o que se lê ao tentar, as coisas de arremessar, as gavetas, os armários, o crachá saindo e os atalhos.
     fn locks(&mut self) {
         let door = |shots: &mut Self, name: &str, i: usize, side: f32, far: f32| {
             let spot = shots.office().doors[i].spot;
@@ -166,11 +166,16 @@ impl Shots<'_> {
             shots.save(name)
         };
         // A do crachá e a do depósito dividem um canto: de longe, só a outra estaria ao alcance.
-        for (name, i, far) in [("t-deposito", D_STORAGE, 1.0), ("t-cracha", D_FIRE_SOUTH, 1.0), ("t-eletronica", D_ROOM_5, 2.0)] {
+        for (name, i, far) in [("t-deposito", D_STORAGE, 1.0), ("t-cracha", D_FIRE_SOUTH, 1.0), ("t-eletronica", D_FIRE_NORTH, 1.0)] {
             self.pose(START_AT, START_AT, true);
             let outside = self.office().doors[i].inside;
             let side = if outside != 0.0 { -outside } else { 1.0 };
             door(self, &format!("{name}-trancada"), i, side, far);
+            self.office().use_door(i);
+            self.pass_cues();
+            self.wait(4);
+            self.pass_cues();
+            self.save(&format!("{name}-tentada"));
             self.office().unlock_door(i);
             self.office().swing_door(i, true);
             door(self, &format!("{name}-destrancada"), i, side, far);
@@ -184,6 +189,17 @@ impl Shots<'_> {
             self.office().use_door(i);
             self.wait(60);
             door(self, &format!("{name}-aberto"), i, open_side, 2.6);
+        }
+        let loose: Vec<Vec3> = self.office().loose.iter().filter(|l| matches!(l.thing, Thing::Mug | Thing::Stapler)).map(|l| l.at).collect();
+        for (i, at) in loose.into_iter().enumerate() {
+            let from = (0..16).map(|k| at.add(turn_y(v3(0.0, -at.y, 1.3), k as f32 * TAU / 16.0)));
+            let from = from.map(|p| self.office().grid.nearest_point(p)).min_by(|a, b| {
+                let off = |p: &Vec3| (flat_distance(*p, at) - 1.3).abs();
+                off(a).total_cmp(&off(b))
+            });
+            self.pose(from.expect("dezesseis lugares"), at, true);
+            self.session().hud = Hud::default();
+            self.save(&format!("t-arremesso-{i}"))
         }
         let near = |shots: &mut Self, name: &str, stand: Stand, back: f32, height: f32| {
             shots.office().player.at = stand.point(v3(0.35, 0.0, back));
@@ -1231,7 +1247,7 @@ impl Shots<'_> {
             ("cafe-copa", Target::Brewer(1), brewer_place(1).transform_point3(v3(0.0, 0.0, 1.0)), nothing),
             ("cracha", Target::Door(D_FIRE_SOUTH), door(o, D_FIRE_SOUTH, 1.0), |o| {
                 o.pockets.take(Find::Card);
-                o.doors[D_FIRE_SOUTH].his_lock = true
+                (o.doors[D_FIRE_SOUTH].his_lock, o.doors[D_FIRE_SOUTH].tried) = (true, true)
             }),
             ("chave", Target::Door(D_PANTRY), door(o, D_PANTRY, pantry), |o| {
                 o.pockets.take(Find::PantryKey);

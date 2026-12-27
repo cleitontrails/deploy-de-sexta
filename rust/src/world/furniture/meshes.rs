@@ -352,11 +352,6 @@ impl Mesh {
             let at = v3(rng.range_f32(-0.4, 0.4) * w, h + 0.003, rng.range_f32(-0.42, 0.42) * d);
             self.panel(placed(at, v3(-90.0, rng.range_f32(0.0, 360.0), 0.0)), 0.21, 0.297, SHEET)
         }
-        for _ in 0..(w * d * 0.35).ceil() as usize {
-            let at = v3(rng.range_f32(-0.4, 0.4) * w, h, rng.range_f32(-0.4, 0.4) * d);
-            let place = placed_yaw(at, rng.range_f32(0.0, 360.0));
-            self.cup(place, stuff(T_PLASTIC, v3(1.5, 1.42, 1.25), 3.0))
-        }
     }
 
     // --- Corridors and reception
@@ -414,7 +409,7 @@ impl Mesh {
         self.wire(HERE, &[(0.9, 1.32, 0.11), (0.9, 1.9, 0.11), (0.9, HEIGHT, 0.11)], 0.013, 4, IRON)
     }
 
-    /// Beside the doors of the elevator: a steel plate, the call button lit in green and the dead one under it.
+    /// Beside the doors of the elevator: a steel plate, the call button lit by a tired bulb and the dead one under it.
     pub fn elevator_panel(&mut self, _: u64) {
         self.soft(HERE, v3(0.2, 0.42, 0.04), v3(1.1, 1.25, 0.12), 0.01, METAL);
         let face = at_point(HERE, 1.1, 1.25, 0.141);
