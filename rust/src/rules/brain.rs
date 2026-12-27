@@ -124,6 +124,8 @@ pub struct ManagerBrain {
     pub inspect_time: f32,
     /// What he is investigating. Unknown when he was called away: then only what he senses counts.
     pub lead: Reason,
+    /// Waiting at the door of a room he does not enter: nothing changes his mind about going there.
+    pub lingers: bool,
 }
 
 impl ManagerBrain {
@@ -150,6 +152,7 @@ impl ManagerBrain {
             revisit_at: None,
             inspect_time: 0.0,
             lead: Reason::Noise,
+            lingers: false,
         }
     }
 
@@ -171,8 +174,28 @@ impl ManagerBrain {
 
     /// Drops the current leg of the patrol, so that a new pull from the director counts at once.
     pub fn replan(&mut self, senses: Senses) {
-        if self.mood == Mood::Patrol && !self.is_suspicious() {
+        if self.mood == Mood::Patrol && !self.is_suspicious() && !self.lingers {
             self.pick_patrol_point(senses)
+        }
+    }
+
+    /// The player went where he never goes. If he was after them, he walks up to the door, stands there
+    /// for `linger` seconds and leaves; either way he forgets where they hid.
+    pub fn give_up(&mut self, door: Vec3, linger: f32) {
+        let was_hunting = self.is_hunting();
+        self.hiding_place_known = false;
+        self.found_in_hiding = false;
+        self.awareness = 0.0;
+        self.unseen_time = 0.0;
+        self.sees_player = false;
+        self.search_queue.clear();
+        self.spot_to_inspect = None;
+        self.inspected_spot = None;
+        if was_hunting {
+            self.enter(Mood::Patrol);
+            self.target = door;
+            self.wait = linger;
+            self.lingers = true;
         }
     }
 
@@ -252,6 +275,7 @@ impl ManagerBrain {
     }
 
     pub fn pick_patrol_point(&mut self, senses: Senses) {
+        self.lingers = false;
         self.target = self.planner.next_point(senses.region_center, senses.pull, senses.own_position);
         self.wait = self.planner.patrol_wait();
     }
@@ -439,6 +463,7 @@ impl ManagerBrain {
         let previous = self.mood;
         self.mood = next;
         self.state_time = 0.0;
+        self.lingers = false;
         match next {
             Mood::Patrol => {
                 self.wait = 0.0;

@@ -4,6 +4,9 @@ mod battery;
 mod brain;
 #[cfg(test)]
 mod brain_tests;
+mod chest;
+#[cfg(test)]
+mod chest_tests;
 mod detection;
 mod director;
 #[cfg(test)]
@@ -23,6 +26,9 @@ mod pace_tests;
 mod patrol;
 #[cfg(test)]
 mod rescue_tests;
+mod save;
+#[cfg(test)]
+mod save_tests;
 #[cfg(test)]
 mod senses_tests;
 mod settings;
@@ -32,6 +38,7 @@ mod tuning;
 
 pub use battery::*;
 pub use brain::*;
+pub use chest::*;
 pub use detection::*;
 pub use director::*;
 pub use endings::*;
@@ -41,6 +48,7 @@ pub use life::*;
 pub use mission::*;
 pub use pace::*;
 pub use patrol::*;
+pub use save::*;
 pub use settings::*;
 pub use tuning::*;
 

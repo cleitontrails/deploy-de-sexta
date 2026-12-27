@@ -212,6 +212,12 @@ São quatro espaços. Lanterna, celular e o que é da missão ficam nos bolsos. 
 
 O que é largado fica no chão, ao alcance, e o Daniel não recolhe. Atrás das portas com chave não há nada da missão, e por dentro elas abrem sem ela. Elas destrancam quando a arma sai da caixa, para o crachá nunca ficar preso com o Daniel lá dentro. Com a mochila aberta, os avisos e as mensagens continuam aparecendo.
 
+## Salas seguras e salvamento
+
+O depósito (sul) e a despensa (fundo) são salas seguras: o Daniel não entra, não vê nem ouve quem está dentro e desiste na porta, onde espera 4 segundos antes de ir embora. Em cada uma há uma impressora matricial, que salva a partida com `E`, e um baú de 8 lugares, o mesmo nas duas (`W`/`S` escolhe, `A`/`D` troca de lado, `E` passa a coisa, `B` fecha). Depois de pegar a arma não se salva mais.
+
+O salvamento é o `save.cfg`, ao lado do `settings.cfg`. O título ganha **Continuar**, e ficar sem vida volta ao último salvamento da partida. Um campo novo no estado da partida precisa ser classificado em `src/world/snapshot_tests.rs` (salvo ou não) para o teste compilar.
+
 ## As falas
 
 As falas vêm de `docs/roteiro.json`, por personagem e momento. As mensagens chegam no celular. Nem tudo o que está no arquivo é dito: `SPOKEN` (`src/world/script.rs`) escolhem as falas do jogo, e cada uma sai no máximo uma vez por partida. Quando as do Daniel acabam, fica só a voz dele, sem legenda, que ainda diz de onde ele vem. As da Portaria e as convocações aparecem na hora, mesmo com alguém falando; as outras esperam, e somem se o assunto já passou. As legendas trazem o nome de quem fala. As vozes são murmúrios gerados.
@@ -269,7 +275,7 @@ O sangue são no máximo 44 gotas e uma poça. Os números ficam em `ShowdownTun
 - **Andar:** é outro, feito a partir de uma planta aprovada, com 41 áreas em 98,5 m por 153 m.
 - **Celular e mochila:** só existem aqui.
 - **Despistar:** arremesso, porta batida, disjuntores e qualquer mesa como esconderijo só existem aqui.
-- **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 15,75 m em vez de 7,5 (10,5 m sem pilha); a tela não diz a distância. A bateria dura 300 s (eram 170).
+- **Escuro:** sem a lanterna quase tudo é preto e nada responde no escuro. Com ela, o Daniel vê você a 10,9 m em vez de 7,5 (10,5 m sem pilha); a tela não diz a distância. A bateria dura 300 s (eram 170).
 - **Som:** a caneca, o grampeador e os sons do confronto e do fogo são gerados por `sounds/generate.py`. Zumbem só as três lâmpadas mais próximas e estalam no máximo três ao mesmo tempo.
 - **Perseguição:** o Daniel passa um pouco mais perto dos móveis e alcança todo lugar onde o jogador cabe. No Godot, o fundo do nicho entre os racks dos servidores às vezes escapa.
 - **Visual:** no Alto, o jeito dos jogos do PlayStation 2; no Leve, o do primeiro PlayStation, com poucos polígonos e vértices que tremem. O do Godot é de blocos.

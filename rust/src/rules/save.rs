@@ -1,0 +1,272 @@
+//! The saved game, as text: `key=value` lines between `version=` and `end`, like the options. A new
+//! field is one line in `saved_fields!`, one in `Office::snapshot` and one in `Office::restore`; old files
+//! still load, with the default given here.
+
+use crate::prelude::*;
+
+pub const SAVE_VERSION: u32 = 1;
+
+/// How one value is written and read back. `None` when the text is not one.
+pub trait Stored: Sized {
+    fn write(&self) -> String;
+    fn read(text: &str) -> Option<Self>;
+}
+
+macro_rules! stored_as_printed {
+    ($($type:ty),*) => {$(
+        impl Stored for $type {
+            fn write(&self) -> String {
+                self.to_string()
+            }
+            fn read(text: &str) -> Option<$type> {
+                text.parse().ok()
+            }
+        }
+    )*};
+}
+
+stored_as_printed!(u8, u64, usize);
+
+impl Stored for f32 {
+    fn write(&self) -> String {
+        self.to_string()
+    }
+    fn read(text: &str) -> Option<f32> {
+        text.parse().ok().filter(|value: &f32| value.is_finite())
+    }
+}
+
+impl Stored for bool {
+    fn write(&self) -> String {
+        if *self { "1" } else { "0" }.to_string()
+    }
+    fn read(text: &str) -> Option<bool> {
+        match text {
+            "1" => Some(true),
+            "0" => Some(false),
+            _ => None,
+        }
+    }
+}
+
+/// Empty for nothing.
+impl<T: Stored> Stored for Option<T> {
+    fn write(&self) -> String {
+        self.as_ref().map_or_else(String::new, Stored::write)
+    }
+    fn read(text: &str) -> Option<Option<T>> {
+        if text.is_empty() { Some(None) } else { T::read(text).map(Some) }
+    }
+}
+
+/// A fixed number of values, between commas.
+impl<T: Stored, const N: usize> Stored for [T; N] {
+    fn write(&self) -> String {
+        self.iter().map(Stored::write).collect::<Vec<_>>().join(",")
+    }
+    fn read(text: &str) -> Option<[T; N]> {
+        let all: Option<Vec<T>> = text.split(',').map(T::read).collect();
+        all?.try_into().ok()
+    }
+}
+
+/// As many as there are, between semicolons.
+impl<T: Stored> Stored for Vec<T> {
+    fn write(&self) -> String {
+        self.iter().map(Stored::write).collect::<Vec<_>>().join(";")
+    }
+    fn read(text: &str) -> Option<Vec<T>> {
+        if text.is_empty() {
+            return Some(Vec::new());
+        }
+        text.split(';').map(T::read).collect()
+    }
+}
+
+const THINGS: [(&str, Thing); 6] = [
+    ("mug", Thing::Mug),
+    ("stapler", Thing::Stapler),
+    ("coffee", Thing::Coffee),
+    ("extinguisher", Thing::Extinguisher),
+    ("fuse", Thing::Fuse),
+    ("key", Thing::Key),
+];
+
+impl Stored for Thing {
+    fn write(&self) -> String {
+        THINGS.into_iter().find(|(_, thing)| thing == self).map_or("", |(name, _)| name).to_string()
+    }
+    fn read(text: &str) -> Option<Thing> {
+        THINGS.into_iter().find(|(name, _)| *name == text).map(|(_, thing)| thing)
+    }
+}
+
+impl Stored for Carried {
+    fn write(&self) -> String {
+        format!("{}:{}", self.thing.write(), self.charge)
+    }
+    fn read(text: &str) -> Option<Carried> {
+        let (thing, charge) = text.split_once(':')?;
+        Some(Carried { thing: Thing::read(thing)?, charge: f32::read(charge)? })
+    }
+}
+
+/// Something lying on the floor or on a table.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct SavedLoose {
+    pub thing: Thing,
+    pub at: [f32; 3],
+    pub yaw: f32,
+    pub thrown: bool,
+    pub charge: f32,
+}
+
+impl Stored for SavedLoose {
+    fn write(&self) -> String {
+        let SavedLoose { thing, at, yaw, thrown, charge } = self;
+        format!("{}:{}:{yaw}:{}:{charge}", thing.write(), at.write(), thrown.write())
+    }
+    fn read(text: &str) -> Option<SavedLoose> {
+        let mut parts = text.split(':');
+        let loose = SavedLoose {
+            thing: Thing::read(parts.next()?)?,
+            at: Stored::read(parts.next()?)?,
+            yaw: f32::read(parts.next()?)?,
+            thrown: bool::read(parts.next()?)?,
+            charge: f32::read(parts.next()?)?,
+        };
+        parts.next().is_none().then_some(loose)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct SavedBreaker {
+    pub dark_left: f32,
+    pub rest_left: f32,
+    pub is_powered: bool,
+}
+
+impl Stored for SavedBreaker {
+    fn write(&self) -> String {
+        let SavedBreaker { dark_left, rest_left, is_powered } = self;
+        format!("{dark_left}:{rest_left}:{}", is_powered.write())
+    }
+    fn read(text: &str) -> Option<SavedBreaker> {
+        let mut parts = text.split(':');
+        let breaker = SavedBreaker {
+            dark_left: f32::read(parts.next()?)?,
+            rest_left: f32::read(parts.next()?)?,
+            is_powered: bool::read(parts.next()?)?,
+        };
+        parts.next().is_none().then_some(breaker)
+    }
+}
+
+/// A hiding place Daniel remembers.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct SavedMark {
+    pub spot: usize,
+    pub armed: bool,
+    pub seen: f32,
+}
+
+impl Stored for SavedMark {
+    fn write(&self) -> String {
+        let SavedMark { spot, armed, seen } = self;
+        format!("{spot}:{}:{seen}", armed.write())
+    }
+    fn read(text: &str) -> Option<SavedMark> {
+        let mut parts = text.split(':');
+        let mark =
+            SavedMark { spot: usize::read(parts.next()?)?, armed: bool::read(parts.next()?)?, seen: f32::read(parts.next()?)? };
+        parts.next().is_none().then_some(mark)
+    }
+}
+
+macro_rules! saved_fields {
+    ($($(#[$note:meta])* $name:ident: $type:ty = $default:expr,)*) => {
+        #[derive(Clone, PartialEq, Debug)]
+        pub struct Snapshot {
+            $($(#[$note])* pub $name: $type,)*
+        }
+
+        impl Default for Snapshot {
+            fn default() -> Snapshot {
+                Snapshot { $($name: $default,)* }
+            }
+        }
+
+        impl Snapshot {
+            pub fn format(&self) -> String {
+                let mut text = format!("version={SAVE_VERSION}\n");
+                $(text += &format!("{}={}\n", stringify!($name), self.$name.write());)*
+                text + "end\n"
+            }
+
+            /// None for a file that is damaged, cut short or written by a newer game.
+            pub fn parse(text: &str) -> Option<Snapshot> {
+                let mut lines = text.lines();
+                let version: u32 = lines.next()?.strip_prefix("version=")?.parse().ok()?;
+                if version > SAVE_VERSION {
+                    return None;
+                }
+                let mut snapshot = Snapshot::default();
+                for line in lines {
+                    if line == "end" {
+                        return Some(snapshot);
+                    }
+                    let (key, value) = line.split_once('=')?;
+                    match key {
+                        $(stringify!($name) => snapshot.$name = Stored::read(value)?,)*
+                        _ => {}
+                    }
+                }
+                None
+            }
+        }
+    };
+}
+
+saved_fields! {
+    seed: u64 = 1,
+    /// Seconds played, as the end tells them.
+    play_time: f32 = 0.0,
+    elapsed: f32 = 0.0,
+    /// x, z, yaw and pitch.
+    player: [f32; 4] = [START_AT.x, START_AT.z, 0.0, 0.0],
+    crouching: bool = false,
+    crouch_latched: bool = false,
+    coffee_left: f32 = 0.0,
+    battery_charge: f32 = PlayerTuning::default().battery_seconds,
+    battery_on: bool = false,
+    life: u8 = LifeTuning::default().full,
+    case_open: bool = false,
+    jobs_done: [bool; 4] = [false; 4],
+    jobs_progress: [f32; 4] = [0.0; 4],
+    switches_off: [bool; 3] = [false; 3],
+    doors_open: Vec<bool> = Vec::new(),
+    doors_locked: Vec<bool> = Vec::new(),
+    pickups_taken: Vec<bool> = Vec::new(),
+    loose: Vec<SavedLoose> = Vec::new(),
+    pack: [Option<Carried>; PACK_SLOTS] = [None; PACK_SLOTS],
+    hand: Option<usize> = None,
+    chest: [Option<Carried>; CHEST_SLOTS] = [None; CHEST_SLOTS],
+    breakers: Vec<SavedBreaker> = Vec::new(),
+    brewer_progress: [f32; 2] = [0.0; 2],
+    brewer_rest: [f32; 2] = [0.0; 2],
+    visited: Vec<bool> = Vec::new(),
+    intro_sent: usize = 0,
+    announced: bool = false,
+    arrived: bool = false,
+    arrival_time: f32 = SliceTuning::default().arrival_delay,
+    pending_noise: Option<[f32; 3]> = None,
+    /// What Daniel remembers: hiding places, doors as he saw them and when the last thing was thrown.
+    marks: Vec<SavedMark> = Vec::new(),
+    doors_seen: Vec<Option<bool>> = Vec::new(),
+    last_throw: Option<f32> = None,
+    /// The stage he has still to announce.
+    lesson: Option<usize> = None,
+    daniel_active: bool = false,
+    /// x, z and yaw.
+    daniel: [f32; 3] = [MANAGER_ENTRY.x, MANAGER_ENTRY.z, MANAGER_YAW],
+}

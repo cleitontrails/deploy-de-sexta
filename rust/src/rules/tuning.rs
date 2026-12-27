@@ -93,7 +93,7 @@ impl Default for ManagerTuning {
             chase_vision_range: 10.0,
             vision_angle: 100.0,
             chase_vision_angle: 200.0,
-            flashlight_range_factor: 2.1,
+            flashlight_range_factor: 1.45,
             phone_range_factor: 1.4,
             crouch_range_factor: 0.5,
             lit_range_factor: 1.35,
@@ -502,3 +502,15 @@ impl Default for StageTuning {
         StageTuning { revisit_radius: 6.0, rearm_margin: 2.0, mark_seconds: 180.0, trick_window: 60.0, static_begins: 15.0, static_full: 4.0 }
     }
 }
+
+/// The safe rooms.
+pub struct HavenTuning {
+    /// How long he stands at the door before leaving.
+    pub linger_seconds: f32,
+    /// Closer than this to the player, he does not come back from a save where he was.
+    pub load_distance: f32,
+    /// Seconds after loading in which he cannot grab.
+    pub load_grace: f32,
+}
+
+pub const HAVEN: HavenTuning = HavenTuning { linger_seconds: 4.0, load_distance: 15.0, load_grace: 5.0 };

@@ -51,6 +51,17 @@ impl Memory {
         }
     }
 
+    /// What a saved game keeps: the marks, the doors as he saw them and the last throw.
+    pub fn saved(&self) -> (Vec<SavedMark>, Vec<Option<bool>>, Option<f32>) {
+        let marks = self.marks.iter().map(|m| SavedMark { spot: m.spot, armed: m.armed, seen: m.seen }).collect();
+        (marks, self.doors.clone(), self.thrown)
+    }
+
+    pub fn restore(marks: &[SavedMark], doors: &[Option<bool>], thrown: Option<f32>) -> Memory {
+        let marks = marks.iter().map(|m| Mark { spot: m.spot, armed: m.armed, seen: m.seen }).collect();
+        Memory { marks, doors: doors.to_vec(), thrown, ..Memory::default() }
+    }
+
     #[cfg(test)]
     pub fn is_marked(&self, spot: usize) -> bool {
         self.marks.iter().any(|m| m.spot == spot)

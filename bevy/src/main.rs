@@ -18,6 +18,7 @@ mod ar;
 mod camera;
 mod entrada;
 mod estoque;
+mod facho;
 mod fisica;
 mod fotos;
 mod gestos;
@@ -129,6 +130,7 @@ fn play() -> ExitCode {
     let plan = Plan::build(interface::game_font());
     let mut session = Session::new(&plan, clock_seed());
     session.settings = settings;
+    session.saved = path.as_deref().and_then(|path| jogo::load_game(&jogo::save_path(path)));
     let mut app = in_window(plan, session, PresentMode::AutoVsync, true);
     app.insert_resource(partida::Kept(path));
     let ended = app.run();
@@ -216,7 +218,7 @@ fn build(plan: Plan, mut session: Session, window: Option<Window>) -> App {
         plugins = plugins.disable::<WinitPlugin>().disable::<bevy::render::pipelined_rendering::PipelinedRenderingPlugin>()
     }
     app.add_plugins(plugins)
-        .add_plugins((camera::EyesPlugin, ar::AirPlugin, fisica::FisicaPlugin, retro::RetroPlugin))
+        .add_plugins((camera::EyesPlugin, ar::AirPlugin, fisica::FisicaPlugin, retro::RetroPlugin, facho::FachoPlugin))
         .insert_resource(ClearColor(camera::COLD.into()))
         .insert_resource(camera::ambient())
         .insert_resource(PointLightShadowMap { size: 1024 })
@@ -247,7 +249,13 @@ fn build(plan: Plan, mut session: Session, window: Option<Window>) -> App {
         .add_systems(
             Update,
             (
-                (camera::regrade, (terceira::follow, camera::look).chain(), luzes::point_torch, luzes::light_up, ar::blow),
+                (
+                    camera::regrade,
+                    (terceira::follow, camera::look, facho::aim).chain(),
+                    luzes::point_torch,
+                    luzes::light_up,
+                    ar::blow,
+                ),
                 (
                     vitrine::blow_papers,
                     vitrine::show,

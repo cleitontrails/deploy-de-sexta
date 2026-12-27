@@ -40,6 +40,9 @@ impl Screens {
             if o.pack.is_open && s.screen == Screen::Playing {
                 ui.draw_pack(o, &s.hud, &self.things)
             }
+            if o.chest.is_open && s.screen == Screen::Playing {
+                ui.draw_chest(o, &s.hud)
+            }
             ui.draw_hud(&s.hud, o, s.screen == Screen::Paused);
             // Agarrado, a imagem fica vermelha e volta ao normal enquanto ele se solta.
             if s.screen == Screen::Playing && o.grabbed_left > 0.0 {

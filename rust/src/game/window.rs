@@ -82,6 +82,7 @@ impl Game {
         let mut session = Session::new(&plan, seed);
         session.settings = settings;
         session.has_card = has_card;
+        session.saved = settings_path.as_deref().and_then(|path| load_game(&save_path(path)));
         let mut game = Game {
             session,
             renderer,
@@ -233,6 +234,8 @@ impl Game {
             self.session.must_save = false;
             self.save_settings();
         }
+        let to = self.settings_path.as_deref().map(save_path);
+        self.session.write_pending_game(to.as_deref());
         if self.session.screen != Screen::Paused {
             self.audio.update(&self.session.office, self.ear(), delta);
         }
@@ -394,6 +397,9 @@ impl Game {
             ui.lay_phone_screen(self.renderer.phone, &s.office.player);
             if s.office.pack.is_open && s.screen == Screen::Playing {
                 ui.draw_pack(&s.office, &s.hud, &self.renderer.things)
+            }
+            if s.office.chest.is_open && s.screen == Screen::Playing {
+                ui.draw_chest(&s.office, &s.hud)
             }
             ui.draw_hud(&s.hud, &s.office, s.screen == Screen::Paused);
         }

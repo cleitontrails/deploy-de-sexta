@@ -27,15 +27,15 @@ use bevy::shader::ShaderRef;
 use nucleo::prelude::{Frame, Quality};
 
 /// Onde a névoa começa e onde fecha tudo, em metros contados de quem joga, e não da lente. Sem lanterna o
-/// mundo acaba perto: só ela abre o fundo.
+/// mundo acaba perto: só ela abre o fundo, e só para onde aponta (`facho.rs`).
 const DARK: (f32, f32) = (1.2, 5.4);
-const TORCH: (f32, f32) = (3.5, 19.0);
+const TORCH: (f32, f32) = (3.0, 13.0);
 /// Sem pilha, sobra a luz do celular, que abre pouco.
 const PHONE: (f32, f32) = (1.5, 7.5);
 /// O fogo se ilumina sozinho e tem de ser visto a tempo.
 const FIRE: (f32, f32) = (1.5, 9.0);
 
-fn sight(is_lit: bool, is_empty: bool, is_burning: bool) -> (f32, f32) {
+pub fn sight(is_lit: bool, is_empty: bool, is_burning: bool) -> (f32, f32) {
     let (clear, blind) = match (is_lit, is_empty) {
         (false, _) => DARK,
         (true, false) => TORCH,
@@ -123,7 +123,7 @@ impl Plugin for EyesPlugin {
     }
 }
 
-/// `DEPLOY_SEM=ssr,ssao,taa,nevoa,contato,final,adiado,retro` desliga partes, para ver o que cada uma faz e custa.
+/// `DEPLOY_SEM=ssr,ssao,taa,nevoa,contato,final,adiado,retro,facho` desliga partes, para ver o que cada uma faz e custa.
 pub fn is_off(part: &str) -> bool {
     std::env::var("DEPLOY_SEM").is_ok_and(|all| all.split(',').any(|name| name == part))
 }
@@ -311,7 +311,7 @@ mod tests {
     fn only_the_torch_opens_the_distance() {
         let blind = |lit, empty| sight(lit, empty, false).1;
         // O raio antigo era de 9 m, com ou sem lanterna.
-        assert!(blind(false, false) <= 9.0 * 0.6 && blind(true, false) >= 9.0 * 1.5);
+        assert!(blind(false, false) <= 9.0 * 0.6 && blind(true, false) >= 9.0 * 1.4);
         assert!(blind(false, false) < blind(true, true) && blind(true, true) < blind(true, false));
         assert!(sight(false, false, true).1 >= 9.0);
     }

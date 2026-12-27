@@ -26,10 +26,12 @@ const TORCH_GAIN: f32 = 330.0;
 /// O que volta das paredes, sem sombra, em volta de quem segura a lanterna.
 const BOUNCE_GAIN: f32 = 0.7;
 const BOUNCE_RANGE: f32 = 5.4;
-/// O alcance da luz passa o das regras: cortada a 13 m, ela morre antes de onde a névoa deixa ver. Quem faz a
+/// O alcance da luz passa um pouco o das regras: cortada a 13 m, ela morreria antes de onde a névoa fecha. Quem faz a
 /// queda continua sendo o quadrado da distância, e de perto nada fica mais forte.
 /// A poeira acesa não vai junto: mais comprida, ela encheria a névoa. A luz do celular, sem pilha, também não.
-const THROW: f32 = 1.6;
+const THROW: f32 = 1.1;
+/// O cone das regras, estreitado em um terço.
+const NARROW: f32 = 2.0 / 3.0;
 /// Alcance abaixo disto nas regras é a luz do celular.
 const PHONE_REACH: f32 = 10.0;
 
@@ -128,6 +130,11 @@ fn torch_picture() -> Image {
     Image::new(size, TextureDimension::D2, data.as_flattened().to_vec(), TextureFormat::Rgba8Unorm, usage)
 }
 
+/// Metade da abertura do facho, em radianos.
+pub fn half_angle(camera: &jogo::Camera) -> f32 {
+    (camera.torch_angle.to_radians() * NARROW).clamp(0.05, 1.5)
+}
+
 /// A lanterna acompanha os olhos.
 #[allow(clippy::type_complexity)]
 pub fn point_torch(
@@ -143,7 +150,7 @@ pub fn point_torch(
     let camera = &now.camera;
     let (eye, ahead, right) = (vec(camera.eye), vec(camera.ahead()), vec(camera.right()));
     let hand = eye + right * 0.18 - right.cross(ahead) * 0.16;
-    let half = camera.torch_angle.to_radians().clamp(0.05, 1.5);
+    let half = half_angle(camera);
     // O feixe sai do olho: ao lado dele, a névoa de perto se junta em um canto da imagem.
     let third = retro.0 && chase.active;
     let (gain, back) = if third { (TORCH_GAIN * CHASE_GAIN, CHASE_BACK) } else { (TORCH_GAIN, TORCH_BACK) };

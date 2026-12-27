@@ -251,7 +251,10 @@ impl Audio {
     pub fn update(&mut self, o: &Office, ear: Ear, delta: f32) {
         let Some(mut mixer) = self.mixer() else { return };
         let mixer = &mut *mixer;
-        self.sustain(mixer, S_AMBIENT, true, gain_of(-13.0), Origin::Head);
+        // In a safe room its own music, with the floor far behind.
+        let safe = o.running && o.is_safe();
+        self.sustain(mixer, S_AMBIENT, true, gain_of(if safe { -24.0 } else { -13.0 }), Origin::Head);
+        self.sustain(mixer, S_SAFE, safe, gain_of(-9.0), Origin::Head);
         let chasing = o.running && o.daniel.active && o.daniel.brain.mood == Mood::Chase;
         let (goal, speed) = if chasing { (-2.0, 120.0) } else { (-60.0, 22.0) };
         self.chase_db = move_toward(self.chase_db, goal, delta * speed);

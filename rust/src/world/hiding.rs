@@ -191,7 +191,7 @@ impl Office {
         self.player.crouching |= place.low;
         self.sound(if place.low { S_STEP_PLAYER } else { S_LOCKER }, place.view, -3.0);
         self.make_noise(place.entrance, self.player.tuning.hide_noise);
-        if self.daniel.active {
+        if self.daniel.active && haven_at(place.entrance).is_none() {
             self.daniel.brain.player_hid(place.entrance)
         }
     }

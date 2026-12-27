@@ -98,6 +98,7 @@ impl Daniel {
             MANAGER_ENTRY,
         );
         brain.entrances = entrances;
+        brain.planner.off_limits = off_limits();
         Daniel {
             brain,
             tuning: ManagerTuning::default(),
@@ -300,6 +301,9 @@ impl Office {
         }
         let under_desk = self.player.spot.is_some_and(|i| self.is_seen_under_desk(i));
         seen = seen || under_desk;
+        // In a safe room nobody is there for him.
+        let safe = self.is_safe();
+        seen = seen && !safe;
         let blocked = self.daniel.stuck_time >= tuning.stuck_seconds;
         if blocked {
             self.daniel.stuck_time = 0.0;
@@ -307,7 +311,7 @@ impl Office {
         }
         let target = self.daniel.brain.target;
         let path_done = self.daniel.path.is_empty() && self.daniel.path_target == Some(target);
-        let heard = self.daniel.noise;
+        let heard = self.daniel.noise.filter(|at| haven_at(*at).is_none());
         self.daniel.noise = None;
         self.daniel.sees_player = seen;
         self.daniel.arrived = flat_distance(self.daniel.at, target) <= tuning.arrive_distance || path_done;
@@ -317,7 +321,7 @@ impl Office {
             player_distance: distance,
             sight_range: sight_range(tuning, how),
             at_slammed_door: self.is_at_slammed_door(),
-            too_close: self.player.spot.is_none() && reachable && is_too_close(tuning, eye, self.player.at),
+            too_close: !safe && self.player.spot.is_none() && reachable && is_too_close(tuning, eye, self.player.at),
             flashlight_gave_away: seen && !under_desk && distance > sight_range(tuning, Exposure { flashlight_on: false, ..how }),
             region_center: self.daniel.region_center,
             own_position: Some(self.daniel.at),
@@ -429,7 +433,7 @@ impl Office {
 
     pub fn can_catch(&self) -> bool {
         let tuning = self.daniel.tuning;
-        if self.grace > 0.0 {
+        if self.grace > 0.0 || self.is_safe() {
             return false;
         }
         if self.daniel.brain.found_in_hiding {
@@ -520,7 +524,7 @@ impl Office {
             return;
         }
         if self.daniel.brain.mood == Mood::Chase {
-            if self.grid.is_straight(self.daniel.at, target) {
+            if self.his_grid.is_straight(self.daniel.at, target) {
                 self.daniel.path = [target].to_vec();
                 self.daniel.path_target = Some(target);
                 return;
@@ -530,7 +534,7 @@ impl Office {
             }
         }
         self.daniel.repath_left = 0.25;
-        self.daniel.path = self.grid.path(self.daniel.at, target);
+        self.daniel.path = self.his_grid.path(self.daniel.at, target);
         self.daniel.path_target = Some(target);
     }
 
@@ -555,7 +559,8 @@ impl Office {
         let speed = speed_for(tuning, self.daniel.brain.mood) + self.showdown.rush();
         self.daniel.velocity = move_toward_flat(self.daniel.velocity, direction.scale(speed), tuning.acceleration * delta);
         let before = self.daniel.at;
-        self.daniel.at = slide(&self.solids, before, self.daniel.velocity.scale(delta), 0.28, 2.0, BLOCKS_WALKER);
+        let after = slide(&self.solids, before, self.daniel.velocity.scale(delta), 0.28, 2.0, BLOCKS_WALKER);
+        self.daniel.at = kept_out(before, after);
         self.turn_daniel(delta, direction);
         self.daniel_steps(flat_distance(before, self.daniel.at));
         if direction == Vec3::ZERO || self.daniel.at.distance(self.daniel.stuck_origin) > tuning.stuck_distance {

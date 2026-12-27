@@ -43,28 +43,28 @@ fn finds_open(o: &mut Office, door: usize) {
 
 fn before_door(sabotages: usize) -> Office {
     let probe = quiet_office(3);
-    let him = beside_door(&probe, 1, 1.0, 2.5);
-    let mut o = staged(sabotages, him, yaw_of(probe.doors[1].spot.at.sub(him)));
-    o.set_door(1, false);
+    let him = beside_door(&probe, 2, 1.0, 2.5);
+    let mut o = staged(sabotages, him, yaw_of(probe.doors[2].spot.at.sub(him)));
+    o.set_door(2, false);
     o
 }
 
 #[test]
 fn habits_a_door_he_saw_shut_is_checked_inside_and_shut_again() {
     let mut o = before_door(1);
-    let side = o.doors[1].side_of(o.daniel.at);
-    finds_open(&mut o, 1);
+    let side = o.doors[2].side_of(o.daniel.at);
+    finds_open(&mut o, 2);
     assert!(o.daniel.brain.mood == Mood::Investigate);
-    assert!(o.doors[1].side_of(o.daniel.brain.target) != side);
-    assert!(wait_for(&mut o, 20.0, |o| o.doors[1].side_of(o.daniel.at) != side), "não entrou");
-    assert!(wait_for(&mut o, 30.0, |o| !o.doors[1].is_open), "não fechou");
-    assert!(o.doors[1].side_of(o.daniel.at) == side);
+    assert!(o.doors[2].side_of(o.daniel.brain.target) != side);
+    assert!(wait_for(&mut o, 20.0, |o| o.doors[2].side_of(o.daniel.at) != side), "não entrou");
+    assert!(wait_for(&mut o, 30.0, |o| !o.doors[2].is_open), "não fechou");
+    assert!(o.doors[2].side_of(o.daniel.at) == side);
 }
 
 #[test]
 fn habits_before_the_first_sabotage_an_open_door_is_nothing() {
     let mut o = before_door(0);
-    finds_open(&mut o, 1);
+    finds_open(&mut o, 2);
     assert!(o.daniel.brain.mood == Mood::Patrol && o.chore.is_none());
 }
 
@@ -72,8 +72,8 @@ fn habits_before_the_first_sabotage_an_open_door_is_nothing() {
 fn habits_a_door_he_opened_himself_does_not_count() {
     let mut o = before_door(1);
     stay(&mut o, 0.3);
-    o.open_by_itself(1);
-    o.doors[1].close_left = 0.0;
+    o.open_by_itself(2);
+    o.doors[2].close_left = 0.0;
     stay(&mut o, 1.0);
     assert!(o.daniel.brain.mood == Mood::Patrol && o.chore.is_none());
 }
@@ -81,7 +81,7 @@ fn habits_a_door_he_opened_himself_does_not_count() {
 #[test]
 fn habits_a_noise_calls_him_away_from_the_door() {
     let mut o = before_door(1);
-    finds_open(&mut o, 1);
+    finds_open(&mut o, 2);
     let far = v3(7.4, 0.0, -13.0);
     o.daniel.noise = Some(far);
     stay(&mut o, 0.2);
@@ -94,6 +94,10 @@ fn walk_away_from(o: &Office, goal: Vec3, shortest: f32, longest: f32) -> Vec3 {
     for ring in 1..40 {
         for k in 0..16 {
             let p = o.grid.nearest_point(goal.add(turn_y(v3(0.0, 0.0, ring as f32 * 0.5), k as f32 * TAU / 16.0)));
+            // Never a place where he cannot be.
+            if is_off_limits(p) {
+                continue;
+            }
             let way = forward_way(o, p, goal);
             let arrives = way.len() > 1 && flat_distance(*way.last().unwrap(), goal) < 0.3;
             if arrives && (shortest..longest).contains(&length_of(&way)) {

@@ -254,6 +254,8 @@ struct Score {
     /// Seconds until the capture.
     caught_after: f32,
     where_caught: std::collections::BTreeMap<&'static str, usize>,
+    /// Got away by getting into a safe room.
+    sheltered: usize,
 }
 
 impl Score {
@@ -262,7 +264,8 @@ impl Score {
     }
 }
 
-fn chase(plan: &Plan, balance: Balance, m: Meeting, what: Conduct, seed: usize) -> (Option<Reason>, f32) {
+/// How it ended, after how long, and whether in a safe room.
+fn chase(plan: &Plan, balance: Balance, m: Meeting, what: Conduct, seed: usize) -> (Option<Reason>, f32, bool) {
     let mut o = Office::new(plan, seed);
     o.without_daniel();
     o.begin();
@@ -287,21 +290,21 @@ fn chase(plan: &Plan, balance: Balance, m: Meeting, what: Conduct, seed: usize) 
             lost = o.elapsed;
         }
     }
-    (caught_by(&o), if caught_by(&o).is_some() { o.elapsed } else { lost })
+    (caught_by(&o), if caught_by(&o).is_some() { o.elapsed } else { lost }, o.is_safe())
 }
 
 /// Every meeting, shared by the two cores of the machine.
 fn measure(balance: Balance, what: Conduct) -> Score {
     let plan = &empty_plan();
     let all = &meetings(&Office::new(plan, 1));
-    let ends: Vec<(Meeting, Option<Reason>, f32)> = std::thread::scope(|threads| {
+    let ends: Vec<(Meeting, Option<Reason>, f32, bool)> = std::thread::scope(|threads| {
         let halves: Vec<_> = (0..2)
             .map(|half| {
                 threads.spawn(move || {
                     let mine = all.iter().enumerate().skip(half).step_by(2);
                     mine.map(|(i, m)| {
-                        let (end, after) = chase(plan, balance, *m, what, 500 + i);
-                        (*m, end, after)
+                        let (end, after, safe) = chase(plan, balance, *m, what, 500 + i);
+                        (*m, end, after, safe)
                     })
                     .collect::<Vec<_>>()
                 })
@@ -310,7 +313,8 @@ fn measure(balance: Balance, what: Conduct) -> Score {
         halves.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
     let mut s = Score { chases: ends.len(), ..Default::default() };
-    for (m, end, after) in ends {
+    for (m, end, after, safe) in ends {
+        s.sheltered += usize::from(end.is_none() && safe);
         if let Some(reason) = end {
             s.caught += 1;
             s.caught_after += after;
@@ -426,6 +430,7 @@ fn escape_at_the_old_speed_running_would_be_too_much() {
 fn escape_standing_still_or_walking_straight_is_always_caught() {
     for what in [Conduct::Stands, Conduct::WalksStraight] {
         let s = told("agora", new_balance(), what);
-        assert!(s.caught == s.chases);
+        // Who happens to walk into a safe room is left alone there.
+        assert!(s.caught + s.sheltered == s.chases && s.sheltered <= 4, "{} {}", s.caught, s.sheltered);
     }
 }
