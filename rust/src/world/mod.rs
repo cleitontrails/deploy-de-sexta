@@ -51,6 +51,9 @@ mod interest;
 #[cfg(test)]
 mod interest_tests;
 mod light;
+mod locks;
+#[cfg(test)]
+mod locks_tests;
 #[cfg(test)]
 mod light_tests;
 mod look;
@@ -142,6 +145,7 @@ pub use hiding::*;
 #[allow(unused_imports)]
 pub use interest::*;
 pub use light::*;
+pub use locks::*;
 pub use look::*;
 pub use mesh::*;
 pub use monster::*;

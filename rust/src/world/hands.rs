@@ -156,6 +156,7 @@ pub fn grip_of(thing: Thing) -> Transform {
         Thing::Extinguisher => placed(v3(0.0, -0.48, -0.06), v3(0.0, 0.0, 0.0)),
         Thing::Fuse => placed(v3(-0.004, 0.015, -0.012), v3(-12.0, 0.0, 6.0)),
         Thing::Key => placed(v3(-0.004, 0.04, -0.07), v3(14.0, 0.0, 0.0)),
+        Thing::Crowbar => placed(v3(0.0, -0.02, -0.06), v3(62.0, 0.0, 0.0)),
     }
 }
 

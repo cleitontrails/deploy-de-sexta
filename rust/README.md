@@ -168,7 +168,7 @@ A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte par
 1. Sabotar o que o Daniel usa: três das quatro, com o quadro geral obrigatoriamente entre elas. Cada uma é um painel em close, com o tempo correndo, e a resposta está em papéis pelo andar, sorteada a cada partida:
    - quadro geral (parede oeste da copa): subir as alavancas na ordem rasgada em três pedaços;
    - rede (servidores): ligar os cabos como no diagrama;
-   - ponto e e-mail (relógio de ponto da recepção): senha partida em dois papéis;
+   - ponto e e-mail (relógio de ponto do RH): senha partida em dois papéis;
    - telão (auditório): senha num post-it.
 
    Errar faz o mesmo barulho de uma sabotagem. Os detalhes estão em [`docs/superpowers/specs/2026-12-26-puzzles-design.md`](../docs/superpowers/specs/2026-12-26-puzzles-design.md).
@@ -177,6 +177,10 @@ A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte par
 4. Correr até a escada, ao lado da Recepção, e usar o crachá. É o único final.
 
 O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que dá tempo de percorrer. A tela conta os segundos até ele chegar à saída. Ficar nele por 1,5 s é o fim, e a partida recomeça do zero. No trecho que fecha o caminho, passar de 1,2 m para dentro mata em 0,25 s: não dá para atravessar correndo. O elevador não funciona. Os números ficam em `FireTuning` (`src/rules/tuning.rs`), e `cargo test --locked fire_ -- --include-ignored --nocapture` mostra quanto tempo sobra.
+
+## Alas e trancas
+
+O andar abre aos poucos. O crachá do Leo está bloqueado: apagar o ponto imprime um crachá provisório, que abre o corta-fogo do corredor principal. Derrubar a rede solta as fechaduras eletrônicas da ala norte e do fundo. Duas portas são barradas e abrem só por um lado (atalhos de volta). O depósito e a despensa pedem chave, e o pé de cabra, que fica no depósito, força os armários emperrados. Toda porta com tranca tem uma luz: vermelha trancada, verde destrancada. Do estágio 1 em diante o Daniel tranca os corta-fogo atrás de si (segurar `E` destranca). Detalhes e planta em [`docs/superpowers/specs/2026-12-27-alas-e-trancas-design.md`](../docs/superpowers/specs/2026-12-27-alas-e-trancas-design.md).
 
 ## O Daniel por estágios
 
@@ -214,14 +218,15 @@ São quatro espaços. Lanterna, celular e o que é da missão ficam nos bolsos. 
 | Extintor | apaga um trecho do fogo, até o que fecha o caminho | 6 s de carga; 1,4 s por trecho, que volta a queimar depois de 12 s |
 | Fusível | no disjuntor, religa as luzes do setor: você enxerga sem lanterna, e o Daniel enxerga você melhor | uma vez |
 | Café | devolve metade da vida, deixa 18% mais rápido por 10 s e vira caneca, que se arremessa | 1,4 s para beber; são quatro no andar |
-| Chave | abre o banheiro feminino e a sala 1 | não se gasta |
+| Chave | abre o banheiro feminino e a sala 1; vai direto para o bolso | não se gasta |
+| Pé de cabra | força armário ou gaveta emperrada | faz barulho; o Daniel ouve |
 | Caneca e grampeador | arremessar | ver abaixo |
 
 O que é largado fica no chão, ao alcance, e o Daniel não recolhe. Atrás das portas com chave não há nada da missão, e por dentro elas abrem sem ela. Elas destrancam quando a arma sai da caixa, para o crachá nunca ficar preso com o Daniel lá dentro. Com a mochila aberta, os avisos e as mensagens continuam aparecendo.
 
 ## Salas seguras e salvamento
 
-O depósito (sul) e a despensa (fundo) são salas seguras: o Daniel não entra, não vê nem ouve quem está dentro e desiste na porta, onde espera 4 segundos antes de ir embora. Em cada uma há uma impressora matricial, que salva a partida com `E`, e um baú de 8 lugares, o mesmo nas duas (`W`/`S` escolhe, `A`/`D` troca de lado, `E` passa a coisa, `B` fecha). Depois de pegar a arma não se salva mais.
+O depósito (sul) e a despensa (fundo), trancados à chave até ela ser achada, são salas seguras: o Daniel não entra, não vê nem ouve quem está dentro e desiste na porta, onde espera 4 segundos antes de ir embora. Em cada uma há uma impressora matricial, que salva a partida com `E`, e um baú de 8 lugares, o mesmo nas duas (`W`/`S` escolhe, `A`/`D` troca de lado, `E` passa a coisa, `B` fecha). Depois de pegar a arma não se salva mais.
 
 O salvamento é o `save.cfg`, ao lado do `settings.cfg`. O título ganha **Continuar**, e ficar sem vida volta ao último salvamento da partida. Um campo novo no estado da partida precisa ser classificado em `src/world/snapshot_tests.rs` (salvo ou não) para o teste compilar.
 

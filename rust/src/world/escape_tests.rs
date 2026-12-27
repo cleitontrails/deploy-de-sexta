@@ -269,6 +269,11 @@ fn chase(plan: &Plan, balance: Balance, m: Meeting, what: Conduct, seed: usize) 
     let mut o = Office::new(plan, seed);
     o.without_daniel();
     o.begin();
+    // O meio da noite, que é quando ele está no andar: o crachá provisório no bolso e a rede derrubada. As
+    // chaves e as barras continuam fechadas. Com tudo trancado, como a noite começa, ele ainda nem chegou.
+    o.pockets.take(Find::Card);
+    o.unlock_door(D_FIRE_SOUTH);
+    o.drop_the_network_locks();
     o.player.at = m.player;
     // One grab from the end: what is measured is being reached, as before there was any life.
     o.life.hurt(o.life.tuning.grab_damage);

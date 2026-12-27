@@ -17,9 +17,12 @@ pub enum Thing {
     Coffee,
     /// Of the rooms that are locked.
     Key,
+    /// Força o que está emperrado.
+    Crowbar,
 }
 
-pub const THINGS: [Thing; 6] = [Thing::Mug, Thing::Stapler, Thing::Extinguisher, Thing::Fuse, Thing::Coffee, Thing::Key];
+pub const THINGS: [Thing; 7] =
+    [Thing::Mug, Thing::Stapler, Thing::Extinguisher, Thing::Fuse, Thing::Coffee, Thing::Key, Thing::Crowbar];
 
 impl Thing {
     pub fn name(self) -> &'static str {
@@ -30,6 +33,7 @@ impl Thing {
             Thing::Fuse => "fusível",
             Thing::Coffee => "café",
             Thing::Key => "chave",
+            Thing::Crowbar => "pé de cabra",
         }
     }
 }
@@ -277,7 +281,13 @@ impl Office {
                 // Standing or crouching.
                 for height in [how.stand_height, how.crouch_height] {
                     let eye = stand.add(v3(0.0, height - how.eye_offset, 0.0));
-                    if !is_taken && eye.distance(aim) < how.use_reach && line_clear(&self.solids, eye, aim, BLOCKS_BODY) {
+                    // Os olhos e a mão: atrás de um móvel baixo se vê o que o braço não pega.
+                    let case = Solid::centered(at.add(v3(0.0, 0.08, 0.0)), v3(0.3, 0.26, 0.3), 0);
+                    if !is_taken
+                        && eye.distance(aim) < how.use_reach
+                        && line_clear(&self.solids, eye, aim, BLOCKS_BODY)
+                        && self.near_from(stand, eye, case.lo, case.hi, crate::world::assist::ITEM_REACH).is_some()
+                    {
                         stands += 1;
                         if stands >= 6 {
                             return at;

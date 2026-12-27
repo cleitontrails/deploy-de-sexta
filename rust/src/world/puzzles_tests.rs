@@ -111,7 +111,7 @@ fn puzzle_a_mistake_is_heard_and_calls_him() {
 fn puzzle_a_mistake_before_he_arrives_hurries_him() {
     let mut o = at_panel(6, Job::Power);
     err_once(&mut o);
-    assert!(o.pending_noise == Some(Job::Power.stand().at) && o.arrival_time < o.elapsed + 1.1);
+    assert!(o.pending_noise == Some(Job::Power.stand().at) && o.arrival_time < o.elapsed + o.tuning.elevator_hurry + 0.1);
 }
 
 #[test]

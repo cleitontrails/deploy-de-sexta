@@ -68,7 +68,7 @@ impl Region {
 impl Thing {
     /// Das coisas soltas, as que se procuram.
     pub fn glints(self) -> bool {
-        matches!(self, Thing::Coffee | Thing::Key | Thing::Fuse)
+        matches!(self, Thing::Coffee | Thing::Key | Thing::Fuse | Thing::Crowbar)
     }
 }
 
@@ -84,7 +84,14 @@ impl Office {
         let mut all: Vec<(Vec3, Option<Clue>)> = CLUES
             .into_iter()
             .filter(|clue| !self.puzzles.has_read(*clue))
-            .map(|clue| (self.glint_of(self.clue_place(clue)), Some(clue)))
+            .map(|clue| {
+                // O que está trancado no armário pisca por fora: há algo ali dentro.
+                let at = match self.is_clue_out(clue) {
+                    true => self.glint_of(self.clue_place(clue)),
+                    false => STASHES[ST_HR].stand.point(v3(0.12, 1.15, 0.38)),
+                };
+                (at, Some(clue))
+            })
             .collect();
         let up = v3(0.0, 0.2, 0.0);
         all.extend(self.pickups.iter().filter(|p| !p.taken).map(|p| (p.spot.at.add(up), None)));
@@ -92,6 +99,8 @@ impl Office {
         let boxes = AMMO_BOXES.into_iter().enumerate().filter(|(i, _)| self.is_box_there(*i));
         all.extend(boxes.map(|(_, at)| (at.add(up), None)));
         all.extend(self.badge_on_body().map(|at| (at.add(up), None)));
+        // O crachá provisório e as chaves.
+        all.extend(FINDS.into_iter().filter_map(|find| self.find_at(find)).map(|at| (at.add(up), None)));
         all
     }
 

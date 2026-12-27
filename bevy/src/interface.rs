@@ -377,6 +377,7 @@ pub fn show_things(
             jogo::Thing::Stapler => (0.04, 0.36),
             jogo::Thing::Fuse => (0.05, 0.2),
             jogo::Thing::Key => (0.0, 0.27),
+            jogo::Thing::Crowbar => (0.03, 0.9),
             jogo::Thing::Mug | jogo::Thing::Coffee => (0.06, 0.29),
         };
         let ahead = Vec3::new(0.0, -0.38, -0.925).normalize();
@@ -395,7 +396,7 @@ pub fn show_things(
             }
         }
         // A chave é deitada: aparece em pé.
-        let lean = if thing == Some(jogo::Thing::Key) { 60.0_f32 } else { 0.0 };
+        let lean = if matches!(thing, Some(jogo::Thing::Key | jogo::Thing::Crowbar)) { 60.0_f32 } else { 0.0 };
         let turn = (o.elapsed * 50.0 + *slot as f32 * 70.0).to_radians();
         at.rotation = Quat::from_rotation_y(turn) * Quat::from_rotation_x(lean.to_radians())
     }

@@ -7,7 +7,14 @@ pub fn new_office(seed: usize) -> Office {
     // Light has its own tests, and the robots play without this.
     o.sees_in_the_dark = true;
     o.begin();
+    // As trancas têm os testes delas: os outros andam pelo andar todo.
+    unlock_floor(&mut o);
     o
+}
+
+pub fn unlock_floor(o: &mut Office) {
+    o.release_all();
+    o.stashes = [true; STASHES.len()];
 }
 
 /// Walks there, or gives up after two minutes.

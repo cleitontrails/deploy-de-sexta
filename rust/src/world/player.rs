@@ -380,15 +380,9 @@ impl Office {
             Target::SaveSpot(_) if self.can_save() => "[E] Salvar a partida".to_string(),
             Target::SaveSpot(_) => "Impressora".to_string(),
             Target::Chest(_) => "[E] Abrir o baú".to_string(),
-            Target::Door(i) => {
-                if self.is_key_needed(i) {
-                    if self.held() == Some(Thing::Key) { "[E] Destrancar porta" } else { "Porta trancada à chave" }.to_string()
-                } else if self.doors[i].is_open {
-                    "[E] Fechar porta".to_string()
-                } else {
-                    "[E] Abrir porta".to_string()
-                }
-            }
+            Target::Door(i) => self.door_prompt(i),
+            Target::Stash(i) => self.stash_prompt(i),
+            Target::Find(find) => format!("[E] Pegar {}", find.name()),
             Target::Place(i) => {
                 if self.hideouts[i].place.open {
                     "[E] Entrar embaixo da mesa".to_string()
@@ -409,7 +403,7 @@ impl Office {
             Target::Brewer(i) => self.brewer_prompt(i),
             Target::Gun => format!("[E] Pegar a arma e enfrentar {}", names().manager),
             Target::Body => "[E] Pegar o crachá no bolso dele".to_string(),
-            Target::Loose(i) if self.pack.count() == PACK_SLOTS => format!("Mochila cheia: {}", self.loose[i].thing.name()),
+            Target::Loose(i) if self.pack.count() == PACK_SLOTS && self.loose[i].thing != Thing::Key => format!("Mochila cheia: {}", self.loose[i].thing.name()),
             Target::Loose(i) => format!("[E] Pegar {}", self.loose[i].thing.name()),
             Target::Breaker(i) if self.takes_fuse(i) => format!("[E] Encaixar o fusível: {}", SECTORS[i].name),
             Target::Breaker(i) => {
@@ -555,13 +549,23 @@ impl Office {
             }
         }
         for clue in CLUES {
-            if flat_distance(self.player.at, self.clue_place(clue).at) < INTEREST_PAPER + 1.0 {
+            if self.is_clue_out(clue) && flat_distance(self.player.at, self.clue_place(clue).at) < INTEREST_PAPER + 1.0 {
                 boxes.push((Target::Clue(clue), self.clue_box(clue)))
             }
         }
         for (i, at) in BREWERS.iter().enumerate() {
             if self.player.at.distance(*at) < 5.0 {
                 boxes.push((Target::Brewer(i), Office::brewer_box(i)))
+            }
+        }
+        for i in (0..STASHES.len()).filter(|i| !self.stashes[*i]) {
+            if flat_distance(self.player.at, STASHES[i].stand.at) < 5.0 {
+                boxes.push((Target::Stash(i), stash_box(i)))
+            }
+        }
+        for find in FINDS {
+            if let Some(at) = self.find_at(find).filter(|at| flat_distance(self.player.at, *at) < 5.0) {
+                boxes.push((Target::Find(find), Solid::centered(at, v3(0.34, 0.24, 0.34), 0)))
             }
         }
         if self.is_gun_offered() {
@@ -588,8 +592,10 @@ impl Office {
         let Some(target) = self.target() else {
             return;
         };
-        if let Target::Brewer(i) = target {
-            self.hold_brewer(i, delta)
+        match target {
+            Target::Brewer(i) => self.hold_brewer(i, delta),
+            Target::Door(i) => self.hold_lock(i, delta),
+            _ => {}
         }
     }
 
@@ -620,6 +626,8 @@ impl Office {
             Target::Clue(clue) => self.read_clue(clue),
             Target::SaveSpot(_) => self.use_save_spot(),
             Target::Chest(_) => self.open_chest(),
+            Target::Stash(i) => self.open_stash(i),
+            Target::Find(find) => self.take_find(find),
             // The work itself is in `hold_target`.
             Target::Brewer(_) => {}
         }

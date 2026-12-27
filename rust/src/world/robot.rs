@@ -65,13 +65,10 @@ impl Default for Robot {
 }
 
 /// Three of the four, chosen and ordered by the seed, always with the main board among them.
-pub fn order_for(seed: usize) -> Vec<Job> {
-    let step = if seed / 4 % 2 == 0 { 1 } else { 3 };
-    let mut order: Vec<Job> = (0..JOBS_TO_ARM).map(|i| JOBS[(seed + i * step) % 4]).collect();
-    if !order.contains(&Job::Power) {
-        order[seed / 2 % JOBS_TO_ARM] = Job::Power
-    }
-    order
+pub fn order_for(_seed: usize) -> Vec<Job> {
+    // Com as trancas há uma ordem só: o ponto dá o crachá, o crachá leva à rede e a rede ao quadro. O
+    // telão é o que sobra.
+    vec![Job::Mail, Job::Network, Job::Power]
 }
 
 impl Robot {
@@ -186,7 +183,7 @@ impl Robot {
         let cup = o
             .loose
             .iter()
-            .filter(|l| l.thing == Thing::Coffee)
+            .filter(|l| l.thing == Thing::Coffee && !o.is_shut_away(l.at) && self.stand_by(o, l.at).is_some())
             .map(|l| l.at)
             .min_by(|a, b| flat_distance(*a, here).total_cmp(&flat_distance(*b, here)));
         if let Some(cup) = cup {
@@ -202,7 +199,7 @@ impl Robot {
             return;
         }
         let Some(i) = (0..BREWERS.len())
-            .filter(|i| o.brewers.is_ready(*i))
+            .filter(|i| o.brewers.is_ready(*i) && self.stand_by(o, BREWERS[*i]).is_some())
             .min_by(|a, b| flat_distance(BREWERS[*a], here).total_cmp(&flat_distance(BREWERS[*b], here)))
         else {
             self.no_cure = true;
@@ -250,6 +247,19 @@ impl Robot {
         let Some(job) = self.order.iter().copied().find(|job| !o.sabotage.is_done(*job)) else {
             return;
         };
+        if let Some(at) = o.find_at(Find::Card) {
+            self.fetch(o, at);
+            return;
+        }
+        // O diagrama está na mesma sala que o começo da senha: quem passa ali já leva.
+        if !self.lost && job == Job::Mail && o.puzzles.has_read(Clue::MailStart) && !o.puzzles.has_read(Clue::Diagram) {
+            self.read(o, Clue::Diagram);
+            return;
+        }
+        if job == Job::Mail && o.puzzles.has_read(Clue::MailStart) && !o.stashes[ST_HR] {
+            self.force_the_cabinet(o);
+            return;
+        }
         if self.lost && (!o.puzzles.knows(job) || self.seen.iter().any(|(clue, _)| !o.puzzles.has_read(*clue))) {
             self.seek(o, job)
         } else if let Some(clue) = o.puzzles.missing(job) {
@@ -258,7 +268,7 @@ impl Robot {
             let gap = |c: &Clue| flat_distance(o.clue_place(*c).front, here);
             let clue = CLUES
                 .into_iter()
-                .filter(|c| c.job() == job && !o.puzzles.has_read(*c))
+                .filter(|c| c.job() == job && !o.puzzles.has_read(*c) && o.is_clue_out(*c))
                 .min_by(|a, b| gap(a).total_cmp(&gap(b)))
                 .unwrap_or(clue);
             self.read(o, clue)
@@ -268,6 +278,56 @@ impl Robot {
         // That was heard on the whole floor: away from there.
         if o.running && !self.careless && o.daniel.active && o.sabotage.is_done(job) {
             self.avoid(o)
+        }
+    }
+
+    /// A gaveta do jurídico, a chave, o depósito, o pé de cabra e o armário do RH: um passo por vez.
+    pub fn force_the_cabinet(&mut self, o: &mut Office) {
+        let has_bar = o.pack.slots.iter().flatten().any(|c| c.thing == Thing::Crowbar);
+        if !has_bar {
+            if !o.pockets.has(Find::StorageKey) {
+                match o.find_at(Find::StorageKey) {
+                    Some(at) => self.fetch(o, at),
+                    None => self.open_up(o, ST_DRAWER),
+                }
+                return;
+            }
+            let Some(at) = o.loose.iter().find(|l| l.thing == Thing::Crowbar).map(|l| l.at) else { return };
+            if let Some(stand) = self.stand_by(o, at)
+                && self.travel(o, stand, 0.35)
+            {
+                self.use_it(o, at.add(v3(0.0, 0.05, 0.0)))
+            }
+            return;
+        }
+        if o.held() != Some(Thing::Crowbar) {
+            let slot = o.pack.slots.iter().position(|c| c.is_some_and(|c| c.thing == Thing::Crowbar));
+            self.keys.slot_pressed = slot;
+            self.step(o);
+            self.keys.slot_pressed = None;
+            for _ in 0..40 {
+                self.step(o)
+            }
+            return;
+        }
+        self.open_up(o, ST_HR)
+    }
+
+    /// Vai até a gaveta ou o armário e usa.
+    fn open_up(&mut self, o: &mut Office, i: usize) {
+        let stand = o.grid.nearest_point(STASHES[i].stand.point(v3(0.0, 0.0, 0.9)));
+        if self.travel(o, stand, 0.35) {
+            let b = stash_box(i);
+            self.use_it(o, b.lo.add(b.hi).scale(0.5))
+        }
+    }
+
+    /// Vai até o que se guarda no bolso e pega.
+    fn fetch(&mut self, o: &mut Office, at: Vec3) {
+        if let Some(stand) = self.stand_by(o, at)
+            && self.travel(o, stand, 0.35)
+        {
+            self.use_it(o, at)
         }
     }
 
@@ -402,6 +462,15 @@ impl Robot {
         if self.door_rest > 0 {
             self.door_rest -= 1;
         }
+        // A que o gerente trancou: parado, segurando.
+        if let Some(Target::Door(i)) = o.target()
+            && o.doors[i].his_lock
+        {
+            self.keys.ahead = 0.0;
+            self.keys.use_held = true;
+        } else {
+            self.keys.use_held = false;
+        }
         if self.door_rest == 0 && o.is_groping() && !o.player.battery.is_on {
             self.keys.light_pressed = true;
             self.door_rest = 3;
@@ -422,6 +491,11 @@ pub fn forward_way(o: &Office, from: Vec3, to: Vec3) -> Vec<Vec3> {
         way.push(corners[corners.len() - 1 - i])
     }
     way
+}
+
+/// Se o caminho chega mesmo lá: atrás de uma tranca ele para no meio.
+pub fn gets_to(way: &[Vec3], goal: Vec3) -> bool {
+    way.last().is_some_and(|end| flat_distance(*end, goal) < 0.6)
 }
 
 pub fn length_of(way: &[Vec3]) -> f32 {
@@ -571,8 +645,9 @@ impl Robot {
             if o.is_shut_away(entrance) || his < 3.0 || o.player.at.distance(entrance) >= best_cost {
                 continue;
             }
-            let mine = length_of(&forward_way(o, o.player.at, entrance));
-            if his < mine * 0.6 || mine >= best_cost {
+            let way = forward_way(o, o.player.at, entrance);
+            let mine = length_of(&way);
+            if his < mine * 0.6 || mine >= best_cost || !gets_to(&way, entrance) {
                 continue;
             }
             best_cost = mine;
@@ -593,6 +668,7 @@ impl Robot {
             let length = length_of(&way);
             let his = o.daniel.at.distance(entrance);
             if length < best_length
+                && gets_to(&way, entrance)
                 && length / 1.9 + HIDE_SECONDS < his / 1.45 - 1.0
                 && way_gap(o, &way, 0) > (gap_to_him(o) - 0.5).min(4.0)
             {
@@ -638,6 +714,9 @@ impl Robot {
                     continue;
                 }
                 let way = forward_way(o, o.player.at, point);
+                if !gets_to(&way, point) {
+                    continue;
+                }
                 let length = length_of(&way);
                 let mut nearest: f32 = 100000.0;
                 for p in way {
@@ -867,7 +946,8 @@ impl Robot {
         let ahead = forward_of(o.player.yaw);
         for (at, clue) in o.glint_spots() {
             let Some(clue) = clue else { continue };
-            if self.seen.iter().any(|(known, _)| *known == clue) || flat_distance(o.player.at, at) > GLINT_REACH {
+            // O que pisca na porta do armário ainda não é um papel que se leia.
+            if !o.is_clue_out(clue) || self.seen.iter().any(|(known, _)| *known == clue) || flat_distance(o.player.at, at) > GLINT_REACH {
                 continue;
             }
             let to = v3(at.x - eye.x, 0.0, at.z - eye.z).normalize_or_zero();
