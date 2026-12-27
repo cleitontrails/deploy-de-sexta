@@ -10,6 +10,10 @@ const TOP: f32 = 22.0;
 const WIDE: f32 = 216.0;
 const TALL: f32 = 164.0;
 const MIDDLE: f32 = LEFT + WIDE * 0.5;
+/// Com a pista ao lado, o painel chega para a esquerda e o cartão fica à direita dele.
+pub const PANEL_ASIDE: f32 = 8.0 - LEFT;
+const CARD_LEFT: f32 = LEFT + PANEL_ASIDE + WIDE + 4.0;
+const CARD_WIDTH: f32 = 316.0 - CARD_LEFT;
 
 const CABLE_NAMES: [&str; CABLES] = ["vermelho", "amarelo", "azul", "branco"];
 
@@ -45,6 +49,51 @@ impl Interface {
             let number = (i + 1).to_string();
             self.text(&number, x + width - 6.0, at - 3.0, 0.0, Anchor::Middle, 1.0, ink(0.6, 0.62, 0.62, 1.0));
         }
+    }
+
+    /// O desenho como o painel o mostra: nome e cor de cada cabo, e o fio até o número da porta.
+    pub fn draw_cable_map(&self, s: &Solutions, x: f32, y: f32, width: f32, row: f32) {
+        let (swatch, port) = (x + 52.0, x + width - 16.0);
+        let pale = ink(0.86, 0.86, 0.8, 1.0);
+        for i in 0..CABLES {
+            let at = y + row * i as f32;
+            self.text(CABLE_NAMES[i], x, at, 0.0, Anchor::Left, 1.0, pale);
+            self.fill(swatch, at + 2.0, 12.0, 8.0, cable_color(i));
+            self.frame_of(port, at, 14.0, 12.0, pale);
+            self.text(&(i + 1).to_string(), port + 7.0, at, 0.0, Anchor::Middle, 1.0, pale);
+        }
+        for i in 0..CABLES {
+            let to = y + row * s.cables[i] as f32 + 6.0;
+            self.wire((swatch + 12.0, y + row * i as f32 + 6.0), (port, to), cable_color(i))
+        }
+    }
+
+    /// Ao lado do painel aberto, o que os papéis dele disseram. Os cabos vão nas mesmas linhas do painel.
+    pub fn draw_clue_card(&self, o: &Office, card: &Entry) {
+        let (x, width) = (CARD_LEFT, CARD_WIDTH);
+        let gold = ink(1.0, 0.8, 0.3, 1.0);
+        let pale = ink(0.86, 0.86, 0.8, 1.0);
+        self.fill(x, TOP, width, TALL, ink(0.04, 0.07, 0.08, 0.97));
+        self.frame_of(x, TOP, width, TALL, gold);
+        let middle = x + width * 0.5;
+        if card.extra == Extra::Diagram {
+            self.text("DESENHO", middle, TOP + 5.0, 0.0, Anchor::Middle, 1.0, gold);
+            let row = |i: usize| TOP + 28.0 + 23.0 * i as f32;
+            let (swatch, port) = (x + 8.0, x + width - 24.0);
+            for i in 0..CABLES {
+                self.fill(swatch, row(i), 14.0, 10.0, cable_color(i));
+                self.frame_of(port, row(i) - 2.0, 16.0, 14.0, pale);
+                self.text(&(i + 1).to_string(), port + 8.0, row(i) - 1.0, 0.0, Anchor::Middle, 1.0, pale);
+            }
+            for i in 0..CABLES {
+                let to = row(o.puzzles.solutions.cables[i] as usize) + 5.0;
+                self.wire((swatch + 14.0, row(i) + 5.0), (port, to), cable_color(i))
+            }
+            return;
+        }
+        let mut y = TOP + 5.0;
+        y += self.text(&card.heading, middle, y, width - 8.0, Anchor::Middle, 1.0, gold) + 8.0;
+        self.text(&card.text, middle, y, width - 6.0, Anchor::Middle, 1.0, pale);
     }
 
     pub fn draw_panel(&self, o: &Office) {

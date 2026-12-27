@@ -12,6 +12,18 @@
   Chaves e crachá aparecem em "Nos bolsos".
 - **Plaquinhas**: no lugar do número que brilhava, placa pequena ao lado do batente.
 
+## Pistas à mão (defeito do desenho dos cabos)
+
+No celular atual o desenho não dá para rever: a lista só dá o nome. Agora:
+
+- o desenho é a primeira entrada de Pistas, grande, como no painel;
+- cada papel lido mostra o que diz (senha, ordem, desenho); a lista "Lidos" saiu;
+- diante de um painel, `Tab` abre direto na pista dele;
+- com o painel aberto, a pista fica num cartão à direita, sem precisar sair.
+
+Para você mudar: o cartão aparece sozinho (sem tecla) e a distância para "diante do painel" é de 2,5 m.
+Fotos em `pistas/`.
+
 ## Fotos
 
 - `antes-e-depois.png`: o mesmo lugar nas duas versões.

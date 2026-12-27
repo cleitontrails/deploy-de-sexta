@@ -573,6 +573,33 @@ impl Shots<'_> {
         self.save("c-mapa-com-fogo");
         self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
         self.office().without_daniel();
+        // Diante do painel de rede: o celular abre na pista dele, e o painel a tem ao lado.
+        for job in JOBS {
+            let name = ["disjuntores", "cabos", "terminal", "teclado"][job.index()];
+            self.pose(v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0), true);
+            let front = Errand::Task(job).stand(self.office());
+            let aim = Errand::Task(job).aim(self.office());
+            self.pose(front, aim, true);
+            self.office().without_daniel();
+            for clue in CLUES {
+                self.office().puzzles.read_clue(clue);
+            }
+            self.session().hud = Hud::default();
+            self.office().take_phone_out();
+            self.office().player.handset.raise = 1.0;
+            self.save(&format!("c-pista-no-celular-{name}"));
+            self.office().player.handset = Handset::default();
+            self.office().open_panel(job);
+            self.wait(2);
+            for _ in 0..3 {
+                if let Some(press) = self.office().known_press() {
+                    self.office().press_panel(job, press);
+                }
+            }
+            self.pass_cues();
+            self.session().hud = Hud::default();
+            self.save(&format!("c-painel-com-pista-{name}"));
+        }
         // As trancas: uma já destrancada, o atalho barrado, a chave e o crachá nos bolsos; e a chave dos símbolos.
         self.office().visited = [true; ZONES.len()];
         self.office().unlock_door(D_STORAGE);

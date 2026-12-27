@@ -73,6 +73,8 @@ impl Office {
         hand.is_out = true;
         hand.pan = (0.0, 0.0);
         hand.scroll = 0;
+        self.turn_to_panel_clue();
+        let hand = &mut self.player.handset;
         // Out again before it got to the pocket, it still remembers.
         hand.relight |= self.player.battery.is_on;
         self.player.battery.turn_off();

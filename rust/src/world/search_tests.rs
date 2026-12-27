@@ -184,13 +184,12 @@ fn search_the_phone_keeps_what_to_look_for_and_marks_it_read() {
     o.open_panel(Job::Mail);
     o.close_panel();
     let notes = clue_notes(&o);
-    let looking: Vec<_> = notes.iter().filter(|(head, _)| head == "A procurar").map(|(_, text)| text.clone()).collect();
+    let looking: Vec<_> = notes.iter().filter(|e| e.heading == "A procurar").map(|e| e.text.clone()).collect();
     assert_eq!(looking, [Clue::MailStart, Clue::MailEnd].map(|c| o.clue_place(c).hint.to_string()));
     o.read_clue(Clue::MailStart);
     let notes = clue_notes(&o);
-    assert!(notes.iter().any(|(head, text)| head == "Lidos" && text.contains("senha do ponto, 1ª metade")), "{notes:?}");
-    assert_eq!(notes.iter().filter(|(head, _)| head == "A procurar").count(), 1);
-    assert!(notes.iter().any(|(head, _)| head == "Senha do ponto"));
+    assert_eq!(notes.iter().filter(|e| e.heading == "A procurar").count(), 1);
+    assert!(notes.iter().any(|e| e.heading == "Senha do ponto" && e.text.ends_with("_ _")));
 }
 
 #[test]

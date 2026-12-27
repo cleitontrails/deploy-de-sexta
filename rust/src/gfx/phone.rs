@@ -18,7 +18,7 @@ const TEXT_LEFT: f32 = 3.0;
 pub const PAGE_WIDTH: f32 = WIDTH - 6.0;
 const ENTRY_GAP: f32 = 5.0;
 pub const LEGEND_HEIGHT: f32 = 60.0;
-pub const DIAGRAM_ROW: f32 = 11.0;
+pub const DIAGRAM_ROW: f32 = 18.0;
 
 /// As teclas de cada página, no rodapé.
 pub fn page_keys(page: PhonePage) -> &'static str {
@@ -166,7 +166,7 @@ impl Interface {
             match e.extra {
                 Extra::Nothing => {}
                 Extra::Diagram => {
-                    self.draw_diagram(&o.puzzles.solutions, 8.0, y + 2.0, PAGE_WIDTH - 12.0, DIAGRAM_ROW);
+                    self.draw_cable_map(&o.puzzles.solutions, TEXT_LEFT, y + 2.0, PAGE_WIDTH, DIAGRAM_ROW);
                     y += DIAGRAM_ROW * CABLES as f32
                 }
                 Extra::Legend => {

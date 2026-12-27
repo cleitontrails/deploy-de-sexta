@@ -73,19 +73,6 @@ impl Clue {
         }
     }
 
-    /// Como a lista do que foi lido o chama.
-    pub fn name(self) -> &'static str {
-        match self {
-            Clue::MailStart => "senha do ponto, 1ª metade",
-            Clue::MailEnd => "senha do ponto, 2ª metade",
-            Clue::Diagram => "desenho dos cabos",
-            Clue::Order1 => "ordem 1/3",
-            Clue::Order2 => "ordem 2/3",
-            Clue::Order3 => "ordem 3/3",
-            Clue::PostIt => "papel amarelo",
-        }
-    }
-
     /// Qual dos três pedaços, de 0 a 2.
     pub fn piece(self) -> Option<usize> {
         match self {

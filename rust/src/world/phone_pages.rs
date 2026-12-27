@@ -28,36 +28,42 @@ pub struct Entry {
     pub text: String,
     pub tone: Tone,
     pub extra: Extra,
+    /// O painel a que a pista serve.
+    pub job: Option<Job>,
 }
 
 fn entry(heading: &str, text: &str, tone: Tone) -> Entry {
-    Entry { heading: heading.to_string(), text: text.to_string(), tone, extra: Extra::Nothing }
+    Entry { heading: heading.to_string(), text: text.to_string(), tone, ..Entry::default() }
 }
 
-/// As entradas de pistas, sem o desenho dos cabos: o que se procura, o que já se sabe e o que foi lido.
-pub fn clue_notes(o: &Office) -> Vec<(String, String)> {
+/// As entradas de pistas, sem o desenho dos cabos: o que se procura e o que os papéis lidos dizem.
+pub fn clue_notes(o: &Office) -> Vec<Entry> {
     let p = &o.puzzles;
-    let mut all: Vec<(String, String)> =
-        o.marks().iter().map(|(clue, _)| ("A procurar".to_string(), o.clue_place(*clue).hint.to_string())).collect();
+    let of = |job, e: Entry| Entry { job: Some(job), ..e };
+    let mut all: Vec<Entry> = o
+        .marks()
+        .iter()
+        .map(|(clue, _)| of(clue.job(), entry("A procurar", o.clue_place(*clue).hint, Tone::Gold)))
+        .collect();
     let digit = |clue, d: u8| if p.has_read(clue) { d.to_string() } else { "_".to_string() };
+    let mut known = |job, heading: &str, text: String| all.push(of(job, entry(heading, &text, Tone::Plain)));
     if p.has_read(Clue::MailStart) || p.has_read(Clue::MailEnd) {
         let word = |i: usize| digit(if i < 2 { Clue::MailStart } else { Clue::MailEnd }, p.solutions.terminal[i]);
-        all.push(("Senha do ponto".to_string(), [0, 1, 2, 3].map(word).join(" ")))
+        known(Job::Mail, "Senha do ponto", [0, 1, 2, 3].map(word).join(" "))
     }
     if p.has_read(Clue::PostIt) {
-        all.push(("Senha do telão".to_string(), p.solutions.keypad.map(|d| d.to_string()).join(" ")))
+        known(Job::Screen, "Senha do telão", p.solutions.keypad.map(|d| d.to_string()).join(" "))
     }
     let pieces = [Clue::Order1, Clue::Order2, Clue::Order3];
     if pieces.iter().any(|clue| p.has_read(*clue)) {
         let lever = |i: usize| digit(pieces[i / 2], p.solutions.breakers[i] + 1);
-        all.push(("Ordem das alavancas".to_string(), [0, 1, 2, 3, 4, 5].map(lever).join(" ")))
-    }
-    let read: Vec<&str> = CLUES.into_iter().filter(|clue| p.has_read(*clue)).map(Clue::name).collect();
-    if !read.is_empty() {
-        all.push(("Lidos".to_string(), read.join("; ")))
+        known(Job::Power, "Ordem das alavancas", [0, 1, 2, 3, 4, 5].map(lever).join(" "))
     }
     all
 }
+
+/// A que distância de um painel o celular já abre na pista dele.
+const BEFORE_PANEL: f32 = 2.5;
 
 impl Office {
     /// O que fazer agora, em poucas palavras: a lista do que há vai ao lado.
@@ -99,18 +105,38 @@ impl Office {
         if all.is_empty() { vec![entry("Sem mensagens", "O que chegar fica guardado aqui.", Tone::Plain)] } else { all }
     }
 
+    /// O desenho dos cabos vem primeiro: é o que não dá para decorar.
     fn clue_entries(&self) -> Vec<Entry> {
-        let mut all: Vec<Entry> = clue_notes(self)
-            .iter()
-            .map(|(heading, text)| entry(heading, text, if heading == "A procurar" { Tone::Gold } else { Tone::Plain }))
-            .collect();
+        let mut all = Vec::new();
         if self.puzzles.has_read(Clue::Diagram) {
-            all.push(Entry { heading: "Cabos".to_string(), extra: Extra::Diagram, ..Entry::default() })
+            let heading = "Desenho dos cabos".to_string();
+            all.push(Entry { heading, extra: Extra::Diagram, job: Some(Job::Network), ..Entry::default() })
         }
+        all.extend(clue_notes(self));
         if all.is_empty() {
             all.push(entry("Nada ainda", "Um painel aberto diz que papel procurar.", Tone::Plain))
         }
         all
+    }
+
+    /// A resposta que se tem para um painel, se algum papel dele foi lido.
+    pub fn clue_card(&self, job: Job) -> Option<Entry> {
+        self.clue_entries().into_iter().find(|e| e.job == Some(job) && e.tone != Tone::Gold)
+    }
+
+    /// Diante de um painel por sabotar, o celular abre na pista dele: a resposta, ou onde procurar.
+    pub(crate) fn turn_to_panel_clue(&mut self) {
+        let near = |job: &Job| !self.sabotage.is_done(*job) && flat_distance(self.player.at, job.stand().at) <= BEFORE_PANEL;
+        let Some(job) = JOBS.into_iter().find(near) else { return };
+        let entries = self.clue_entries();
+        let found = entries
+            .iter()
+            .position(|e| e.job == Some(job) && e.tone != Tone::Gold)
+            .or_else(|| entries.iter().position(|e| e.job == Some(job)));
+        if let Some(at) = found {
+            self.player.handset.page = PhonePage::Clues;
+            self.player.handset.scroll = at;
+        }
     }
 
     fn objective_entries(&self) -> Vec<Entry> {

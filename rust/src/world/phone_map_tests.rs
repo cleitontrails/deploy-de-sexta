@@ -248,3 +248,82 @@ fn phone_title_names_a_numbered_room_as_the_map_does() {
     let title = map_title(inside_of(zone));
     assert_eq!(title, map_labels(zone)[0]);
 }
+
+fn clue_page(o: &Office) -> Vec<Entry> {
+    o.page_entries(PhonePage::Clues)
+}
+
+fn read_everything(o: &mut Office) {
+    for clue in CLUES {
+        o.puzzles.read_clue(clue);
+    }
+}
+
+#[test]
+fn phone_clues_show_the_cable_drawing_first_once_it_is_read() {
+    let mut o = night();
+    o.puzzles.read_clue(Clue::PostIt);
+    assert!(clue_page(&o).iter().all(|e| e.extra != Extra::Diagram));
+    o.puzzles.read_clue(Clue::Diagram);
+    let first = &clue_page(&o)[0];
+    assert!(first.extra == Extra::Diagram && first.job == Some(Job::Network), "{}", first.heading);
+}
+
+#[test]
+fn phone_clues_show_what_each_paper_says_never_only_its_name() {
+    let mut o = night();
+    read_everything(&mut o);
+    let s = o.puzzles.solutions;
+    let spaced = |digits: &[u8]| digits.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(" ");
+    let page = clue_page(&o);
+    let of = |job| page.iter().find(|e| e.job == Some(job)).expect("há a pista").text.clone();
+    assert_eq!(of(Job::Mail), spaced(&s.terminal));
+    assert_eq!(of(Job::Screen), spaced(&s.keypad));
+    assert_eq!(of(Job::Power), spaced(&s.breakers.map(|b| b + 1)));
+    assert!(page.iter().all(|e| e.heading != "Lidos"));
+}
+
+#[test]
+fn phone_taken_out_before_a_panel_opens_on_its_clue() {
+    let mut o = night();
+    read_everything(&mut o);
+    for job in JOBS {
+        o.player.at = Errand::Task(job).stand(&o);
+        o.player.handset = Handset::default();
+        o.take_phone_out();
+        let hand = o.player.handset;
+        assert!(hand.page == PhonePage::Clues, "{job:?}");
+        assert!(clue_page(&o)[hand.scroll].job == Some(job), "{job:?}");
+    }
+    // Longe de qualquer painel, fica na página em que estava.
+    o.player.at = v3(-4.0, 0.0, -30.0);
+    o.player.handset = Handset::default();
+    o.take_phone_out();
+    assert!(o.player.handset.page == PhonePage::Map);
+}
+
+#[test]
+fn phone_tab_with_the_panel_open_goes_to_the_clue_of_that_panel() {
+    let mut o = night();
+    read_everything(&mut o);
+    o.player.at = Errand::Task(Job::Network).stand(&o);
+    o.open_panel(Job::Network);
+    press(&mut o, Controls { phone_pressed: true, ..Controls::default() });
+    assert!(o.panel.is_none() && o.player.handset.page == PhonePage::Clues);
+    assert!(clue_page(&o)[o.player.handset.scroll].extra == Extra::Diagram);
+}
+
+#[test]
+fn phone_panel_has_its_clue_beside_it_once_read() {
+    let mut o = night();
+    assert!(JOBS.iter().all(|job| o.clue_card(*job).is_none()));
+    // Saber o que procurar não é saber a resposta.
+    o.open_panel(Job::Network);
+    o.close_panel();
+    assert!(o.clue_card(Job::Network).is_none());
+    read_everything(&mut o);
+    for job in JOBS {
+        assert!(o.clue_card(job).is_some_and(|e| e.job == Some(job)), "{job:?}");
+    }
+    assert!(o.clue_card(Job::Network).is_some_and(|e| e.extra == Extra::Diagram));
+}

@@ -1,5 +1,6 @@
 //! Text and rectangles over the picture, in blocks of 320x240 whatever its size.
 
+use super::panel::PANEL_ASIDE;
 use super::icons::{ICONS, fine_icon};
 use super::rl::{self, Color, Image, Owner, Rect, Texture};
 use crate::prelude::*;
@@ -293,7 +294,17 @@ impl Interface {
         }
         // A panel in close is all there is to read.
         if o.panel.is_some() {
-            self.in_middle(|| self.draw_panel(o));
+            let card = match o.panel {
+                Some(Panel::Job(job)) => o.clue_card(job),
+                _ => None,
+            };
+            self.in_middle(|| match &card {
+                Some(card) => {
+                    self.moved((PANEL_ASIDE, 0.0), || self.draw_panel(o));
+                    self.draw_clue_card(o, card)
+                }
+                None => self.draw_panel(o),
+            });
             return;
         }
         let (middle, limit) = column(PROMPT_WIDTH);

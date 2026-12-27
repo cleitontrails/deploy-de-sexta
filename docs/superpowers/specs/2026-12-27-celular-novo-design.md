@@ -51,7 +51,12 @@ Refazer o aparelho, o mapa e a regra do que pode cobrir o quê. O jogo não paus
 Lista da mais nova para a mais velha; novas com `*`. Setas rolam.
 
 ### Pistas
-"A procurar" (âmbar), senhas e ordem com buracos, "Lidos", desenho dos cabos. Setas rolam.
+Primeiro o **desenho dos cabos**, assim que o papel é lido: grande, com os nomes, cores e números do
+painel. Depois "A procurar" (âmbar) e o conteúdo de cada papel lido: senhas e ordem, com buracos no
+que falta. Não há lista de nomes. Setas rolam.
+
+Tirado a até 2,5 m de um painel por sabotar, o celular abre direto na pista dele. Com o painel aberto,
+a pista lida aparece num cartão à direita, sem sair; os cabos ficam nas mesmas linhas do painel.
 
 ### Objetivos
 O passo atual em frase direta, as quatro sabotagens com o estado, e a chave dos símbolos do
