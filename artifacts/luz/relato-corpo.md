@@ -14,8 +14,8 @@
    vezes 0,028 (`ADAPTED` e `HUE` em `facho.wesl`), sem direção nem brilho, até os mesmos 5,4 m.
 2. **Com lanterna** a fonte é o celular: facho e derramado fraco saem dele. O rebote foi removido de vez.
 3. **Corpo:** luz própria e brilho zerados. A tela do celular e o clarão do tiro continuam.
-4. **Cenário fosco:** reflexo zero e rugosidade 1 em tudo (menos na arma, que já tinha ajuste próprio
-   de força), e o mesmo no vidro e no sangue. Os pisos deixaram de espelhar.
+4. **Cenário fosco:** reflexo zero e rugosidade 1 em tudo, a arma também, e o mesmo no vidro
+   e no sangue. Os pisos deixaram de espelhar.
 
 As regras do Daniel não mudaram.
 
