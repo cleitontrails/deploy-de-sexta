@@ -414,6 +414,16 @@ impl Mesh {
         self.wire(HERE, &[(0.9, 1.32, 0.11), (0.9, 1.9, 0.11), (0.9, HEIGHT, 0.11)], 0.013, 4, IRON)
     }
 
+    /// Beside the doors of the elevator: a steel plate, the call button lit in green and the dead one under it.
+    pub fn elevator_panel(&mut self, _: u64) {
+        self.soft(HERE, v3(0.2, 0.42, 0.04), v3(1.1, 1.25, 0.12), 0.01, METAL);
+        let face = at_point(HERE, 1.1, 1.25, 0.141);
+        self.border(face, (0.17, 0.39), 0.005, IRON);
+        self.corner_screws(face, (0.2, 0.42), 0.012, 0.005);
+        self.box_of(HERE, v3(0.09, 0.09, 0.016), v3(1.1, 1.35, 0.146), CALL_BUTTON);
+        self.box_of(HERE, v3(0.09, 0.09, 0.016), v3(1.1, 1.18, 0.146), HOLE)
+    }
+
     pub fn lone_screen(&mut self, _: u64) {
         self.turned(HERE, &[(0.12, 0.0), (0.12, 0.01), (0.03, 0.02), (0.02, 0.16)], 10, PLASTIC_DARK);
         self.rounded(placed(v3(0.0, 0.28, 0.0), v3(-4.0, 0.0, 2.0)), v3(0.55, 0.34, 0.04), 0.015, PLASTIC_DARK);

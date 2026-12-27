@@ -36,6 +36,16 @@ struct Cone {
     color: Vec4,
     room: Vec4,
     inside: Vec4,
+    guides: [Vec4; 2],
+    guide_colors: [Vec4; 2],
+}
+
+/// O que guia sem lanterna no oeste da recepção: a placa da saída e o botão do elevador. Onde, até onde a
+/// parede em volta aparece, e a cor. Os dois olham para o leste, e atrás deles nada acende.
+fn guides() -> ([Vec4; 2], [Vec4; 2]) {
+    let sign = jogo::EXIT.point(jogo::v3(0.0, jogo::DOOR_HEIGHT + 0.27, 0.115));
+    let button = jogo::ELEVATOR.point(jogo::v3(1.1, 1.35, 0.146));
+    ([vec(sign).extend(2.6), vec(button).extend(1.8)], [Vec4::new(0.30, 0.03, 0.02, 0.0), Vec4::new(0.03, 0.24, 0.08, 0.0)])
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
@@ -182,6 +192,8 @@ pub fn aim(
         color: fog.color.to_linear().to_vec4(),
         room,
         inside,
+        guides: guides().0,
+        guide_colors: guides().1,
     };
     let cone = mask.cone;
     for (_, glass) in glasses.iter_mut() {

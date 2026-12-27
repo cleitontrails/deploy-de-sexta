@@ -139,6 +139,7 @@ pub const SCREEN: Look = Look { tile: T_SCREEN, energy: 1.7, finish: Finish::Bea
 pub const WHITEBOARD: Look = Look { tile: T_WHITEBOARD, ..PAINT };
 pub const BADGE: Look = Look { tile: T_BADGE, glow: WHITE, energy: 0.03, ..PAINT };
 pub const EXIT_SIGN: Look = Look { tile: T_EXIT_SIGN, energy: 1.5, finish: Finish::Beacon, ..PAINT };
+pub const CALL_BUTTON: Look = Look { tint: Vec3 { x: 0.12, y: 0.9, z: 0.3 }, energy: 1.4, finish: Finish::Beacon, ..PAINT };
 pub const BIG_SCREEN: Look = Look { tint: Vec3 { x: 0.1, y: 0.24, z: 0.42 }, energy: 1.0, finish: Finish::Beacon, ..PAINT };
 pub const SCREEN_BLANK: Look = Look { tint: Vec3 { x: 0.07, y: 0.15, z: 0.2 }, energy: 1.0, finish: Finish::Beacon, ..PAINT };
 

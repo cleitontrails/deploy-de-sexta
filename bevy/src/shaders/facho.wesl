@@ -26,6 +26,9 @@ struct Cone {
     room: vec4<f32>,
     /// Quanto se vê dentro dela, e até que altura vai. Zero: não há sala.
     inside: vec4<f32>,
+    /// A placa da saída e o botão do elevador: onde, e até onde a parede em volta aparece.
+    guides: array<vec4<f32>, 2>,
+    guide_colors: array<vec4<f32>, 2>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> cone: Cone;
@@ -56,6 +59,8 @@ fn through(away: f32, start: f32, end: f32) -> f32 {
 fn fragment(@builtin(position) clip: vec4<f32>) -> @location(0) vec4<f32> {
     var alpha = 0.0;
     var seen = 0.0;
+    // A luz das guias, no que a névoa da câmera e o escuro tapariam: de perto vale só a de verdade.
+    var guided = vec3(0.0);
     @if(DEPTH_PREPASS)
     {
         let ndc = frag_coord_to_ndc(clip);
@@ -82,6 +87,13 @@ fn fragment(@builtin(position) clip: vec4<f32>) -> @location(0) vec4<f32> {
         if prepass_depth(clip, 0u) == 0.0 {
             alpha = 1.0;
         }
+        let hidden = 1.0 - lit * (1.0 - alpha);
+        for (var i = 0; i < 2; i++) {
+            let from_guide = at - cone.guides[i].xyz;
+            let fall = max(1.0 - length(from_guide) / cone.guides[i].w, 0.0);
+            // Só do lado de cá da parede.
+            guided += cone.guide_colors[i].rgb * fall * fall * step(-0.3, from_guide.x) * hidden;
+        }
     }
     var adapted = vec3(0.0);
     @if(DEFERRED_PREPASS)
@@ -92,6 +104,7 @@ fn fragment(@builtin(position) clip: vec4<f32>) -> @location(0) vec4<f32> {
         let own = pow(paint, vec3(2.2));
         adapted = mix(vec3(dot(own, vec3(0.3, 0.59, 0.11))), own, HUE) * ADAPTED * seen;
         let emitted = rgb9e5_to_vec3_(stored.g);
+        adapted += own * guided + min(emitted, vec3(1.0)) * guided;
         alpha *= 1.0 - LEFT * smoothstep(GLOWS.x, GLOWS.y, max(emitted.r, max(emitted.g, emitted.b)));
     }
     alpha = clamp(alpha, 0.0, 1.0);

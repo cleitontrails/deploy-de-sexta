@@ -277,8 +277,8 @@ impl Office {
                         break;
                     }
                 }
-                // Over the furniture but not through the walls.
-                let over = |p: Vec3| v3(p.x, 2.05, p.z);
+                // Over the furniture, the panel of the screens in IT included, but not through walls or doors.
+                let over = |p: Vec3| v3(p.x, 2.4, p.z);
                 if gap < nearest && !taken(stand) && line_clear(&self.solids, over(stand), over(at), BLOCKS_WALKER) {
                     nearest = gap;
                     beside = Some(stand);

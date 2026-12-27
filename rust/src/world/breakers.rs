@@ -61,6 +61,7 @@ impl Office {
     pub fn is_light_out(&self, light: &Light) -> bool {
         light.layers & (L_SERVERS | L_STAIRS | L_CABIN) == 0
             && flat_distance(light.at, EXIT_AT) > 2.0
+            && flat_distance(light.at, ELEVATOR_AT) > 2.0
             && self.is_dark_at(light.at)
     }
 
