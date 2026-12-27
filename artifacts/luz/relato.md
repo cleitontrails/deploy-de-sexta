@@ -1,6 +1,6 @@
 # Visão e lanterna: três versões
 
-Branch `leonardoksn/luz`. Sem push. O usuário jogou a versão 3bfa8bb e pediu lanterna mais curta e mais estreita; é a "nova" abaixo. **A nova ainda não foi jogada**: só há fotos e testes.
+Branch `leonardoksn/luz`, com `terceira-pessoa` (ce990a0) mesclada. Sem push. O usuário jogou a versão 3bfa8bb e pediu lanterna mais curta e mais estreita; é a "nova" abaixo. **A nova ainda não foi jogada**: só há fotos e testes.
 
 - **original**: a base 596d54e. A névoa fechava tudo a 9 m, com ou sem lanterna.
 - **3bfa8bb**: sem lanterna 5,4 m, com lanterna 19 m, para todos os lados.
@@ -36,10 +36,12 @@ A coordenação pediu cerca de 1,45 a 1,5, e usei **1,45**. Pela conta do primei
 
 | Fuga, 198 perseguições: escapa | original | 3bfa8bb | nova |
 | --- | --- | --- | --- |
-| Foge e se esconde | 57% | 56% | 57% |
+| Foge e se esconde | 57% | 56% | 56% |
 | Só corre | 62% | 62% | 62% |
-| Bate portas | 59% | 59% | 59% |
+| Bate portas | 59% | 59% | 58% |
 | Com café | 73% | 73% | 73% |
+
+A coluna "nova" foi medida depois do último merge, que também mudou a visão do Daniel (altura da cabeça desenhada); as outras duas, antes dele.
 
 ## O que precisa do seu olho
 
@@ -66,11 +68,13 @@ Não há custo que apareça acima da variação da máquina.
 
 ## Verificação
 
-- `./test.sh --tudo` em `rust/`: 335 testes e clippy, passam. O teste do alcance do facho foi ajustado para 1,45; nenhum limite de robô mudou.
-- `cargo test --workspace` (362 passam, 22 lentos ignorados como sempre), `cargo build --release` e clippy em `bevy/`: passam.
+- `./test.sh --tudo` em `rust/`: 336 testes e clippy, passam. O teste do alcance do facho foi ajustado para 1,45; nenhum limite de robô mudou.
+- `cargo test --workspace` (365 passam, 22 lentos ignorados como sempre), `cargo build --release` e clippy em `bevy/`: passam.
 - `cargo fmt --check` acusa diferenças só em arquivos que não toquei.
 
 ## Fotos
+
+Tiradas antes do último merge: o Leo aparece sem as animações novas. A luz é a mesma.
 
 - `lado-a-lado-terceira-pessoa.jpg` e `lado-a-lado-primeira-pessoa.jpg`: colunas original, 3bfa8bb, nova. Mesas, corredor principal, copa, RH e jurídico, apagada e acesa.
 - `regua-9-11-13m.jpg`: Daniel a 9, 11 e 13,5 m, nas três.
