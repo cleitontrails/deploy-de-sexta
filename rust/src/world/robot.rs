@@ -38,6 +38,8 @@ pub struct Robot {
     pub seen: Vec<(Clue, Vec3)>,
     /// Os pontos de cada marca por onde já passou.
     pub searched: Vec<(Clue, Vec3)>,
+    /// Em que segundo da noite fez a primeira sabotagem.
+    pub first_job: Option<f32>,
 }
 
 impl Default for Robot {
@@ -60,6 +62,7 @@ impl Default for Robot {
             lost: false,
             seen: Vec::new(),
             searched: Vec::new(),
+            first_job: None,
         }
     }
 }
@@ -92,6 +95,9 @@ impl Robot {
             self.watch(o)
         }
         self.keys = Controls { turn: 0.0, tilt: 0.0, use_pressed: false, light_pressed: false, step: 0, lift: 0, ..self.keys };
+        if self.first_job.is_none() && o.sabotage.count() > 0 {
+            self.first_job = Some(o.elapsed)
+        }
         if o.daniel.active {
             self.quietest = self.quietest.max(o.director.quiet_time);
         }

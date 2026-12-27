@@ -1,4 +1,4 @@
-//! What was left across the corridors: carts, boxes and a tipped desk that leave a way through which
+//! What was left across the corridors: a cart and a tipped desk that leave a way through which
 //! only one gets at a time, and no way around them inside the corridor.
 
 use super::*;
@@ -6,18 +6,14 @@ use super::*;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Choke {
     Cart,
-    Cartons,
     Desk,
 }
 
 /// What it is and where it stands, against one of the walls of its corridor.
-pub const CHOKES: [(Choke, Area); 4] = [
-    // The main corridor, between the glass rooms, by the foyer and by the reception.
-    (Choke::Cart, Area { x: 7.1, z: -113.6, width: 1.9, depth: 1.2 }),
-    (Choke::Desk, Area { x: 7.1, z: -77.6, width: 1.9, depth: 1.2 }),
-    // The north-west corridor and the middle one.
-    (Choke::Cartons, Area { x: -16.0, z: -124.1, width: 2.9, depth: 1.2 }),
-    (Choke::Cart, Area { x: -5.6, z: -97.0, width: 1.2, depth: 1.9 }),
+pub const CHOKES: [(Choke, Area); 2] = [
+    // The main corridor, beside the sign, and the middle one.
+    (Choke::Desk, Area { x: 7.1, z: -40.1, width: 1.9, depth: 1.2 }),
+    (Choke::Cart, Area { x: -5.6, z: -59.5, width: 1.2, depth: 1.9 }),
 ];
 
 /// Of each box that stops whoever walks.
@@ -33,7 +29,6 @@ impl Plan {
             let place = placed_yaw(middle, if along_x { 0.0 } else { 90.0 });
             let (name, build): (&'static str, fn(&mut Mesh, u64)) = match kind {
                 Choke::Cart => ("carrinho", Mesh::mail_carts),
-                Choke::Cartons => ("caixas", Mesh::carton_pile),
                 Choke::Desk => ("mesa tombada", Mesh::tipped_desk),
             };
             let layers = zone_of(middle).map_or(L_OPEN, layers_of);
@@ -73,25 +68,6 @@ impl Mesh {
             for y in [0.24_f32, 0.74] {
                 let size = v3(width * rng.range_f32(0.5, 0.8), rng.range_f32(0.25, 0.42), rng.range_f32(0.4, 0.55));
                 self.carton(x, y, 0.0, size, rng.range_f32(-14.0, 14.0))
-            }
-        }
-    }
-
-    /// Removal boxes piled without care, with the gaps between columns that make them look left there.
-    pub fn carton_pile(&mut self, variant: u64) {
-        let length = variant as f32 * 0.1;
-        let mut rng = Rng::seeded(variant);
-        let columns = (length / 0.6).round().max(1.0) as usize;
-        let column = length / columns as f32;
-        for i in 0..columns {
-            let x = (i as f32 + 0.5) * column - length * 0.5;
-            for z in [-0.29_f32, 0.29] {
-                let mut y = 0.0;
-                for _ in 0..rng.range(2, 4) {
-                    let size = v3(column - 0.07, rng.range_f32(0.36, 0.52), 0.5);
-                    self.carton(x, y, z, size, rng.range_f32(-5.0, 5.0));
-                    y += size.y
-                }
             }
         }
     }

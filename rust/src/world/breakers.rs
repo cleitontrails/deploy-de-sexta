@@ -18,18 +18,14 @@ const fn area(west: f32, north: f32, east: f32, south: f32) -> Area {
 }
 
 /// The first one that holds a point counts.
-pub const SECTORS: [Sector; 11] = [
-    sector("MESAS, SUL", area(-15.0, -35.0, 9.0, 0.1), 5.11, -23.0, -90.0),
-    sector("MESAS, NORTE", area(-15.0, -68.0, 9.0, -35.0), 5.11, -43.0, -90.0),
-    sector("MESAS, OESTE", area(-30.1, -68.0, -15.0, -23.0), -29.99, -43.0, 90.0),
-    sector("TI E JURÍDICO", area(-30.1, -23.0, -15.0, 0.1), -29.99, -16.0, 90.0),
-    sector("SALAS A LESTE", area(9.0, -30.5, 16.1, 0.1), 8.89, -9.0, -90.0),
-    sector("MESAS, LESTE", area(9.0, -68.0, 27.1, -30.5), 18.0, -30.61, 180.0),
-    sector("RECEPÇÃO", area(-19.1, -85.0, 9.0, -68.0), -10.5, -80.39, 0.0),
-    sector("AUDITÓRIO", area(9.0, -85.0, 27.1, -68.0), 11.8, -84.89, 0.0),
-    sector("BANHEIROS", area(9.0, -103.0, 27.1, -85.0), 9.11, -92.0, 90.0),
-    sector("SALAS DE VIDRO", area(-30.1, -133.0, 9.0, -85.0), 8.89, -90.0, -90.0),
-    sector("COPA E COZINHA", area(-71.6, -153.1, 9.1, -124.0), -40.0, -152.99, 0.0),
+pub const SECTORS: [Sector; 7] = [
+    sector("MESAS", area(-15.0, -30.5, 9.0, -7.4), 5.11, -23.0, -90.0),
+    sector("TI E JURÍDICO", area(-30.1, -30.5, -15.0, -7.4), -29.99, -23.5, 90.0),
+    sector("SALAS A LESTE", area(9.0, -30.5, 16.1, -7.4), 8.89, -9.0, -90.0),
+    sector("RECEPÇÃO", area(-19.1, -47.5, 9.0, -30.5), -10.5, -42.89, 0.0),
+    sector("AUDITÓRIO", area(9.0, -47.5, 24.1, -33.4), 10.0, -33.61, 180.0),
+    sector("SALAS DE VIDRO", area(-30.1, -68.5, 9.0, -47.5), 8.89, -52.5, -90.0),
+    sector("COPA E COZINHA", area(-30.1, -81.1, 16.1, -68.5), -20.5, -80.99, 0.0),
 ];
 
 pub fn sector_of(at: Vec3) -> Option<usize> {

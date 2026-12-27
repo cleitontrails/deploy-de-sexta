@@ -93,3 +93,26 @@ fn save_a_disk_that_refuses_is_told_on_the_screen() {
     assert!(s.hud.notice.starts_with("Não consegui gravar"));
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+/// O arquivo do andar antigo não é oferecido, e o título diz por quê; ele só sai com o próximo salvamento.
+#[test]
+fn save_of_the_old_floor_is_not_offered_and_the_title_says_why() {
+    let folder = folder("andar-antigo");
+    let path = save_path(&folder.join("settings.cfg"));
+    std::fs::create_dir_all(&folder).unwrap();
+    let old = saving_session().saved.unwrap().format().replacen("version=2", "version=1", 1);
+    std::fs::write(&path, &old).unwrap();
+    let mut s = fresh_session();
+    s.find_saved_game(Some(&path));
+    assert!(s.has_old_save && s.saved.is_none() && !labels(&s).contains(&"Continuar".to_string()));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), old);
+    let mut night = saving_session();
+    night.has_old_save = true;
+    night.office.use_save_spot();
+    night.take_cues();
+    night.write_pending_game(Some(&path));
+    assert!(!night.has_old_save);
+    s.find_saved_game(Some(&path));
+    assert!(!s.has_old_save && s.saved.is_some());
+    let _ = std::fs::remove_dir_all(&folder);
+}

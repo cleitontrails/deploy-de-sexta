@@ -137,7 +137,7 @@ fn play() -> ExitCode {
     let plan = Plan::build(interface::game_font());
     let mut session = Session::new(&plan, clock_seed());
     session.settings = settings;
-    session.saved = path.as_deref().and_then(|path| jogo::load_game(&jogo::save_path(path)));
+    session.find_saved_game(path.as_deref().map(jogo::save_path).as_deref());
     let mut app = in_window(plan, session, PresentMode::AutoVsync, true);
     app.insert_resource(print::Folder(path.as_deref().map(print::folder_beside)));
     app.insert_resource(partida::Kept(path));

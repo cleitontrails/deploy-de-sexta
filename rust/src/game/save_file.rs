@@ -4,6 +4,8 @@ use crate::prelude::*;
 use std::path::{Path, PathBuf};
 
 const FILE: &str = "save.cfg";
+/// On the title, in place of "Continuar".
+pub const OLD_SAVE: &str = "A partida salva é de antes da reforma do andar e não serve mais. Comece uma nova.";
 
 /// Beside the options of the same build of the game.
 pub fn save_path(settings: &Path) -> PathBuf {
@@ -26,6 +28,14 @@ pub fn write_game(path: &Path, snapshot: &Snapshot) -> std::io::Result<()> {
 }
 
 impl Session {
+    /// The saved night of the last time, if it is of this floor. One of an older floor stays where it is until
+    /// the next save, and the title says why it cannot go on.
+    pub fn find_saved_game(&mut self, path: Option<&Path>) {
+        let Some(path) = path else { return };
+        self.saved = load_game(path);
+        self.has_old_save = std::fs::read_to_string(path).is_ok_and(|text| is_of_another_floor(&text))
+    }
+
     /// Writes what the printer asked for. Without a path, or with a disk that refuses, the night is still
     /// kept while the game is open, and the player is told.
     pub fn write_pending_game(&mut self, path: Option<&Path>) {

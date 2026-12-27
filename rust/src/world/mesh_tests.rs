@@ -62,7 +62,7 @@ fn the_box_around_a_mesh_is_right_and_the_texture_repeats_by_the_metre() {
 #[test]
 fn every_piece_of_furniture_is_sound_and_simpler_from_afar() {
     let plan = empty_plan();
-    assert!(plan.pieces.len() > 600 && plan.models.len() < 120);
+    assert!(plan.pieces.len() > 450 && plan.models.len() < 120);
     let built = in_parallel(plan.models.len() * 3, |i| plan.models[i / 3].mesh((i % 3) as u8));
     for (model, levels) in plan.models.iter().zip(built.chunks(3)) {
         assert!(levels.iter().all(is_sound), "{} {}", model.name, model.variant);
@@ -85,5 +85,5 @@ fn dead_lamps_hang_over_the_heads() {
     let tallest = build_bodies(FINE)[body_of(Pose { stance: Stance::Walk, moving: true, ..Pose::default() })].mesh.hi.y;
     let lamps = plan.pieces.iter().filter(|p| plan.models[p.model].name == "luminária morta");
     let lows: Vec<f32> = lamps.map(|p| p.at.translation.y + plan.models[p.model].mesh(FINE).lo.y).collect();
-    assert!(lows.len() > 20 && lows.iter().all(|low| *low > tallest), "{tallest} {lows:?}");
+    assert!(lows.len() > 12 && lows.iter().all(|low| *low > tallest), "{tallest} {lows:?}");
 }

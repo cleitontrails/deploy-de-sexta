@@ -5,11 +5,11 @@ use crate::prelude::*;
 use std::path::Path;
 
 /// Pixels per metre, and what is around the floor.
-const DETAIL: f32 = 10.0;
-const WEST: f32 = -73.0;
-const NORTH: f32 = -154.5;
-const WIDTH: usize = 1020;
-const DEPTH: usize = 1560;
+const DETAIL: f32 = 18.0;
+const WEST: f32 = -32.0;
+const NORTH: f32 = -83.0;
+const WIDTH: usize = 1040;
+const DEPTH: usize = 1400;
 
 struct Sheet {
     pixels: Vec<[u8; 4]>,

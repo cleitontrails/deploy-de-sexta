@@ -6,7 +6,7 @@ use crate::prelude::*;
 /// No piece of the floor is longer than this.
 const PIECE: f32 = 8.6;
 /// Where it starts, and how far from there the player must be for it to burn from the first moment.
-pub const FIRE_ORIGIN: Vec3 = Vec3 { x: 2.0, y: 0.0, z: -144.0 };
+pub const FIRE_ORIGIN: Vec3 = Vec3 { x: 2.5, y: 0.0, z: -75.0 };
 const ORIGIN_CLEARANCE: f32 = 14.0;
 /// How long before a piece burns its first flames show.
 pub const KINDLING: f32 = 3.0;
@@ -47,10 +47,8 @@ pub struct Fire {
 /// All the zones, cut in pieces.
 pub fn floor_pieces() -> Vec<(usize, Area)> {
     let mut all = Vec::new();
-    // The way out and the cabin never burn, nor the two alcoves of lockers, too shallow to close anything.
-    for (zone, z) in
-        ZONES.iter().enumerate().filter(|(i, _)| ![Z_STAIRS, Z_ELEVATOR, Z_LOCKERS_NORTH, Z_LOCKERS_SOUTH].contains(i))
-    {
+    // The way out and the cabin never burn, nor the alcove of lockers, too shallow to close anything.
+    for (zone, z) in ZONES.iter().enumerate().filter(|(i, _)| ![Z_STAIRS, Z_ELEVATOR, Z_LOCKERS].contains(i)) {
         let a = z.area;
         let (across, along) = ((a.width / PIECE).ceil(), (a.depth / PIECE).ceil());
         let (width, depth) = (a.width / across, a.depth / along);

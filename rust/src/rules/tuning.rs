@@ -84,7 +84,7 @@ impl Default for ManagerTuning {
     fn default() -> ManagerTuning {
         ManagerTuning {
             patrol_speed: 1.45,
-            investigate_speed: 2.1,
+            investigate_speed: 3.2,
             search_speed: 1.7,
             chase_speed: 3.8,
             acceleration: 9.0,
@@ -112,8 +112,8 @@ impl Default for ManagerTuning {
             chase_warning: 0.4,
             chase_grace: 0.4,
             hiding_grace: 0.2,
-            chase_timeout: 2.5,
-            search_duration: 13.0,
+            chase_timeout: 1.8,
+            search_duration: 10.0,
             search_wait: 1.3,
             search_radius: 9.0,
             inspect_chance: 0.4,
@@ -200,7 +200,7 @@ impl Default for PlayerTuning {
             battery_pickup_ratio: 0.5,
             flashlight_energy: 5.5,
             walk_noise: 2.2,
-            run_noise: 9.5,
+            run_noise: 14.0,
             crouch_noise: 0.0,
             hide_noise: 2.0,
             leave_noise: 7.0,

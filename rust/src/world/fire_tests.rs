@@ -249,7 +249,7 @@ fn fire_a_step_through_it_hurts_and_staying_a_moment_kills() {
 /// It moves: the pieces catch fire one after the other, the door of the stairs the last.
 #[test]
 fn fire_takes_the_floor_piece_by_piece_and_the_stairs_last() {
-    let o = on_fire(3, v3(7.4, 0.0, -5.0));
+    let o = on_fire(3, v3(7.4, 0.0, -9.0));
     let fire = o.fire.as_ref().unwrap();
     let door = fire.piece_at(EXIT.point(v3(0.0, 0.0, 0.5))).unwrap();
     assert!(fire.pieces.iter().all(|p| p.starts <= fire.pieces[door].starts));
@@ -261,7 +261,7 @@ fn fire_takes_the_floor_piece_by_piece_and_the_stairs_last() {
 
 #[test]
 fn fire_shows_few_lights_and_only_the_flames_that_are_near() {
-    let mut o = on_fire(3, v3(7.4, 0.0, -5.0));
+    let mut o = on_fire(3, v3(7.4, 0.0, -9.0));
     for _ in 0..8 {
         stay(&mut o, 3.0);
         if !o.running {

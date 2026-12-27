@@ -31,6 +31,9 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         daniel,
         mission,
         visited,
+        searched,
+        // Never saved: counts again.
+        lingered: _,
         sabotage,
         puzzles,
         // Never saved: é do painel aberto.
@@ -101,14 +104,14 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         #[cfg(not(test))]
         fixed_lights: _,
     } = o;
-    saved!(all, seed, elapsed, arrival_time, announced, arrived, intro_sent, visited);
+    saved!(all, seed, elapsed, arrival_time, announced, arrived, intro_sent, visited, searched);
     saved!(all, pending_noise.map(|p| [p.x, p.y, p.z]));
     let (marks, doors_seen, last_throw) = memory.saved();
     saved!(all, marks, doors_seen, last_throw);
     // Of what is to come, only the lesson of a stage is kept.
     let lesson = later.iter().any(|(_, later)| matches!(later, Later::Lesson(_)));
     saved!(all, lesson);
-    let doors: Vec<(bool, bool, bool, bool)> = doors
+    let doors: Vec<(bool, bool, bool, bool, bool)> = doors
         .iter()
         .map(|door| {
             let Door {
@@ -116,6 +119,7 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
                 locked,
                 his_lock,
                 tried,
+                crossed,
                 his_passing: _,
                 spot: _,
                 solid: _,
@@ -127,7 +131,7 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
                 latch_left: _,
                 speed: _,
             } = door;
-            (*is_open, *locked, *his_lock, *tried)
+            (*is_open, *locked, *his_lock, *tried, *crossed)
         })
         .collect();
     saved!(all, doors);
@@ -213,13 +217,15 @@ fn busy_night() -> Office {
     o.arrival_time = 77.0;
     o.pending_noise = Some(v3(1.0, 0.0, -2.0));
     o.visited[3] = true;
-    o.summon(v3(7.5, 0.0, -90.0), 0.0);
+    o.searched[Z_HR] = true;
+    o.summon(v3(7.5, 0.0, -55.0), 0.0);
     o.pending_noise = Some(v3(1.0, 0.0, -2.0));
     o.set_door(1, true);
     o.doors[KEY_DOORS[0].0].locked = false;
     o.doors[D_STORAGE].locked = true;
     o.doors[D_FIRE_SOUTH].his_lock = true;
     o.doors[D_LEGAL].tried = true;
+    o.doors[D_HR].crossed = true;
     o.pockets.take(Find::Card);
     o.pockets.take(Find::Plan);
     o.stashes = [true, false, true];
@@ -296,8 +302,8 @@ fn snapshot_daniel_comes_back_patrolling_far_and_unable_to_grab_at_once() {
     assert!(flat_distance(loaded.daniel.at, loaded.player.at) >= 15.0 && !is_off_limits(loaded.daniel.at));
     assert!(loaded.director.phase == Phase::Relief && loaded.grace >= 5.0 && loaded.running);
     // Far enough, he stays where he was.
-    o.summon(v3(7.5, 0.0, -117.0), 0.0);
-    assert!(through_the_file(&o).daniel.at.distance(v3(7.5, 0.0, -117.0)) < 0.01);
+    o.summon(v3(7.5, 0.0, -65.0), 0.0);
+    assert!(through_the_file(&o).daniel.at.distance(v3(7.5, 0.0, -65.0)) < 0.01);
 }
 
 #[test]
@@ -325,14 +331,12 @@ fn snapshot_after_the_gun_there_is_no_saving() {
     assert!(!o.cues.iter().any(|cue| matches!(cue, Cue::Save)));
 }
 
-/// Um salvamento de antes da planta de papel: tudo o mais volta, e ela ainda está por achar.
+/// O andar mudou: as portas e as salas de um salvamento antigo são de outro lugar.
 #[test]
-fn snapshot_a_file_from_before_the_paper_plan_still_loads() {
-    let busy = busy_night();
-    let text = busy.snapshot().format();
-    let old: Vec<&str> = text.lines().filter(|l| !l.starts_with("plan=") && !l.starts_with("doors_tried=")).collect();
-    assert_eq!(old.len() + 2, text.lines().count());
-    let loaded = Office::restore(empty_plan(), &Snapshot::parse(&(old.join("\n") + "\n")).expect("ainda se lê"), true);
-    assert!(loaded.pockets.has(Find::Card) && !loaded.pockets.has(Find::Plan));
-    assert!(loaded.doors.iter().all(|door| !door.tried) && loaded.doors[D_STORAGE].locked);
+fn snapshot_a_night_of_the_old_floor_is_refused_and_known_as_such() {
+    let text = busy_night().snapshot().format();
+    let old = text.replacen("version=2", "version=1", 1);
+    assert!(Snapshot::parse(&text).is_some() && !is_of_another_floor(&text));
+    assert!(Snapshot::parse(&old).is_none() && is_of_another_floor(&old));
+    assert!(!is_of_another_floor("lixo") && !is_of_another_floor(""));
 }

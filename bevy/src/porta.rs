@@ -204,7 +204,7 @@ mod tests {
     fn going_in_and_out_of_every_room_lands_on_the_other_side() {
         let mut o = office();
         let doors = dark_doors(&o);
-        assert!(doors.len() >= 8, "{doors:?}");
+        assert!(doors.len() >= 7, "{doors:?}");
         for (door, room_side) in doors {
             for side in [room_side, -room_side] {
                 walk_at(&mut o, door, side);
@@ -225,7 +225,7 @@ mod tests {
         };
         eprintln!("com transição: {:?}\nsem transição: {:?}", of(true), of(false));
         assert!(of(true).contains(&"RH") && of(true).contains(&"SERVIDORES"));
-        assert!(of(false).contains(&"SALA 1") && of(false).contains(&"SALA GRANDE 1"));
+        assert!(of(false).contains(&"SALA 1") && of(false).contains(&"SALA 3"));
         let mut o = office();
         for (door, side) in room_doors(&o) {
             let glass = [-0.8, 0.8].iter().all(|z| !room_of(beside(&o.doors[door], 0.0, *z)).is_some_and(has_passage));

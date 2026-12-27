@@ -25,7 +25,7 @@ fn paper_every_sign_it_writes_exists_in_its_face() {
     let letters = letters();
     let mut hand: String = WINGS.iter().map(|wing| wing.title()).collect();
     hand.extend(JOBS.map(job_text));
-    hand.push_str("eu?salvarsaídafogo");
+    hand.push_str("eu?salvarsaídafogoarma!");
     assert!(hand.chars().all(|sign| letters.has(Face::Hand, sign)), "{hand}");
     for zone in 0..ZONES.len() {
         for label in map_labels(zone) {
@@ -90,20 +90,20 @@ fn paper_every_job_is_on_the_whole_floor_and_on_one_wing() {
     }
 }
 
-/// Da folha para o andar e de volta, nas páginas deitadas e na da copa.
+/// Da folha para o andar e de volta, em cada página.
 #[test]
 fn paper_goes_from_the_floor_to_the_sheet_and_back() {
     for wing in WINGS {
         let view = PlanView::of(wing);
-        let at = v3(-12.5, 0.0, -140.25);
+        let at = v3(-12.5, 0.0, -70.25);
         assert!(view.to_floor(view.to_sheet(at)).distance(at) < 0.01, "{wing:?}");
     }
-    // Deitada, o norte fica à esquerda; na copa, em cima.
+    // O norte fica em cima em todas.
     let (south, north) = (v3(0.0, 0.0, -10.0), v3(0.0, 0.0, -20.0));
-    let floor = PlanView::of(Wing::Floor);
-    assert!(floor.to_sheet(north).0 < floor.to_sheet(south).0);
-    let canteen = PlanView::of(Wing::Canteen);
-    assert!(canteen.to_sheet(north).1 < canteen.to_sheet(south).1);
+    for wing in WINGS {
+        let view = PlanView::of(wing);
+        assert!(view.to_sheet(north).1 < view.to_sheet(south).1, "{wing:?}")
+    }
 }
 
 /// O papel cabe na imagem, em qualquer forma de janela.

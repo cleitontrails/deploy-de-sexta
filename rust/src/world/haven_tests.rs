@@ -3,7 +3,7 @@
 use crate::prelude::*;
 
 /// Well inside each room, away from the walls.
-const INSIDE: [Vec3; 2] = [Vec3 { x: 11.5, y: 0.0, z: -28.3 }, Vec3 { x: -33.0, y: 0.0, z: -128.0 }];
+const INSIDE: [Vec3; 2] = [Vec3 { x: 11.5, y: 0.0, z: -28.3 }, Vec3 { x: 12.5, y: 0.0, z: -73.0 }];
 
 fn gap_to_door(o: &Office, i: usize) -> f32 {
     flat_distance(o.daniel.at, door_front(i))
@@ -13,7 +13,7 @@ fn gap_to_door(o: &Office, i: usize) -> f32 {
 fn chased_to_the_door(seed: usize, i: usize) -> Office {
     let mut o = new_office(seed);
     o.player.at = door_front(i);
-    let behind = [v3(7.5, 0.0, -36.0), v3(-41.0, 0.0, -136.0)][i];
+    let behind = [v3(7.5, 0.0, -36.0), v3(1.0, 0.0, -71.5)][i];
     o.summon(behind, 0.0);
     o.daniel.brain.start_chase(Reason::Sight);
     stay(&mut o, 0.3);
@@ -123,10 +123,10 @@ fn haven_noises_from_inside_do_not_reach_him_and_from_outside_do() {
 
 #[test]
 fn haven_hiding_inside_in_his_sight_tells_him_nothing() {
-    let mut o = chased_to_the_door(2, 0);
-    step_inside(&mut o, 0);
+    let mut o = chased_to_the_door(2, 1);
+    step_inside(&mut o, 1);
     stay(&mut o, 0.1);
-    let spot = (0..o.closed_hideouts).find(|i| haven_at(o.hideouts[*i].place.entrance) == Some(0)).expect("a locker inside");
+    let spot = (0..o.closed_hideouts).find(|i| haven_at(o.hideouts[*i].place.entrance) == Some(1)).expect("a locker inside");
     o.start_hiding(spot);
     assert!(!o.daniel.brain.hiding_place_known);
     stay(&mut o, 20.0);

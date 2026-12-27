@@ -64,6 +64,8 @@ pub struct Door {
     pub his_lock: bool,
     /// O jogador já deu com ela trancada: a planta a mostra com um X até ela destrancar.
     pub tried: bool,
+    /// O jogador já passou por ela: a planta a mostra com uma seta de duas pontas.
+    pub crossed: bool,
     /// Ele acabou de passar por ela.
     pub his_passing: bool,
     /// While it is held shut.
@@ -224,6 +226,10 @@ pub struct Office {
     pub mission: Mission,
     /// The zones the player has been in, for the map.
     pub visited: [bool; ZONES.len()],
+    /// As que ele revistou até não sobrar nada que sirva.
+    pub searched: [bool; ZONES.len()],
+    /// Há quanto tempo ele está na mesma zona, em paz.
+    pub lingered: f32,
     pub sabotage: Sabotage,
     /// As soluções, o que já foi mexido e os papéis lidos.
     pub puzzles: Puzzles,
@@ -286,6 +292,7 @@ impl Office {
                 locked: false,
                 his_lock: false,
                 tried: false,
+                crossed: false,
                 his_passing: false,
                 inside: 0.0,
                 held_left: 0.0,
@@ -371,6 +378,8 @@ impl Office {
             director: TensionDirector::default(),
             mission: Mission::default(),
             visited: [false; ZONES.len()],
+            searched: [false; ZONES.len()],
+            lingered: 0.0,
             sabotage: Sabotage::default(),
             puzzles: Puzzles::new(seed),
             panel: None,
@@ -428,7 +437,9 @@ impl Office {
         } else {
             controls
         };
+        let was = self.player.at;
         self.tick_player(delta, controls);
+        self.tick_marks(was, delta);
         if let Some(zone) = zone_of(self.player.at) {
             self.visited[zone] = true;
         }

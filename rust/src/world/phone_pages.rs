@@ -140,7 +140,7 @@ impl Office {
         let mut all = Vec::new();
         if self.mission.step() == Goal::Sabotage {
             all.push(entry("Agora", &self.short_objective(), Tone::Gold));
-            for job in JOBS {
+            for job in JOBS_IN_ORDER {
                 let done = self.sabotage.is_done(job);
                 let status = self.job_status(job);
                 let (name, state) = status.split_once(": ").unwrap_or((status.as_str(), ""));

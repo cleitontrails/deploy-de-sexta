@@ -5,7 +5,7 @@
 pub enum Key {
     Storage,
     Pantry,
-    /// A chave solta de antes: o banheiro feminino e a primeira sala de vidro.
+    /// A chave solta de antes: a primeira sala de vidro.
     Offices,
 }
 

@@ -6,15 +6,15 @@ use crate::prelude::*;
 
 /// The red box on the wall of the main corridor, between the storage and the human resources: far from
 /// the exit, so that there is a way to go once he falls.
-pub const GUN_CASE: Stand = Stand { at: Vec3 { x: 9.0, y: 0.0, z: -33.0 }, yaw: -90.0 };
+pub const GUN_CASE: Stand = Stand { at: Vec3 { x: 9.0, y: 0.0, z: -32.0 }, yaw: -90.0 };
 
 /// Where the boxes of ammunition are, all around the gun so that there is always another way to run.
 pub const AMMO_BOXES: [Vec3; 7] = [
-    Vec3 { x: 7.6, y: 0.0, z: -43.6 },
-    Vec3 { x: -3.0, y: 0.0, z: -35.6 },
+    Vec3 { x: 7.6, y: 0.0, z: -44.4 },
+    Vec3 { x: -1.5, y: 0.0, z: -36.5 },
     Vec3 { x: -3.0, y: 0.0, z: -25.6 },
     Vec3 { x: 7.6, y: 0.0, z: -22.4 },
-    Vec3 { x: -13.4, y: 0.0, z: -31.0 },
+    Vec3 { x: -13.4, y: 0.0, z: -26.0 },
     Vec3 { x: 7.6, y: 0.0, z: -55.0 },
     Vec3 { x: 7.6, y: 0.0, z: -12.0 },
 ];

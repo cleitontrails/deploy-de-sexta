@@ -12,30 +12,26 @@ pub struct Stand {
 }
 
 /// The user's own computer, where the rollback is done: the desk drawn with Leonardo's name.
-pub const OWN_SLOT: Slot = slot(37, 0, 1);
+pub const OWN_SLOT: Slot = slot(5, 0, 1);
 /// The place of that slot.
-pub const TERMINAL: Stand = Stand { at: Vec3 { x: -27.25, y: 0.0, z: -17.625 }, yaw: 0.0 };
+pub const TERMINAL: Stand = Stand { at: Vec3 { x: -27.25, y: 0.0, z: -25.125 }, yaw: 0.0 };
 /// The big screen of the endless meeting, on the north wall of the auditorium, and its buttons beside the
 /// stage.
-pub const WALL_SCREEN: Stand = Stand { at: Vec3 { x: 18.0, y: 0.0, z: -84.9 }, yaw: 0.0 };
-pub const PANEL: Stand = Stand { at: Vec3 { x: 25.3, y: 0.0, z: -84.89 }, yaw: 0.0 };
+pub const WALL_SCREEN: Stand = Stand { at: Vec3 { x: 16.5, y: 0.0, z: -47.4 }, yaw: 0.0 };
+pub const PANEL: Stand = Stand { at: Vec3 { x: 22.5, y: 0.0, z: -47.39 }, yaw: 0.0 };
 
-pub const PHONES: [Stand; 11] = [
-    Stand { at: Vec3 { x: 8.89, y: 0.0, z: -6.0 }, yaw: -90.0 },
-    Stand { at: Vec3 { x: 8.99, y: 0.0, z: -120.0 }, yaw: -90.0 },
-    Stand { at: Vec3 { x: 8.89, y: 0.0, z: -99.0 }, yaw: -90.0 },
-    Stand { at: Vec3 { x: -29.99, y: 0.0, z: -47.0 }, yaw: 90.0 },
+pub const PHONES: [Stand; 7] = [
+    Stand { at: Vec3 { x: 8.89, y: 0.0, z: -11.5 }, yaw: -90.0 },
+    Stand { at: Vec3 { x: 8.89, y: 0.0, z: -64.0 }, yaw: -90.0 },
     Stand { at: Vec3 { x: -29.99, y: 0.0, z: -12.0 }, yaw: 90.0 },
-    Stand { at: Vec3 { x: -10.2, y: 0.0, z: -78.11 }, yaw: 180.0 },
-    Stand { at: Vec3 { x: -8.0, y: 0.0, z: -80.39 }, yaw: 0.0 },
-    Stand { at: Vec3 { x: -71.49, y: 0.0, z: -138.0 }, yaw: 90.0 },
-    Stand { at: Vec3 { x: 10.5, y: 0.0, z: -84.89 }, yaw: 0.0 },
-    Stand { at: Vec3 { x: 26.99, y: 0.0, z: -50.0 }, yaw: -90.0 },
-    Stand { at: Vec3 { x: -33.8, y: 0.0, z: -133.11 }, yaw: 180.0 },
+    Stand { at: Vec3 { x: -10.2, y: 0.0, z: -40.61 }, yaw: 180.0 },
+    Stand { at: Vec3 { x: -29.99, y: 0.0, z: -78.0 }, yaw: 90.0 },
+    Stand { at: Vec3 { x: -17.5, y: 0.0, z: -68.61 }, yaw: 180.0 },
+    Stand { at: Vec3 { x: -12.11, y: 0.0, z: -20.0 }, yaw: -90.0 },
 ];
 
 #[cfg(test)]
-pub const STAIRS_AT: Vec3 = Vec3 { x: -17.0, y: 0.0, z: -74.5 };
+pub const STAIRS_AT: Vec3 = Vec3 { x: -17.0, y: 0.0, z: -37.0 };
 
 impl Stand {
     pub fn place(&self) -> Transform {
