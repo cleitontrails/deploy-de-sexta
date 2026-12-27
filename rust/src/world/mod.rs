@@ -41,6 +41,9 @@ mod haven_tests;
 mod hiding;
 #[cfg(test)]
 mod hiding_tests;
+mod interest;
+#[cfg(test)]
+mod interest_tests;
 mod light;
 #[cfg(test)]
 mod light_tests;
@@ -118,6 +121,7 @@ pub use hands::*;
 pub use handset::*;
 pub use haven::*;
 pub use hiding::*;
+pub use interest::*;
 pub use light::*;
 pub use look::*;
 pub use mesh::*;

@@ -501,6 +501,7 @@ fn find_player(
     materials: ResMut<Assets<StandardMaterial>>,
     named: Query<(&Name, Option<&AnimationTargetId>)>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
+    mut look: ResMut<crate::olhar::Look>,
 ) {
     for part in children.iter_descendants(ready.entity) {
         let Ok(material) = dressed.get(part) else { continue };
@@ -537,6 +538,9 @@ fn find_player(
             if let Some(i) = gestos::PROPS.iter().position(|prop| *prop == name.as_str()) {
                 commands.entity(part).insert(Visibility::Hidden);
                 actor.props[i] = Some(part);
+            }
+            if let Some(i) = crate::olhar::BONES.iter().position(|(bone, _)| *bone == name.as_str()) {
+                look.bones[i] = Some(part);
             }
             if name.as_str() == gestos::LAMP {
                 actor.lamp = Some(part);

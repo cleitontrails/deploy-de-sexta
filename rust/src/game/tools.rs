@@ -682,6 +682,27 @@ impl Shots<'_> {
                 self.save(&format!("{name}-sai-{part}"));
             }
         }
+        // A cabeça virada para um item no chão, de cada lado, e para o Daniel.
+        let at_head = v3(7.5, 0.0, -29.3);
+        for (name, item, daniel) in [
+            ("g-olha-nada", None, None),
+            ("g-olha-esquerda", Some(v3(-1.6, 0.9, -0.6)), None),
+            ("g-olha-direita", Some(v3(1.6, 0.9, -0.6)), None),
+            ("g-olha-daniel", None, Some(v3(-3.0, 0.0, -2.5))),
+        ] {
+            self.pose(at_head, at_head.add(v3(0.0, 1.4, -6.0)), true);
+            self.session().hud = Hud::default();
+            let o = self.office();
+            o.loose.clear();
+            o.pickups.truncate(1);
+            o.pickups[0].spot.at = at_head.add(item.unwrap_or(v3(0.0, 0.0, 40.0)));
+            if let Some(daniel) = daniel {
+                o.arrived = true;
+                o.daniel.pose.at = at_head.add(daniel);
+            }
+            eprintln!("{name}: {:?}", o.interest(None));
+            self.save(name);
+        }
         // Agachado no aberto: parado e no meio de um passo.
         let low = Controls { crouch: true, ..Controls::default() };
         for (name, ahead) in [("g-agachado", 0.0), ("g-agachado-andando", 1.0)] {
