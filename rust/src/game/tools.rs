@@ -602,6 +602,19 @@ impl Shots<'_> {
             self.session().hud = Hud::default();
             self.save(name);
         }
+        // From the corridor: the wall over the doors and beside them.
+        let storage = v3(DOORS[1].0, 1.9, DOORS[1].1);
+        for (name, door) in [("99-porta-fora", false), ("99-porta-fora-aberta", true)] {
+            self.pose(storage.add(v3(-2.6, -1.9, 1.2)), storage, true);
+            self.office().without_daniel();
+            if door {
+                self.office().swing_door(1, true);
+                self.wait(90);
+                self.look(storage);
+            }
+            self.session().hud = Hud::default();
+            self.save(name);
+        }
         self.pose(v3(13.7, 0.0, -28.0), CHESTS[0].point(v3(0.0, 0.5, 0.3)), true);
         self.session().hud = Hud::default();
         let o = self.office();

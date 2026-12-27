@@ -265,3 +265,19 @@ fn map_no_sector_desk_or_equipment_is_named_on_the_scenery() {
         }
     }
 }
+
+/// A frame lower than the door left a hole between it and the wall above, and crossed the leaf.
+#[test]
+fn every_door_frame_goes_around_the_door_and_up_to_the_wall_above_it() {
+    let plan = empty_plan();
+    let frames: Vec<_> = plan.models.iter().filter(|m| m.name.starts_with("batente")).collect();
+    assert_eq!(frames.len(), 4, "wood, glass, exit and elevator");
+    for model in frames {
+        let mesh = model.mesh(FINE);
+        let top = mesh.vertices.iter().map(|v| v.at.y).fold(0.0_f32, f32::max);
+        assert!(top >= DOOR_HEIGHT + 0.05, "{} stops at {top}", model.name);
+        // In the middle of the opening there is nothing below the top of the door.
+        let crossing = mesh.vertices.iter().filter(|v| v.at.x.abs() < 0.5).map(|v| v.at.y).fold(f32::MAX, f32::min);
+        assert!(crossing >= DOOR_HEIGHT - 0.01, "{} crosses the leaf at {crossing}", model.name);
+    }
+}
