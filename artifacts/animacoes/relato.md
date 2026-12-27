@@ -51,6 +51,10 @@ cerca de 1,3 m: aparecia por cima da mesa e a regra não sabia.
 | Robô cauteloso vence | 39 de 48 | 39 de 48 |
 | Robô descuidado vence | 3 de 8 | 3 de 8 |
 
+Medido antes de juntar a `terceira-pessoa` mais nova (Daniel enxergando menos longe e lanterna mais longa), para
+isolar o efeito desta mudança; as fotos também são de antes da junção. Depois da junção os testes passam
+(`./test.sh --tudo` 336, Bevy 49 e 316), mas a tabela não foi medida de novo.
+
 O equilíbrio quase não mudou. Os robôs pouco usam agachar atrás de móvel, então jogando a diferença pode ser maior do
 que a tabela mostra. Nenhum outro número do Daniel foi mexido.
 
