@@ -35,6 +35,10 @@ const NARROW: f32 = 2.0 / 3.0;
 /// Alcance abaixo disto nas regras é a luz do celular.
 const PHONE_REACH: f32 = 10.0;
 
+/// Um derramado fraco em volta do facho, curto: o chão entre os pés e onde o facho toca acende aos poucos.
+const SPILL: f32 = 0.12;
+const SPILL_WIDE: f32 = 1.9;
+const SPILL_RANGE: f32 = 6.0;
 const BEAM_GAIN: f32 = 2.8;
 /// A luz do Bevy cai com o quadrado: de tão perto, queimaria o que está na frente e não chegaria ao fundo.
 /// Ela sai um pouco de trás de quem segura, e só faz sombra do que está adiante.
@@ -66,6 +70,9 @@ pub struct Beam;
 
 #[derive(Component)]
 pub struct Bounce;
+
+#[derive(Component)]
+pub struct Spill;
 
 #[derive(Component)]
 pub struct DoorGlow;
@@ -109,6 +116,7 @@ pub fn raise(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
     ));
     let beam = SpotLight { color: TORCH_COLOR, intensity: 0.0, shadow_maps_enabled: true, ..default() };
     commands.spawn((Beam, beam, VolumetricLight));
+    commands.spawn((Spill, SpotLight { color: TORCH_COLOR, intensity: 0.0, range: SPILL_RANGE, ..default() }));
     commands.spawn((Bounce, PointLight { color: TORCH_COLOR, intensity: 0.0, range: BOUNCE_RANGE, ..default() }));
     commands.spawn((DoorGlow, PointLight { color: TORCH_COLOR, intensity: 0.0, range: BOUNCE_RANGE, ..default() }));
 }
@@ -151,6 +159,10 @@ pub fn point_torch(
     mut beam: Single<(&mut SpotLight, &mut Transform), (With<Beam>, Without<Torch>)>,
     mut bounce: Single<(&mut PointLight, &mut Transform), (With<Bounce>, Without<Torch>, Without<Beam>)>,
     mut door: Single<(&mut PointLight, &mut Transform), (With<DoorGlow>, Without<Bounce>, Without<Torch>, Without<Beam>)>,
+    mut spill: Single<
+        (&mut SpotLight, &mut Transform),
+        (With<Spill>, Without<Torch>, Without<Beam>, Without<Bounce>, Without<DoorGlow>),
+    >,
     lamp: Res<crate::gestos::Lamp>,
     places: Query<&GlobalTransform>,
 ) {
@@ -171,6 +183,10 @@ pub fn point_torch(
         one.0.inner_angle = half * inner;
         *one.1 = Transform::from_translation(from - ahead * back).looking_to(ahead, Vec3::Y)
     }
+    spill.0.intensity = camera.torch * gain * SPILL;
+    spill.0.outer_angle = half * SPILL_WIDE;
+    spill.0.inner_angle = 0.0;
+    *spill.1 = Transform::from_translation(hand - ahead * back).looking_to(ahead, Vec3::Y);
     beam.0.intensity = camera.torch * BEAM_GAIN;
     beam.0.range = camera.torch_reach + BEAM_BACK;
     beam.0.outer_angle = half;
@@ -253,6 +269,25 @@ fn hanging(light: &jogo::Light, point: &PointLight, is_soft: bool) -> (SpotLight
     (cone, Transform::from_translation(vec(light.at)).looking_to(Vec3::NEG_Y, Vec3::Z))
 }
 
+/// Mais longe que isto de tudo o que brilha, uma luz não tem de onde vir.
+const SOURCE_NEAR: f32 = 2.0;
+
+/// As luzes fixas do andar sem nada aceso por perto: só se via a mancha delas no chão e nas paredes. O Daniel
+/// continua contando com elas (`rules`); aqui só não se desenham.
+pub fn sourceless(plan: &jogo::Plan) -> Vec<Vec3> {
+    let glows = |g: jogo::Vec3| g.x.max(g.y).max(g.z) >= 0.01;
+    let mut lit: Vec<Vec3> =
+        plan.chunks.iter().flat_map(|c| &c.mesh.vertices).filter(|v| glows(v.glow)).map(|v| vec(v.at)).collect();
+    for piece in &plan.pieces {
+        let model = &plan.models[piece.model];
+        let mut mesh = jogo::Mesh::default();
+        (model.build)(&mut mesh, model.variant);
+        lit.extend(mesh.vertices.iter().filter(|v| glows(v.glow)).map(|v| vec(piece.at.transform_point3(v.at))));
+    }
+    let lone = |at: Vec3| !lit.iter().any(|from| from.distance_squared(at) < SOURCE_NEAR * SOURCE_NEAR);
+    plan.lights.iter().map(|l| vec(l.at)).filter(|at| lone(*at)).collect()
+}
+
 /// As luzes deste momento, com as que fazem sombra primeiro.
 fn chosen(lights: &mut Vec<jogo::Light>, eye: Vec3, ahead: Vec3, casters: usize) -> usize {
     lights.retain(|l| l.color.x.max(l.color.y).max(l.color.z) > 0.0 && vec(l.at).distance(eye) < FAR + l.reach);
@@ -269,6 +304,7 @@ pub fn light_up(
     now: Res<Match>,
     grade: Res<Grade>,
     mut lamps: ResMut<Lamps>,
+    mut lone: Local<Option<Vec<Vec3>>>,
     mut points: Query<
         (&mut PointLight, &mut Transform, &mut Visibility),
         (Without<Bounce>, Without<DoorGlow>, Without<SpotLight>),
@@ -282,6 +318,8 @@ pub fn light_up(
     let lamps = &mut *lamps;
     lamps.lights.clear();
     now.office().lights(&mut lamps.lights);
+    let lone = lone.get_or_insert_with(|| sourceless(&jogo::Plan::build(jogo::Font { glyphs: Vec::new() })));
+    lamps.lights.retain(|l| !lone.contains(&vec(l.at)));
     let casting = chosen(&mut lamps.lights, vec(now.camera.eye), vec(now.camera.ahead()), grade.casters());
     let mut hung = 0;
     let mut round = 0;
@@ -384,5 +422,15 @@ mod tests {
         // Lúmens em volta de uma bola viram candelas; a do jogo cai com a distância à potência `decay`.
         let here = ours.intensity / (4.0 * PI) / SAME_AT.powi(2) / PI;
         assert!((here - 0.6 * LAMP_GAIN / SAME_AT).abs() < 0.01, "{here}")
+    }
+
+    #[test]
+    fn the_canteen_lights_come_from_nowhere_and_are_not_drawn() {
+        let plan = jogo::Plan::build(jogo::Font { glyphs: Vec::new() });
+        let lone = sourceless(&plan);
+        eprintln!("{} de {} luzes sem fonte: {lone:?}", lone.len(), plan.lights.len());
+        assert!(lone.iter().any(|at| at.distance(Vec3::new(-42.0, 2.6, -141.0)) < 0.1), "a verde da copa");
+        // O que tem lâmpada ou tela continua aceso.
+        assert!(lone.len() < plan.lights.len() / 2);
     }
 }
