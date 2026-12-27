@@ -176,7 +176,8 @@ impl Shape {
             Shape::BloodPool => m.blood_pool(here),
             Shape::BulletHole => m.bullet_hole(here),
             Shape::BreakerOn => m.pilot_light(here, v3(0.35, 1.0, 0.45)),
-            Shape::BreakerOff => m.pilot_light(here, v3(1.0, 0.25, 0.15)),
+            // Escuro e sem verde: mais claro, o tom da câmera o leva para o laranja.
+            Shape::BreakerOff => m.pilot_light(here, v3(0.6, 0.005, 0.05)),
             Shape::Batteries => m.batteries(here),
             Shape::PanelTube => m.lamp_tube(here, false),
             Shape::StripTube => m.lamp_tube(here, true),
