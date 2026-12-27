@@ -19,6 +19,7 @@ const PUFFS: usize = 28;
 
 /// The rooms that ask for the key: the ladies' room and room 1. Nothing of the mission
 /// is in them. By their places in `DOORS` and in `ZONES`.
+#[cfg(test)]
 pub const KEY_DOORS: [(usize, usize); 2] = [(D_WOMEN, Z_WOMEN), (D_ROOM_1, Z_ROOM_1)];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -284,6 +285,7 @@ impl Office {
 
     // --- The keys
     /// Whether the point is in a room that the player cannot get into.
+    #[cfg(test)]
     pub fn is_shut_away(&self, at: Vec3) -> bool {
         const ROOMS: [(usize, usize); 4] =
             [(D_WOMEN, Z_WOMEN), (D_ROOM_1, Z_ROOM_1), (D_STORAGE, Z_STORAGE), (D_PANTRY, Z_PANTRY)];

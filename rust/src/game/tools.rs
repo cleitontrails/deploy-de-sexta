@@ -103,6 +103,70 @@ impl Shots<'_> {
         self.glass_doors()
     }
 
+    /// As trancas: cada porta com a sua luz, as gavetas, os armários, o crachá saindo e os atalhos.
+    fn locks(&mut self) {
+        let door = |shots: &mut Self, name: &str, i: usize, side: f32, far: f32| {
+            let spot = shots.office().doors[i].spot;
+            let at = |x: f32, z: f32| placed_yaw(spot.at, spot.yaw).transform_point3(v3(x, 0.0, z * side));
+            let (from, look) = (at(0.7, far), at(0.25, 0.0).add(v3(0.0, 1.25, 0.0)));
+            shots.office().player.at = from;
+            shots.look(look);
+            shots.office().player.battery.is_on = true;
+            shots.wait(30);
+            shots.session().hud = Hud::default();
+            shots.save(name)
+        };
+        for (name, i) in [("t-deposito", D_STORAGE), ("t-cracha", D_FIRE_SOUTH), ("t-eletronica", D_ROOM_5)] {
+            self.pose(START_AT, START_AT, true);
+            let outside = self.office().doors[i].inside;
+            let side = if outside != 0.0 { -outside } else { 1.0 };
+            door(self, &format!("{name}-trancada"), i, side, 2.0);
+            self.office().unlock_door(i);
+            self.office().swing_door(i, true);
+            door(self, &format!("{name}-destrancada"), i, side, 2.0);
+        }
+        for (name, (i, x, z)) in ["t-atalho-recepcao", "t-atalho-noroeste"].into_iter().zip(BARS) {
+            self.pose(START_AT, START_AT, true);
+            let open_side = self.office().doors[i].side_of(v3(x, 0.0, z));
+            door(self, &format!("{name}-barrado"), i, open_side, 2.2);
+            door(self, &format!("{name}-pelo-outro-lado"), i, -open_side, 2.2);
+            self.office().player.at = v3(x, 0.0, z);
+            self.office().use_door(i);
+            self.wait(60);
+            door(self, &format!("{name}-aberto"), i, open_side, 2.6);
+        }
+        let near = |shots: &mut Self, name: &str, stand: Stand, back: f32, height: f32| {
+            shots.office().player.at = stand.point(v3(0.35, 0.0, back));
+            shots.look(stand.point(v3(0.0, height, 0.2)));
+            shots.office().player.battery.is_on = true;
+            shots.wait(20);
+            shots.session().hud = Hud::default();
+            shots.save(name)
+        };
+        self.pose(START_AT, START_AT, true);
+        near(self, "t-gaveta-fechada", STASHES[ST_DRAWER].stand, 1.3, 0.8);
+        self.office().open_stash(ST_DRAWER);
+        near(self, "t-gaveta-com-chave", STASHES[ST_DRAWER].stand, 1.2, 0.8);
+        near(self, "t-armario-emperrado", STASHES[ST_HR].stand, 1.7, 0.95);
+        self.office().hold_only(Thing::Crowbar);
+        self.office().open_stash(ST_HR);
+        near(self, "t-armario-forcado", STASHES[ST_HR].stand, 1.7, 0.95);
+        near(self, "t-relogio-antes", MAIL_DESK, 1.4, 1.1);
+        self.office().finish_job(Job::Mail);
+        self.office().cues.clear();
+        near(self, "t-cracha-saindo", MAIL_DESK, 1.0, 1.05);
+        // O pé de cabra onde ele começa, e a chave da despensa na mesa dela.
+        self.pose(v3(11.3, 0.0, -28.2), v3(12.4, 0.0, -28.2), true);
+        self.session().hud = Hud::default();
+        self.save("t-pe-de-cabra");
+        let key = pantry_key_at(self.office().puzzles.solutions.pantry);
+        self.office().player.at = key.add(v3(0.0, -key.y, 1.1));
+        self.look(key);
+        self.wait(10);
+        self.session().hud = Hud::default();
+        self.save("t-chave-da-despensa")
+    }
+
     /// Daniel behind a door of glass, shut and open, and a box of ammunition from close.
     fn glass_doors(&mut self) {
         self.session().start_attempt();
@@ -996,6 +1060,7 @@ impl Game {
         shots.gestures();
         shots.rooms();
         shots.havens();
+        shots.locks();
         shots.all_saved
     }
 

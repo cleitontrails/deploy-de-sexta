@@ -213,21 +213,9 @@ impl Office {
     /// O caminho dele: as salas seguras, e o que está atrás de chave ou de barra.
     pub fn refresh_his_way(&mut self) {
         let mut grid = his_navigation(&self.grid);
-        for door in &self.doors {
-            if door.locked && matches!(bolt_of_spot(&door.spot), Bolt::Key(_) | Bolt::Bar) {
-                let (w, d) = if door.spot.yaw == 90.0 { (0.2, DOOR_WIDTH) } else { (DOOR_WIDTH, 0.2) };
-                let area = Area {
-                    x: door.spot.at.x - w * 0.5 - CLEARANCE,
-                    z: door.spot.at.z - d * 0.5 - CLEARANCE,
-                    width: w + CLEARANCE * 2.0,
-                    depth: d + CLEARANCE * 2.0,
-                };
-                let cells: Vec<usize> = grid.cells_around(door.spot.at, DOOR_WIDTH).collect();
-                for cell in cells {
-                    if area.holds(grid.center(cell)) {
-                        grid.open[cell] = false
-                    }
-                }
+        for (i, door) in self.doors.iter().enumerate() {
+            if door.locked && matches!(bolt_of(i), Bolt::Key(_) | Bolt::Bar) {
+                close_doorway(&mut grid, &door.spot)
             }
         }
         self.his_grid = grid;
@@ -241,6 +229,23 @@ impl Office {
     /// O papel do armário só aparece com ele aberto.
     pub fn is_clue_out(&self, clue: Clue) -> bool {
         clue != Clue::MailEnd || self.stashes[ST_HR]
+    }
+
+    /// As portas que quem joga não passa, saindo dali com o que tem.
+    pub fn shut_doorways(&self, from: Vec3) -> Vec<DoorSpot> {
+        let here = zone_of(from);
+        let stops = |i: usize, door: &Door| {
+            let bolt = bolt_of(i);
+            // De dentro da sala de uma chave se sai sem ela.
+            let leaves = match bolt {
+                Bolt::Key(Key::Storage) => here == Some(Z_STORAGE),
+                Bolt::Key(Key::Pantry) => here == Some(Z_PANTRY),
+                Bolt::Key(Key::Offices) => here == Some(Z_WOMEN) || here == Some(Z_ROOM_1),
+                _ => false,
+            };
+            door.locked && !door.is_open && !leaves && !self.pockets.opens(bolt)
+        };
+        self.doors.iter().enumerate().filter(|(i, door)| stops(*i, door)).map(|(_, door)| door.spot).collect()
     }
 
     // --- Gavetas, armários e bolsos
@@ -303,12 +308,21 @@ impl Office {
     }
 }
 
-/// A tranca pela posição, para quem só tem a porta.
-fn bolt_of_spot(spot: &DoorSpot) -> Bolt {
-    DOORS
-        .iter()
-        .position(|d| d.0 == spot.at.x && d.1 == spot.at.z)
-        .map_or(Bolt::Free, bolt_of)
+/// Fecha na malha o vão de uma porta.
+pub fn close_doorway(grid: &mut NavGrid, spot: &DoorSpot) {
+    let (w, d) = if spot.yaw == 90.0 { (0.2, DOOR_WIDTH) } else { (DOOR_WIDTH, 0.2) };
+    let area = Area {
+        x: spot.at.x - w * 0.5 - CLEARANCE,
+        z: spot.at.z - d * 0.5 - CLEARANCE,
+        width: w + CLEARANCE * 2.0,
+        depth: d + CLEARANCE * 2.0,
+    };
+    let cells: Vec<usize> = grid.cells_around(spot.at, DOOR_WIDTH).collect();
+    for cell in cells {
+        if area.holds(grid.center(cell)) {
+            grid.open[cell] = false
+        }
+    }
 }
 
 /// Na ponta sul de uma mesa da sala sorteada, do outro lado dos papéis.
