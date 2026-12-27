@@ -40,9 +40,15 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         pending_noise,
         memory,
         later,
+        pockets,
+        stashes,
+        hinted,
         // Never saved: built from the plan, the same every time.
         tuning: _,
         grid: _,
+        // Never saved: a hold that was let go, and an option of the game.
+        unlocking: _,
+        he_locks: _,
         his_grid: _,
         closed_hideouts: _,
         // Never saved: follows what is saved.
@@ -100,12 +106,14 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
     // Of what is to come, only the lesson of a stage is kept.
     let lesson = later.iter().any(|(_, later)| matches!(later, Later::Lesson(_)));
     saved!(all, lesson);
-    let doors: Vec<(bool, bool)> = doors
+    let doors: Vec<(bool, bool, bool)> = doors
         .iter()
         .map(|door| {
             let Door {
                 is_open,
-                needs_key,
+                locked,
+                his_lock,
+                his_passing: _,
                 spot: _,
                 solid: _,
                 inside: _,
@@ -116,10 +124,12 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
                 latch_left: _,
                 speed: _,
             } = door;
-            (*is_open, *needs_key)
+            (*is_open, *locked, *his_lock)
         })
         .collect();
     saved!(all, doors);
+    let Pockets { finds } = pockets;
+    saved!(all, finds, stashes, hinted);
     let Life { quarters, tuning: _ } = life;
     saved!(all, quarters);
     let Brewers { progress, rest_left, .. } = brewers;
@@ -202,7 +212,12 @@ fn busy_night() -> Office {
     o.summon(v3(7.5, 0.0, -90.0), 0.0);
     o.pending_noise = Some(v3(1.0, 0.0, -2.0));
     o.set_door(1, true);
-    o.doors[KEY_DOORS[0].0].needs_key = false;
+    o.doors[KEY_DOORS[0].0].locked = false;
+    o.doors[D_STORAGE].locked = true;
+    o.doors[D_FIRE_SOUTH].his_lock = true;
+    o.pockets.take(Find::Card);
+    o.stashes = [true, false, true];
+    o.hinted = [true, false, true];
     o.life.hurt(2);
     o.brewers.progress = [0.5, 0.25];
     o.brewers.rest_left = [0.0, 90.0];

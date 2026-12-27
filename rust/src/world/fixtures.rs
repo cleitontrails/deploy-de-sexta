@@ -66,8 +66,8 @@ impl Plan {
         self.light(POWER_BOARD.point(v3(0.0, 2.3, 0.6)), v3(1.0, 0.62, 0.12), 1.3, 4.5, L_OPEN);
         self.thing("painel de rede", 0, NETWORK_RACK.place(), L_SERVERS, Mesh::network_panel);
         self.light(NETWORK_RACK.point(v3(0.0, 1.7, 0.5)), v3(0.25, 1.0, 0.45), 1.0, 2.8, L_SERVERS);
-        self.thing("relógio de ponto", 0, MAIL_DESK.place(), L_OPEN, Mesh::time_clock);
-        self.panel(0.3, 0.14, MAIL_DESK.point(v3(0.0, 1.52, 0.128)), SCREEN_BLANK, MAIL_DESK.yaw, L_OPEN);
-        self.light(MAIL_DESK.point(v3(0.0, 1.6, 0.6)), v3(0.5, 1.0, 0.7), 1.0, 3.0, L_OPEN);
+        self.thing("relógio de ponto", 0, MAIL_DESK.place(), L_HR, Mesh::time_clock);
+        self.panel(0.3, 0.14, MAIL_DESK.point(v3(0.0, 1.52, 0.128)), SCREEN_BLANK, MAIL_DESK.yaw, L_HR);
+        self.light(MAIL_DESK.point(v3(0.0, 1.6, 0.6)), v3(0.5, 1.0, 0.7), 1.0, 3.0, L_HR);
     }
 }

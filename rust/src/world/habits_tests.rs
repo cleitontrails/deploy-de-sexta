@@ -258,6 +258,9 @@ fn habits_a_checkpoint_gives_back_the_memories_of_that_moment() {
 #[test]
 fn habits_each_new_stage_is_announced_by_his_voice_and_by_the_phone() {
     let mut o = staged(0, AISLE, 0.0);
+    // O barulho do ponto, no RH, o traria para cima de quem lê: longe dali.
+    put(&mut o, v3(-22.0, 0.0, -50.0));
+    deaf_to_sight(&mut o);
     o.take_phone_out();
     for (job, pool, mail) in [(Job::Mail, HE_TAKES_NOTES, INVITE), (Job::Network, HE_HATES_REWORK, TICKET)] {
         o.cues.clear();

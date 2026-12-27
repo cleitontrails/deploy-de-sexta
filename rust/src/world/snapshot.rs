@@ -54,7 +54,11 @@ impl Office {
             cables: self.puzzles.cables,
             flipped: self.puzzles.flipped,
             doors_open: self.doors.iter().map(|d| d.is_open).collect(),
-            doors_locked: self.doors.iter().map(|d| d.needs_key).collect(),
+            doors_locked: self.doors.iter().map(|d| d.locked).collect(),
+            doors_his: self.doors.iter().map(|d| d.his_lock).collect(),
+            finds: self.pockets.finds,
+            stashes: self.stashes,
+            hinted: self.hinted,
             pickups_taken: self.pickups.iter().map(|p| p.taken).collect(),
             loose,
             pack: self.pack.slots,
@@ -102,11 +106,15 @@ impl Office {
         (p.battery.charge, p.battery.is_on) = (s.battery_charge.clamp(0.0, p.tuning.battery_seconds), s.battery_on);
         o.life.quarters = s.life.clamp(1, o.life.tuning.full);
         for (i, door) in o.doors.iter_mut().enumerate() {
-            door.needs_key = s.doors_locked.get(i).copied().unwrap_or(door.needs_key);
+            // Um arquivo de antes das trancas abre as que são novas.
+            door.locked = s.doors_locked.get(i).copied().unwrap_or(false);
+            door.his_lock = s.doors_his.get(i).copied().unwrap_or(false);
             door.is_open = s.doors_open.get(i).copied().unwrap_or(door.is_open);
             door.angle = if door.is_open { door.spot.open_degrees } else { 0.0 };
             o.solids[door.solid].layer = if door.is_open { 0 } else { door.spot.shut_layer() };
         }
+        (o.pockets.finds, o.stashes, o.hinted) = (s.finds, s.stashes, s.hinted);
+        o.refresh_his_way();
         for (pickup, taken) in o.pickups.iter_mut().zip(&s.pickups_taken) {
             pickup.taken = *taken
         }

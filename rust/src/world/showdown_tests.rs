@@ -498,18 +498,19 @@ fn showdown_with_the_gun_taken_no_badge_ends_up_behind_a_locked_door() {
     for (door, room) in KEY_DOORS {
         let a = ZONES[room].area;
         let mut o = before_the_gun(3, FAR);
-        assert!(o.doors[door].needs_key);
+        o.set_locks();
+        assert!(o.doors[door].locked);
         o.take_gun();
         let inside = o.grid.nearest_point(v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5));
         o.daniel.at = inside;
         o.daniel.pose.at = inside;
         o.set_door(door, false);
         fell_him(&mut o);
-        assert!(!o.is_shut_away(o.showdown.badge) && !o.doors[door].needs_key);
+        assert!(!o.is_shut_away(o.showdown.badge) && !o.doors[door].locked);
         let spot = o.doors[door].spot;
         let outside = placed_yaw(spot.at, spot.yaw).transform_point3(v3(0.0, 0.0, -0.8 * o.doors[door].inside.signum()));
         put(&mut o, outside);
-        assert!(o.held().is_none() && !o.is_key_needed(door));
+        assert!(o.held().is_none() && !o.is_locked_to_player(door));
         assert!(do_it(&mut o, Errand::Badge, 30.0), "{door}");
     }
 }

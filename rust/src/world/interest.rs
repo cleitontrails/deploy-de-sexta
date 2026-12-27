@@ -50,7 +50,7 @@ impl Office {
             return Some((Interest::Daniel, daniel));
         }
         let found =
-            self.usable().into_iter().filter(|(target, _)| !matches!(target, Target::Door(i) if !self.doors[*i].needs_key));
+            self.usable().into_iter().filter(|(target, _)| !matches!(target, Target::Door(i) if !self.doors[*i].locked));
         let mut best: Option<(f32, Interest, Vec3)> = None;
         for (target, b) in found {
             let at = b.lo.add(b.hi).scale(0.5);

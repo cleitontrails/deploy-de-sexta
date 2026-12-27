@@ -17,9 +17,12 @@ pub enum Thing {
     Coffee,
     /// Of the rooms that are locked.
     Key,
+    /// Força o que está emperrado.
+    Crowbar,
 }
 
-pub const THINGS: [Thing; 6] = [Thing::Mug, Thing::Stapler, Thing::Extinguisher, Thing::Fuse, Thing::Coffee, Thing::Key];
+pub const THINGS: [Thing; 7] =
+    [Thing::Mug, Thing::Stapler, Thing::Extinguisher, Thing::Fuse, Thing::Coffee, Thing::Key, Thing::Crowbar];
 
 impl Thing {
     pub fn name(self) -> &'static str {
@@ -30,6 +33,7 @@ impl Thing {
             Thing::Fuse => "fusível",
             Thing::Coffee => "café",
             Thing::Key => "chave",
+            Thing::Crowbar => "pé de cabra",
         }
     }
 }

@@ -32,36 +32,40 @@ fn on_wall(x: f32, y: f32, z: f32, turn: f32, front: (f32, f32)) -> CluePlace {
     CluePlace { at: v3(x, y, z), turn, flat: false, front: v3(front.0, 0.0, front.1) }
 }
 
-/// As salas de vidro que abrem sem chave: as pequenas da segunda em diante e as três grandes.
+/// As salas atrás das fechaduras eletrônicas: as pequenas da terceira em diante e as três grandes.
 pub fn piece_zone(room: u8) -> usize {
     match room as usize {
-        i @ 0..9 => Z_ROOM_2 + i,
-        i => Z_HALL_1 + i - 9,
+        i @ 0..8 => Z_ROOM_3 + i,
+        i => Z_HALL_1 + i - 8,
     }
 }
 
-/// Lugares provisórios, todos abertos: veja a spec dos puzzles.
+/// A ponta sul de uma mesa comprida da sala, longe das cadeiras, e quanto se fica ao sul dela.
+pub fn table_of(room: u8) -> (Vec3, f32) {
+    let zone = piece_zone(room);
+    let a = ZONES[zone].area;
+    if (Z_HALL_1..=Z_HALL_3).contains(&zone) {
+        (v3(a.x + 5.6, 0.76, a.z + 6.5 + 2.45), 1.1)
+    } else {
+        (v3(a.x + if a.width > 10.0 { 5.0 } else { 4.5 }, 0.76, a.z + 4.5 + 1.9), 1.1)
+    }
+}
+
+/// Os lugares dos papéis, todos alcançáveis antes do puzzle que ajudam.
 pub fn clue_place(clue: Clue, rooms: [u8; 3]) -> CluePlace {
     match clue {
         // A bancada das máquinas velhas, na TI.
         Clue::MailStart => on_table(-19.95, 0.76, -10.42, 8.0, (-19.95, -11.1)),
-        // Vai para o armário do pé de cabra quando ele existir.
-        Clue::MailEnd => on_wall(-29.97, 1.35, -3.2, 90.0, (-29.1, -3.2)),
-        // A mesa das quatro telas; vai para a estante.
-        Clue::Diagram => on_table(-22.5, 0.62, -21.75, -12.0, (-22.5, -20.9)),
+        // Dentro do armário emperrado do RH.
+        Clue::MailEnd => on_wall(15.33, 1.2, -16.6, -90.0, (14.6, -16.6)),
+        // Presa na frente da estante da TI.
+        Clue::Diagram => on_wall(-27.5, 1.3, -21.97, 0.0, (-27.5, -21.2)),
         // A parede do palco.
         Clue::PostIt => on_wall(12.55, 1.45, -84.88, 0.0, (12.55, -84.0)),
         Clue::Order1 | Clue::Order2 | Clue::Order3 => {
             let piece = clue.piece().expect("é um dos três");
-            let zone = piece_zone(rooms[piece]);
-            let a = ZONES[zone].area;
-            // Na ponta sul de uma mesa comprida, longe das cadeiras.
-            let (x, z, south) = if (Z_HALL_1..=Z_HALL_3).contains(&zone) {
-                (a.x + 5.6, a.z + 6.5 + 2.45, 1.1)
-            } else {
-                (a.x + if a.width > 10.0 { 5.0 } else { 4.5 }, a.z + 4.5 + 1.9, 1.1)
-            };
-            on_table(x, 0.76, z, 25.0 * piece as f32 - 20.0, (x, z + south))
+            let (at, south) = table_of(rooms[piece]);
+            on_table(at.x, at.y, at.z, 25.0 * piece as f32 - 20.0, (at.x, at.z + south))
         }
     }
 }
@@ -73,7 +77,7 @@ pub fn clue_text(clue: Clue, s: &Solutions) -> (&'static str, Vec<String>) {
     match clue {
         Clue::MailStart => (
             "ACESSO DO PONTO",
-            vec!["A senha nova começa com".to_string(), format!("{} {} _ _", t[0], t[1]), "O fim ficou com as pastas.".into()],
+            vec!["A senha nova começa com".to_string(), format!("{} {} _ _", t[0], t[1]), "O fim está num armário emperrado.".into()],
         ),
         Clue::MailEnd => ("...E O RESTO", vec!["A senha termina com".to_string(), format!("_ _ {} {}", t[2], t[3])]),
         Clue::Diagram => ("LIGAÇÃO DOS CABOS", lines(&["Não troquem de porta."])),
@@ -95,8 +99,8 @@ pub fn clue_text(clue: Clue, s: &Solutions) -> (&'static str, Vec<String>) {
 pub fn clue_hint(clue: Clue) -> &'static str {
     match clue {
         Clue::MailStart => "Metade está na bancada das máquinas velhas.",
-        Clue::MailEnd => "A outra metade, onde as pastas sobem até o teto.",
-        Clue::Diagram => "O desenho ficou na mesa das quatro telas, junto dos livros.",
+        Clue::MailEnd => "A outra metade está no armário de aço que emperrou.",
+        Clue::Diagram => "O desenho está na estante, junto das quatro telas.",
         Clue::Order1 | Clue::Order2 | Clue::Order3 => "A ordem foi rasgada em três: mesas compridas atrás de vidro.",
         Clue::PostIt => "Colaram um papel amarelo na parede do palco.",
     }

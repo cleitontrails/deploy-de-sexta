@@ -95,6 +95,11 @@ impl Office {
     }
 
     pub fn pick_up(&mut self, i: usize) {
+        if self.loose[i].thing == Thing::Key {
+            self.loose.remove(i);
+            self.take_find(Find::OfficeKey);
+            return;
+        }
         let LooseSpot { thing, charge, .. } = self.loose[i];
         // When it does not fit, what the key does already says so.
         if self.stow(Carried { thing, charge }).is_some() {
@@ -277,28 +282,19 @@ impl Office {
         }
     }
 
-    // --- The key
-    /// Whether the door asks for the key from the side the player is on.
-    pub fn is_key_needed(&self, i: usize) -> bool {
-        let d = &self.doors[i];
-        d.needs_key && !d.is_open && d.side_of(self.player.at) != d.inside
-    }
-
-    /// The rooms still locked for a player outside.
-    #[cfg(test)]
+    // --- The keys
+    /// Whether the point is in a room that the player cannot get into.
     pub fn is_shut_away(&self, at: Vec3) -> bool {
+        const ROOMS: [(usize, usize); 4] =
+            [(D_WOMEN, Z_WOMEN), (D_ROOM_1, Z_ROOM_1), (D_STORAGE, Z_STORAGE), (D_PANTRY, Z_PANTRY)];
         let zone = zone_of(at);
-        KEY_DOORS.iter().any(|(door, room)| zone == Some(*room) && self.doors[*door].needs_key && !self.doors[*door].is_open)
+        ROOMS.iter().any(|(door, room)| {
+            zone == Some(*room) && self.doors[*door].locked && !self.doors[*door].is_open && !self.pockets.opens(bolt_of(*door))
+        })
     }
 
-    /// Locks the rooms, and leaves only one key on the floor.
-    pub fn lock_rooms(&mut self, seed: usize) {
-        for (i, room) in KEY_DOORS {
-            let a = ZONES[room].area;
-            let middle = v3(a.x + a.width * 0.5, 0.0, a.z + a.depth * 0.5);
-            self.doors[i].needs_key = true;
-            self.doors[i].inside = self.doors[i].side_of(middle);
-        }
+    /// Leaves only one key on the floor.
+    pub fn keep_one_key(&mut self, seed: usize) {
         let keys = self.loose.iter().filter(|l| l.thing == Thing::Key).count();
         let chosen = Rng::seeded(seed as u64 * 7 + 91).below(keys.max(1));
         let mut seen = 0;
@@ -332,6 +328,7 @@ impl Plan {
             (Thing::Key, 2.0, 1.15, -75.5),
             (Thing::Key, -26.0, 0.77, -143.0),
             (Thing::Key, 1.5, 0.77, -102.0),
+            (Thing::Crowbar, 12.4, 0.0, -28.2),
         ] {
             self.loose.push(LooseSpot { thing, at: v3(x, y, z), yaw: x * 40.0, thrown: false, charge: 1.0 })
         }
@@ -372,6 +369,7 @@ impl Mesh {
                     self.turned(HERE, &[(0.001, y), (0.021, y), (0.021, y + 0.027), (0.001, y + 0.027)], 10, METAL)
                 }
             }
+            Thing::Crowbar => self.crowbar(),
             Thing::Key => {
                 let brass = Look { tint: v3(1.0, 0.72, 0.25), glow: WHITE, energy: 0.08, ..METAL };
                 self.wire(

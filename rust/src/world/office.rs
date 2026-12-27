@@ -56,10 +56,14 @@ pub struct Door {
     pub is_open: bool,
     pub angle: f32,
     pub close_left: f32,
-    /// From outside it takes the key in the hand, until it is used.
-    pub needs_key: bool,
-    /// The side of the locked room.
+    /// Trancada: o que a tranca pede está em `bolt_of`.
+    pub locked: bool,
+    /// The side from which it opens with nothing: the room of a key, the side of a bar.
     pub inside: f32,
+    /// Trancada pelo Daniel atrás de si.
+    pub his_lock: bool,
+    /// Ele acabou de passar por ela.
+    pub his_passing: bool,
     /// While it is held shut.
     pub held_left: f32,
     /// Shut in his face by the player, who can still open it.
@@ -141,6 +145,10 @@ pub enum Target {
     /// The printer of a safe room.
     SaveSpot(usize),
     Chest(usize),
+    /// Uma gaveta ou um armário fechado.
+    Stash(usize),
+    /// O que vai para os bolsos.
+    Find(Find),
 }
 
 pub struct Office {
@@ -189,6 +197,15 @@ pub struct Office {
     /// What can be thrown, what is in the hand and what is in the air.
     pub loose: Vec<LooseSpot>,
     pub pack: Pack,
+    /// Chaves e o crachá provisório.
+    pub pockets: Pockets,
+    /// Gavetas e armários abertos.
+    pub stashes: [bool; STASHES.len()],
+    /// O que a portaria já contou sobre as trancas.
+    pub hinted: [bool; 3],
+    /// Há quanto tempo se segura o crachá numa porta que ele trancou.
+    pub unlocking: f32,
+    pub he_locks: bool,
     pub flight: Option<Flight>,
     /// One for each of the `SECTORS`.
     pub breakers: [Breaker; SECTORS.len()],
@@ -262,7 +279,9 @@ impl Office {
                 is_open: spot.starts_open,
                 angle: if spot.starts_open { spot.open_degrees } else { 0.0 },
                 close_left: 0.0,
-                needs_key: false,
+                locked: false,
+                his_lock: false,
+                his_passing: false,
                 inside: 0.0,
                 held_left: 0.0,
                 is_slammed: false,
@@ -321,6 +340,11 @@ impl Office {
             chest: Chest::default(),
             loose: plan.loose.clone(),
             pack: Pack::default(),
+            pockets: Pockets::default(),
+            stashes: [false; STASHES.len()],
+            hinted: [false; 3],
+            unlocking: 0.0,
+            he_locks: HE_LOCKS_DOORS,
             flight: None,
             breakers: Default::default(),
             showdown: Showdown::default(),
@@ -361,7 +385,8 @@ impl Office {
             lamp_clock: 0.0,
         };
         o.place_elevator();
-        o.lock_rooms(seed);
+        o.keep_one_key(seed);
+        o.set_locks();
         o
     }
 }
@@ -397,6 +422,7 @@ impl Office {
             self.visited[zone] = true;
         }
         self.tick_haven();
+        self.tick_his_locks();
         self.tick_messages();
         self.tick_arrival();
         self.tick_later();
@@ -480,7 +506,7 @@ impl Office {
             // After what he says about the first one.
             self.intro_sent = 2;
             let text = format!(
-                "Sem energia no andar: use a lanterna (F). Saída só com crachá. O seu está no bolso do {}.",
+                "Sem energia no andar: use a lanterna (F). Seu crachá foi bloqueado. Saída só com o do {}.",
                 names().manager
             );
             self.post(Mail::new("Portaria", &text, About::Anything).urgent())
@@ -603,9 +629,13 @@ impl Office {
 
     /// Daniel needs no key.
     pub fn open_by_itself(&mut self, i: usize) {
-        if self.doors[i].is_held() || HAVEN_DOORS.contains(&i) {
+        let shut_to_him = self.doors[i].locked && matches!(bolt_of(i), Bolt::Key(_) | Bolt::Bar);
+        if self.doors[i].is_held() || HAVEN_DOORS.contains(&i) || shut_to_him {
             return;
         }
+        // O crachá mestre passa, e tranca de novo depois se for o caso.
+        self.doors[i].his_lock = false;
+        self.doors[i].his_passing = i >= FIRE_DOORS;
         self.doors[i].close_left = 3.0;
         if !self.doors[i].is_open {
             self.memory.knows_door(i, true);
@@ -664,13 +694,13 @@ impl Office {
 
     pub fn use_door(&mut self, i: usize) {
         let is_open = self.doors[i].is_open;
-        if self.is_key_needed(i) {
-            if self.held() != Some(Thing::Key) {
-                self.refuse_door(i);
+        if self.is_locked_to_player(i) {
+            if !self.try_the_lock(i) {
                 return;
             }
-            self.doors[i].needs_key = false;
-            self.sound(S_KEY, self.doors[i].spot.at, 2.0)
+        } else if self.doors[i].locked && bolt_of(i) == Bolt::Bar {
+            // A barra sai de vez.
+            self.unlock_door(i)
         }
         self.doors[i].close_left = 0.0;
         if is_open && !self.is_doorway_clear(i) {

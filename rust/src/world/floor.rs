@@ -380,7 +380,7 @@ pub const DOORS: [(f32, f32, bool, f32, bool); 30] = [
     (10.5, -13.0, false, 1.0, false),
     (10.5, -2.0, false, -1.0, false),
     (-5.5, -80.5, false, -1.0, false),
-    (-10.5, -68.0, false, -1.0, true),
+    (-10.5, -68.0, false, -1.0, false),
     (9.0, -83.0, true, 1.0, false),
     (12.0, -88.0, true, 1.0, false),
     (12.0, -94.5, true, 1.0, false),
@@ -398,7 +398,7 @@ pub const DOORS: [(f32, f32, bool, f32, bool); 30] = [
     (-16.0, -100.5, true, -1.0, false),
     (-16.0, -113.5, true, -1.0, false),
     (-16.0, -126.5, true, -1.0, false),
-    (-32.5, -133.0, false, 1.0, true),
+    (-32.5, -133.0, false, 1.0, false),
     // The fire doors that cut the long corridors, shut and never locked: see `FIRE_DOORS`.
     (7.5, -30.5, false, 1.0, false),
     (7.5, -68.0, false, 1.0, false),

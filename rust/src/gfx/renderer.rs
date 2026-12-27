@@ -73,6 +73,9 @@ struct Movers {
     elevator: GpuMesh,
     locker_front: GpuMesh,
     badge: GpuMesh,
+    lock_bar: GpuMesh,
+    drawer: GpuMesh,
+    stash_door: GpuMesh,
     /// In the order of `THINGS`.
     things: [GpuMesh; THINGS.len()],
     fist: GpuMesh,
@@ -263,6 +266,9 @@ fn build_movers(detail: u8) -> Movers {
         elevator: made(&|m| m.elevator_leaf(HERE)),
         locker_front: made(&|m| m.locker_front(HERE)),
         badge: made(&|m| m.badge(HERE)),
+        lock_bar: made(&|m| m.lock_bar()),
+        drawer: made(&|m| m.drawer_front()),
+        stash_door: made(&|m| m.stash_door()),
         things: THINGS.map(|thing| made(&|m| m.thing_of(thing))),
         fist: made(&Mesh::hand_that_holds),
         puff: made(&Mesh::puff),
@@ -805,7 +811,8 @@ impl Renderer {
             };
             self.mover(mesh, placed_yaw(p.spot.at, p.spot.yaw), 1.0);
         }
-        for clue in CLUES {
+        self.draw_locks(o, from);
+        for clue in CLUES.into_iter().filter(|clue| o.is_clue_out(*clue)) {
             let spot = o.clue_place(clue);
             if self.reaches(from, spot.at, 0.3, 15.0) {
                 self.mover(if clue == Clue::PostIt { m.post_it } else { m.note }, spot.place(), 1.6);
@@ -836,6 +843,27 @@ impl Renderer {
         }
         self.draw_showdown(o, from);
         self.draw_him(o, from);
+    }
+
+    fn draw_locks(&mut self, o: &Office, from: View) {
+        let m = self.movers;
+        for (part, at, glow) in o.lock_parts() {
+            // The lamps of the doors carry the height of the box of a breaker.
+            let height = if matches!(part, LockPart::Green | LockPart::Red) { 1.4 } else { 0.0 };
+            if !self.reaches(from, at.translation.add(v3(0.0, height, 0.0)), 1.4, 21.0) {
+                continue;
+            }
+            let mesh = match part {
+                LockPart::Green => m.breaker_on,
+                LockPart::Red => m.breaker_off,
+                LockPart::Bar => m.lock_bar,
+                LockPart::Drawer => m.drawer,
+                LockPart::StashDoor => m.stash_door,
+                LockPart::Card => m.badge,
+                LockPart::Key => m.things[Thing::Key as usize],
+            };
+            self.mover(mesh, at, glow);
+        }
     }
 
     fn draw_lamps(&mut self, o: &Office, from: View) {
@@ -955,6 +983,7 @@ impl Renderer {
                 Thing::Stapler => (0.04, 0.36),
                 Thing::Fuse => (0.05, 0.2),
                 Thing::Key => (0.0, 0.27),
+                Thing::Crowbar => (0.03, 0.9),
                 Thing::Mug | Thing::Coffee => (0.06, 0.29),
             };
             rl::begin_texture(self.things[slot]);
@@ -987,7 +1016,7 @@ impl Renderer {
             rl::texture_slot(0);
             self.enable_sheet();
             // The key lies down: it is shown standing.
-            let lean = if carried.thing == Thing::Key { 60.0 } else { 0.0 };
+            let lean = if matches!(carried.thing, Thing::Key | Thing::Crowbar) { 60.0 } else { 0.0 };
             let turn = placed_yaw(NO_TURN, o.elapsed * 50.0 + slot as f32 * 70.0).mul(placed(NO_TURN, v3(lean, 0.0, 0.0)));
             self.mover(self.movers.things[carried.thing as usize], turn, 1.0);
             self.leave_surfaces();

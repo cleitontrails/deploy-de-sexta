@@ -83,13 +83,14 @@ impl<T: Stored> Stored for Vec<T> {
     }
 }
 
-const THINGS: [(&str, Thing); 6] = [
+const THINGS: [(&str, Thing); 7] = [
     ("mug", Thing::Mug),
     ("stapler", Thing::Stapler),
     ("coffee", Thing::Coffee),
     ("extinguisher", Thing::Extinguisher),
     ("fuse", Thing::Fuse),
     ("key", Thing::Key),
+    ("crowbar", Thing::Crowbar),
 ];
 
 impl Stored for Thing {
@@ -251,6 +252,10 @@ saved_fields! {
     flipped: usize = 0,
     doors_open: Vec<bool> = Vec::new(),
     doors_locked: Vec<bool> = Vec::new(),
+    doors_his: Vec<bool> = Vec::new(),
+    finds: [bool; FINDS.len()] = [false; FINDS.len()],
+    stashes: [bool; 3] = [false; 3],
+    hinted: [bool; 3] = [false; 3],
     pickups_taken: Vec<bool> = Vec::new(),
     loose: Vec<SavedLoose> = Vec::new(),
     pack: [Option<Carried>; PACK_SLOTS] = [None; PACK_SLOTS],

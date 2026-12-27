@@ -29,6 +29,7 @@ pub fn use_of(thing: Thing) -> &'static str {
         Thing::Fuse => "[E] num disjuntor: religa as luzes do setor.",
         Thing::Coffee => "Espaço bebe: pernas mais rápidas por 10 s. Sobra a caneca.",
         Thing::Key => "[E] numa porta trancada à chave.",
+        Thing::Crowbar => "Na mão, [E] força o que está emperrado.",
     }
 }
 
@@ -38,6 +39,7 @@ pub fn pockets(o: &Office) -> String {
     if o.showdown.stage != Stage::Peace {
         all.push("pistola")
     }
+    all.extend(FINDS.into_iter().filter(|find| o.pockets.has(*find)).map(Find::name));
     if o.mission.has_badge {
         all.push("crachá")
     }
@@ -178,6 +180,7 @@ impl Interface {
             Some(Carried { thing: Thing::Coffee, .. }) => "Café: Espaço bebe".to_string(),
             Some(Carried { thing: Thing::Fuse, .. }) => "Fusível: [E] no disjuntor".to_string(),
             Some(Carried { thing: Thing::Key, .. }) => "Chave: [E] na porta".to_string(),
+            Some(Carried { thing: Thing::Crowbar, .. }) => "Pé de cabra: [E] força".to_string(),
             None => "[B] Mochila".to_string(),
         };
         let left = 312.0 - self.width_of(&text) + sway;
