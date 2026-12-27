@@ -276,7 +276,7 @@ pub enum Owner {
     Canvas,
     /// The letters and the icons, as large as the window shows them.
     Letters,
-    /// A planta de papel: a folha de agora, a de antes e o "eu".
+    /// A planta de papel: a folha de agora, a de antes e o "eu"; e o objeto que se lê de perto.
     Paper(u8),
 }
 

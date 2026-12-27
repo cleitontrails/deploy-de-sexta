@@ -1,4 +1,5 @@
-//! O painel em close: as quatro peles das sabotagens e os papéis. Desenhado no miolo de 320 por 240,
+//! O painel em close: as quatro peles das sabotagens. Os objetos que se leem estão em
+//! `sheets.rs`. Desenhado no miolo de 320 por 240,
 //! por cima do jogo, que continua.
 
 use super::interface::{Anchor, Interface, ink};
@@ -14,8 +15,6 @@ const MIDDLE: f32 = LEFT + WIDE * 0.5;
 pub const PANEL_ASIDE: f32 = 8.0 - LEFT;
 const CARD_LEFT: f32 = LEFT + PANEL_ASIDE + WIDE + 4.0;
 const CARD_WIDTH: f32 = 316.0 - CARD_LEFT;
-
-const CABLE_NAMES: [&str; CABLES] = ["vermelho", "amarelo", "azul", "branco"];
 
 fn cable_color(cable: usize) -> Color {
     [ink(0.86, 0.22, 0.17, 1.0), ink(0.95, 0.78, 0.2, 1.0), ink(0.25, 0.5, 0.95, 1.0), ink(0.9, 0.9, 0.86, 1.0)][cable]
@@ -38,59 +37,14 @@ impl Interface {
         }
     }
 
-    /// O desenho dos cabos: cada cor com o fio até o número da porta.
-    pub fn draw_diagram(&self, s: &Solutions, x: f32, y: f32, width: f32, row: f32) {
-        for i in 0..CABLES {
-            let at = y + row * i as f32;
-            let port = s.cables[i] as usize;
-            self.fill(x, at, 8.0, 6.0, cable_color(i));
-            self.frame_of(x, at, 8.0, 6.0, ink(0.1, 0.1, 0.1, 1.0));
-            self.wire((x + 10.0, at + 3.0), (x + width - 16.0, y + row * port as f32 + 3.0), cable_color(i));
-            let number = (i + 1).to_string();
-            self.text(&number, x + width - 6.0, at - 3.0, 0.0, Anchor::Middle, 1.0, ink(0.6, 0.62, 0.62, 1.0));
-        }
-    }
-
-    /// O desenho como o painel o mostra: nome e cor de cada cabo, e o fio até o número da porta.
-    pub fn draw_cable_map(&self, s: &Solutions, x: f32, y: f32, width: f32, row: f32) {
-        let (swatch, port) = (x + 52.0, x + width - 16.0);
-        let pale = ink(0.86, 0.86, 0.8, 1.0);
-        for i in 0..CABLES {
-            let at = y + row * i as f32;
-            self.text(CABLE_NAMES[i], x, at, 0.0, Anchor::Left, 1.0, pale);
-            self.fill(swatch, at + 2.0, 12.0, 8.0, cable_color(i));
-            self.frame_of(port, at, 14.0, 12.0, pale);
-            self.text(&(i + 1).to_string(), port + 7.0, at, 0.0, Anchor::Middle, 1.0, pale);
-        }
-        for i in 0..CABLES {
-            let to = y + row * s.cables[i] as f32 + 6.0;
-            self.wire((swatch + 12.0, y + row * i as f32 + 6.0), (port, to), cable_color(i))
-        }
-    }
-
-    /// Ao lado do painel aberto, o que os papéis dele disseram. Os cabos vão nas mesmas linhas do painel.
-    pub fn draw_clue_card(&self, o: &Office, card: &Entry) {
+    /// Ao lado do painel aberto, o que se leu sobre ele.
+    pub fn draw_clue_card(&self, card: &Entry) {
         let (x, width) = (CARD_LEFT, CARD_WIDTH);
         let gold = ink(1.0, 0.8, 0.3, 1.0);
         let pale = ink(0.86, 0.86, 0.8, 1.0);
         self.fill(x, TOP, width, TALL, ink(0.04, 0.07, 0.08, 0.97));
         self.frame_of(x, TOP, width, TALL, gold);
         let middle = x + width * 0.5;
-        if card.extra == Extra::Diagram {
-            self.text("DESENHO", middle, TOP + 5.0, 0.0, Anchor::Middle, 1.0, gold);
-            let row = |i: usize| TOP + 28.0 + 23.0 * i as f32;
-            let (swatch, port) = (x + 8.0, x + width - 24.0);
-            for i in 0..CABLES {
-                self.fill(swatch, row(i), 14.0, 10.0, cable_color(i));
-                self.frame_of(port, row(i) - 2.0, 16.0, 14.0, pale);
-                self.text(&(i + 1).to_string(), port + 8.0, row(i) - 1.0, 0.0, Anchor::Middle, 1.0, pale);
-            }
-            for i in 0..CABLES {
-                let to = row(o.puzzles.solutions.cables[i] as usize) + 5.0;
-                self.wire((swatch + 14.0, row(i) + 5.0), (port, to), cable_color(i))
-            }
-            return;
-        }
         let mut y = TOP + 5.0;
         y += self.text(&card.heading, middle, y, width - 8.0, Anchor::Middle, 1.0, gold) + 8.0;
         self.text(&card.text, middle, y, width - 6.0, Anchor::Middle, 1.0, pale);
@@ -104,31 +58,6 @@ impl Interface {
             Panel::Clue(clue) => self.draw_clue(o, clue),
             Panel::Job(job) => self.draw_job(o, job),
         }
-    }
-
-    fn draw_clue(&self, o: &Office, clue: Clue) {
-        let yellow = clue == Clue::PostIt;
-        let (x, width) = if yellow { (90.0, 140.0) } else { (76.0, 168.0) };
-        let paper = if yellow { ink(0.93, 0.83, 0.36, 1.0) } else { ink(0.82, 0.8, 0.72, 1.0) };
-        let writing = ink(0.1, 0.1, 0.16, 1.0);
-        self.fill(x + 3.0, TOP + 3.0, width, TALL - 12.0, ink(0.0, 0.0, 0.0, 0.5));
-        self.fill(x, TOP, width, TALL - 12.0, paper);
-        let (title, lines) = clue_text(clue, &o.puzzles.solutions);
-        let mut y = TOP + 8.0;
-        y += self.text(title, 160.0, y, width - 12.0, Anchor::Middle, 1.0, writing) + 6.0;
-        self.fill(x + 12.0, y - 3.0, width - 24.0, 1.0, ink(0.1, 0.1, 0.16, 0.5));
-        if clue == Clue::Diagram {
-            // Os números e os fios precisam de fundo escuro para as cores aparecerem.
-            self.fill(x + 16.0, y + 2.0, width - 32.0, 80.0, ink(0.16, 0.16, 0.18, 1.0));
-            self.draw_diagram(&o.puzzles.solutions, x + 26.0, y + 11.0, width - 52.0, 19.0);
-            y += 86.0;
-        }
-        for line in lines {
-            let scale = if yellow && y < TOP + 40.0 { 2.0 } else { 1.0 };
-            y += self.text(&line, 160.0, y, width - 12.0, Anchor::Middle, scale, writing) + 5.0;
-        }
-        let out = "[E] ou Esc: guardar";
-        self.text(out, 160.0, TOP + TALL - 26.0, 0.0, Anchor::Middle, 1.0, ink(0.3, 0.28, 0.24, 1.0));
     }
 
     fn draw_job(&self, o: &Office, job: Job) {
@@ -189,7 +118,7 @@ impl Interface {
         self.text("Esc", LEFT + WIDE - 12.0, TOP + 5.0, 0.0, Anchor::Middle, 1.0, small);
     }
 
-    /// Quantos papéis faltam e onde está cada um.
+    /// O que ele pede, a quem ainda não sabe a resposta.
     fn draw_briefing(&self, o: &Office, job: Job, pale: Color, gold: Color) {
         let (title, hints) = o.briefing_text(job);
         let mut y = TOP + 22.0;
@@ -198,7 +127,7 @@ impl Interface {
             self.fill(LEFT + 8.0, y + 4.0, 3.0, 3.0, gold);
             y += self.text(hint, LEFT + 16.0, y, WIDE - 26.0, Anchor::Left, 1.0, pale) + 5.0;
         }
-        self.text("Onde: no celular e na planta.", MIDDLE, TOP + TALL - 28.0, 0.0, Anchor::Middle, 1.0, gold);
+        self.text("Errar aqui faz barulho.", MIDDLE, TOP + TALL - 28.0, 0.0, Anchor::Middle, 1.0, gold);
     }
 
     fn draw_terminal(&self, p: &Puzzles, pale: Color, gold: Color) {

@@ -40,9 +40,9 @@ fn search_an_unread_paper_flashes_briefly_up_to_twelve_metres() {
 #[test]
 fn search_a_read_paper_stops_flashing() {
     let mut o = quiet_office(1);
-    let at = o.clue_place(Clue::Diagram).at;
+    let at = o.clue_place(Clue::Tag).at;
     away_from(&mut o, at, 4.0);
-    o.puzzles.read_clue(Clue::Diagram);
+    o.puzzles.read_clue(Clue::Tag);
     assert_eq!(flashing(&mut o, at), 0.0);
 }
 
@@ -98,7 +98,7 @@ fn search_no_paper_hides_from_whoever_stands_near_it() {
 #[test]
 fn search_the_first_paper_is_in_front_of_whoever_starts_the_night() {
     let o = quiet_office(5);
-    let place = o.clue_place(Clue::MailStart);
+    let place = o.clue_place(Clue::Email);
     let to = place.at.sub(START_AT);
     let ahead = forward_of(o.player.yaw);
     let flat = v3(to.x, 0.0, to.z);
@@ -114,42 +114,24 @@ fn search_the_night_begins_by_telling_about_the_papers_once() {
     for _ in 0..(30.0 / STEP) as usize {
         s.office.tick(STEP, Controls::default());
         let lines = s.office.cues.drain(..);
-        told += lines.filter(|c| matches!(c, Cue::Notice(t) if t.contains("papéis") && t.contains("celular"))).count();
+        told += lines.filter(|c| matches!(c, Cue::Notice(t) if t.contains("ler") && t.contains("celular"))).count();
     }
     assert_eq!(told, 1);
 }
 
+/// O painel diz o que pede e nunca onde procurar.
 #[test]
-fn search_a_panel_without_the_clue_tells_what_is_missing_and_where() {
+fn search_a_panel_without_the_clue_tells_what_it_asks_for_and_never_where() {
     let mut o = quiet_office(2);
-    let front = Errand::Task(Job::Power).stand(&o);
-    put(&mut o, front);
-    o.open_panel(Job::Power);
-    assert!(o.briefing);
-    let (title, hints) = o.briefing_text(Job::Power);
-    assert_eq!(title, "FALTAM 3 PAPÉIS");
-    assert_eq!(hints.len(), 3);
-    for (clue, hint) in [Clue::Order1, Clue::Order2, Clue::Order3].into_iter().zip(&hints) {
-        assert_eq!(hint, &o.clue_place(clue).hint);
-        // O número pintado junto à porta da sala, que se confere no andar e no mapa.
-        let zone = piece_zone(o.puzzles.solutions.rooms[clue.piece().unwrap()]);
-        assert!(hint.contains(&format!(" {} ", zone_number(zone))), "{zone}: {hint}");
-    }
-    o.puzzles.read_clue(Clue::Order1);
-    o.puzzles.read_clue(Clue::Order2);
-    assert_eq!(o.briefing_text(Job::Power).0, "FALTA 1 PAPEL");
-}
-
-#[test]
-fn search_every_hint_names_a_thing_and_never_a_sector() {
-    let o = quiet_office(1);
-    let sectors = ["SALA DA TI", "JURÍDICO", "RH", "AUDITÓRIO", "DEPÓSITO", "RECEPÇÃO", "PALANQUE"];
-    for clue in CLUES {
-        let hint = o.clue_place(clue).hint;
-        assert!(hint.chars().count() <= 90, "comprida: {hint}");
-        for sector in sectors {
-            assert!(!hint.to_uppercase().split(|c: char| !c.is_alphabetic()).any(|w| w == sector), "{hint}");
+    for job in JOBS {
+        o.open_panel(job);
+        assert!(o.briefing, "{job:?}");
+        let (title, said) = o.briefing_text(job);
+        let all = format!("{title} {}", said.join(" ")).to_uppercase();
+        for word in ["GAVETA", "SALA", "JURÍDICO", "MURAL", "ESTANTE", "MESA", "ARMÁRIO", "CELULAR", "PLANTA"] {
+            assert!(!all.contains(word), "{job:?}: {all}");
         }
+        o.close_panel();
     }
 }
 
@@ -173,40 +155,34 @@ fn search_the_list_of_what_is_missing_closes_with_use_and_steps_aside_for_the_ar
 fn search_a_known_panel_opens_straight() {
     let mut o = quiet_office(2);
     o.puzzles.read_clue(Clue::PostIt);
+    o.puzzles.read_clue(Clue::Photo);
     o.open_panel(Job::Screen);
     assert!(!o.briefing);
 }
 
+/// A marca vem do que se leu: o painel põe a primeira, e cada objeto põe os que cita.
 #[test]
-fn search_the_phone_keeps_what_to_look_for_and_marks_it_read() {
-    let mut o = quiet_office(2);
-    assert!(clue_notes(&o).is_empty());
-    o.open_panel(Job::Mail);
-    o.close_panel();
-    let notes = clue_notes(&o);
-    let looking: Vec<_> = notes.iter().filter(|e| e.heading == "A procurar").map(|e| e.text.clone()).collect();
-    assert_eq!(looking, [Clue::MailStart, Clue::MailEnd].map(|c| o.clue_place(c).hint.to_string()));
-    o.read_clue(Clue::MailStart);
-    let notes = clue_notes(&o);
-    assert_eq!(notes.iter().filter(|e| e.heading == "A procurar").count(), 1);
-    assert!(notes.iter().any(|e| e.heading == "Senha do ponto" && e.text.ends_with("_ _")));
-}
-
-#[test]
-fn search_the_map_marks_the_region_only_once_the_paper_is_wanted() {
+fn search_the_map_marks_only_what_one_already_heard_of() {
     let mut o = quiet_office(4);
     assert!(o.marks().is_empty());
     o.open_panel(Job::Power);
-    let marks = o.marks();
-    assert_eq!(marks.len(), 3);
-    for (clue, region) in &marks {
+    let of = |o: &Office| o.marks().into_iter().map(|(clue, _)| clue).collect::<Vec<_>>();
+    assert_eq!(of(&o), [Clue::WorkOrder]);
+    o.read_clue(Clue::WorkOrder);
+    assert_eq!(of(&o), [Clue::Minutes, Clue::Legend]);
+    for (clue, region) in &o.marks() {
         let at = o.clue_place(*clue).at;
         assert!(region.holds(at), "{clue:?} fora da marca");
         assert!(flat_distance(region.center, at) > 0.5, "{clue:?}: a marca aponta o ponto exato");
         assert!(region.area.width <= 16.0 && region.area.depth <= 18.0);
     }
-    o.read_clue(Clue::Order1);
-    assert_eq!(o.marks().len(), 2);
+    o.read_clue(Clue::Minutes);
+    assert_eq!(of(&o), [Clue::Legend]);
+    // Os do dia a dia não são marcados nunca, e quem os lê não ganha marca.
+    for clue in [Clue::Menu, Clue::Notice, Clue::Napkin] {
+        o.read_clue(clue)
+    }
+    assert_eq!(of(&o), [Clue::Legend]);
 }
 
 #[test]
@@ -222,9 +198,9 @@ fn search_a_save_keeps_what_one_is_looking_for() {
 #[test]
 fn search_the_head_turns_to_an_unread_paper_from_six_metres() {
     let mut o = quiet_office(5);
-    let place = o.clue_place(Clue::MailStart);
+    let place = o.clue_place(Clue::Email);
     // De pé ao sul dele, olhando para o norte.
     o.player.at = v3(place.at.x, 0.0, place.at.z + 2.0);
-    assert!(matches!(o.interest(None), Some((Interest::Thing(Target::Clue(Clue::MailStart)), _))));
+    assert!(matches!(o.interest(None), Some((Interest::Thing(Target::Clue(Clue::Email)), _))));
     const { assert!(INTEREST_PAPER >= 6.0 && INTEREST_PAPER <= GLINT_REACH) }
 }

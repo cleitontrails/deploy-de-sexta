@@ -257,24 +257,28 @@ impl Robot {
             self.fetch(o, at);
             return;
         }
-        // O diagrama está na mesma sala que o começo da senha: quem passa ali já leva.
-        if !self.lost && job == Job::Mail && o.puzzles.has_read(Clue::MailStart) && !o.puzzles.has_read(Clue::Diagram) {
-            self.read(o, Clue::Diagram);
+        // O que a rede pede está perto de onde a noite começa: quem passa ali já leva.
+        if !self.lost
+            && job == Job::Mail
+            && o.puzzles.has_read(Clue::Email)
+            && let Some(clue) = o.puzzles.missing(Job::Network)
+        {
+            self.read(o, clue);
             return;
         }
-        if job == Job::Mail && o.puzzles.has_read(Clue::MailStart) && !o.stashes[ST_HR] {
+        if job == Job::Mail && o.puzzles.has_read(Clue::Email) && !o.stashes[ST_HR] {
             self.force_the_cabinet(o);
             return;
         }
         if self.lost && (!o.puzzles.knows(job) || self.seen.iter().any(|(clue, _)| !o.puzzles.has_read(*clue))) {
             self.seek(o, job)
         } else if let Some(clue) = o.puzzles.missing(job) {
-            // Os três pedaços, o mais perto primeiro.
+            // O que falta ler, o mais perto primeiro.
             let here = o.player.at;
             let gap = |c: &Clue| flat_distance(o.clue_place(*c).front, here);
             let clue = CLUES
                 .into_iter()
-                .filter(|c| c.job() == job && !o.puzzles.has_read(*c) && o.is_clue_out(*c))
+                .filter(|c| c.is_needed_for(job) && !o.puzzles.has_read(*c) && o.is_clue_out(*c))
                 .min_by(|a, b| gap(a).total_cmp(&gap(b)))
                 .unwrap_or(clue);
             self.read(o, clue)
@@ -951,7 +955,8 @@ impl Robot {
         let eye = o.eye();
         let ahead = forward_of(o.player.yaw);
         for (at, clue) in o.glint_spots() {
-            let Some(clue) = clue else { continue };
+            // Passa reto pelos papéis do dia a dia.
+            let Some(clue) = clue.filter(|clue| clue.job().is_some()) else { continue };
             // O que pisca na porta do armário ainda não é um papel que se leia.
             if !o.is_clue_out(clue) || self.seen.iter().any(|(known, _)| *known == clue) || flat_distance(o.player.at, at) > GLINT_REACH {
                 continue;
@@ -973,7 +978,7 @@ impl Robot {
             self.read_seen(o, clue, at);
             return;
         }
-        let mark = o.marks().into_iter().filter(|(clue, _)| clue.job() == job).min_by(|a, b| near(&a.1.center, &b.1.center));
+        let mark = o.marks().into_iter().filter(|(clue, _)| clue.job() == Some(job)).min_by(|a, b| near(&a.1.center, &b.1.center));
         let Some((clue, region)) = mark else {
             // Ninguém disse ainda o que esta pede.
             if self.travel(o, Errand::Task(job).stand(o), 0.35) {

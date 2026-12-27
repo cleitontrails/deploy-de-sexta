@@ -150,7 +150,7 @@ impl Office {
         let next = if self.stage() > stage && self.stage() <= 2 { Later::Lesson(self.stage()) } else { Later::Vent };
         self.after(EscalationTuning::default().vent_delay, next);
         if self.sabotage.opens_case() && self.mission.open_case() {
-            self.notice("A caixa vermelha do corredor principal abriu.")
+            self.notice("Algo destravou no corredor principal.")
         }
         self.keep_checkpoint()
     }
@@ -265,7 +265,7 @@ impl Office {
                 let must = if self.sabotage.is_done(Job::Power) { "" } else { "o quadro geral é obrigatório; " };
                 format!("Sabote o {} ({must}faltam {}): {}.", names().manager, self.sabotage.still_needed(), left.join(", "))
             }
-            Goal::Fight if self.showdown.is_on() => format!("Derrube {}. Há munição pelo chão.", names().manager),
+            Goal::Fight if self.showdown.is_on() => format!("Derrube {}.", names().manager),
             Goal::Fight => line(0),
             Goal::Badge => line(1),
             Goal::Exit | Goal::Done => line(2),
@@ -280,7 +280,7 @@ impl Office {
             _ if self.sabotage.is_done(job) => format!("{name}: feito."),
             Job::Power => format!("{name}: {} de {LEVERS} alavancas.", p.flipped),
             Job::Network => format!("{name}: {} de {CABLES} cabos.", p.cables.iter().flatten().count()),
-            Job::Mail | Job::Screen => format!("{name}: pede a senha."),
+            Job::Mail | Job::Screen => format!("{name}: pede uma senha."),
         }
     }
 }

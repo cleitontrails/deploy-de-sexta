@@ -1,11 +1,11 @@
-//! Os puzzles no andar: os papéis ao alcance, os painéis resolvidos a pé e o que acontece em volta.
+//! Os puzzles no andar: os objetos ao alcance, os painéis resolvidos a pé e o que acontece em volta.
 
 use crate::game::session_tests::playing_session;
 use crate::prelude::*;
 
-/// Lê os papéis desta, a pé e com as teclas.
+/// Lê os objetos desta, a pé e com as teclas.
 pub fn read_for(o: &mut Office, job: Job) {
-    for clue in CLUES.into_iter().filter(|clue| clue.job() == job) {
+    for clue in CLUES.into_iter().filter(|clue| clue.job() == Some(job)) {
         assert!(do_it(o, Errand::Read(clue), 240.0), "não deu para ler {clue:?} {:?}", o.clue_place(clue));
         // E fecha.
         o.tick(STEP, Controls { use_pressed: true, ..Default::default() });
@@ -38,7 +38,7 @@ fn err_once(o: &mut Office) {
 
 #[test]
 fn puzzle_every_clue_can_be_reached_and_read_before_any_panel() {
-    // Sementes até cada sala de vidro ter guardado um pedaço.
+    // Sementes até cada sala de vidro ter guardado um objeto.
     let mut rooms = [false; ROOMS_FOR_PIECES];
     let mut seed = 0;
     while rooms.contains(&false) {
@@ -55,6 +55,10 @@ fn puzzle_every_clue_can_be_reached_and_read_before_any_panel() {
             assert!(!o.sabotage.is_done(job));
             read_for(&mut o, job);
             assert!(o.puzzles.knows(job));
+        }
+        for clue in CLUES.into_iter().filter(|clue| clue.job().is_none()) {
+            assert!(do_it(&mut o, Errand::Read(clue), 240.0), "não deu para ler {clue:?}");
+            o.tick(STEP, Controls { use_pressed: true, ..Default::default() });
         }
     }
 }
@@ -96,15 +100,49 @@ fn puzzle_while_it_is_open_time_runs_and_the_player_stays() {
     assert!(o.player.at.distance(at) < 0.01 && o.elapsed > clock + 0.9 && o.prompt().is_empty());
 }
 
+/// Mexe num painel até ele recusar, sabendo tudo menos o certo.
+fn get_it_wrong(o: &mut Office, job: Job) {
+    o.briefing = false;
+    let mut answer = o.puzzles.solutions;
+    answer.cables.swap(0, 1);
+    answer.breakers.swap(0, 1);
+    for code in [&mut answer.terminal, &mut answer.keypad] {
+        code[3] = (code[3] + 1) % 10
+    }
+    for _ in 0..200 {
+        let press = o.puzzles.next_press(job, &answer).expect("há o que tocar");
+        o.press_panel(job, press);
+        if o.cues.iter().any(|c| matches!(c, Cue::Mistake { .. })) {
+            return;
+        }
+    }
+    panic!("{job:?} não recusou")
+}
+
+/// Em qualquer dos quatro, por mais longe que ele esteja.
 #[test]
-fn puzzle_a_mistake_is_heard_and_calls_him() {
-    let mut o = at_panel(6, Job::Power);
-    o.summon(v3(7.4, 0.0, -72.0), 0.0);
-    o.daniel.noise = None;
-    err_once(&mut o);
-    let stand = Job::Power.stand().at;
-    assert!(o.puzzle_noise == Some(stand) && o.panel_alarm > 0.0 && o.panel.is_some());
-    assert!(!o.sabotage.is_done(Job::Power) && o.sabotage.count() == 0);
+fn puzzle_a_mistake_in_any_panel_is_loud_and_calls_him_there() {
+    for job in JOBS {
+        let mut o = at_panel(6, job);
+        let stand = job.stand().at;
+        let far = if stand.z < -45.0 { v3(-3.0, 0.0, -12.0) } else { v3(-3.0, 0.0, -72.0) };
+        o.summon(far, 0.0);
+        o.daniel.noise = None;
+        o.cues.clear();
+        get_it_wrong(&mut o, job);
+        assert!(o.puzzle_noise == Some(stand) && o.panel_alarm > 0.0 && o.panel.is_some(), "{job:?}");
+        assert!(o.daniel.noise == Some(stand), "{job:?}: ele não ouviu");
+        let told: Vec<_> = o.cues.iter().filter(|c| matches!(c, Cue::Mistake { job: j, .. } if *j == job)).collect();
+        assert_eq!(told.len(), 1, "{job:?}");
+        assert!(!o.sabotage.is_done(job) && o.sabotage.count() == 0);
+        // E ele vem, dando a volta que for.
+        let before = flat_distance(o.daniel.at, stand);
+        let came = (0..(40.0 / STEP) as usize).any(|_| {
+            o.tick(STEP, Controls::default());
+            flat_distance(o.daniel.at, stand) < before - 12.0
+        });
+        assert!(came, "{job:?}: ele não veio, está em {:?}", o.daniel.at);
+    }
 }
 
 #[test]
@@ -150,11 +188,11 @@ fn puzzle_a_grab_closes_the_panel() {
 fn puzzle_coming_back_to_the_last_point_keeps_the_papers_read() {
     let mut s = playing_session();
     s.office.finish_job(Job::Screen);
-    s.office.read_clue(Clue::Diagram);
+    s.office.read_clue(Clue::Planner);
     s.office.close_panel();
     let answers = s.office.puzzles.solutions;
     s.try_again();
-    assert!(s.office.puzzles.has_read(Clue::Diagram) && s.office.panel.is_none());
+    assert!(s.office.puzzles.has_read(Clue::Planner) && s.office.panel.is_none());
     assert!(s.office.puzzles.solutions == answers && s.office.sabotage.is_done(Job::Screen));
 }
 
@@ -167,30 +205,126 @@ fn puzzle_a_new_match_forgets_the_papers_and_draws_again() {
     assert!(!s.office.puzzles.knows(Job::Screen) && s.office.puzzles.solutions != answers);
 }
 
-#[test]
-fn puzzle_the_papers_say_the_answers() {
-    let o = quiet_office(5);
-    let s = o.puzzles.solutions;
-    let digits = |clue| -> Vec<u8> {
-        clue_text(clue, &s).1.iter().find(|l| l.contains(|c: char| c.is_ascii_digit())).unwrap()
-            .bytes().filter(u8::is_ascii_digit).map(|b| b - b'0').collect()
+/// O que se sabe só de ler: a resposta de cada painel tirada das frases, sem olhar as soluções.
+fn worked_out(said: impl Fn(Clue) -> Vec<String>) -> ([u8; CODE], [u8; CODE], [u8; CABLES], [u8; LEVERS]) {
+    let number = |text: &str| -> u8 {
+        text.chars().filter(char::is_ascii_digit).collect::<String>().parse().expect("um número")
     };
-    assert_eq!([digits(Clue::MailStart), digits(Clue::MailEnd)].concat(), s.terminal);
-    assert_eq!(digits(Clue::PostIt), s.keypad);
-    for (i, clue) in [Clue::Order1, Clue::Order2, Clue::Order3].into_iter().enumerate() {
-        let lines = clue_text(clue, &s).1;
-        assert!(lines[0].ends_with(&(s.breakers[2 * i] + 1).to_string()));
-        assert!(lines[1].ends_with(&(s.breakers[2 * i + 1] + 1).to_string()));
+    let after = |lines: &[String], head: &str| -> String {
+        let line = lines.iter().find(|l| l.starts_with(head)).unwrap_or_else(|| panic!("{head}: {lines:?}"));
+        line.split_once(": ").expect("nome e valor").1.to_string()
+    };
+    // O e-mail diz de quem; o cartão, o dia; a escala, o mês.
+    let who = "Cida";
+    assert!(said(Clue::Email).iter().any(|l| l.contains(&format!("aniversário da {who}"))));
+    let card = said(Clue::Card);
+    assert!(card[0].starts_with(who));
+    let day = number(card.iter().find(|l| l.starts_with("Dia")).expect("o dia"));
+    let month = after(&said(Clue::Roster), who);
+    let month = MONTHS.iter().position(|m| *m == month).expect("um mês") as u8 + 1;
+    let terminal = [day / 10, day % 10, month / 10, month % 10];
+    // A foto, que o post-it cita.
+    assert!(said(Clue::PostIt)[0].contains("hora da foto"));
+    let hour: Vec<u8> = said(Clue::Photo)[0].bytes().filter(u8::is_ascii_digit).map(|b| b - b'0').collect();
+    // A cor dá o serviço, e o serviço dá a porta.
+    let (planner, tag) = (said(Clue::Planner), said(Clue::Tag));
+    let cables = CABLE_NAMES.map(|color| {
+        let service = after(&planner, color);
+        let port = tag.iter().find(|l| l.starts_with("Porta") && l.ends_with(&service)).expect("a porta");
+        number(port) - 1
+    });
+    // A hora dá a ordem das salas, e a sala dá a alavanca.
+    let (minutes, legend) = (said(Clue::Minutes), said(Clue::Legend));
+    let mut booked = minutes[1..].to_vec();
+    booked.sort();
+    let breakers = std::array::from_fn(|i| {
+        let room = booked[i].split_once(' ').expect("hora e sala").1;
+        let lever = legend.iter().find(|l| l.split_once(": ").expect("alavanca e sala").1 == room).expect("a alavanca");
+        number(lever.split(':').next().expect("o número")) - 1
+    });
+    (terminal, hour.try_into().expect("quatro números"), cables, breakers)
+}
+
+#[test]
+fn puzzle_the_objects_and_nothing_else_solve_every_panel() {
+    for seed in 0..300 {
+        let answer = Solutions::draw(seed);
+        let (terminal, keypad, cables, breakers) = worked_out(|clue| clue_text(clue, &answer).1);
+        let found = Solutions { terminal, keypad, cables, breakers, ..answer };
+        let mut p = Puzzles::new(seed);
+        for job in JOBS {
+            let solved = (0..200).any(|_| {
+                let press = p.next_press(job, &found).expect("há o que tocar");
+                let outcome = p.press(job, press);
+                assert!(outcome != Outcome::Wrong, "semente {seed} {job:?}: {found:?}");
+                outcome == Outcome::Solved
+            });
+            assert!(solved, "semente {seed} {job:?}");
+        }
     }
-    // Nenhum nome de setor nas pistas de onde procurar.
-    let o = new_office(1);
+}
+
+/// O ponto pede dois objetos: nenhum sozinho traz os quatro números, nem as portas por cor, nem as alavancas em ordem.
+#[test]
+fn puzzle_no_single_object_carries_a_whole_answer() {
+    for seed in 0..60 {
+        let s = Solutions::draw(seed);
+        let (_, month) = s.birthday();
+        for clue in CLUES {
+            let text = clue_text(clue, &s).1.join(" ").to_lowercase();
+            if clue == Clue::Card {
+                assert!(!MONTHS.iter().any(|m| text.contains(m)), "o cartão diz o mês");
+            }
+            if clue == Clue::Roster {
+                assert!(text.contains(MONTHS[month - 1]) && !text.contains(|c: char| c.is_ascii_digit()));
+            }
+            let colors = CABLE_NAMES.iter().any(|c| text.contains(c));
+            assert!(!(colors && text.contains("porta 1")), "{clue:?} liga a cor à porta");
+        }
+    }
+}
+
+/// Cada objeto tem o seu formato: nem o tamanho, nem o modelo, nem o verbo se repetem.
+#[test]
+fn puzzle_no_two_objects_look_the_same() {
+    let made = CLUES.map(|clue| {
+        let mut m = Mesh::default();
+        m.clue_object(placed(Vec3::ZERO, Vec3::ZERO), clue);
+        m
+    });
+    for (i, a) in CLUES.into_iter().enumerate() {
+        for (j, b) in CLUES.into_iter().enumerate().skip(i + 1) {
+            assert!(clue_size(a) != clue_size(b), "{a:?} e {b:?}: mesmo tamanho");
+            assert!(made[i].vertices.len() != made[j].vertices.len(), "{a:?} e {b:?}: mesmo modelo");
+            assert!(clue_verb(a) != clue_verb(b));
+        }
+    }
+}
+
+/// Na primeira leitura ele comenta, com o objeto ainda na mão, e só uma vez.
+#[test]
+fn puzzle_he_says_one_line_the_first_time_he_reads_each_object() {
     for clue in CLUES {
-        let said = o.clue_place(clue).hint.to_uppercase();
-        for zone in ZONES {
-            assert!(!said.contains(zone.name), "{clue:?}: {}", zone.name);
+        let mut o = quiet_office(3);
+        for _ in 0..(20.0 / STEP) as usize {
+            o.tick(STEP, Controls::default())
         }
-        for word in ["RH ", " TI ", "JURÍDICO", "AUDITÓRIO"] {
-            assert!(!said.contains(word), "{clue:?}: {word}");
-        }
+        let line = line_of(LEO_READS, clue as usize);
+        let said = |o: &mut Office| {
+            o.cues.clear();
+            o.read_clue(clue);
+            let mut first = None;
+            for i in 0..(8.0 / STEP) as usize {
+                o.tick(STEP, Controls::default());
+                let spoken = o.cues.drain(..).any(|c| matches!(c, Cue::Line { text, .. } if text == line));
+                if spoken && first.is_none() {
+                    first = Some(i as f32 * STEP)
+                }
+            }
+            first
+        };
+        let when = said(&mut o);
+        assert!(when.is_some_and(|t| t < 2.0), "{clue:?}: {when:?}");
+        assert!(said(&mut o).is_none(), "{clue:?} repetiu");
     }
 }

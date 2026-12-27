@@ -148,7 +148,7 @@ pub enum Note {
     Locked(usize),
     /// Uma sabotagem, feita ou por fazer; `next` é a que o andar pede agora.
     Job { job: Job, done: bool, next: bool },
-    /// Um papel que um painel pediu e ele ainda não achou.
+    /// Um objeto de que ele já ouviu falar e ainda não achou.
     Wanted(Clue),
     /// Impressora que salva e baú, pelo número da sala.
     Save(usize),
@@ -233,7 +233,7 @@ impl Office {
         }
         let next = self.sabotage.next();
         all.extend(JOBS.map(|job| Note::Job { job, done: self.sabotage.is_done(job), next: next == Some(job) }));
-        let is_open = |clue: &Clue| !self.sabotage.is_done(clue.job());
+        let is_open = |clue: &Clue| clue.job().is_some_and(|job| !self.sabotage.is_done(job));
         all.extend(self.marks().into_iter().map(|(clue, _)| clue).filter(is_open).map(Note::Wanted));
         all.extend((0..HAVEN_ZONES.len()).filter(|i| self.visited[HAVEN_ZONES[*i]]).map(Note::Save));
         if self.mission.case_open && self.showdown.stage == Stage::Peace {

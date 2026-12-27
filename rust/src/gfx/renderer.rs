@@ -93,8 +93,8 @@ struct Movers {
     batteries: GpuMesh,
     glint_paper: GpuMesh,
     glint_item: GpuMesh,
-    note: GpuMesh,
-    post_it: GpuMesh,
+    /// Os objetos que se leem, na ordem de `CLUES`.
+    papers: [GpuMesh; CLUES.len()],
     panel_tube: GpuMesh,
     strip_tube: GpuMesh,
 }
@@ -288,8 +288,7 @@ fn build_movers(detail: u8) -> Movers {
         batteries: made(&|m| m.batteries(HERE)),
         glint_paper: made(&|m| m.glint(HERE, GLINT_PAPER)),
         glint_item: made(&|m| m.glint(HERE, GLINT_ITEM)),
-        note: made(&|m| m.clue_sheet(HERE, false)),
-        post_it: made(&|m| m.clue_sheet(HERE, true)),
+        papers: CLUES.map(|clue| made(&|m| m.clue_object(HERE, clue))),
         panel_tube: made(&|m| m.lamp_tube(HERE, false)),
         strip_tube: made(&|m| m.lamp_tube(HERE, true)),
     }
@@ -821,7 +820,7 @@ impl Renderer {
         for clue in CLUES.into_iter().filter(|clue| o.is_clue_out(*clue)) {
             let spot = o.clue_place(clue);
             if self.reaches(from, spot.at, 0.3, 15.0) {
-                self.mover(if clue == Clue::PostIt { m.post_it } else { m.note }, spot.place(), 1.6);
+                self.mover(m.papers[clue as usize], spot.place(), 1.6);
             }
         }
         for g in o.glints() {

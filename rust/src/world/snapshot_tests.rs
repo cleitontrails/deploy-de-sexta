@@ -47,7 +47,6 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         later,
         pockets,
         stashes,
-        hinted,
         // Never saved: built from the plan, the same every time.
         tuning: _,
         grid: _,
@@ -137,7 +136,7 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         .collect();
     saved!(all, doors);
     let Pockets { finds } = pockets;
-    saved!(all, finds, stashes, hinted);
+    saved!(all, finds, stashes);
     let Life { quarters, tuning: _ } = life;
     saved!(all, quarters);
     let Brewers { progress, rest_left, .. } = brewers;
@@ -230,7 +229,6 @@ fn busy_night() -> Office {
     o.pockets.take(Find::Card);
     o.pockets.take(Find::Plan);
     o.stashes = [true, false, true];
-    o.hinted = [true, false, true];
     o.life.hurt(2);
     o.brewers.progress = [0.5, 0.25];
     o.brewers.rest_left = [0.0, 90.0];
@@ -245,7 +243,7 @@ fn busy_night() -> Office {
     (o.player.yaw, o.player.pitch) = (1.25, -0.2);
     (o.player.crouching, o.player.crouch_latched, o.player.coffee_left) = (true, true, 6.0);
     (o.player.battery.charge, o.player.battery.is_on) = (33.0, true);
-    o.puzzles.read_clue(Clue::Diagram);
+    o.puzzles.read_clue(Clue::Tag);
     o.puzzles.want(Job::Power);
     o.puzzles.terminal = [1, 2, 3, 4];
     (o.puzzles.typed, o.puzzles.typed_len) = ([7, 7, 0, 0], 2);

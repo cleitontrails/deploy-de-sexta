@@ -16,6 +16,8 @@ pub struct Interface {
     layout: RefCell<Layout>,
     /// The paper plan, as it was last painted.
     pub(super) sheet: RefCell<PaperSheet>,
+    /// O objeto que se lê de perto, como foi pintado por último.
+    pub(super) clue: RefCell<ClueSheet>,
     /// The shape of the picture that is being drawn on.
     pub frame: Frame,
 }
@@ -109,6 +111,7 @@ impl Interface {
             fine: None,
             layout: RefCell::default(),
             sheet: RefCell::default(),
+            clue: RefCell::default(),
             frame: Frame::default(),
         })
     }
@@ -313,10 +316,13 @@ impl Interface {
             self.in_middle(|| match &card {
                 Some(card) => {
                     self.moved((PANEL_ASIDE, 0.0), || self.draw_panel(o));
-                    self.draw_clue_card(o, card)
+                    self.draw_clue_card(card)
                 }
                 None => self.draw_panel(o),
             });
+            if let Some(Panel::Clue(_)) = o.panel {
+                self.draw_under_a_clue(h)
+            }
             return;
         }
         let (middle, limit) = column(PROMPT_WIDTH);

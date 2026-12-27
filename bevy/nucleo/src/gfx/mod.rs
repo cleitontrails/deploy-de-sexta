@@ -44,6 +44,8 @@ mod panel;
 mod phone;
 pub mod rl;
 mod screens;
+#[path = "../../../../rust/src/gfx/sheets.rs"]
+mod sheets;
 
 pub use font::*;
 pub use frame::*;
@@ -59,3 +61,4 @@ pub use paint::*;
 pub use paper::*;
 pub use phone::*;
 pub use screens::*;
+pub use sheets::*;

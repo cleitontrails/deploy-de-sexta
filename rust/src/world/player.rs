@@ -406,8 +406,7 @@ impl Office {
             }
             Target::Reader => "[E] Usar leitor".to_string(),
             Target::Task(job) => format!("[E] {}", capital(job.verb())),
-            Target::Clue(Clue::PostIt) => "[E] Ler o post-it".to_string(),
-            Target::Clue(_) => "[E] Ler o papel".to_string(),
+            Target::Clue(clue) => format!("[E] {}", clue_verb(clue)),
             Target::Brewer(i) => self.brewer_prompt(i),
             Target::Gun => format!("[E] Pegar a arma e enfrentar {}", names().manager),
             Target::Body => "[E] Pegar o crachá no bolso dele".to_string(),

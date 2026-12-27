@@ -281,7 +281,7 @@ impl Plan {
     /// Prende cada papel de parede no que há atrás dele.
     pub fn settle_papers(&mut self) {
         for clue in CLUES {
-            let place = clue_place(clue, [0; 3]);
+            let place = clue_place(clue, [0; 2]);
             if !place.flat {
                 let around = self.surfaces(place.at, 1.2);
                 self.papers.push((clue, place.settled(clue_size(clue), &around)))

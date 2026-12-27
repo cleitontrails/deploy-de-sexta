@@ -25,6 +25,7 @@ mod phone;
 mod renderer;
 pub mod rl;
 pub mod shaders;
+mod sheets;
 
 pub use font::*;
 pub use frame::*;
@@ -40,3 +41,4 @@ pub use paint::*;
 pub use paper::*;
 pub use phone::*;
 pub use renderer::*;
+pub use sheets::*;

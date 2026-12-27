@@ -32,7 +32,7 @@ impl Stage {
     fn busy(&mut self) {
         let h = &mut self.session.hud;
         h.take(&Cue::Line { who: Speaker::Leo, text: LINE.to_string(), seconds: 5.0, subtitle: true }, 5.0);
-        h.take(&Cue::Notice("Os painéis pedem o que está em papéis pelo andar. O celular anota.".to_string()), 5.0);
+        h.take(&Cue::Notice("O que você ler pelo andar fica guardado no celular.".to_string()), 5.0);
         h.take(&Cue::Message { sender: "Portaria".to_string(), text: LINE.to_string(), urgent: true }, 5.0);
         h.show_objective(LINE);
         let o = &mut self.session.office;
