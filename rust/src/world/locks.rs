@@ -363,9 +363,9 @@ impl Office {
             let lamp = if door.locked || door.his_lock { LockPart::Red } else { LockPart::Green };
             for face in [0.0, 180.0] {
                 let frame = placed_yaw(spot.at, spot.yaw + face);
-                // O batente vermelho das corta-fogo sobressai da parede: a luz vai por cima dele.
-                let out = if (FIRE_DOORS..ROOM_DOORS.start).contains(&i) { 0.155 } else { 0.06 };
-                let at = v3(DOOR_WIDTH * 0.5 + 0.12, LAMP_HEIGHT - LAMP_OF_THE_MODEL, out);
+                // Vermelha no batente vermelho das corta-fogo não se veria: a luz vai na parede, logo depois dele.
+                let (beside, out) = if (FIRE_DOORS..ROOM_DOORS.start).contains(&i) { (0.26, 0.08) } else { (0.12, 0.06) };
+                let at = v3(DOOR_WIDTH * 0.5 + beside, LAMP_HEIGHT - LAMP_OF_THE_MODEL, out);
                 all.push((lamp, frame.mul(placed_yaw(at, 0.0)), 1.6))
             }
             if door.locked && bolt_of(i) == Bolt::Bar {
