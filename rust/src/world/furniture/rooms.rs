@@ -173,9 +173,6 @@ impl Plan {
         self.solid(v3(8.7, 0.65, -56.0), v3(0.34, 1.3, 0.36));
         self.thing("impressora", 0, placed_yaw(v3(8.6, 0.0, -97.5), -90.0), L_OPEN, Mesh::printer);
         self.solid(v3(8.6, 0.5, -97.5), v3(0.5, 1.0, 0.7));
-        for (x, z) in [(8.88, -27.3), (8.88, -10.0), (8.88, -96.0)] {
-            self.panel(1.1, 1.1, v3(x, 1.55, z), POSTER, -90.0, L_OPEN)
-        }
         self.thing("caixa da arma", 0, GUN_CASE.place(), L_OPEN, Mesh::gun_case);
         // Around the exit: the sign, the reader and their lights.
         self.panel(1.16, 0.46, EXIT.point(v3(0.0, DOOR_HEIGHT + 0.27, 0.115)), EXIT_SIGN, EXIT.yaw, L_OPEN);

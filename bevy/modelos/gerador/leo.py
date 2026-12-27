@@ -481,13 +481,13 @@ def crouching_clips():
         return (frame_of(direction, pole) @ frame_of(rest, rest_pole).transposed()).to_quaternion()
 
 
-    def leg(hip, ankle, side_name, out):
+    def leg(hip, ankle, side_name, out, up=0):
         a = (REST[f'calf_{side_name}'] - REST[f'thigh_{side_name}']).length
         b = (REST[f'foot_{side_name}'] - REST[f'calf_{side_name}']).length
         reach = ankle - hip
         d = min(reach.length, (a + b) * .999)
         along = reach.normalized()
-        pole = V((out, 1, 0))
+        pole = V((out, 1, up))
         pole = (pole - along * pole.dot(along)).normalized()
         x = (a * a - b * b + d * d) / (2 * d)
         knee = hip + along * x + pole * math.sqrt(max(a * a - x * x, 0))
@@ -527,30 +527,47 @@ def crouching_clips():
         return pelvis, turns
 
 
-    def with_legs(pose, feet, out=.22):
+    def with_legs(pose, feet, out=.22, up=0):
         pelvis, turns = pose
         for s, sign in (('l', -1), ('r', 1)):
             hip = pelvis + turns['pelvis'] @ (REST[f'thigh_{s}'] - REST['pelvis'])
             ankle, foot = feet[s]
-            turns[f'thigh_{s}'], turns[f'calf_{s}'] = leg(hip, ankle, s, sign * out)
+            turns[f'thigh_{s}'], turns[f'calf_{s}'] = leg(hip, ankle, s, sign * out, up)
             turns[f'foot_{s}'] = foot
             # A ponta do pé continua no chão quando o calcanhar sobe.
             turns[f'ball_{s}'] = Quaternion() if ankle.z > ANKLE_HEIGHT and ankle.z - ANKLE_HEIGHT < .2 else foot
         return pelvis, turns
 
 
+    # Parado atrás de cobertura: joelho direito no chão, sentado quase no calcanhar, a cabeça baixa.
+    STILL_HIPS, STILL_BACK, STILL_LEAN, STILL_NOD = .31, -.22, 76, 48
+    STILL_ARMS = {'l': ((.13, .20, -1), (-.14, .80, -.40)), 'r': ((.15, -.08, -1), (-.12, .90, -.20))}
+
+    def still_feet():
+        return {'l': planted(-.14, .12, 0, 'l'), 'r': planted(.14, -.30, 55, 'r')}
+
+
+    def kneel(pose, feet, s_=1.0):
+        _, left = with_legs((pose[0], dict(pose[1])), feet, .14 * s_, .5 * s_)
+        _, right_ = with_legs((pose[0], dict(pose[1])), feet, .03 * s_, 0)
+        for bone in ('thigh', 'calf'):
+            left[f'{bone}_r'] = right_[f'{bone}_r']
+        return pose[0], left
+
+
     def crouched(phase):
         """Parado, agachado: pé esquerdo chato à frente, direito atrás na ponta. `phase` é a respiração."""
         breath = math.sin(math.tau * phase)
-        arms = {'l': ((.22, .42, -1), (-.02, 1, -.25)), 'r': ((.26, .10, -1), (.02, .85, -.55))}
-        pose = body_pose(V((0, -.09, .655 + .008 * breath)), 30 + 1.2 * breath, 4, 0, -4, arms)
-        feet = {'l': planted(-.17, .17, 0, 'l'), 'r': planted(.19, -.27, 38, 'r')}
-        return with_legs(pose, feet)
+        arms = {side: (upper, fore) for side, (upper, fore) in STILL_ARMS.items()}
+        pose = body_pose(V((0, STILL_BACK, STILL_HIPS + .006 * breath)), STILL_LEAN + 1.0 * breath, 4, 0, STILL_NOD, arms)
+        return kneel(pose, still_feet())
 
 
     # Metros por volta: a planta recua a velocidade constante, e o jogo anda a volta pelo chão percorrido.
-    METRES, STANCE, FRAMES = 1.30, .62, 36
+    METRES, STANCE, FRAMES = 1.15, .62, 36
 
+
+    WALK_HIPS, WALK_BACK, WALK_LEAN = .43, -.12, 66
 
     def sneaking(phase):
         """Andando agachado. O pé esquerdo está à frente quando `andando` também está."""
@@ -563,7 +580,7 @@ def crouching_clips():
                 t = p / STANCE
                 y = travel * (.5 - t)
                 heel = 38 * max(0, (t - .6) / .4) ** 2
-                feet[s] = planted(x, y - .02, heel, s)
+                feet[s] = planted(x, y + .06, heel, s)
             else:
                 t = (p - STANCE) / (1 - STANCE)
                 # Sai e chega com a velocidade do apoio, para não dar tranco.
@@ -572,15 +589,15 @@ def crouching_clips():
                 y = ((2 * t ** 3 - 3 * t ** 2 + 1) * y0 + (t ** 3 - 2 * t ** 2 + t) * v
                      + (-2 * t ** 3 + 3 * t ** 2) * y1 + (t ** 3 - t ** 2) * v)
                 ease = t * t * (3 - 2 * t)
-                feet[s] = planted(x, y - .02, 38 * (1 - ease), s, lift=.11 * math.sin(math.pi * t) ** 2)
+                feet[s] = planted(x, y + .06, 38 * (1 - ease), s, lift=.09 * math.sin(math.pi * t) ** 2)
             forward[s] = feet[s][0].y
         swing = (forward['l'] - forward['r']) / travel
-        arms = {'l': ((.22, .18 - .30 * swing, -1), (-.02, 1, -.45 - .15 * swing)),
-                'r': ((.22, .18 + .30 * swing, -1), (-.02, 1, -.45 + .15 * swing))}
+        arms = {'l': ((.14, -.08 - .18 * swing, -1), (-.12, .85, -.35 - .10 * swing)),
+                'r': ((.14, -.08 + .18 * swing, -1), (-.12, .85, -.35 + .10 * swing))}
         cycle = math.tau * (phase - LEAD)
         bob = -.022 * math.cos(2 * cycle - math.tau * STANCE)
         stance_side = -math.sin(cycle + math.tau * (.25 - STANCE / 2))
-        pose = body_pose(V((-.030 * stance_side, -.06, .690 + bob)), 34 + 1.5 * math.cos(2 * cycle), 7 * swing,
+        pose = body_pose(V((-.030 * stance_side, WALK_BACK, WALK_HIPS + bob)), WALK_LEAN + 1.5 * math.cos(2 * cycle), 7 * swing,
                          2.0 * stance_side, -3, arms)
         return with_legs(pose, feet)
 
@@ -607,12 +624,12 @@ def crouching_clips():
         feet, moves = {}, {}
         for side_name, begin, end in (('l', .0, .55), ('r', .25, 1.0)):
             t = smooth(min(max((k - begin) / (end - begin), 0), 1))
-            goal = planted(-.17, .17, 0, 'l') if side_name == 'l' else planted(.19, -.27, 38, 'r')
+            goal = still_feet()[side_name]
             ankle = feet0[side_name][0].lerp(goal[0], t)
             step = (goal[0] - feet0[side_name][0]).to_2d().length
             ankle.z += min(.07, step * .6) * math.sin(math.pi * t)
             feet[side_name] = (ankle, feet0[side_name][1].slerp(goal[1], t))
-        _, solved = with_legs((pelvis, dict(turns)), feet, .22 * s)
+        _, solved = kneel((pelvis, dict(turns)), feet, s)
         # A cinemática inversa não sabe a torção das pernas de `parado`: a diferença some aos poucos.
         _, first = with_legs((start, dict(turns0)), feet0, 0)
         for n in [f'{b}_{x}' for b in ('thigh', 'calf') for x in SIDES]:
@@ -771,17 +788,16 @@ if name_of == 'leo':
 # ---------------------------------------------------------------- o agarrão em par (agarrao.py)
 
 
-def grab_clips():
-    data = np.load(os.path.join(here, 'movimentos_agarrao.npz'))
-    names = [str(n) for n in data[f'{name_of}|ossos']]
-    for clip in sorted({k.split('|')[1] for k in data.files if k.startswith(name_of + '|') and k.count('|') == 2}):
+def recorded_clip(name, names, all_turns, all_pelvis, metres=None):
         animation.action = None
         for pb in arm.pose.bones:
             pb.matrix_basis = Matrix.Identity(4)
-        action = bpy.data.actions.new('agarrao_' + clip)
+        action = bpy.data.actions.new(name)
         animation.action = action
+        if metres:
+            action['metros'] = metres
         previous = {}
-        for frame, (turns, pelvis) in enumerate(zip(data[f'{name_of}|{clip}|giros'], data[f'{name_of}|{clip}|quadril'])):
+        for frame, (turns, pelvis) in enumerate(zip(all_turns, all_pelvis)):
             turn = {n: Quaternion([float(x) for x in q]) for n, q in zip(names, turns)}
             world = {}
             for k in order:
@@ -809,6 +825,27 @@ def grab_clips():
         track.mute = True
 
 
+def grab_clips():
+    data = np.load(os.path.join(here, 'movimentos_agarrao.npz'))
+    names = [str(n) for n in data[f'{name_of}|ossos']]
+    for clip in sorted({k.split('|')[1] for k in data.files if k.startswith(name_of + '|') and k.count('|') == 2}):
+        recorded_clip('agarrao_' + clip, names, data[f'{name_of}|{clip}|giros'], data[f'{name_of}|{clip}|quadril'])
+
+
+# Os gestos do Leo (gestos.py): celular, café, mancar e embaixo da mesa.
+def gesture_clips():
+    data = np.load(os.path.join(here, 'movimentos_gestos.npz'))
+    names = [str(n) for n in data['ossos']]
+    clips = sorted({k.split('|')[0] for k in data.files if k.endswith('|giros')})
+    for clip in clips:
+        for old in [t for t in animation.nla_tracks if t.name == clip]:
+            animation.nla_tracks.remove(old)
+        if clip in bpy.data.actions:
+            bpy.data.actions.remove(bpy.data.actions[clip])
+        metres = float(data[f'{clip}|metros']) if f'{clip}|metros' in data.files else None
+        recorded_clip(clip, names, data[f'{clip}|giros'], data[f'{clip}|quadril'], metres)
+
+
 for track in list(animation.nla_tracks):
     if track.name.startswith('agarrao_'):
         animation.nla_tracks.remove(track)
@@ -816,6 +853,8 @@ for action in list(bpy.data.actions):
     if action.name.startswith('agarrao_'):
         bpy.data.actions.remove(action)
 grab_clips()
+if name_of == 'leo':
+    gesture_clips()
 
 # A sola nos clips de pé: o ponto mais baixo da malha em cada um.
 for name in sorted(a.name for a in bpy.data.actions if a.name != 'agachar' and not a.name.startswith('agarrao_')):
@@ -826,11 +865,18 @@ for name in sorted(a.name for a in bpy.data.actions if a.name != 'agachar' and n
         scene.frame_set(f)
         posed = body.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
         low.append(min(v.co.z for v in posed.vertices))
-    print('SOLA_CM', name, round(min(low) * 100, 1), round(max(low) * 100, 1))
+        top = max(v.co.z for v in posed.vertices)
+    print('SOLA_CM', name, round(min(low) * 100, 1), round(max(low) * 100, 1), 'TOPO_CM', round(top * 100))
 
 animation.action = None
 for pb in arm.pose.bones:
     pb.matrix_basis = Matrix.Identity(4)
+# Depois das contas com a malha do corpo: o celular e a caneca, presos às mãos. Com o esqueleto em repouso,
+# antes de as trilhas voltarem.
+if name_of == 'leo':
+    sys.path.insert(0, here)
+    import objetos
+    objetos.make(arm)
 for track in animation.nla_tracks:
     track.mute = False
 bpy.ops.export_scene.gltf(filepath=target, export_format='GLB', export_extras=True, export_animation_mode='ACTIONS')

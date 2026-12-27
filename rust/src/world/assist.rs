@@ -26,6 +26,15 @@ impl Office {
 
     /// O que `E` usa na terceira pessoa.
     pub fn near_target(&self) -> Option<Target> {
+        self.usable()
+            .into_iter()
+            .filter_map(|(target, b)| self.near(b.lo, b.hi).map(|gap| (target, gap)))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(target, _)| target)
+    }
+
+    /// Tudo o que se usa ou se pega, com a caixa de cada coisa: o `E` e o olhar da cabeça tiram daqui.
+    pub(crate) fn usable(&self) -> Vec<(Target, Solid)> {
         let mut found: Vec<(Target, Solid)> = self.fixtures_to_use();
         for i in 0..self.doors.len() {
             let d = self.doors[i].spot;
@@ -52,10 +61,6 @@ impl Office {
             found.push((Target::Breaker(i), s.breaker.case(v3(0.5, 0.75, 0.25), v3(0.0, 1.45, 0.1))));
         }
         found
-            .into_iter()
-            .filter_map(|(target, b)| self.near(b.lo, b.hi).map(|gap| (target, gap)))
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(target, _)| target)
     }
 
     /// Nome e andamento do trabalho demorado, se ainda há o que fazer nele.

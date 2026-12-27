@@ -2,6 +2,12 @@
 
 #[path = "../../../../rust/src/game/preferences.rs"]
 mod preferences;
+mod print;
+#[path = "../../../../rust/src/game/save_file.rs"]
+mod save_file;
+#[cfg(test)]
+#[path = "../../../../rust/src/game/save_tests.rs"]
+mod save_tests;
 #[path = "../../../../rust/src/game/session.rs"]
 mod session;
 #[cfg(test)]
@@ -12,6 +18,8 @@ mod tools;
 mod window;
 
 pub use preferences::*;
+pub use print::*;
+pub use save_file::*;
 pub use session::*;
 pub use tools::*;
 pub use window::*;

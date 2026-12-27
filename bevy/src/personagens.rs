@@ -7,11 +7,12 @@
 
 use crate::andar::{Floor, Piece, part_of};
 use crate::estoque::Body;
+use crate::gestos;
 use crate::materiais::{Paint, placed, tangents, vec};
 use crate::partida::Match;
 use crate::passos::POSES;
-use bevy::animation::{ActiveAnimation, RepeatAnimation};
 use bevy::animation::graph::{AnimationGraph, AnimationGraphHandle, AnimationNodeIndex};
+use bevy::animation::{ActiveAnimation, AnimationTargetId, RepeatAnimation};
 use bevy::asset::{LoadState, RenderAssetUsages};
 use bevy::camera::visibility::NoFrustumCulling;
 use bevy::gltf::Gltf;
@@ -128,7 +129,13 @@ pub fn receive_files(
             let seconds = clips.get(clip)?.duration();
             Some((name.to_lowercase(), (graph.add_clip(clip.clone(), 1.0, root), seconds)))
         });
-        let known = known.collect();
+        let known: HashMap<String, (AnimationNodeIndex, f32)> = known.collect();
+        // Cada gesto mexe só no grupo de ossos dele.
+        for (name, groups) in gestos::CLIPS {
+            if let Some(node) = known.get(name).and_then(|(node, _)| graph.get_mut(*node)) {
+                node.mask = gestos::mask_of(groups);
+            }
+        }
         cast.ready.insert(*role, Rig { scene, graph: graphs.add(graph), clips: known });
         false
     })
@@ -148,6 +155,13 @@ pub struct Actor {
     since: f32,
     /// A última pose mostrada, contada em `POSES` por segundo.
     tick: Option<u64>,
+    arms: gestos::Arms,
+    /// Os grupos de ossos que os passos largaram para um gesto.
+    taken: u64,
+    /// O celular e a caneca, presos às mãos no arquivo.
+    props: [Option<Entity>; 2],
+    /// A lâmpada do celular.
+    lamp: Option<Entity>,
 }
 
 impl Actor {
@@ -165,6 +179,8 @@ struct Cue {
     stride: f32,
     /// No agarrão: o segundo da animação em par, contado pelas regras.
     held: Option<f32>,
+    /// Quanto do caminho para baixo da mesa já foi feito, de 0 a 1.
+    under: f32,
 }
 
 /// A troca de animação é seca: as outras param antes. As `AnimationTransitions` do Bevy não param uma animação
@@ -179,7 +195,7 @@ fn cues(o: &jogo::Office) -> Vec<Cue> {
         let clip = clip_of(foe.pose.stance, foe.pose.moving);
         // Quem tem a animação da queda cai por ela, e não como uma tábua.
         let root = placed(jogo::placed_yaw(foe.pose.at, foe.pose.yaw.to_degrees()));
-        Cue { role: Role::Manager, id: foe.id, root, clip, stride: foe.pose.stride, held: None }
+        Cue { role: Role::Manager, id: foe.id, root, clip, stride: foe.pose.stride, held: None, under: 0.0 }
     });
     foes.collect()
 }
@@ -188,7 +204,9 @@ fn player_cue(o: &jogo::Office) -> Cue {
     let p = &o.player;
     let figure = o.figure();
     let speed = figure.speed;
-    let crouching = figure.crouched || p.crouching && p.passage.is_none() && p.spot.is_none();
+    // Quem vai para baixo de uma mesa chega agachado, e sai assim.
+    let hideout = p.spot.or_else(|| p.passage.map(|way| way.place));
+    let crouching = hideout.map_or(p.crouching, |i| o.hideouts[i].place.low);
     let clip = match () {
         // Agarrado, ele se encolhe: ainda não há animação própria da luta.
         () if o.grabbed_left > 0.0 => "agachado",
@@ -203,10 +221,14 @@ fn player_cue(o: &jogo::Office) -> Cue {
     // O jogo olha para -Z com o giro zero, e os arquivos também.
     let ahead = jogo::forward_of(figure.yaw);
     let root = Transform::from_translation(at).looking_to(Vec3::new(ahead.x, 0.0, ahead.z), Vec3::Y);
-    Cue { role: Role::Player, id: 0, root, clip, stride: 0.0, held: None }
+    Cue { role: Role::Player, id: 0, root, clip, stride: 0.0, held: None, under: figure.under }
 }
 
 const GRIP: &str = "agarrao_";
+/// De agachado até encolhido embaixo de uma mesa: fica no ponto que as regras pedem.
+const HIDE: &str = "esconder";
+/// Já lá embaixo, parado: respira, em volta.
+const HIDDEN: &str = "escondido";
 
 /// No agarrão os dois partem do mesmo ponto, e a animação em par os põe um diante do outro. O Daniel segue nela
 /// enquanto está parado; quem joga, só até se soltar.
@@ -239,7 +261,12 @@ pub fn direct(
     floor: Single<Entity, With<Floor>>,
     mut actors: Query<(Entity, &mut Actor, &mut Transform)>,
     mut players: Query<&mut AnimationPlayer>,
+    mut graphs: ResMut<Assets<AnimationGraph>>,
+    mut lamp: ResMut<gestos::Lamp>,
 ) {
+    if !chase.active {
+        lamp.weight = 0.0;
+    }
     let mut cues = cues(now.office());
     if chase.active {
         cues.push(player_cue(now.office()));
@@ -250,6 +277,20 @@ pub fn direct(
         let has = |clip: &str| cast.ready[&cue.role].clips.contains_key(clip);
         if now.office().grip.is_some_and(|grip| has(grip.clip)) {
             hold(now.office(), cue)
+        }
+        if cue.held.is_none()
+            && cue.under > 0.0
+            && let Some(&(_, seconds)) = cast.ready[&cue.role].clips.get(HIDE)
+        {
+            cue.clip = HIDE;
+            cue.held = Some(cue.under * seconds);
+        }
+        if cue.clip == HIDE
+            && now.office().player.spot.is_some()
+            && let Some(&(_, seconds)) = cast.ready[&cue.role].clips.get(HIDDEN)
+        {
+            cue.clip = HIDDEN;
+            cue.held = Some(time.elapsed_secs() % seconds);
         }
     }
     let tick = (time.elapsed_secs_f64() * f64::from(POSES)) as u64;
@@ -284,9 +325,12 @@ pub fn direct(
             let speed = figure.speed;
             // Só o esconderijo de mesa é baixo: no armário entra-se de pé.
             let hidden = p.passage.is_some() || p.spot.is_some();
-            let low = figure.crouched || p.crouching && !hidden;
+            let hideout = p.spot.or_else(|| p.passage.map(|way| way.place));
+            let desk = hideout.is_some_and(|i| now.office().hideouts[i].place.low);
+            let low = desk || p.crouching && !hidden;
             let mut mix = crate::passos::wanted(speed, p.tuning.walk_speed, p.tuning.run_speed, low);
             mix.aim = p.aiming;
+            mix.hurt = now.office().life.is_hurt() && rig.clips.contains_key("mancando");
             // Mirando, as pernas seguem o rumo, e de costas a volta anda ao contrário.
             let ahead = jogo::forward_of(p.yaw);
             let v = p.velocity;
@@ -304,12 +348,30 @@ pub fn direct(
                             animation.set_weight(0.0);
                         }
                     }
+                    // As outras de corpo inteiro param, para não se misturarem a esta.
+                    for (other, (old, _)) in &rig.clips {
+                        if *old != node && is_whole(other) {
+                            player.stop(*old);
+                        }
+                    }
+                    // Sem gesto: o que toca agora é do corpo inteiro.
+                    for (name, _) in gestos::CLIPS {
+                        if let Some(&(node, _)) = rig.clips.get(name) {
+                            player.stop(node);
+                        }
+                    }
+                    for prop in actor.props.into_iter().flatten() {
+                        commands.entity(prop).insert(Visibility::Hidden);
+                    }
+                    leave_to_gesture(&mut graphs, rig, &mut actor.taken, 0);
+                    actor.arms = default();
+                    lamp.weight = 0.0;
                     player.play(node).set_weight(1.0).pause().seek_to(held_at(elapsed, seconds));
                 }
                 continue;
             }
-            if actor.playing.starts_with(GRIP) {
-                for (_, (node, _)) in rig.clips.iter().filter(|(name, _)| name.starts_with(GRIP)) {
+            if is_whole(&actor.playing) {
+                for (_, (node, _)) in rig.clips.iter().filter(|(name, _)| is_whole(name)) {
                     player.stop(*node);
                 }
                 actor.playing.clear();
@@ -318,6 +380,10 @@ pub fn direct(
             let mut gait = actor.gait;
             gait.step(mix, walked, time.delta_secs());
             actor.gait = gait;
+            let mut arms = actor.arms;
+            let hands = arms.step(now.office(), time.delta_secs(), chase.instant);
+            actor.arms = arms;
+            (lamp.from, lamp.weight) = (actor.lamp, hands.play[0].map_or(0.0, |(at, weight)| at * weight));
             if !is_new_pose {
                 continue;
             }
@@ -336,6 +402,22 @@ pub fn direct(
                     0.0
                 };
                 animation.pause().seek_to(at * seconds);
+            }
+            for ((name, _), play) in gestos::CLIPS.into_iter().zip(hands.play) {
+                let Some(&(node, seconds)) = rig.clips.get(name) else { continue };
+                let Some((at, weight)) = play else {
+                    player.stop(node);
+                    continue;
+                };
+                player.play(node).set_weight(weight).pause().seek_to(at.min(0.999) * seconds);
+            }
+            // Um arquivo sem os gestos não larga osso nenhum.
+            let taken = if gestos::CLIPS.iter().all(|(name, _)| rig.clips.contains_key(*name)) { hands.taken() } else { 0 };
+            leave_to_gesture(&mut graphs, rig, &mut actor.taken, taken);
+            for (prop, shown) in actor.props.into_iter().zip([hands.phone, hands.cup]) {
+                if let Some(prop) = prop {
+                    commands.entity(prop).insert(if shown { Visibility::Inherited } else { Visibility::Hidden });
+                }
             }
             continue;
         }
@@ -376,10 +458,33 @@ pub fn direct(
             gait: default(),
             since: 0.0,
             tick: None,
+            arms: default(),
+            taken: 0,
+            props: [None; 2],
+            lamp: None,
         };
         let actor = commands.spawn((actor, cue.root, Visibility::default(), ChildOf(*floor))).id();
         // Os arquivos olham para -Z, como tudo no jogo.
         commands.spawn((WorldAssetRoot(rig.scene.clone()), ChildOf(actor))).observe(find_player);
+    }
+}
+
+/// As animações do corpo inteiro que ficam num ponto pedido pelas regras.
+fn is_whole(clip: &str) -> bool {
+    clip.starts_with(GRIP) || clip == HIDE || clip == HIDDEN
+}
+
+/// Tira dos passos os grupos de ossos que um gesto vai usar, e devolve os que ele largou.
+fn leave_to_gesture(graphs: &mut Assets<AnimationGraph>, rig: &Rig, now: &mut u64, taken: u64) {
+    if *now == taken {
+        return;
+    }
+    *now = taken;
+    let Some(mut graph) = graphs.get_mut(&rig.graph) else { return };
+    for name in crate::passos::CLIPS {
+        if let Some(node) = rig.clips.get(name).and_then(|(node, _)| graph.get_mut(*node)) {
+            node.mask = taken;
+        }
     }
 }
 
@@ -394,6 +499,9 @@ fn find_player(
     players: Query<(), With<AnimationPlayer>>,
     dressed: Query<&MeshMaterial3d<StandardMaterial>>,
     materials: ResMut<Assets<StandardMaterial>>,
+    named: Query<(&Name, Option<&AnimationTargetId>)>,
+    mut graphs: ResMut<Assets<AnimationGraph>>,
+    mut look: ResMut<crate::olhar::Look>,
 ) {
     for part in children.iter_descendants(ready.entity) {
         let Ok(material) = dressed.get(part) else { continue };
@@ -419,6 +527,26 @@ fn find_player(
     let Some(rig) = cast.ready.get(&actor.role) else { return };
     let Some(player) = children.iter_descendants(ready.entity).find(|child| players.contains(*child)) else { return };
     commands.entity(player).insert(AnimationGraphHandle(rig.graph.clone()));
+    if actor.role == Role::Player {
+        for part in children.iter_descendants(ready.entity) {
+            let Ok((name, target)) = named.get(part) else { continue };
+            if let Some(&target) = target
+                && let Some(mut graph) = graphs.get_mut(&rig.graph)
+            {
+                graph.add_target_to_mask_group(target, gestos::group_of(name.as_str()));
+            }
+            if let Some(i) = gestos::PROPS.iter().position(|prop| *prop == name.as_str()) {
+                commands.entity(part).insert(Visibility::Hidden);
+                actor.props[i] = Some(part);
+            }
+            if let Some(i) = crate::olhar::BONES.iter().position(|(bone, _)| *bone == name.as_str()) {
+                look.bones[i] = Some(part);
+            }
+            if name.as_str() == gestos::LAMP {
+                actor.lamp = Some(part);
+            }
+        }
+    }
     actor.player = Some(player)
 }
 

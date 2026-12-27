@@ -77,7 +77,7 @@ impl Job {
 }
 
 /// A partida no momento da última sabotagem, ou da abertura do estojo.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct Checkpoint {
     done: [bool; 4],
     puzzles: Puzzles,
@@ -85,9 +85,11 @@ pub struct Checkpoint {
     yaw: f32,
     elapsed: f32,
     battery: Battery,
+    /// O que o gerente sabia.
+    memory: Memory,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 pub struct Sabotage {
     done: [bool; 4],
     pub checkpoint: Option<Checkpoint>,
@@ -119,16 +121,25 @@ impl Office {
         if self.sabotage.is_done(job) {
             return;
         }
+        let stage = self.stage();
         self.sabotage.done[job.index()] = true;
         let sound = if job == Job::Screen { S_MEETING_OFF } else { S_ROLLBACK_DONE };
         self.sound(sound, job.stand().point(v3(0.0, 1.4, 0.0)), 6.0);
         self.apply_sabotage();
         self.loud_noise(job.stand().at);
-        self.after(EscalationTuning::default().vent_delay, Later::Vent);
+        // A new stage is announced; otherwise he only complains.
+        let next = if self.stage() > stage && self.stage() <= 2 { Later::Lesson(self.stage()) } else { Later::Vent };
+        self.after(EscalationTuning::default().vent_delay, next);
         if self.sabotage.opens_case() && self.mission.open_case() {
             self.notice("A caixa vermelha do corredor principal abriu.")
         }
         self.keep_checkpoint()
+    }
+
+    /// O que um salvamento guarda delas, de volta, sem os efeitos de terem acabado de acontecer.
+    pub fn restore_jobs(&mut self, done: [bool; 4]) {
+        self.sabotage = Sabotage { done, checkpoint: None };
+        self.apply_sabotage()
     }
 
     /// Os números dele, pelo que já foi feito.
@@ -160,13 +171,17 @@ impl Office {
 
     /// O que o diretor pede da ronda. Sem a rede ele não sabe para onde chamar, mas o descanso continua.
     pub fn his_pull(&self) -> Pull {
+        // Whoever is in a safe room is not waited for at the door.
+        if self.is_safe() {
+            return Pull::Away;
+        }
         let pull = self.director.pull();
         if self.sabotage.is_done(Job::Network) && pull == Pull::Closer { Pull::Free } else { pull }
     }
 
     /// A região do andar de que a ronda se aproxima, ou se afasta no descanso.
     pub fn his_region(&self) -> Vec3 {
-        if self.sabotage.is_done(Job::Network) && self.director.pull() != Pull::Away {
+        if self.sabotage.is_done(Job::Network) && self.director.pull() != Pull::Away && !self.is_safe() {
             MIDDLE
         } else {
             self.director.region_of(self.player.at)
@@ -181,6 +196,7 @@ impl Office {
             yaw: self.player.yaw,
             elapsed: self.elapsed,
             battery: self.player.battery,
+            memory: self.memory.clone(),
         })
     }
 
@@ -188,20 +204,22 @@ impl Office {
     pub fn resume(plan: &Plan, seed: usize, point: Checkpoint, with_daniel: bool) -> Office {
         let mut o = Office::new(plan, seed);
         o.with_daniel = with_daniel;
-        o.sabotage = Sabotage { done: point.done, checkpoint: Some(point) };
+        o.memory = point.memory.clone();
+        let (at, yaw, battery, elapsed) = (point.at, point.yaw, point.battery, point.elapsed);
         o.puzzles = point.puzzles;
+        o.sabotage = Sabotage { done: point.done, checkpoint: Some(point) };
         o.apply_sabotage();
         if o.sabotage.opens_case() {
             o.mission.open_case();
         }
-        (o.player.at, o.player.yaw, o.player.battery) = (point.at, point.yaw, point.battery);
-        o.elapsed = point.elapsed;
+        (o.player.at, o.player.yaw, o.player.battery) = (at, yaw, battery);
+        o.elapsed = elapsed;
         // As mensagens do começo já foram lidas.
         o.intro_sent = 2;
         o.skip_news();
         o.begin();
         if with_daniel {
-            let gap = |p: &Vec3| flat_distance(*p, point.at);
+            let gap = |p: &Vec3| flat_distance(*p, at);
             let far = patrol_points().into_iter().max_by(|a, b| gap(a).total_cmp(&gap(b))).unwrap_or(MANAGER_ENTRY);
             o.director.begin_relief();
             o.summon(far, 0.0)

@@ -7,6 +7,8 @@ use crate::prelude::*;
 pub struct Exposure {
     pub chasing: bool,
     pub flashlight_on: bool,
+    /// Out of battery: what is on is only the light of the phone.
+    pub phone_only: bool,
     pub crouching: bool,
     /// The player stands in the one bright room.
     pub lit: bool,
@@ -17,7 +19,7 @@ pub struct Exposure {
 pub fn sight_range(tuning: ManagerTuning, how: Exposure) -> f32 {
     let mut reach = if how.chasing { tuning.chase_vision_range } else { tuning.vision_range };
     if how.flashlight_on {
-        reach *= tuning.flashlight_range_factor;
+        reach *= if how.phone_only { tuning.phone_range_factor } else { tuning.flashlight_range_factor };
     }
     if how.crouching {
         reach *= tuning.crouch_range_factor;

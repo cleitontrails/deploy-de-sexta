@@ -222,7 +222,14 @@ impl Office {
             _ => (S_STAPLER, self.tuning.stapler_noise),
         };
         self.sound(id, f.at, 2.0);
-        self.make_noise(v3(f.at.x, 0.0, f.at.z), radius)
+        let at = v3(f.at.x, 0.0, f.at.z);
+        // Only what he hears can fool him, or teach him.
+        let old = self.would_hear(at, radius) && self.memory.is_old_trick(self.elapsed);
+        if old && self.showdown.stage == Stage::Peace && knows(self.stage(), Habit::Tricks) {
+            self.daniel.noise = Some(f.from)
+        } else {
+            self.make_noise(at, radius)
+        }
     }
 
     /// Only what does not break stays on the floor.
@@ -240,12 +247,17 @@ impl Office {
     /// furniture, on top of a tall one or in the thickness of a wall.
     pub fn within_reach(&self, at: Vec3) -> Vec3 {
         let (row, column) = (self.grid.row_of(at.z), self.grid.column_of(at.x));
-        // Beside a closed desk, E would always be for it.
+        // Beside a closed desk, E would always be for it; on the printer or the chest of a safe room too.
         let taken = |p: Vec3| {
-            let mut closed = (0..self.closed_hideouts).map(|i| self.closed_hideout_box(i));
-            closed.any(|b| p.x > b.lo.x && p.x < b.hi.x && p.z > b.lo.z && p.z < b.hi.z)
+            let closed = (0..self.closed_hideouts).map(|i| self.closed_hideout_box(i));
+            let havens = (0..HAVEN_ZONES.len()).flat_map(|i| [printer_box(i), chest_box(i)]);
+            closed.chain(havens).any(|b| p.x > b.lo.x && p.x < b.hi.x && p.z > b.lo.z && p.z < b.hi.z)
         };
-        let is_taken = taken(at);
+        // And on top of something still waiting to be picked up, for that.
+        let is_on_pickup = self.pickups.iter().any(|p| {
+            !p.taken && flat_distance(p.spot.at, at) < 0.45 && (p.spot.at.y - at.y).abs() < 0.4
+        });
+        let is_taken = taken(at) || is_on_pickup;
         // Two metres around, in cells.
         let around = 10;
         let mut beside: Option<Vec3> = None;

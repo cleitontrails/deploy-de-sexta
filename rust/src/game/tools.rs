@@ -630,6 +630,67 @@ impl Shots<'_> {
         self.session().take_cues();
     }
 
+    /// The printer and the chest of each safe room, the screen of the chest and the title with "Continuar".
+    fn havens(&mut self) {
+        let shots = [
+            ("95-salvar-deposito", v3(11.0, 0.0, -28.2), SAVE_SPOTS[0]),
+            ("95-salvar-despensa", v3(-32.2, 0.0, -128.3), SAVE_SPOTS[1]),
+            ("96-bau-deposito", v3(13.6, 0.0, -29.1), CHESTS[0]),
+            ("96-bau-despensa", v3(-33.0, 0.0, -126.0), CHESTS[1]),
+        ];
+        for (name, from, stand) in shots {
+            for (suffix, torch) in [("", true), ("-sem-lanterna", false)] {
+                self.pose(from, stand.point(v3(0.0, 0.7, 0.3)), torch);
+                self.office().without_daniel();
+                self.session().hud = Hud::default();
+                self.save(&format!("{name}{suffix}"));
+            }
+        }
+        self.pose(SAVE_SPOTS[1].point(v3(0.9, 0.0, 1.3)), SAVE_SPOTS[1].point(v3(0.0, 0.8, 0.3)), false);
+        self.office().without_daniel();
+        self.session().hud = Hud::default();
+        self.save("95-salvar-perto");
+        // As whoever comes in sees it.
+        for (name, from, stand) in [
+            ("95-salvar-porta-deposito", v3(9.55, 0.0, -29.0), SAVE_SPOTS[0]),
+            ("95-salvar-porta-despensa", v3(-32.5, 0.0, -132.3), SAVE_SPOTS[1]),
+        ] {
+            self.pose(from, stand.point(v3(0.0, 0.8, 0.3)), false);
+            self.office().without_daniel();
+            self.session().hud = Hud::default();
+            self.save(name);
+        }
+        // From the corridor: the wall over the doors and beside them.
+        let storage = v3(DOORS[1].0, 1.9, DOORS[1].1);
+        for (name, door) in [("99-porta-fora", false), ("99-porta-fora-aberta", true)] {
+            self.pose(storage.add(v3(-2.6, -1.9, 1.2)), storage, true);
+            self.office().without_daniel();
+            if door {
+                self.office().swing_door(1, true);
+                self.wait(90);
+                self.look(storage);
+            }
+            self.session().hud = Hud::default();
+            self.save(name);
+        }
+        self.pose(v3(13.7, 0.0, -28.0), CHESTS[0].point(v3(0.0, 0.5, 0.3)), true);
+        self.session().hud = Hud::default();
+        let o = self.office();
+        o.without_daniel();
+        o.open_chest();
+        for (slot, thing) in [(0, Thing::Extinguisher), (1, Thing::Coffee)] {
+            o.pack.slots[slot] = Some(Carried { thing, charge: 1.0 });
+        }
+        for (slot, thing) in [(0, Thing::Fuse), (1, Thing::Key), (2, Thing::Stapler)] {
+            o.chest.slots[slot] = Some(Carried { thing, charge: 1.0 });
+        }
+        self.save("97-bau-aberto");
+        self.session().saved = Some(Snapshot::default());
+        self.session().show_title();
+        self.save("98-titulo-continuar");
+        self.session().saved = None;
+    }
+
     /// Daniel down the corridor, far enough to test that he still reads. Last, so that no other number moves.
     fn far_away(&mut self) {
         for (name, torch) in [("90-daniel-15m", true), ("90-daniel-15m-sem-lanterna", false)] {
@@ -641,6 +702,119 @@ impl Shots<'_> {
             o.daniel.pose = Pose { at, yaw: 0.0, stance: Stance::Walk, stride: 0.4, moving: true };
             self.game.renderer.settle(&mut self.game.session.office);
             self.save(name);
+        }
+    }
+
+    /// Os gestos do corpo, e quem se esconde atrás e embaixo dos móveis. Depois de tudo, pelo mesmo motivo.
+    fn gestures(&mut self) {
+        let (at, look) = (v3(-4.0, 0.0, -72.0), v3(-14.0, 1.5, -72.0));
+        for (name, torch, raise, drinking, hurt) in [
+            ("g-lanterna", true, 0.0, 0.0, false),
+            ("g-ler-meio", false, 0.5, 0.0, false),
+            ("g-ler", false, 1.0, 0.0, false),
+            ("g-cafe-1", false, 0.0, 1.1, false),
+            ("g-cafe-2", false, 0.0, 0.7, false),
+            ("g-ferido", false, 0.0, 0.0, true),
+            ("g-ferido-lanterna", true, 0.0, 0.0, true),
+        ] {
+            self.pose(at, look, torch);
+            self.session().hud = Hud::default();
+            self.office().player.handset = if raise > 0.0 { Handset::held(raise) } else { Handset::default() };
+            if drinking > 0.0 {
+                self.office().hold_only(Thing::Coffee);
+                self.office().pack.drinking = drinking;
+            }
+            if hurt {
+                let life = &mut self.office().life;
+                life.hurt(life.quarters - 1);
+            }
+            self.save(name);
+        }
+        self.pose(at, look, false);
+        let life = &mut self.office().life;
+        life.hurt(life.quarters - 1);
+        for i in 0..4 {
+            for _ in 0..9 {
+                self.office().tick(TICK, Controls { ahead: 1.0, ..Controls::default() });
+            }
+            self.session().hud = Hud::default();
+            self.save(&format!("g-manca-{i}"));
+        }
+        let low = |o: &Office, open: bool| {
+            (0..o.hideouts.len()).find(|i| o.hideouts[*i].place.low && o.hideouts[*i].place.open == open)
+        };
+        for (name, open) in [("g-mesa-aberta", true), ("g-mesa-fechada", false)] {
+            let Some(i) = low(self.office(), open) else { continue };
+            let place = self.office().hideouts[i].place;
+            let start = placed_yaw(place.at, place.yaw).transform_point3(v3(0.35, 0.0, 1.5));
+            self.pose(start, place.at.add(v3(0.0, 1.0, 0.0)), true);
+            self.session().hud = Hud::default();
+            self.office().start_hiding(i);
+            for part in 0..4 {
+                self.wait(14);
+                self.save(&format!("{name}-entra-{part}"));
+            }
+            self.wait(60);
+            self.session().hud = Hud::default();
+            self.save(&format!("{name}-dentro"));
+            self.office().start_leaving(true);
+            for part in 0..2 {
+                self.wait(16);
+                self.save(&format!("{name}-sai-{part}"));
+            }
+        }
+        // A cabeça virada para um item no chão, de cada lado, e para o Daniel.
+        let at_head = v3(7.5, 0.0, -29.3);
+        for (name, item, daniel) in [
+            ("g-olha-nada", None, None),
+            ("g-olha-esquerda", Some(v3(-1.6, 0.9, -0.6)), None),
+            ("g-olha-direita", Some(v3(1.6, 0.9, -0.6)), None),
+            ("g-olha-daniel", None, Some(v3(-3.0, 0.0, -2.5))),
+        ] {
+            self.pose(at_head, at_head.add(v3(0.0, 1.4, -6.0)), true);
+            self.session().hud = Hud::default();
+            let o = self.office();
+            o.loose.clear();
+            o.pickups.truncate(1);
+            o.pickups[0].spot.at = at_head.add(item.unwrap_or(v3(0.0, 0.0, 40.0)));
+            if let Some(daniel) = daniel {
+                o.arrived = true;
+                o.daniel.pose.at = at_head.add(daniel);
+            }
+            eprintln!("{name}: {:?}", o.interest(None));
+            self.save(name);
+        }
+        // Agachado no aberto: parado e no meio de um passo.
+        let low = Controls { crouch: true, ..Controls::default() };
+        for (name, ahead) in [("g-agachado", 0.0), ("g-agachado-andando", 1.0)] {
+            self.pose(at, look, false);
+            for i in 0..90 {
+                self.office().tick(TICK, Controls { ahead: if i < 60 { 0.0 } else { ahead }, ..low });
+            }
+            self.session().hud = Hud::default();
+            self.save(name);
+        }
+        // Atrás de um móvel: parado e agachado a mesa esconde, de pé não.
+        for (name, height) in [("g-atras-mesa", DESK_HEIGHT), ("g-atras-balcao", 0.96), ("g-atras-divisoria", 1.25)] {
+            let found = self
+                .office()
+                .solids
+                .iter()
+                .find(|s| (s.hi.y - height).abs() < 0.01 && s.lo.y < 0.1 && s.hi.x - s.lo.x > 1.2 && s.hi.z - s.lo.z < 2.0);
+            let Some(solid) = found.copied() else {
+                eprintln!("{name}: nenhum móvel com essa altura");
+                continue;
+            };
+            let x = (solid.lo.x + solid.hi.x) * 0.5;
+            let at = v3(x, 0.0, solid.hi.z + 0.45);
+            for (suffix, crouching) in [("abaixo", true), ("acima", false)] {
+                self.pose(at, v3(x, 1.2, solid.lo.z - 2.0), false);
+                for _ in 0..60 {
+                    self.office().tick(TICK, Controls { crouch: crouching, ..Controls::default() });
+                }
+                self.session().hud = Hud::default();
+                self.save(&format!("{name}-{suffix}"));
+            }
         }
     }
 
@@ -768,6 +942,8 @@ impl Game {
         shots.puzzles();
         shots.menus();
         shots.far_away();
+        shots.gestures();
+        shots.havens();
         shots.all_saved
     }
 

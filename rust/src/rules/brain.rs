@@ -119,9 +119,13 @@ pub struct ManagerBrain {
     /// Reversed, so that the next one is popped from the end.
     pub search_queue: Vec<Vec3>,
     pub spot_to_inspect: Option<usize>,
+    /// Where to stand to look into the place he went back to, which may not be one of the `entrances`.
+    pub revisit_at: Option<Vec3>,
     pub inspect_time: f32,
     /// What he is investigating. Unknown when he was called away: then only what he senses counts.
     pub lead: Reason,
+    /// Waiting at the door of a room he does not enter: nothing changes his mind about going there.
+    pub lingers: bool,
 }
 
 impl ManagerBrain {
@@ -145,8 +149,10 @@ impl ManagerBrain {
             sees_player: false,
             search_queue: Vec::new(),
             spot_to_inspect: None,
+            revisit_at: None,
             inspect_time: 0.0,
             lead: Reason::Noise,
+            lingers: false,
         }
     }
 
@@ -168,8 +174,28 @@ impl ManagerBrain {
 
     /// Drops the current leg of the patrol, so that a new pull from the director counts at once.
     pub fn replan(&mut self, senses: Senses) {
-        if self.mood == Mood::Patrol && !self.is_suspicious() {
+        if self.mood == Mood::Patrol && !self.is_suspicious() && !self.lingers {
             self.pick_patrol_point(senses)
+        }
+    }
+
+    /// The player went where he never goes. If he was after them, he walks up to the door, stands there
+    /// for `linger` seconds and leaves; either way he forgets where they hid.
+    pub fn give_up(&mut self, door: Vec3, linger: f32) {
+        let was_hunting = self.is_hunting();
+        self.hiding_place_known = false;
+        self.found_in_hiding = false;
+        self.awareness = 0.0;
+        self.unseen_time = 0.0;
+        self.sees_player = false;
+        self.search_queue.clear();
+        self.spot_to_inspect = None;
+        self.inspected_spot = None;
+        if was_hunting {
+            self.enter(Mood::Patrol);
+            self.target = door;
+            self.wait = linger;
+            self.lingers = true;
         }
     }
 
@@ -249,6 +275,7 @@ impl ManagerBrain {
     }
 
     pub fn pick_patrol_point(&mut self, senses: Senses) {
+        self.lingers = false;
         self.target = self.planner.next_point(senses.region_center, senses.pull, senses.own_position);
         self.wait = self.planner.patrol_wait();
     }
@@ -325,6 +352,7 @@ impl ManagerBrain {
             return;
         }
         if let Some(spot) = self.spot_to_inspect {
+            self.revisit_at = None;
             self.inspected_spot = Some(spot);
             self.spot_to_inspect = None;
             self.enter(Mood::Inspect);
@@ -347,7 +375,9 @@ impl ManagerBrain {
         match self.inspect_step {
             InspectStep::Warn => {
                 if self.inspect_time >= self.tuning.inspect_warning {
-                    if let Some(spot) = self.inspected_spot {
+                    if let Some(at) = self.revisit_at.take() {
+                        self.target = at;
+                    } else if let Some(spot) = self.inspected_spot {
                         self.target = self.entrances[spot];
                     }
                     self.enter_step(InspectStep::Walk)
@@ -383,6 +413,25 @@ impl ManagerBrain {
         self.events.push(BrainEvent::Step(next))
     }
 
+    /// Something that is not as he left it: he goes and looks, as after a noise.
+    pub fn go_check(&mut self, at: Vec3) {
+        self.lead = Reason::Unknown;
+        if self.mood != Mood::Investigate {
+            self.enter(Mood::Investigate)
+        }
+        self.target = at;
+        self.wait = self.tuning.investigate_wait;
+    }
+
+    /// Back to a place where he found somebody once, to look inside again.
+    pub fn revisit(&mut self, spot: usize, entrance: Vec3) {
+        self.inspected_spot = Some(spot);
+        self.revisit_at = Some(entrance);
+        self.spot_to_inspect = None;
+        self.search_queue.clear();
+        self.enter(Mood::Inspect)
+    }
+
     /// A noise only gives away a place.
     pub fn try_investigate(&mut self, senses: Senses) -> bool {
         if !senses.heard_noise {
@@ -414,6 +463,7 @@ impl ManagerBrain {
         let previous = self.mood;
         self.mood = next;
         self.state_time = 0.0;
+        self.lingers = false;
         match next {
             Mood::Patrol => {
                 self.wait = 0.0;

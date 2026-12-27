@@ -145,7 +145,7 @@ pub fn blow(
     let smoke = now.smoke();
     let mut state = AirState {
         torch_at: eye.extend(camera.torch),
-        torch_axis: vec(camera.ahead()).extend(camera.torch_angle.to_radians().cos()),
+        torch_axis: vec(camera.ahead()).extend(crate::luzes::half_angle(camera).cos()),
         fog: COLD.mix(&SMOKY, smoke).to_vec4().truncate().extend(0.105 + 0.08 * smoke),
         lights: lights.len() as u32,
         burning: fires.len() as u32,

@@ -3,7 +3,7 @@
 //! A conta corre a cada quadro, mas o corpo só recebe o resultado `POSES` vezes por segundo, como no PS1.
 
 /// Na ordem dos pesos. `agachar` é o caminho de pé até agachado: não toca sozinha, fica no ponto pedido.
-pub const CLIPS: [&str; 10] = [
+pub const CLIPS: [&str; 13] = [
     "parado",
     "andando",
     "correndo",
@@ -14,10 +14,15 @@ pub const CLIPS: [&str; 10] = [
     "mirando_andando",
     "mirando_direita",
     "mirando_esquerda",
+    // Ferido, no lugar de `parado`, `andando` e `correndo`.
+    "mancando_parado",
+    "mancando",
+    "mancando_correndo",
 ];
+const LIMPING: usize = 10;
 pub const LOWERING: usize = 5;
 /// Quantos metros cada volta cobre (`extras.metros` do `leo.glb`); zero para as que não andam.
-const METRES: [f32; 10] = [0.0, 1.79, 3.23, 0.0, 1.30, 0.0, 0.0, 1.79, 1.10, 1.10];
+const METRES: [f32; 13] = [0.0, 1.79, 3.23, 0.0, 1.15, 0.0, 0.0, 1.79, 1.10, 1.10, 0.0, 1.75, 3.0];
 /// Quantas poses por segundo, sem meio-termo entre elas. Vale para quem joga e para o gerente.
 pub const POSES: f32 = 12.0;
 /// Abaixo desta velocidade, em m/s, o corpo mistura o passo com o parado.
@@ -31,7 +36,7 @@ const EDGE: f32 = 0.12;
 
 #[derive(Default, Clone, Copy)]
 pub struct Gait {
-    pub weights: [f32; 10],
+    pub weights: [f32; 13],
     /// De 0 a 1, em que ponto da volta.
     pub phase: f32,
     /// De 0, de pé, a 1, agachado: o ponto de `agachar`.
@@ -53,12 +58,14 @@ pub struct Wanted {
     pub aim: bool,
     /// Mirando, para onde se anda em relação ao corpo, em qualquer escala: para a frente e para a direita.
     pub toward: (f32, f32),
+    /// Com pouca vida: manca.
+    pub hurt: bool,
 }
 
 pub fn wanted(speed: f32, walk: f32, run: f32, crouch: bool) -> Wanted {
     let moving = (speed / FULL_STEP).clamp(0.0, 1.0);
     let running = ((speed - walk) / (run - walk).max(0.1)).clamp(0.0, 1.0);
-    Wanted { moving, running, crouch, aim: false, toward: (1.0, 0.0) }
+    Wanted { moving, running, crouch, aim: false, toward: (1.0, 0.0), hurt: false }
 }
 
 impl Wanted {
@@ -87,9 +94,15 @@ impl Gait {
         let ends = still * (1.0 - between);
         let (up, down) = if k < 0.5 { (ends, 0.0) } else { (0.0, ends) };
         let standing = m * (1.0 - low);
-        self.weights = [up, standing * (1.0 - r), standing * r, down, m * low, still * between, 0.0, 0.0, 0.0, 0.0];
+        self.weights = [0.0; 13];
+        self.weights[..6].copy_from_slice(&[up, standing * (1.0 - r), standing * r, down, m * low, still * between]);
+        if wanted.hurt {
+            for i in 0..3 {
+                self.weights[LIMPING + i] = std::mem::take(&mut self.weights[i]);
+            }
+        }
         if wanted.aim {
-            self.weights = [0.0; 10];
+            self.weights = [0.0; 13];
             let (ahead, right) = wanted.toward;
             let side = right.abs() / (ahead.abs() + right.abs()).max(0.001);
             // Com a volta ao contrário, o passo para um lado é o clipe do outro.
@@ -172,6 +185,20 @@ mod tests {
         // De costas e para a direita: a volta corre ao contrário, com o clipe da esquerda.
         let back_right = mixed(-1.0, 1.0);
         assert!((back_right[7] - 0.5).abs() < 0.01 && (back_right[9] - 0.5).abs() < 0.01, "{back_right:?}")
+    }
+
+    #[test]
+    fn hurt_it_limps_instead_of_standing_walking_and_running() {
+        for speed in [0.0, 2.3, 4.6] {
+            let weights = |hurt| {
+                let mut gait = Gait::default();
+                gait.step(Wanted { hurt, ..wanted(speed, 2.3, 4.6, false) }, 0.0, 1.0 / 60.0);
+                gait.weights
+            };
+            let (well, hurt) = (weights(false), weights(true));
+            assert_eq!(hurt[LIMPING..], well[..3]);
+            assert!(hurt[..3].iter().all(|w| *w == 0.0));
+        }
     }
 
     #[test]

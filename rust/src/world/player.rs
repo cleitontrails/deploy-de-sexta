@@ -165,6 +165,7 @@ impl Office {
         let how = Exposure {
             chasing: self.daniel.active && self.daniel.brain.mood == Mood::Chase,
             flashlight_on: self.player.battery.is_on,
+            phone_only: self.player.battery.is_empty(),
             crouching: self.player.crouching,
             lit: self.player.lit,
             dark: self.player.dark,
@@ -174,17 +175,23 @@ impl Office {
 
     /// Daniel hears it if it reaches him.
     pub fn make_noise(&mut self, at: Vec3, radius: f32) {
-        if !self.daniel.active || radius <= 0.0 {
-            return;
-        }
-        let muffled = !line_clear(&self.solids, self.daniel.eye(), at.add(Vec3::Y), BLOCKS_BODY);
-        if can_hear(self.daniel.tuning, self.daniel.at, at, radius, muffled) {
+        if self.would_hear(at, radius) {
             self.daniel.noise = Some(at);
         }
     }
 
+    pub fn would_hear(&self, at: Vec3, radius: f32) -> bool {
+        // What sounds inside a safe room stays there.
+        if !self.daniel.active || radius <= 0.0 || haven_at(at).is_some() {
+            return false;
+        }
+        let muffled = !line_clear(&self.solids, self.daniel.eye(), at.add(Vec3::Y), BLOCKS_BODY);
+        can_hear(self.daniel.tuning, self.daniel.at, at, radius, muffled)
+    }
+
     pub fn tick_player(&mut self, delta: f32, c: Controls) {
         self.player.battery.tick(delta);
+        let c = self.tick_chest(c);
         let c = self.tick_panel(delta, c);
         let c = self.tick_pack(delta, c);
         let c = self.tick_handset(delta, c);
@@ -350,7 +357,7 @@ impl Office {
         if let Some(work) = self.work_prompt() {
             return work;
         }
-        if self.player.passage.is_some() || self.pack.is_open || self.panel.is_some() {
+        if self.player.passage.is_some() || self.pack.is_open || self.chest.is_open || self.panel.is_some() {
             return String::new();
         }
         if self.player.spot.is_some() {
@@ -360,6 +367,9 @@ impl Office {
             return "".to_string();
         };
         match target {
+            Target::SaveSpot(_) if self.can_save() => "[E] Salvar a partida".to_string(),
+            Target::SaveSpot(_) => "Impressora".to_string(),
+            Target::Chest(_) => "[E] Abrir o baú".to_string(),
             Target::Door(i) => {
                 if self.is_key_needed(i) {
                     if self.held() == Some(Thing::Key) { "[E] Destrancar porta" } else { "Porta trancada à chave" }.to_string()
@@ -546,6 +556,14 @@ impl Office {
         if self.is_gun_offered() {
             boxes.push((Target::Gun, GUN_CASE.case(v3(0.6, 0.8, 0.3), v3(0.0, 1.35, 0.12))))
         }
+        for i in 0..HAVEN_ZONES.len() {
+            if self.player.at.distance(SAVE_SPOTS[i].at) < 5.0 {
+                boxes.push((Target::SaveSpot(i), printer_box(i)))
+            }
+            if self.player.at.distance(CHESTS[i].at) < 5.0 {
+                boxes.push((Target::Chest(i), chest_box(i)))
+            }
+        }
         if let Some(at) = self.badge_on_body() {
             boxes.push((Target::Body, Solid::centered(at.sub(v3(0.0, 0.1, 0.0)), v3(1.0, 0.6, 1.0), 0)))
         }
@@ -589,6 +607,8 @@ impl Office {
             Target::Body => self.take_badge(),
             Target::Task(job) => self.open_panel(job),
             Target::Clue(clue) => self.read_clue(clue),
+            Target::SaveSpot(_) => self.use_save_spot(),
+            Target::Chest(_) => self.open_chest(),
             // The work itself is in `hold_target`.
             Target::Brewer(_) => {}
         }

@@ -151,6 +151,8 @@ pub fn play(
         s.must_save = false;
         save(&kept, s)
     }
+    let to = kept.0.as_deref().map(jogo::save_path);
+    s.write_pending_game(to.as_deref());
     if s.screen != Screen::Paused {
         sound.update(&s.office, delta)
     }

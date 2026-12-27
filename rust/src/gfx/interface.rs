@@ -224,7 +224,7 @@ impl Interface {
     /// Each part by its side of the picture. The pause shows the objective by itself, where the subtitles would be.
     pub fn draw_hud(&self, h: &Hud, o: &Office, paused: bool) {
         // Over the open backpack there is only what does not wait; the messages are in `draw_pack`.
-        if o.pack.is_open && !paused {
+        if (o.pack.is_open || o.chest.is_open) && !paused {
             self.in_middle(|| {
                 self.draw_notice(h, NOTICE_TOP, (160.0, PROMPT_WIDTH), 0.0);
                 if let Some(fire) = &o.fire {

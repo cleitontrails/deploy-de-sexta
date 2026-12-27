@@ -18,10 +18,13 @@ mod ar;
 mod camera;
 mod entrada;
 mod estoque;
+mod facho;
 mod fisica;
 mod fotos;
+mod gestos;
 mod interface;
 mod luzes;
+mod olhar;
 mod materiais;
 mod partida;
 #[cfg(test)]
@@ -30,6 +33,7 @@ mod passos;
 mod personagens;
 mod planos;
 mod porta;
+mod print;
 mod retro;
 mod som;
 mod terceira;
@@ -128,7 +132,9 @@ fn play() -> ExitCode {
     let plan = Plan::build(interface::game_font());
     let mut session = Session::new(&plan, clock_seed());
     session.settings = settings;
+    session.saved = path.as_deref().and_then(|path| jogo::load_game(&jogo::save_path(path)));
     let mut app = in_window(plan, session, PresentMode::AutoVsync, true);
+    app.insert_resource(print::Folder(path.as_deref().map(print::folder_beside)));
     app.insert_resource(partida::Kept(path));
     let ended = app.run();
     som::Sound::close();
@@ -215,7 +221,7 @@ fn build(plan: Plan, mut session: Session, window: Option<Window>) -> App {
         plugins = plugins.disable::<WinitPlugin>().disable::<bevy::render::pipelined_rendering::PipelinedRenderingPlugin>()
     }
     app.add_plugins(plugins)
-        .add_plugins((camera::EyesPlugin, ar::AirPlugin, fisica::FisicaPlugin, retro::RetroPlugin))
+        .add_plugins((camera::EyesPlugin, ar::AirPlugin, fisica::FisicaPlugin, retro::RetroPlugin, facho::FachoPlugin))
         .insert_resource(ClearColor(camera::COLD.into()))
         .insert_resource(camera::ambient())
         .insert_resource(PointLightShadowMap { size: 1024 })
@@ -239,14 +245,28 @@ fn build(plan: Plan, mut session: Session, window: Option<Window>) -> App {
     if std::env::var_os("DEPLOY_CONTA").is_some() {
         app.add_plugins(bevy::render::diagnostic::RenderDiagnosticsPlugin);
     }
-    app.init_resource::<terceira::Chase>().init_resource::<porta::Passage>();
+    app.init_resource::<terceira::Chase>().init_resource::<porta::Passage>().init_resource::<gestos::Lamp>().init_resource::<olhar::Look>();
+    app.add_systems(PreUpdate, olhar::restore).add_systems(
+        PostUpdate,
+        olhar::turn.after(bevy::app::AnimationSystems).before(TransformSystems::Propagate),
+    );
+    // Nas fotos, `DEPLOY_PRINTS` diz onde gravar; no jogo, `play` põe a pasta dos dados.
+    app.insert_resource(print::Folder(std::env::var_os("DEPLOY_PRINTS").map(PathBuf::from)))
+        .init_resource::<print::Notice>()
+        .add_systems(Update, print::take.after(Turn::Play).before(interface::draw));
     app.configure_sets(Update, (Turn::Read, Turn::Play, Turn::Show).chain())
         .add_systems(Startup, (luzes::raise, interface::raise, spawn_floor).after(camera::raise))
         .add_systems(PreUpdate, (receive_stock, personagens::receive_files))
         .add_systems(
             Update,
             (
-                (camera::regrade, (terceira::follow, camera::look).chain(), luzes::point_torch, luzes::light_up, ar::blow),
+                (
+                    camera::regrade,
+                    (terceira::follow, camera::look, facho::aim).chain(),
+                    luzes::point_torch,
+                    luzes::light_up,
+                    ar::blow,
+                ),
                 (
                     vitrine::blow_papers,
                     vitrine::show,

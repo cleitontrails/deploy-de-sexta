@@ -10,6 +10,8 @@ doctest = false
 
 [dependencies]
 png = "0.18"
+# A hora local, para o nome dos prints.
+libc = "0.2"
 
 [lints.clippy]
 # As mesmas de ../../rust/Cargo.toml: o código é o de lá.

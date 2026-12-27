@@ -36,6 +36,9 @@ pub struct Ear {
     pub yaw: f32,
 }
 
+/// Of the hiss of the phone at its loudest.
+const STATIC_DB: f32 = -8.0;
+
 /// Shared with the thread of the sound card, which has no other way to reach it.
 static MIXER: OnceLock<Mutex<Mixer>> = OnceLock::new();
 
@@ -248,7 +251,10 @@ impl Audio {
     pub fn update(&mut self, o: &Office, ear: Ear, delta: f32) {
         let Some(mut mixer) = self.mixer() else { return };
         let mixer = &mut *mixer;
-        self.sustain(mixer, S_AMBIENT, true, gain_of(-13.0), Origin::Head);
+        // In a safe room its own music, with the floor far behind.
+        let safe = o.running && o.is_safe();
+        self.sustain(mixer, S_AMBIENT, true, gain_of(if safe { -24.0 } else { -13.0 }), Origin::Head);
+        self.sustain(mixer, S_SAFE, safe, gain_of(-9.0), Origin::Head);
         let chasing = o.running && o.daniel.active && o.daniel.brain.mood == Mood::Chase;
         let (goal, speed) = if chasing { (-2.0, 120.0) } else { (-60.0, 22.0) };
         self.chase_db = move_toward(self.chase_db, goal, delta * speed);
@@ -256,6 +262,9 @@ impl Audio {
         self.sustain(mixer, S_SERVER_HUM, true, gain_of(2.0), Origin::Point(v3(-9.0, 1.4, -84.2)));
         self.sustain(mixer, S_SERVER_EAST, true, gain_of(-2.0), Origin::Point(v3(-8.2, 1.4, -81.9)));
         self.sustain(mixer, S_VENDING, true, gain_of(-13.0), Origin::Point(v3(8.5, 1.0, -145.4)));
+        // In the pocket or in the hand; only the player hears it.
+        let hiss = if o.running { o.static_level() } else { 0.0 };
+        self.sustain(mixer, S_STATIC, hiss > 0.0, gain_of(STATIC_DB) * hiss, Origin::Head);
         let burning = o.fire.as_ref().filter(|_| o.running);
         self.sustain(mixer, S_ALARM, burning.is_some(), gain_of(-17.0), Origin::Head);
         let flames = burning.and_then(|fire| fire.nearest_flames(ear.at));
