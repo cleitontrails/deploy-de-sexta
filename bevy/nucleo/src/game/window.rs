@@ -54,7 +54,7 @@ impl Camera {
 /// De 0 a 1, o quanto as bordas da imagem avermelham.
 pub fn danger_of(s: &Session) -> f32 {
     match s.screen {
-        Screen::Playing | Screen::Paused => (s.office.tension * 0.8).max(s.office.fire.as_ref().map_or(0.0, |fire| fire.heat)),
+        Screen::Playing | Screen::Paused => s.office.danger(),
         Screen::Caught => 1.0,
         _ => 0.0,
     }

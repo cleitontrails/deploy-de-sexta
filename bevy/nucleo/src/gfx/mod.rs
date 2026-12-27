@@ -12,8 +12,6 @@ mod frame;
 mod frame_tests;
 #[path = "../../../../rust/src/gfx/hud.rs"]
 mod hud;
-#[path = "../../../../rust/src/gfx/icons.rs"]
-mod icons;
 #[cfg(test)]
 mod layers_tests;
 #[path = "../../../../rust/src/gfx/interface.rs"]

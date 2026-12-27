@@ -92,6 +92,12 @@ Gerados por `python3 tools/audios_acoes.py <pasta audios>`: o som que toca enqua
 | `print_work` | Impressora puxando o papel (salvar) | `sfx/objetos_e_interface/Projector 60453__nemodaedalus__8mmprojector-start-run-stop-18fps.wav`<br>`sfx/madeira_vidro_metal/Button Metal Press 254713__greekirish__projector-button-push.wav`<br>calculado no script | [NemoDaedalus](https://freesound.org/s/60453/)<br>[greekirish](https://freesound.org/s/254713/)<br>projeto | CC BY 4.0<br>CC0<br>do projeto |
 | `print_done` | Folha pronta (salvar) | `sfx/objetos_e_interface/Turn page 63318__flag2__page-turn-please-turn-over-pto-paper-turn-over.wav`<br>calculado no script | [flag2](https://freesound.org/s/63318/)<br>projeto | CC BY 4.0<br>do projeto |
 | `spray_loop` | Extintor (enquanto se segura) | calculado no script | projeto | do projeto |
+| `alarm_beat` | Uma batida do alarme de incêndio (as duas notas do antigo `reader_alarm`) | calculado no script | projeto | do projeto |
+| `coffee_breath` | Fôlego curto: o café está acabando | `sfx/gritos_e_vozes_de_efeito/Bunny Breath 369294__georgisound__creepy-breathing.wav` | [georgisound](https://freesound.org/s/369294/) | CC0 |
+| `coffee_end` | Suspiro: o café acabou | `sfx/gritos_e_vozes_de_efeito/Bunny Breath 369294__georgisound__creepy-breathing.wav` | [georgisound](https://freesound.org/s/369294/) | CC0 |
+| `cough_1`, `cough_2`, `cough_3` | Tosse no calor do fogo | calculado no script | projeto | do projeto |
+
+Não há tosse na pasta de áudios, por isso ela é sintetizada: **é a que mais precisa de ouvido**. O `reader_alarm` saiu das versões em Rust e Bevy.
 
 `key` e `spray` saíram das versões em Rust e Bevy, no lugar deles tocam `key_work` com `lock_done` e `spray_loop`. Os arquivos ficaram.
 
@@ -107,7 +113,6 @@ Todos gerados pelos scripts do repositório.
 | `phone_vibrate` | Celular vibrando | não há vibração |
 | `phone_call` | Ligação (sem uso hoje no código) | o material só tem discagem |
 | `reader_denied` | Leitor recusando | não há bipe |
-| `reader_alarm` | Alarme de incêndio (loop) | não há alarme |
 | `rollback_done` | Sabotagem concluída | os bipes de vitória do material destoam |
 | `typing` | Digitação | só há som de lápis |
 | `fire` | Fogo (loop) | não há fogo |

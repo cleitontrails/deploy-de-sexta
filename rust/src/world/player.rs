@@ -2,6 +2,9 @@
 
 use crate::prelude::*;
 
+/// With so many seconds of coffee left, he pants.
+pub const COFFEE_BREATHS: [f32; 3] = [4.0, 2.6, 1.2];
+
 /// Walking with the gun raised, this part of the pace.
 const AIM_PACE: f32 = 0.4;
 
@@ -257,13 +260,26 @@ impl Office {
             }
             self.move_player(delta, c)
         }
-        self.player.coffee_left = (self.player.coffee_left - delta).max(0.0);
+        self.tick_coffee(delta);
         self.player.flicker_left -= delta;
         if self.player.flicker_left <= 0.0 {
             self.player.flicker_left = self.rng.range_f32(0.04, 0.14);
             let unstable = (self.player.interference * 0.5)
                 .max(if self.player.battery.is_low() && !self.player.battery.is_empty() { 0.25 } else { 0.0 });
             self.player.flicker = if self.rng.unit_f32() < unstable { self.rng.range_f32(0.1, 0.7) } else { 1.0 };
+        }
+    }
+
+    /// Nothing on the screen counts the coffee: near its end the breath gets short, and when it is over
+    /// he lets it all out. The heart is left out of it, which tells of Daniel.
+    fn tick_coffee(&mut self, delta: f32) {
+        let before = self.player.coffee_left;
+        self.player.coffee_left = (before - delta).max(0.0);
+        let left = self.player.coffee_left;
+        if before > 0.0 && left <= 0.0 {
+            self.sting(S_COFFEE_END, -5.0)
+        } else if COFFEE_BREATHS.into_iter().any(|at| before > at && left <= at) {
+            self.sting(S_COFFEE_BREATH, -5.0 - left)
         }
     }
 

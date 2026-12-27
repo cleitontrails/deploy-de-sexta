@@ -63,7 +63,7 @@ O Alto mostra uma barra enquanto se prepara. Numa RX 6700 XT, a qualidade média
 
 O jogo abre na tela inteira e a imagem a preenche em qualquer proporção (4:3, 16:10, 16:9, 21:9), sem faixas e sem esticar: quanto mais larga a tela, mais se vê dos lados. O que se vê de cima a baixo é o mesmo em todas. Em **Opções**, "Tela" troca entre cheia e janela, e a janela pode ter o tamanho que você quiser.
 
-Menus e mochila ficam no meio; bateria, itens e munição, no canto de baixo à esquerda; o que está na mão e as mensagens, no de baixo à direita; avisos e objetivo, em cima. A conta toda está em `src/gfx/frame.rs`. Só há faixas em janelas mais largas que 4:1 ou mais altas que 1:2.
+Menus e mochila ficam no meio; bateria e munição, no canto de baixo à esquerda; o que está na mão (por 3,5 s, quando muda) e as mensagens, no de baixo à direita; avisos e objetivo, em cima. A conta toda está em `src/gfx/frame.rs`. Só há faixas em janelas mais largas que 4:1 ou mais altas que 1:2.
 
 Quem já jogava volta a abrir na tela inteira uma vez, mesmo com uma opção antiga gravada: as versões anteriores gravavam "janela" também para quem nunca escolheu.
 
@@ -179,7 +179,7 @@ A planta aprovada está em `docs/mapa-aprovado.json`, em metros, com o norte par
 3. Pegar o crachá no bolso dele. O escritório começa a pegar fogo.
 4. Correr até a escada, ao lado da Recepção, e usar o crachá. É o único final.
 
-O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que dá tempo de percorrer. A tela conta os segundos até ele chegar à saída. Ficar nele por 1,5 s é o fim, e a partida recomeça do zero. No trecho que fecha o caminho, passar de 1,2 m para dentro mata em 0,25 s: não dá para atravessar correndo. O elevador não funciona. Os números ficam em `FireTuning` (`src/rules/tuning.rs`), e `cargo test --locked fire_ -- --include-ignored --nocapture` mostra quanto tempo sobra.
+O fogo avança trecho por trecho e fecha um caminho, mas sempre deixa outro que dá tempo de percorrer. Nenhum número conta o tempo: o alarme bate cada vez mais depressa até ele chegar à saída, e nos últimos 10 s sobe de tom e a tela pisca com ele. O calor se vê no vermelho da imagem e se ouve na tosse. Ficar nele por 1,5 s é o fim, e a partida recomeça do zero. No trecho que fecha o caminho, passar de 1,2 m para dentro mata em 0,25 s: não dá para atravessar correndo. O elevador não funciona. Os números ficam em `FireTuning` (`src/rules/tuning.rs`), e `cargo test --locked fire_ -- --include-ignored --nocapture` mostra quanto tempo sobra.
 
 ## Alas e trancas
 

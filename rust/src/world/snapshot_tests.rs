@@ -161,6 +161,8 @@ fn fingerprint(o: &Office) -> Vec<(&'static str, String)> {
         is_spraying: _,
         spray_clock: _,
         foam: _,
+        told: _,
+        told_left: _,
     } = pack;
     saved!(all, carried(slots), hand);
     let Chest { slots, is_open: _, on_chest: _, cursor: _, held_ahead: _ } = chest;

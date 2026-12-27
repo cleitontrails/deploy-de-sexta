@@ -1159,6 +1159,62 @@ impl Shots<'_> {
         }
     }
 
+    /// O que o HUD ainda mostra e o que tomou o lugar do que ele contava.
+    fn signals(&mut self) {
+        let at = v3(7.4, 0.0, -20.0);
+        self.pose(at, at.add(v3(0.0, 1.2, -6.0)), true);
+        let o = self.office();
+        o.without_daniel();
+        o.assisted = true;
+        o.stow(Carried { thing: Thing::Crowbar, charge: 1.0 });
+        o.stow(Carried { thing: Thing::Coffee, charge: 1.0 });
+        o.player.coffee_left = 9.0;
+        self.wait(10);
+        self.session().hud = Hud::default();
+        self.save("y-trocou-de-item");
+        self.wait(300);
+        self.save("y-depois-com-cafe");
+        let o = self.office();
+        for job in JOBS {
+            o.finish_job(job);
+        }
+        o.mission.fell_daniel();
+        o.later.clear();
+        o.cues.clear();
+        o.take_badge();
+        let fire = o.fire.as_mut().unwrap();
+        fire.pieces.iter_mut().for_each(|piece| piece.starts = 90.0);
+        fire.deadline = 60.0;
+        self.wait(20);
+        self.session().hud = Hud::default();
+        self.save("y-fogo-sem-numero");
+        for (name, heat) in [("pouco", 0.15), ("meio", 0.5), ("muito", 0.95)] {
+            self.office().fire.as_mut().unwrap().heat = heat;
+            self.save(&format!("y-calor-{name}"));
+        }
+        let fire = self.office().fire.as_mut().unwrap();
+        fire.heat = 0.0;
+        fire.age = fire.deadline - 5.0;
+        // De uma batida à outra do alarme.
+        let mut last = 0.0;
+        for _ in 0..90 {
+            self.wait(1);
+            let now = self.office().danger();
+            if now > 0.45 && last < 0.1 {
+                break;
+            }
+            last = now
+        }
+        self.session().hud = Hud::default();
+        self.save("y-alarme-batida");
+        self.wait(16);
+        self.session().hud = Hud::default();
+        self.save("y-alarme-entre");
+        self.office().pack.is_open = true;
+        self.save("y-mochila-no-fogo");
+        self.office().pack.is_open = false;
+    }
+
     /// As ações que levam tempo, na terceira pessoa: cada uma em três momentos e uma largada no meio.
     fn acts(&mut self) {
         type Setup = fn(&mut Office);
@@ -1480,6 +1536,7 @@ impl Game {
         shots.finishing();
         shots.sweep();
         shots.acts();
+        shots.signals();
         shots.all_saved
     }
 

@@ -184,9 +184,7 @@ impl Interface {
             None => "[B] Mochila".to_string(),
         };
         let left = 312.0 - self.width_of(&text) + sway;
-        // Above the bar of the heat.
-        let top = if o.fire.is_some() { 208.0 } else { 220.0 };
-        self.text(&text, left, top, 0.0, Anchor::Left, 1.0, ink(0.86, 0.86, 0.8, 1.0));
+        self.text(&text, left, 220.0, 0.0, Anchor::Left, 1.0, ink(0.86, 0.86, 0.8, 1.0));
     }
 }
 

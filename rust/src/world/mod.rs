@@ -4,6 +4,8 @@ mod acts;
 #[cfg(test)]
 mod acts_tests;
 #[cfg(test)]
+mod signals_tests;
+#[cfg(test)]
 mod aim_tests;
 mod assist;
 mod bake;

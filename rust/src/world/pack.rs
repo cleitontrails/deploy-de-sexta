@@ -13,6 +13,10 @@ pub const SPRAY_SECONDS: f32 = 6.0;
 pub const SOAK_SECONDS: f32 = 1.4;
 /// What was put out catches fire again.
 pub const QUENCHED_SECONDS: f32 = 12.0;
+/// How long the screen tells what is in the hand, after it changes.
+pub const TOLD_SECONDS: f32 = 3.5;
+/// With less than this in the extinguisher, the jet fails.
+pub const LAST_OF_TANK: f32 = 0.25;
 const SPRAY_REACH: f32 = 4.5;
 /// How many small clouds there may be in the air.
 const PUFFS: usize = 28;
@@ -53,6 +57,9 @@ pub struct Pack {
     pub is_spraying: bool,
     pub spray_clock: f32,
     pub foam: Vec<Puff>,
+    /// What the hand and the bag had when that was last told on the screen, and for how much longer it is.
+    pub told: (Option<usize>, [Option<Thing>; PACK_SLOTS]),
+    pub told_left: f32,
 }
 
 impl Pack {
@@ -180,7 +187,19 @@ impl Office {
         } else if wanted.is_some() {
             pack.raise = move_toward(pack.raise, 1.0, delta / RAISE_SECONDS)
         }
+        let now = (pack.hand, pack.slots.map(|slot| slot.map(|carried| carried.thing)));
+        if pack.told != now {
+            (pack.told, pack.told_left) = (now, TOLD_SECONDS)
+        } else if !pack.is_open {
+            pack.told_left = (pack.told_left - delta).max(0.0)
+        }
         c
+    }
+
+    /// Whether the screen shows the slots and what the thing in the hand does: for a while after it
+    /// changes, and never with the hands busy.
+    pub fn tells_hand(&self) -> bool {
+        self.pack.told_left > 0.0 && self.doing().is_none()
     }
 
     fn browse_pack(&mut self, c: Controls) {
@@ -236,6 +255,7 @@ impl Office {
         }
         held.charge = (held.charge - delta / SPRAY_SECONDS).max(0.0);
         let is_last = held.charge <= 0.0;
+        let gap = if held.charge < LAST_OF_TANK { 0.16 } else { 0.05 };
         if !self.pack.is_spraying {
             self.pack.is_spraying = true;
             self.pack.spray_clock = 0.0
@@ -251,7 +271,7 @@ impl Office {
         if is_last {
             self.hush_spray()
         }
-        if every(0.05) && self.pack.foam.len() < PUFFS {
+        if every(gap) && self.pack.foam.len() < PUFFS {
             let right = v3(-forward_of(self.player.yaw).z, 0.0, forward_of(self.player.yaw).x);
             let mut stray = || self.rng.range_f32(-0.6, 0.6);
             let stray = v3(stray(), stray(), stray());

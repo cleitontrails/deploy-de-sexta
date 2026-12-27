@@ -20,6 +20,14 @@ const LIT_PIECES: usize = 3;
 const CELLS_PER_STEP: usize = 32000;
 /// How far from where it was planned the player may be for the plan to serve.
 const SAME_PLACE: f32 = 3.0;
+/// Between two beats of the alarm: with this much time left or more, and at the very end.
+const ALARM_FROM: f32 = 45.0;
+const ALARM_GAPS: (f32, f32) = (1.5, 0.26);
+/// In the last seconds it goes up, and the picture beats with it.
+pub const LAST_SECONDS: f32 = 10.0;
+const FLASH_SECONDS: f32 = 0.24;
+/// Between two coughs, from the first heat to the last.
+const COUGH_GAPS: (f32, f32) = (1.1, 0.5);
 
 pub struct Piece {
     pub zone: usize,
@@ -42,6 +50,11 @@ pub struct Fire {
     pub warned: bool,
     /// Where the player got into the flames that close the way.
     pub entered: Option<Vec3>,
+    /// Until the next beat of the alarm, and since the last one.
+    alarm_left: f32,
+    beat_age: f32,
+    cough_left: f32,
+    coughs: usize,
 }
 
 /// All the zones, cut in pieces.
@@ -249,7 +262,19 @@ impl FirePlan {
         let pieces = self.pieces.iter().enumerate();
         let pieces =
             pieces.map(|(i, (zone, area))| Piece { zone: *zone, area: *area, starts: time_of(i), soaked: 0.0 }).collect();
-        Fire { age: 0.0, pieces, blocked, deadline, heat: 0.0, warned: false, entered: None }
+        Fire {
+            age: 0.0,
+            pieces,
+            blocked,
+            deadline,
+            heat: 0.0,
+            warned: false,
+            entered: None,
+            alarm_left: 0.0,
+            beat_age: 0.0,
+            cough_left: 0.0,
+            coughs: 0,
+        }
     }
 }
 
@@ -276,6 +301,17 @@ impl Fire {
 
     pub fn seconds_left(&self) -> f32 {
         (self.deadline - self.age).max(0.0)
+    }
+
+    /// Seconds from one beat of the alarm to the next: nothing on the screen counts the time.
+    pub fn alarm_gap(&self) -> f32 {
+        ALARM_GAPS.1.lerp(ALARM_GAPS.0, (self.seconds_left() / ALARM_FROM).min(1.0))
+    }
+
+    /// How red the picture is, from 0 to 1: the heat, seen from its first moment, and the alarm at the end.
+    pub fn glare(&self) -> f32 {
+        let beat = if self.seconds_left() < LAST_SECONDS { 1.0 - self.beat_age / FLASH_SECONDS } else { 0.0 };
+        self.heat.sqrt().max(0.85 * beat)
     }
 
     /// Whether it burns there. Past the deadline there is no corner left.
@@ -390,9 +426,30 @@ impl Office {
         let is_dead = fire.heat >= 1.0;
         let warns = is_in && !fire.warned;
         fire.warned = is_in || (fire.warned && fire.heat > 0.0);
+        fire.alarm_left -= delta;
+        fire.beat_age += delta;
+        let beats = fire.alarm_left <= 0.0 && !is_dead;
+        if beats {
+            (fire.alarm_left, fire.beat_age) = (fire.alarm_gap(), 0.0)
+        }
+        let is_late = fire.seconds_left() < LAST_SECONDS;
+        // The gasp comes first; out of the flames he coughs until it passes.
+        fire.cough_left = if warns { COUGH_GAPS.1 } else { fire.cough_left - delta };
+        let coughs = fire.heat > 0.05 && fire.cough_left <= 0.0 && !is_dead;
+        let (heat, turn) = (fire.heat, fire.coughs);
+        if coughs {
+            fire.cough_left = COUGH_GAPS.0.lerp(COUGH_GAPS.1, heat);
+            fire.coughs += 1
+        }
         if warns {
             self.sting(S_FIRE_GASP, -4.0);
             self.notice("Saia do fogo!")
+        }
+        if beats {
+            self.cues.push(Cue::Sound { id: S_ALARM, at: None, db: -15.0, pitch: if is_late { 1.25 } else { 1.0 } })
+        }
+        if coughs {
+            self.sting(COUGHS[turn % COUGHS.len()], -9.0 + 8.0 * heat)
         }
         if is_dead {
             self.running = false;
@@ -440,6 +497,13 @@ impl Office {
             let flicker = 0.85 + 0.15 * (self.elapsed * 13.0 + n as f32 * 2.0).sin();
             all.push(glow_at(near, v3(1.0, 0.5, 0.16), 3.6 * flicker * fire.strength(i), 9.0, layers_of(fire.pieces[i].zone)))
         }
+    }
+}
+
+impl Office {
+    /// From 0 to 1, how much the edges of the picture redden: Daniel near, or the fire.
+    pub fn danger(&self) -> f32 {
+        (self.tension * 0.8).max(self.fire.as_ref().map_or(0.0, Fire::glare))
     }
 }
 

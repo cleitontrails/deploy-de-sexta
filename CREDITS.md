@@ -50,7 +50,7 @@ O chiado do celular:
 
 A voz do Leo ferido:
 
-- georgisound, https://freesound.org/s/369294/ (CC0, sem crédito exigido): `hurt_breath_1`, `hurt_breath_2`, `hurt_breath_3` e `fire_gasp`
+- georgisound, https://freesound.org/s/369294/ (CC0, sem crédito exigido): `hurt_breath_1`, `hurt_breath_2`, `hurt_breath_3`, `fire_gasp`, `coffee_breath` e `coffee_end`
 - thecluegeek, https://freesound.org/s/140585/: `hurt_gasp`. **O som foi apagado do freesound e a licença não pode ser verificada: confirmar ou trocar antes de publicar.**
 
 Asset externo novo só vale CC0 ou CC BY, registrado com arquivo, URL e licença.

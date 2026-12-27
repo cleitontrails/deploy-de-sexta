@@ -97,6 +97,11 @@ pub const S_SEARCH_WORK: usize = 79;
 pub const S_PRINT_WORK: usize = 80;
 pub const S_PRINT_DONE: usize = 81;
 
+/// O que diz o que o HUD não conta mais: o café acabando e o calor do fogo. Do mesmo script.
+pub const S_COFFEE_BREATH: usize = 82;
+pub const S_COFFEE_END: usize = 83;
+pub const COUGHS: [usize; 3] = [84, 85, 86];
+
 /// At the instant the player is hurt.
 pub const S_HURT_GASP: usize = 56;
 /// The breath of whoever is hurt, one after the other so that it does not repeat.
@@ -124,7 +129,7 @@ pub fn murmur_of(who: Speaker, seconds: f32) -> usize {
 }
 
 /// Without a reach, it plays inside the player's head.
-pub const SOUNDS: [SoundSpec; 82] = [
+pub const SOUNDS: [SoundSpec; 87] = [
     spec("step_player_1", 10.0, 60.0),
     spec("step_player_2", 10.0, 60.0),
     spec("step_player_3", 10.0, 60.0),
@@ -136,7 +141,8 @@ pub const SOUNDS: [SoundSpec; 82] = [
     spec("door_locked", 4.0, 14.0),
     spec("locker", 4.0, 16.0),
     spec("reader_denied", 5.0, 24.0),
-    spec("reader_alarm", 8.0, 45.0),
+    // Uma batida do alarme de incêndio: quem as conta é `fire.rs`.
+    spec("alarm_beat", 0.0, 0.0),
     spec("exit_open", 8.0, 45.0),
     spec("elevator", 12.0, 60.0),
     spec("lamp_flicker", 3.5, 18.0),
@@ -208,6 +214,11 @@ pub const SOUNDS: [SoundSpec; 82] = [
     spec("search_work", 3.0, 10.0),
     spec("print_work", 4.0, 14.0),
     spec("print_done", 4.0, 14.0),
+    spec("coffee_breath", 0.0, 0.0),
+    spec("coffee_end", 0.0, 0.0),
+    spec("cough_1", 0.0, 0.0),
+    spec("cough_2", 0.0, 0.0),
+    spec("cough_3", 0.0, 0.0),
 ];
 
 /// Which of the `CRACKLES` plays for the lamp at `at`, given the lamps that they still play for.
@@ -295,6 +306,12 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
             "print_work",
             "print_done",
             "spray_loop",
+            "alarm_beat",
+            "coffee_breath",
+            "coffee_end",
+            "cough_1",
+            "cough_2",
+            "cough_3",
         ]
         "../../../assets/sounds/": [
             "elevator",
@@ -302,7 +319,6 @@ pub fn sound_file(name: &str) -> Option<&'static [u8]> {
             "phone_call",
             "phone_notify",
             "phone_vibrate",
-            "reader_alarm",
             "reader_denied",
             "rollback_done",
             "typing",
