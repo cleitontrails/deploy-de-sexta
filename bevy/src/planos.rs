@@ -23,11 +23,11 @@ const fn shot(name: &'static str, (x, z, width, depth): (f32, f32, f32, f32), ey
 
 /// A tabela: área (canto, largura e fundo, como em `ZONES`) e câmera (x, altura, z). O teto está a 4,2.
 pub const SHOTS: [Shot; 4] = [
-    shot("entrada", (-15.0, -78.0, 21.0, 10.0), (4.5, 3.4, -68.6)),
-    // Só um trecho dele: inteiro, são 133 m, e a névoa fecha antes dos 15.
+    shot("entrada", (-15.0, -40.5, 21.0, 10.0), (4.5, 3.4, -31.1)),
+    // Só um trecho dele: inteiro, são 61 m, e a névoa fecha antes dos 15.
     shot("corredor principal", (6.0, -24.0, 3.0, 12.0), (8.3, 3.4, -11.5)),
-    shot("sala de vidro", (-15.0, -94.0, 10.5, 9.0), (-5.1, 3.4, -85.5)),
-    shot("sala de reunião", (-30.0, -107.0, 14.0, 13.0), (-17.0, 3.4, -95.0)),
+    shot("sala de vidro", (-15.0, -56.5, 10.5, 9.0), (-5.1, 3.4, -48.0)),
+    shot("sala de reunião", (-12.0, -68.5, 9.0, 9.0), (-3.6, 3.4, -60.1)),
 ];
 
 /// O que a câmera encenada não atravessa: o que tapa a vista e também o vidro.

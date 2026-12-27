@@ -60,7 +60,7 @@ fn daniel_on_the_floor_is_not_inside_of_walls_or_furniture() {
     }
     let reached = o.grid.reached(MANAGER_ENTRY);
     let (mut falls, mut inside, mut worst, mut slid) = (0, 0, 0.0_f32, 0);
-    for (n, at) in places_for_the_player(&o).into_iter().enumerate().filter(|(n, _)| n % 37 == 0) {
+    for (n, at) in places_for_the_player(&o).into_iter().enumerate().filter(|(n, _)| n % 13 == 0) {
         let rest = o.rest_for(at, turn_y(Vec3::Z, n as f32), &reached);
         let place = placed_yaw(rest.at, rest.yaw * 180.0 / PI);
         let solid = |s: &&Solid| s.layer & BLOCKS_BODY != 0 && s.hi.x > at.x - 3.0 && s.lo.x < at.x + 3.0 && s.hi.z > at.z - 3.0;
@@ -85,7 +85,7 @@ fn daniel_on_the_floor_is_not_inside_of_walls_or_furniture() {
         worst = worst.max(deepest);
     }
     eprintln!("{falls} quedas; {slid} com o corpo empurrado; {inside} com mais de 4 cm dentro de algo, até {worst:.2} m");
-    // The sample is one place in 37. With one in 3, the floor before the closed rooms already had places by
+    // The sample is one place in 13. With one in 3, the floor before the closed rooms already had places by
     // the south lockers where he lies 19 cm inside; which of them is sampled changes with the furniture.
     assert!(falls > 2000 && inside * 100 <= falls && worst < 0.15);
 }

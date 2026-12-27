@@ -238,8 +238,8 @@ mod tests {
     #[test]
     fn the_gun_locks_on_him_from_any_side_and_the_shot_turns_the_player() {
         let mut o = office();
-        o.player.at = v3(7.4, 0.0, -36.0);
-        o.daniel.at = v3(7.4, 0.0, -40.0);
+        o.player.at = v3(7.4, 0.0, -18.0);
+        o.daniel.at = v3(7.4, 0.0, -22.0);
         o.daniel.pose.at = o.daniel.at;
         o.daniel.active = true;
         // Virado um pouco para o lado e para o chão: sem travar, erraria.

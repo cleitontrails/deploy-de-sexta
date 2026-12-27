@@ -10,7 +10,7 @@ pub const P_TREE_STRINGS: usize = 3;
 pub const P_RACK_STRINGS: usize = 5;
 pub const P_FLAMES: usize = 7;
 pub const P_BALLOONS: usize = 10;
-pub const TREE_AT: Vec3 = Vec3 { x: 4.6, y: 0.0, z: -69.6 };
+pub const TREE_AT: Vec3 = Vec3 { x: 4.6, y: 0.0, z: -32.1 };
 pub const TREE_SWAP: f32 = 0.9;
 pub const RACK_SWAP: f32 = 0.37;
 

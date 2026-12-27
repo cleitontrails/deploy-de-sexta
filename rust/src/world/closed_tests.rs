@@ -138,8 +138,16 @@ fn closed_from_nowhere_the_eye_runs_far() {
     let count = seen.len() as f32;
     let over = |m: f32| seen.iter().filter(|s| s.2 > m).count() as f32 * 100.0 / count;
     let worst = seen.iter().max_by(|a, b| a.2.total_cmp(&b.2)).unwrap();
-    eprintln!("andar: {count} pontos, média {:.1} m, pior {:.1} m em {} ({:.1}, {:.1}); passam de 20 m {:.1}%, de 25 m {:.1}%",
-        seen.iter().map(|s| s.3).sum::<f32>() / count, worst.2, ZONES[worst.0].name, worst.1.x, worst.1.z, over(20.0), over(25.0));
+    eprintln!(
+        "andar: {count} pontos, média {:.1} m, pior {:.1} m em {} ({:.1}, {:.1}); passam de 20 m {:.1}%, de 25 m {:.1}%",
+        seen.iter().map(|s| s.3).sum::<f32>() / count,
+        worst.2,
+        ZONES[worst.0].name,
+        worst.1.x,
+        worst.1.z,
+        over(20.0),
+        over(25.0)
+    );
     for (zone, z) in ZONES.iter().enumerate() {
         let here: Vec<_> = seen.iter().filter(|s| s.0 == zone).collect();
         if here.is_empty() {
@@ -147,11 +155,19 @@ fn closed_from_nowhere_the_eye_runs_far() {
         }
         let worst = here.iter().max_by(|a, b| a.2.total_cmp(&b.2)).unwrap();
         let beyond = here.iter().filter(|s| s.2 > 20.0).count() * 100 / here.len();
-        eprintln!("  {}: média {:.1}, pior {:.1} ({:.1}, {:.1} até {:.1}, {:.1}), passam de 20 m {beyond}%", z.name,
-            here.iter().map(|s| s.3).sum::<f32>() / here.len() as f32, worst.2, worst.1.x, worst.1.z, worst.4.x, worst.4.z);
+        eprintln!(
+            "  {}: média {:.1}, pior {:.1} ({:.1}, {:.1} até {:.1}, {:.1}), passam de 20 m {beyond}%",
+            z.name,
+            here.iter().map(|s| s.3).sum::<f32>() / here.len() as f32,
+            worst.2,
+            worst.1.x,
+            worst.1.z,
+            worst.4.x,
+            worst.4.z
+        );
     }
     // The work rooms: what is seen from them, on average, is near.
-    for zone in [Z_CENTRE_DESKS, Z_WEST_DESKS, Z_EAST_DESKS] {
+    for zone in [Z_START_DESKS, Z_SOUTH_DESKS] {
         let here: Vec<f32> = seen.iter().filter(|s| s.0 == zone).map(|s| s.3).collect();
         let mean = here.iter().sum::<f32>() / here.len() as f32;
         assert!(mean < 9.0, "{}: {mean}", ZONES[zone].name);
@@ -181,7 +197,6 @@ fn closed_no_fire_door_is_walked_around_without_opening_another() {
         eprintln!("porta corta-fogo {door}: contornável abrindo outras portas: {}", reach(&others, a, b));
     }
 }
-
 
 const STEP_OF: f32 = 0.2;
 
@@ -222,20 +237,16 @@ fn closed_every_work_room_has_two_ways_out() {
     for door in &o.doors {
         solids[door.solid].layer = door.spot.shut_layer();
     }
-    let rooms = [
-        (-3.0, -5.0), (-3.0, -15.0), (-3.0, -25.0), (-3.0, -35.0), (-3.0, -48.0), (-3.0, -62.0),
-        (13.0, -35.0), (13.0, -48.0), (13.0, -62.0),
-        (-19.0, -5.0), (-19.0, -15.0), (-19.0, -29.0), (-19.0, -40.0), (-19.0, -50.0), (-19.0, -62.0),
-    ];
+    let rooms = [(-3.0, -25.5), (-3.0, -15.0), (-22.0, -24.0), (-22.0, -10.0)];
     for (x, z) in rooms {
         let grid_at = o.grid.nearest_point(v3(x, 0.0, z));
         let inside = flooded(&solids, grid_at);
         let doors: Vec<usize> = (0..o.doors.len())
             .filter(|i| {
                 let spot = o.doors[*i].spot;
-                [1.0, -1.0].iter().any(|way| {
-                    inside.contains(&cell_of(spot.at.add(turn_y(v3(0.0, 0.0, *way), radians(spot.yaw)))))
-                })
+                [1.0, -1.0]
+                    .iter()
+                    .any(|way| inside.contains(&cell_of(spot.at.add(turn_y(v3(0.0, 0.0, *way), radians(spot.yaw))))))
             })
             .collect();
         assert!(doors.len() >= 2, "a sala em ({x}, {z}) só tem as portas {doors:?}");

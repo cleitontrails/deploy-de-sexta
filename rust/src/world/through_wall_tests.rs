@@ -270,7 +270,7 @@ fn every_thing_to_pick_up_answers_to_the_key_in_both_cameras_from_where_one_can_
             }
         }
     }
-    assert!(seen > 400, "{seen}");
+    assert!(seen > 300, "{seen}");
     assert!(deaf.is_empty(), "{}:\n{}", deaf.len(), deaf.into_iter().collect::<Vec<_>>().join("\n"));
 }
 

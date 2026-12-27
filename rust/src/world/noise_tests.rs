@@ -56,12 +56,12 @@ fn noise_walking_is_heard_only_at_arm_s_length_and_crouched_not_even_there() {
 fn noise_getting_into_a_locker_is_heard_from_beside_it_and_not_from_down_the_corridor() {
     for gap in [1.2_f32, 4.0] {
         let mut o = listener(6, v3(7.4, 0.0, -13.0));
-        o.daniel.at = o.hideouts[24].place.entrance.add(v3(0.0, 0.0, gap));
-        o.player.at = v3(-28.7, 0.0, -122.0);
-        o.tick_player(STEP, Bot::look_at(&o, v3(-29.6, 1.4, -122.0)));
+        o.daniel.at = o.hideouts[12].place.entrance.add(v3(0.0, 0.0, -gap));
+        o.player.at = v3(-28.7, 0.0, -58.0);
+        o.tick_player(STEP, Bot::look_at(&o, v3(-29.6, 1.4, -58.0)));
         o.daniel.noise = None;
         o.tick_player(STEP, Controls { use_pressed: true, ..Default::default() });
-        assert!(o.player.passage.is_some_and(|way| way.place == 24) && has_heard(&mut o) == (gap < 2.0));
+        assert!(o.player.passage.is_some_and(|way| way.place == 12) && has_heard(&mut o) == (gap < 2.0));
     }
 }
 

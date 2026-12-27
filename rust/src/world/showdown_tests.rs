@@ -356,7 +356,7 @@ fn showdown_the_session_tells_the_choice_and_ends_in_a_screen_of_its_own() {
     assert!(s.office.showdown.shots == 1 && !s.pending.fire_pressed);
     s.office.showdown.hits = 5;
     s.office.showdown.cooldown = 0.0;
-    s.office.daniel.at = v3(7.4, 0.0, -42.0);
+    s.office.daniel.at = v3(7.4, 0.0, -37.0);
     s.office.daniel.pose.at = s.office.daniel.at;
     let look = Bot::look_at(&s.office, chest(&s.office));
     s.advance(TICK, Input { controls: Controls { fire_pressed: true, ..look }, ..Default::default() });
@@ -379,7 +379,7 @@ fn showdown_the_session_tells_the_choice_and_ends_in_a_screen_of_its_own() {
 /// The corners of the stairs were out of the navigation: he stopped in the doorway, being shot at.
 #[test]
 fn showdown_the_stairs_have_no_corner_out_of_his_reach() {
-    for corner in [v3(-17.9, 0.0, -54.6), v3(-17.9, 0.0, -52.4), v3(-15.6, 0.0, -54.6), v3(-15.6, 0.0, -52.4), STAIRS_AT] {
+    for corner in [v3(-17.9, 0.0, -39.9), v3(-17.9, 0.0, -34.1), v3(-15.6, 0.0, -39.9), v3(-15.6, 0.0, -34.1), STAIRS_AT] {
         let mut o = armed(4, FAR);
         o.life.hurt(o.life.tuning.grab_damage);
         o.solids[o.exit.solid].layer = 0;

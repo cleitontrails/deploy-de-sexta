@@ -5,15 +5,15 @@ use crate::prelude::*;
 
 pub const HAVEN_ZONES: [usize; 2] = [Z_STORAGE, Z_PANTRY];
 /// Their doors, by their places in `DOORS`. Both are left unlocked until the keys of part 1.
-pub const HAVEN_DOORS: [usize; 2] = [1, 24];
+pub const HAVEN_DOORS: [usize; 2] = [D_STORAGE, D_PANTRY];
 /// Where the printer and the chest stand, against the walls, looking into the room.
 pub const SAVE_SPOTS: [Stand; 2] = [
     Stand { at: Vec3 { x: 9.75, y: 0.0, z: -26.05 }, yaw: 180.0 },
-    Stand { at: Vec3 { x: -30.05, y: 0.0, z: -129.4 }, yaw: -90.0 },
+    Stand { at: Vec3 { x: 15.95, y: 0.0, z: -73.4 }, yaw: -90.0 },
 ];
 pub const CHESTS: [Stand; 2] = [
     Stand { at: Vec3 { x: 15.95, y: 0.0, z: -29.0 }, yaw: -90.0 },
-    Stand { at: Vec3 { x: -34.2, y: 0.0, z: -124.05 }, yaw: 180.0 },
+    Stand { at: Vec3 { x: 12.4, y: 0.0, z: -70.05 }, yaw: 180.0 },
 ];
 /// This far inside the walls one is safe: in the doorway, not yet.
 const INSET: f32 = 0.1;
@@ -46,7 +46,7 @@ pub fn is_off_limits(at: Vec3) -> bool {
 
 /// Just outside the door, where he stops.
 pub fn door_front(i: usize) -> Vec3 {
-    [v3(8.2, 0.0, -29.0), v3(-32.5, 0.0, -133.8)][i]
+    [v3(8.2, 0.0, -29.0), v3(8.2, 0.0, -72.0)][i]
 }
 
 /// His way through the floor: the rooms are walls, with room for his body.

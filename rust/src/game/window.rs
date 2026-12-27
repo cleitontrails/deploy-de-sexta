@@ -85,7 +85,7 @@ impl Game {
         let mut session = Session::new(&plan, seed);
         session.settings = settings;
         session.has_card = has_card;
-        session.saved = settings_path.as_deref().and_then(|path| load_game(&save_path(path)));
+        session.find_saved_game(settings_path.as_deref().map(save_path).as_deref());
         let mut game = Game {
             session,
             renderer,
@@ -440,7 +440,11 @@ impl Game {
             Screen::Title => {
                 title("DEPLOY DE SEXTA", 38.0, red);
                 let n = names();
-                line(&format!("{}. Sexta, seis da tarde. O {} caiu.", n.company_long, n.deploy_system), 68.0, 300.0, pale);
+                if s.has_old_save {
+                    line(OLD_SAVE, 68.0, 300.0, ink(1.0, 0.82, 0.3, 1.0));
+                } else {
+                    line(&format!("{}. Sexta, seis da tarde. O {} caiu.", n.company_long, n.deploy_system), 68.0, 300.0, pale);
+                }
                 let keys = "WASD anda   Shift corre   Ctrl/C agacha\nE usa   F lanterna   Q bate a porta   Esc pausa\nTab celular   M mapa   B mochila   1 a 4 na mão\nEspaço usa o que está na mão   R arremessa\nAgachado + E: embaixo das mesas";
                 line(keys, 176.0, 0.0, grey);
             }

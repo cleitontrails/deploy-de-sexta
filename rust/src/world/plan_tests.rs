@@ -11,6 +11,7 @@ struct Drawn {
     what: String,
     kind: String,
     name: String,
+    note: String,
     area: Area,
     vertical: bool,
     mark: String,
@@ -35,6 +36,7 @@ fn approved() -> Vec<Drawn> {
             what: text(o, "t"),
             kind: text(o, "kind"),
             name: text(o, "name"),
+            note: text(o, "note"),
             area: Area { x: number(o, "x"), z: number(o, "y"), width: number(o, "w"), depth: number(o, "h") },
             vertical: text(o, "v") == "true",
             mark: text(o, "mark"),
@@ -47,20 +49,14 @@ fn map_every_area_of_the_approved_plan_is_a_zone_of_the_floor_and_there_is_no_ot
     let areas: Vec<Drawn> =
         approved().into_iter().filter(|d| ["sala", "corredor", "aberto"].contains(&d.kind.as_str())).collect();
     assert_eq!(areas.len(), ZONES.len());
-    let plain = |name: &str| name.to_uppercase().replace("JURIDICO", "JURÍDICO").replace("DEPOSITO", "DEPÓSITO");
-    // Where the plan repeats a name, the floor has one of its own for each.
-    let is_named = |drawn: &str, name: &str| match drawn {
-        "CORREDOR" => name.starts_with("CORREDOR "),
-        "ÁREA DE TRABALHO" => name.starts_with("MESAS "),
-        "SALA DE VIDRO" => name.starts_with("SALA ") && name != "SALA DA TI",
-        "ARMÁRIOS" | "BANHEIRO FEMININO" | "BANHEIRO MASCULINO" => name.starts_with(drawn),
-        "BANHEIRO PARA DEFICIENTE" => name == "BANHEIRO ACESSÍVEL",
-        "AUDITORIO" => name == "AUDITÓRIO",
-        "CORREDOR PRINCIPAL" => name == drawn,
-        _ => name == drawn,
+    let plain = |name: &str| {
+        let from = [("JURIDICO", "JURÍDICO"), ("DEPOSITO", "DEPÓSITO"), ("AUDITORIO", "AUDITÓRIO")];
+        from.into_iter().fold(name.to_uppercase(), |name, (drawn, real)| name.replace(drawn, real))
     };
     for d in areas {
-        let is_it = |z: &Zone| z.area == d.area && is_named(&plain(&d.name), z.name);
+        // The glass rooms have their numbers in the note.
+        let name = if d.name == "Sala de vidro" { &d.note } else { &d.name };
+        let is_it = |z: &Zone| z.area == d.area && plain(name) == z.name;
         assert!(ZONES.iter().any(is_it), "{} em {}, {}", d.name, d.area.x, d.area.z);
     }
 }
@@ -109,7 +105,7 @@ fn map_the_desks_the_doors_and_the_marks_are_where_they_were_drawn() {
             "elevador" => near(ELEVATOR_AT, 2.1),
             // Drawn in the middle of the corridor, where there is no wall.
             "arma" => near(GUN_CASE.at, 1.5),
-            "item" => near(POWER_BOARD.at, 1.1),
+            "item" => assert!(JOBS.iter().any(|job| flat_distance(job.stand().at, at) <= 1.1), "painel em {}, {}", at.x, at.z),
             "fogo" => near(FIRE_ORIGIN, 0.5),
             "esconderijo" => {
                 assert!(p.places.iter().any(|h| flat_distance(h.at, at) <= 1.3), "esconderijo em {}, {}", at.x, at.z)
@@ -160,19 +156,15 @@ fn map_what_was_drawn_as_glass_is_glass_and_the_closed_rooms_are_walled() {
         assert!(through(d, ON_GLASS) <= 5, "{} {}", d.area.x, d.area.z);
         assert!(through(d, ON_WORLD) > 10, "{} {}", d.area.x, d.area.z);
     }
-    // Each meeting room is glass to its corridor: looked through at two metres from the middle, clear of
-    // the doors.
-    for z in &ZONES[Z_HALL_1..Z_NORTH_WEST_CORRIDOR] {
+    // Each meeting room is glass to one side: looked through away from the middle, clear of the doors.
+    for z in &ZONES[GLASS_ROOMS] {
         let a = z.area;
-        let middle = v3(a.x + a.width * 0.5, 2.3, a.z + a.depth * 0.5 + 2.5);
-        let toward = if a.width < 10.0 && a.x < -5.0 { -1.0 } else { 1.0 };
-        let mut out = v3(toward * (a.width * 0.5 + 0.4), 0.0, 0.0);
-        let mut middle = middle;
-        // The first one has a solid wall to the west: its corridor is the one to the north.
-        if z.name == "SALA 1" {
-            middle = v3(a.x + a.width * 0.5 - 2.6, 2.3, a.z + a.depth * 0.5);
-            out = v3(0.0, 0.0, -(a.depth * 0.5 + 0.4));
-        }
+        let middle = v3(a.x + a.width * 0.5, 2.3, a.z + a.depth * 0.5);
+        let (middle, out) = match z.name {
+            "SALA 5" => (middle.add(v3(0.0, 0.0, 2.5)), v3(a.width * 0.5 + 0.4, 0.0, 0.0)),
+            "SALA 4" => (middle.add(v3(-2.6, 0.0, 0.0)), v3(0.0, 0.0, a.depth * 0.5 + 0.4)),
+            _ => (middle.add(v3(-2.6, 0.0, 0.0)), v3(0.0, 0.0, -(a.depth * 0.5 + 0.4))),
+        };
         let (stops, passes) = if FROSTED_ROOMS.contains(&z.name) { (ON_WORLD, ON_GLASS) } else { (ON_GLASS, ON_WORLD) };
         assert!(!line_clear(&p.solids, middle, middle.add(out), stops), "{}", z.name);
         assert!(line_clear(&p.solids, middle, middle.add(out), passes), "{}", z.name);
@@ -194,7 +186,7 @@ fn the_floor_every_patrol_point_and_every_hiding_place_can_be_reached_from_the_e
         assert!(is_reached(place.entrance), "esconderijo em {}, {}", place.at.x, place.at.z);
     }
     assert!(is_reached(START_AT) && is_reached(STAIRS_AT));
-    assert!(p.places.len() >= 24 && p.doors.len() == 63 && p.items.len() == 10);
+    assert!(p.places.len() >= 18 && p.doors.len() == DOORS.len() && p.items.len() == 8);
 }
 
 /// With the doors of the approved plan and the gaps between open areas.
@@ -288,8 +280,8 @@ fn map_the_fire_doors_cut_the_long_corridors() {
     // The longest stretch of the main corridor left to the eye.
     let eye = |z: f32| v3(7.5, 1.58, z);
     let mut longest: f32 = 0.0;
-    let mut from = 0.0_f32;
-    for step in 1..1330 {
+    let mut from = -7.5_f32;
+    for step in 76..685 {
         let z = -0.1 * step as f32;
         if !line_clear(&o.solids, eye(z + 0.1), eye(z), BLOCKS_SIGHT) {
             from = z;
@@ -306,7 +298,7 @@ fn map_the_work_areas_do_not_let_the_eye_run() {
     let p = empty_plan();
     let grid = p.navigation();
     let mut longest = Vec::new();
-    for zone in [Z_CENTRE_DESKS, Z_WEST_DESKS, Z_EAST_DESKS] {
+    for zone in [Z_START_DESKS, Z_SOUTH_DESKS] {
         let a = ZONES[zone].area;
         let (mut z, mut here) = (a.z + 0.7, Vec::new());
         while z < a.z + a.depth {
@@ -337,12 +329,12 @@ fn map_the_work_areas_do_not_let_the_eye_run() {
 }
 
 /// The rooms behind frosted glass, in turns, so that from a corridor no whole row of rooms shows.
-const FROSTED_ROOMS: [&str; 6] = ["SALA 2", "SALA 3", "SALA 6", "SALA 7", "SALA 10", "SALA GRANDE 2"];
+const FROSTED_ROOMS: [&str; 2] = ["SALA 2", "SALA 5"];
 
 #[test]
 fn map_no_eye_gets_into_a_frosted_room_and_the_others_still_show() {
     let p = empty_plan();
-    for (i, z) in ZONES.iter().enumerate().skip(Z_HALL_1).take(13) {
+    for (i, z) in ZONES.iter().enumerate().skip(Z_ROOM_1).take(GLASS_ROOMS.len()) {
         let a = z.area;
         let middle = v3(a.x + a.width * 0.5, 1.58, a.z + a.depth * 0.5);
         // From just outside of each side, between the posts and clear of the doors.
@@ -372,7 +364,6 @@ fn map_the_chokes_narrow_the_corridor_without_closing_it() {
     for (kind, a) in CHOKES {
         let name = match kind {
             Choke::Cart => "Carrinho",
-            Choke::Cartons => "Caixas",
             Choke::Desk => "Mesa tombada",
         };
         let drawn = |d: &Drawn| d.name == name && (d.area.x - a.x).abs() < 0.01 && (d.area.z - a.z).abs() < 0.01;
@@ -396,10 +387,9 @@ fn map_the_chokes_narrow_the_corridor_without_closing_it() {
     }
 }
 
-/// Games, counters and tables: from one to the next there are two ways, and no corner of the canteen is
-/// left with only one.
+/// Between the games and the tables there is one way, wide enough to get around him.
 #[test]
-fn map_the_canteen_has_two_ways_through_each_division() {
+fn map_the_canteen_has_one_wide_way_through_its_division() {
     let all = approved();
     let p = empty_plan();
     let grid = p.navigation();
@@ -410,17 +400,18 @@ fn map_the_canteen_has_two_ways_through_each_division() {
             assert!(south - north >= 2.0);
         }
         // The stretches of the line of the division where one can walk.
-        let (mut ways, mut wide, mut z) = (0, 0.0_f32, -153.0_f32);
-        while z < -133.0 {
+        let (mut ways, mut wide, mut widest, mut z) = (0, 0.0_f32, 0.0_f32, -81.0_f32);
+        while z < -68.5 {
             if grid.open[grid.cell_of(v3(x + SHELF_THICK * 0.5, 0.0, z))] {
                 wide += 0.2;
+                widest = widest.max(wide);
             } else {
                 ways += usize::from(wide > 1.0);
                 wide = 0.0;
             }
             z += 0.2;
         }
-        assert_eq!(ways + usize::from(wide > 1.0), 2, "divisória em {x}");
+        assert!(ways + usize::from(wide > 1.0) == 1 && widest > 1.5, "divisória em {x}: {widest}");
     }
 }
 
@@ -449,15 +440,13 @@ fn map_nothing_is_written_on_the_scenery_but_the_logo_and_the_screens() {
         "ATRASADO\nsem dono".to_string(),
         "rolling".to_string(),
         format!("{deploy}\nERRO 500"),
-        "1 pendência".to_string(),
-        "atrasado".to_string(),
         format!("{meetings}\n9 não lidas"),
         "vencido".to_string(),
         format!("{access}\n47 alertas"),
         "Contrato\nminuta 38".to_string(),
     ];
     // E o número de cada sala de vidro junto à porta, que as pistas dos papéis citam.
-    allowed.extend((1..=13).map(|n| n.to_string()));
+    allowed.extend((1..=GLASS_ROOMS.len()).map(|n| n.to_string()));
     // An empty one is a screen of code.
     let mut written: Vec<String> = empty_plan().written.iter().filter(|t| !t.is_empty()).cloned().collect();
     allowed.sort();
@@ -487,7 +476,7 @@ fn map_each_glass_room_has_a_small_plate_beside_its_door_at_eye_height_outside()
     let mut numbered: Vec<usize> = plates.iter().map(|p| zone_number(p.zone)).collect();
     numbered.sort();
     numbered.dedup();
-    assert_eq!(numbered, (1..=13).collect::<Vec<_>>());
+    assert_eq!(numbered, (1..=GLASS_ROOMS.len()).collect::<Vec<_>>());
     assert!(PLATE_SIZE.0 <= 0.16 && PLATE_SIZE.1 <= 0.11, "uma plaquinha, não um letreiro");
     for plate in plates {
         assert!((1.45..=1.7).contains(&plate.at.y), "à altura dos olhos: {}", plate.at.y);

@@ -2,8 +2,7 @@
 //! na memória e vai à placa de vídeo como uma figura só, e só quando algo nela muda. O "eu" é outra figura, para
 //! andar sem que a folha seja repintada.
 //!
-//! O norte fica à esquerda, para o andar, que é comprido, caber deitado. Só a página da copa, que é atravessada,
-//! tem o norte em cima; a seta impressa no canto diz para onde ele está.
+//! O norte fica em cima em todas as páginas, como a seta impressa no canto diz.
 
 use super::interface::{Anchor, Interface, ink};
 use super::pen::{Face, Leaf, Letters, Tint, shake, tint};
@@ -25,6 +24,11 @@ const RED: Tint = tint(0xb01f17, 1.0);
 const RED_TEXT: Tint = tint(0x8f140e, 1.0);
 const BLUE: Tint = tint(0x21357a, 1.0);
 const GREEN: Tint = tint(0x1f6a33, 1.0);
+/// O lápis de quem marca por onde andou.
+const PENCIL: Tint = tint(0x4c4a48, 0.42);
+const PENCIL_HARD: Tint = tint(0x33302e, 0.85);
+/// A caneta marca-texto do próximo passo.
+const MARKER: Tint = tint(0xf0c81e, 0.62);
 
 /// De metros do andar para pontos da folha.
 #[derive(Clone, Copy, Debug)]
@@ -32,30 +36,24 @@ pub struct PlanView {
     pub wing: Wing,
     pub scale: f32,
     center: (f32, f32),
-    /// O norte à esquerda.
-    turned: bool,
 }
 
 impl PlanView {
     pub fn of(wing: Wing) -> PlanView {
         let b = wing.bounds();
-        let turned = wing != Wing::Canteen;
-        let (wide, tall) = if turned { (b.depth, b.width) } else { (b.width, b.depth) };
-        let scale = (DRAWING.width / wide).min(DRAWING.depth / tall);
-        PlanView { wing, scale, center: (b.x + b.width * 0.5, b.z + b.depth * 0.5), turned }
+        let scale = (DRAWING.width / b.width).min(DRAWING.depth / b.depth);
+        PlanView { wing, scale, center: middle(b) }
     }
 
     pub fn to_sheet(self, at: Vec3) -> (f32, f32) {
-        let (x, z) = ((at.x - self.center.0) * self.scale, (at.z - self.center.1) * self.scale);
-        let (right, down) = if self.turned { (z, -x) } else { (x, z) };
+        let (right, down) = ((at.x - self.center.0) * self.scale, (at.z - self.center.1) * self.scale);
         (DRAWING.x + DRAWING.width * 0.5 + right, DRAWING.z + DRAWING.depth * 0.5 + down)
     }
 
     pub fn to_floor(self, (x, y): (f32, f32)) -> Vec3 {
         let right = (x - DRAWING.x - DRAWING.width * 0.5) / self.scale;
         let down = (y - DRAWING.z - DRAWING.depth * 0.5) / self.scale;
-        let (x, z) = if self.turned { (-down, right) } else { (right, down) };
-        v3(self.center.0 + x, 0.0, self.center.1 + z)
+        v3(self.center.0 + right, 0.0, self.center.1 + down)
     }
 
     fn area(self, a: Area) -> Area {
@@ -127,12 +125,12 @@ impl PlanLayout {
         let walls = walls_of(view);
         let title = boxed((150.0 + letters.width_of(Face::Hand, wing.title(), TITLE) * 0.5, 90.0), 330.0, 60.0);
         let mut all = PlanLayout { view, walls, names: Vec::new(), jobs: [None; JOBS.len()], taken: vec![title, COMPASS] };
-        // As portas com tranca podem ganhar um X.
-        for (i, door) in DOORS.iter().enumerate().filter(|(i, _)| bolt_of(*i) != Bolt::Free) {
+        // As portas com tranca podem ganhar um X; as outras, a seta de quem passou.
+        for (i, door) in DOORS.iter().enumerate() {
             let at = v3(door.0, 0.0, door.1);
             if wing.holds(at) {
-                let side = cross_arm(view) * 2.0 + 6.0;
-                all.taken.push(boxed(view.to_sheet(DOORS.get(i).map_or(at, |_| at)), side, side))
+                let side = if bolt_of(i) == Bolt::Free { arrow_arm(view) } else { cross_arm(view) } * 2.0 + 6.0;
+                all.taken.push(boxed(view.to_sheet(at), side, side))
             }
         }
         for job in JOBS {
@@ -250,6 +248,11 @@ const COMPASS: Area = Area { x: 1080.0, z: 66.0, width: 90.0, depth: 50.0 };
 
 fn cross_arm(view: PlanView) -> f32 {
     if view.is_floor() { 10.0 } else { 15.0 }
+}
+
+/// Meia seta de quem atravessou uma porta.
+fn arrow_arm(view: PlanView) -> f32 {
+    if view.is_floor() { 8.0 } else { 15.0 }
 }
 
 fn job_size(view: PlanView) -> f32 {
@@ -464,17 +467,77 @@ fn printed(letters: &Letters, layout: &PlanLayout) -> Leaf {
     // Para onde fica o norte.
     let (x, y) = middle(COMPASS);
     let mut dice = dice_of(6, 0);
-    if view.turned {
-        leaf.stroke(&mut dice, &[(x + 32.0, y), (x - 14.0, y)], 2.4, BLACK, 0.4);
-        leaf.stroke(&mut dice, &[(x - 3.0, y - 7.0), (x - 15.0, y), (x - 3.0, y + 7.0)], 2.4, BLACK, 0.4);
-        leaf.print(letters, "N", (x - 30.0, y), 24.0, false, BLACK)
-    } else {
-        leaf.stroke(&mut dice, &[(x + 14.0, y + 22.0), (x + 14.0, y - 20.0)], 2.4, BLACK, 0.4);
-        leaf.stroke(&mut dice, &[(x + 7.0, y - 9.0), (x + 14.0, y - 21.0), (x + 21.0, y - 9.0)], 2.4, BLACK, 0.4);
-        leaf.print(letters, "N", (x - 8.0, y), 24.0, false, BLACK)
-    }
+    leaf.stroke(&mut dice, &[(x + 14.0, y + 22.0), (x + 14.0, y - 20.0)], 2.4, BLACK, 0.4);
+    leaf.stroke(&mut dice, &[(x + 7.0, y - 9.0), (x + 14.0, y - 21.0), (x + 21.0, y - 9.0)], 2.4, BLACK, 0.4);
+    leaf.print(letters, "N", (x - 8.0, y), 24.0, false, BLACK);
     leaf.wear(&mut dice_of(7, 0), 30000, 2.4, [0.6, 0.4]);
     leaf
+}
+
+impl PlanView {
+    /// O trecho da diagonal que cai dentro da sala, sem o que é de outra sala nela.
+    fn inside_of(self, zone: usize, from: (f32, f32), to: (f32, f32)) -> Vec<[(f32, f32); 2]> {
+        let steps = ((to.0 - from.0).hypot(to.1 - from.1) / 3.0).ceil().max(1.0) as usize;
+        let at = |k: usize| {
+            let t = k as f32 / steps as f32;
+            (from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t)
+        };
+        let mut all: Vec<[(f32, f32); 2]> = Vec::new();
+        let mut start = None;
+        for k in 0..=steps {
+            let is_in = zone_of(self.to_floor(at(k))) == Some(zone);
+            match (start, is_in) {
+                (None, true) => start = Some(k),
+                (Some(first), false) => {
+                    all.push([at(first), at(k - 1)]);
+                    start = None
+                }
+                _ => {}
+            }
+        }
+        all.extend(start.map(|first| [at(first), at(steps)]));
+        all
+    }
+}
+
+/// Lápis de lado por toda a sala: ele já esteve lá.
+fn shade_zone(leaf: &mut Leaf, view: PlanView, zone: usize) {
+    let mut dice = dice_of(90, zone);
+    let a = view.area(ZONES[zone].area);
+    let gap = if view.is_floor() { 7.0 } else { 11.0 };
+    let mut off = gap * 0.5;
+    while off < a.width + a.depth {
+        // De baixo à esquerda para cima à direita, cortada nas beiradas da sala.
+        let low = (a.x + (off - a.depth).max(0.0), a.z + off.min(a.depth));
+        let high = (a.x + off.min(a.width), a.z + (off - a.width).max(0.0));
+        for line in view.inside_of(zone, low, high) {
+            leaf.stroke(&mut dice, &line, 2.2, PENCIL, 0.9)
+        }
+        off += gap * (1.0 + shake(&mut dice, 0.18))
+    }
+}
+
+/// Dois riscos de ponta a ponta: ali não há mais nada.
+fn strike_zone(leaf: &mut Leaf, view: PlanView, zone: usize) {
+    let mut dice = dice_of(91, zone);
+    let a = view.area(ZONES[zone].area);
+    let inset = (a.width.min(a.depth) * 0.1).min(10.0);
+    let (left, right, top, foot) = (a.x + inset, a.x + a.width - inset, a.z + inset, a.z + a.depth - inset);
+    let width = if view.is_floor() { 2.6 } else { 3.6 };
+    let slack = (right - left).min(foot - top) * 0.12;
+    leaf.stroke(&mut dice, &[(left, top + slack), (right - slack, foot)], width, PENCIL_HARD, 1.4);
+    leaf.stroke(&mut dice, &[(left + slack, top), (right, foot - slack)], width, PENCIL_HARD, 1.4)
+}
+
+/// A passada larga do marca-texto por baixo do que se escreve.
+fn highlight(leaf: &mut Leaf, dice: &mut Rng, a: Area) {
+    let width = (a.depth * 0.42).clamp(12.0, 26.0);
+    let rows = (a.depth / (width * 0.8)).round().max(1.0) as usize;
+    for row in 0..rows {
+        let y = a.z + a.depth * (row as f32 + 0.5) / rows as f32;
+        let ends = (a.x - 4.0 + shake(dice, 5.0), a.x + a.width + 4.0 + shake(dice, 5.0));
+        leaf.stroke(dice, &[(ends.0, y + 2.0), (ends.1, y - 2.0)], width, MARKER, 1.2)
+    }
 }
 
 /// O que o Leo escreveu por cima.
@@ -487,8 +550,48 @@ fn written(letters: &Letters, layout: &PlanLayout, o: &Office, notes: &[Note]) -
     // Os lugares das anotações pequenas, procurados na ordem em que elas vêm.
     let mut room = PlanLayout { taken: layout.taken.clone(), walls: layout.walls.clone(), names: Vec::new(), ..*layout };
     let here = |at: Vec3| view.wing.holds(at).then(|| view.to_sheet(at));
+    // O marca-texto vai por baixo de tudo.
+    for note in notes {
+        if let Note::Job { job, next: true, .. } = *note
+            && let Some(label) = layout.jobs[job.index()]
+        {
+            highlight(&mut leaf, &mut dice_of(41, job.index()), label.ring);
+            if !contains(label.ring, label.text) {
+                highlight(&mut leaf, &mut dice_of(42, job.index()), label.text)
+            }
+        }
+    }
+    let holds = |zone: usize| {
+        let (x, z) = middle(ZONES[zone].area);
+        // O corredor que atravessa as alas é sombreado só no andar inteiro.
+        view.wing.holds(v3(x, 0.0, z)) && (view.is_floor() || zone != Z_MAIN_CORRIDOR)
+    };
     for note in notes {
         match *note {
+            Note::Been(zone) => {
+                if holds(zone) {
+                    shade_zone(&mut leaf, view, zone)
+                }
+            }
+            Note::Searched(zone) => {
+                if holds(zone) {
+                    strike_zone(&mut leaf, view, zone)
+                }
+            }
+            Note::Crossed(i) => {
+                let spot = o.doors[i].spot;
+                let Some((x, y)) = here(spot.at) else { continue };
+                let (mut dice, n) = (dice_of(31, i), arrow_arm(view));
+                let way = turn_y(v3(0.0, 0.0, 1.0), radians(spot.yaw));
+                let (dx, dy) = (way.x * n, way.z * n);
+                leaf.stroke(&mut dice, &[(x - dx, y - dy), (x + dx, y + dy)], 3.0, BLUE, 0.6);
+                for side in [-1.0_f32, 1.0] {
+                    let (tx, ty) = (x + dx * side, y + dy * side);
+                    // As duas farpas, para trás e para os lados da ponta.
+                    let barb = |k: f32| (tx - dx * side * 0.45 + dy * k, ty - dy * side * 0.45 + dx * k);
+                    leaf.stroke(&mut dice, &[barb(0.4), (tx, ty), barb(-0.4)], 3.0, BLUE, 0.5)
+                }
+            }
             Note::Locked(i) => {
                 let Some((x, y)) = here(o.doors[i].spot.at) else { continue };
                 let (mut dice, n) = (dice_of(30, i), cross_arm(view));
@@ -496,11 +599,14 @@ fn written(letters: &Letters, layout: &PlanLayout, o: &Office, notes: &[Note]) -
                 leaf.stroke(&mut dice, &[(x - n, y - n), (x + n, y + n)], 4.0, RED, 1.2);
                 leaf.stroke(&mut dice, &[(x + n + off, y - n), (x - n, y + n + off)], 4.0, RED, 1.2)
             }
-            Note::Job { job, done } => {
+            Note::Job { job, done, next } => {
                 let Some(label) = layout.jobs[job.index()] else { continue };
                 let mut dice = dice_of(40, job.index());
                 let (ring, size) = (label.ring, job_size(view));
                 leaf.ring(&mut dice, middle(ring), (ring.width * 0.47, ring.depth * 0.45), 4.0, RED);
+                if next {
+                    leaf.ring(&mut dice, middle(ring), (ring.width * 0.51, ring.depth * 0.5), 4.0, RED)
+                }
                 leaf.hand(letters, &mut dice, job_text(job), middle(label.text), size, RED_TEXT);
                 if done {
                     // No canto do laço, para o nome continuar à vista.
@@ -533,10 +639,23 @@ fn written(letters: &Letters, layout: &PlanLayout, o: &Office, notes: &[Note]) -
                 room.taken.push(at);
                 leaf.hand(letters, &mut dice, "?", middle(at), size, RED_TEXT)
             }
-            Note::Save(_) | Note::Exit => {
-                let (home, text, what) = match *note {
-                    Note::Save(i) => (HAVEN_ZONES[i], "salvar", i),
-                    _ => (Z_STAIRS, "saída", 9),
+            Note::Gun => {
+                let Some((x, y)) = here(GUN_CASE.at) else { continue };
+                let mut dice = dice_of(71, 0);
+                let size = if view.is_floor() { 30.0 } else { 44.0 };
+                let wide = (letters.width_of(Face::Hand, "arma!", size) + 6.0, size * 0.8);
+                if let Some(place) = room.nearest((x, y), wide, |a| !room.crosses_wall(a)) {
+                    room.taken.push(place);
+                    highlight(&mut leaf, &mut dice, place);
+                    leaf.hand(letters, &mut dice, "arma!", middle(place), size, RED_TEXT)
+                }
+                leaf.ring(&mut dice, (x, y), (size * 0.45, size * 0.45), 4.0, RED)
+            }
+            Note::Save(_) | Note::Exit { .. } => {
+                let (home, text, what, next) = match *note {
+                    Note::Save(i) => (HAVEN_ZONES[i], "salvar", i, false),
+                    Note::Exit { next } => (Z_STAIRS, "saída", 9, next),
+                    _ => continue,
                 };
                 let (x, z) = middle(ZONES[home].area);
                 let Some(spot) = here(v3(x, 0.0, z)) else { continue };
@@ -548,6 +667,9 @@ fn written(letters: &Letters, layout: &PlanLayout, o: &Office, notes: &[Note]) -
                 let Some(place) = room.nearest(spot, tall, fits) else { continue };
                 room.taken.push(place);
                 let mut dice = dice_of(60, what);
+                if next {
+                    highlight(&mut leaf, &mut dice, place)
+                }
                 leaf.hand(letters, &mut dice, text, middle(place), size, BLUE);
                 if zone_at(place).is_none() {
                     let (x, y) = middle(place);

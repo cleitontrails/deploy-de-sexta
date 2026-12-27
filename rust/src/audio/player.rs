@@ -259,9 +259,9 @@ impl Audio {
         let (goal, speed) = if chasing { (-2.0, 120.0) } else { (-60.0, 22.0) };
         self.chase_db = move_toward(self.chase_db, goal, delta * speed);
         self.sustain(mixer, S_CHASE, self.chase_db > -60.0 && o.running, gain_of(self.chase_db), Origin::Head);
-        self.sustain(mixer, S_SERVER_HUM, true, gain_of(2.0), Origin::Point(v3(-9.0, 1.4, -84.2)));
-        self.sustain(mixer, S_SERVER_EAST, true, gain_of(-2.0), Origin::Point(v3(-8.2, 1.4, -81.9)));
-        self.sustain(mixer, S_VENDING, true, gain_of(-13.0), Origin::Point(v3(8.5, 1.0, -145.4)));
+        self.sustain(mixer, S_SERVER_HUM, true, gain_of(2.0), Origin::Point(v3(-9.0, 1.4, -46.7)));
+        self.sustain(mixer, S_SERVER_EAST, true, gain_of(-2.0), Origin::Point(v3(-8.2, 1.4, -44.4)));
+        self.sustain(mixer, S_VENDING, true, gain_of(-13.0), Origin::Point(v3(8.45, 1.0, -76.7)));
         // In the pocket or in the hand; only the player hears it.
         let hiss = if o.running { o.static_level() } else { 0.0 };
         self.sustain(mixer, S_STATIC, hiss > 0.0, gain_of(STATIC_DB) * hiss, Origin::Head);

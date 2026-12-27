@@ -360,7 +360,7 @@ impl Office {
         }
         match zone_of(self.player.at) {
             Some(Z_CANTEEN | Z_KITCHEN) => self.chat(leo, LEO_EXPLORES, 1),
-            Some(zone) if zone >= SMALL_ROOMS => self.chat(leo, LEO_EXPLORES, 3),
+            Some(zone) if GLASS_ROOMS.contains(&zone) => self.chat(leo, LEO_EXPLORES, 3),
             _ => {}
         }
     }

@@ -17,48 +17,60 @@ const FOLD_SECONDS: f32 = 0.3;
 pub const NO_PLAN: &str = "Falta um mapa. Deve haver uma planta do andar por aí.";
 pub const PLAN_FOUND: &str = "Mapa do andar. [M] abre e guarda.";
 
-/// Uma página da planta.
+/// Quanto se fica numa sala até ela contar como revistada.
+const SEARCH_SECONDS: f32 = 4.0;
+/// As que se riscam. Os corredores são caminho; as salas seguras e a recepção servem até o fim.
+pub const SEARCHED_ROOMS: [usize; 15] = [
+    Z_START_DESKS,
+    Z_SOUTH_DESKS,
+    Z_IT,
+    Z_LEGAL,
+    Z_HR,
+    Z_BATHROOM,
+    Z_SERVERS,
+    Z_AUDITORIUM,
+    Z_CANTEEN,
+    Z_KITCHEN,
+    Z_ROOM_1,
+    Z_ROOM_2,
+    Z_ROOM_3,
+    Z_ROOM_4,
+    Z_ROOM_5,
+];
+
+/// Uma página da planta: o andar, e um pedaço para cada ato da noite.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Wing {
     /// O andar inteiro.
     #[default]
     Floor,
-    Canteen,
     North,
     Centre,
     South,
 }
 
 /// Na ordem em que `Z` passa.
-pub const WINGS: [Wing; 5] = [Wing::Floor, Wing::Canteen, Wing::North, Wing::Centre, Wing::South];
-
-const fn part(x: f32, z: f32, width: f32, depth: f32) -> Area {
-    Area { x, z, width, depth }
-}
+pub const WINGS: [Wing; 4] = [Wing::Floor, Wing::South, Wing::Centre, Wing::North];
 
 impl Wing {
     /// O que o Leo escreveu no alto da página.
     pub fn title(self) -> &'static str {
         match self {
             Wing::Floor => "o escritório",
-            Wing::Canteen => "copa e cozinha",
             Wing::North => "ala norte",
             Wing::Centre => "ala do centro",
             Wing::South => "ala sul",
         }
     }
 
-    /// Os pedaços do andar que estão nela. Os das quatro alas juntos cobrem tudo, sem repetir nada.
+    /// Os pedaços do andar que estão nela, cortados nas portas corta-fogo. Os das três alas juntos cobrem tudo.
     pub fn parts(self) -> &'static [Area] {
-        const FLOOR: [Area; 1] = [part(-71.5, -153.0, 98.5, 153.0)];
-        // A despensa vai junto: a porta dela é na copa.
-        const CANTEEN: [Area; 2] = [part(-71.5, -153.0, 80.5, 20.0), part(-51.0, -133.0, 21.0, 9.0)];
-        const NORTH: [Area; 1] = [part(-30.0, -133.0, 39.0, 39.0)];
-        const CENTRE: [Area; 3] = [part(-15.0, -94.0, 24.0, 26.0), part(-19.0, -78.0, 4.0, 7.0), part(9.0, -103.0, 18.0, 35.0)];
-        const SOUTH: [Area; 1] = [part(-30.0, -68.0, 57.0, 68.0)];
+        const FLOOR: [Area; 1] = [Area { x: -30.0, z: -81.0, width: 54.0, depth: 73.5 }];
+        const NORTH: [Area; 1] = [Area { x: -30.0, z: -81.0, width: 46.0, depth: 33.5 }];
+        const CENTRE: [Area; 1] = [Area { x: -19.0, z: -47.5, width: 43.0, depth: 17.0 }];
+        const SOUTH: [Area; 1] = [Area { x: -30.0, z: -30.5, width: 46.0, depth: 23.0 }];
         match self {
             Wing::Floor => &FLOOR,
-            Wing::Canteen => &CANTEEN,
             Wing::North => &NORTH,
             Wing::Centre => &CENTRE,
             Wing::South => &SOUTH,
@@ -79,10 +91,11 @@ impl Wing {
         const EDGE: f32 = 0.05;
         self.parts()
             .iter()
-            .any(|a| part(a.x - EDGE, a.z - EDGE, a.width + EDGE * 2.0, a.depth + EDGE * 2.0).holds(v3(at.x, 0.0, at.z)))
+            .map(|a| Area { x: a.x - EDGE, z: a.z - EDGE, width: a.width + EDGE * 2.0, depth: a.depth + EDGE * 2.0 })
+            .any(|a| a.holds(v3(at.x, 0.0, at.z)))
     }
 
-    /// A ala de um ponto do andar; a do meio da escada e a do elevador são a do centro.
+    /// A ala de um ponto do andar.
     pub fn of(at: Vec3) -> Wing {
         WINGS[1..].iter().copied().find(|wing| wing.holds(at)).unwrap_or(Wing::Centre)
     }
@@ -125,18 +138,24 @@ pub struct MapWall {
 /// O que o Leo anotou.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Note {
+    /// Uma sala em que ele já entrou.
+    Been(usize),
+    /// Uma sala revistada, sem mais nada que sirva.
+    Searched(usize),
+    /// Uma porta que ele já atravessou.
+    Crossed(usize),
     /// Uma porta que ele tentou e que continua trancada.
     Locked(usize),
-    /// Um painel que ele viu, feito ou por fazer.
-    Job {
-        job: Job,
-        done: bool,
-    },
+    /// Uma sabotagem, feita ou por fazer; `next` é a que o andar pede agora.
+    Job { job: Job, done: bool, next: bool },
     /// Um papel que um painel pediu e ele ainda não achou.
     Wanted(Clue),
     /// Impressora que salva e baú, pelo número da sala.
     Save(usize),
-    Exit,
+    /// O estojo aberto, com a arma ainda dentro.
+    Gun,
+    /// A escada; `next` quando só falta ela.
+    Exit { next: bool },
     /// O pedaço em chamas que fecha a saída.
     Fire(usize),
 }
@@ -164,23 +183,15 @@ pub fn printed_walls() -> Vec<MapWall> {
 pub fn map_labels(zone: usize) -> Vec<String> {
     let all = |names: &[&str]| names.iter().map(|n| n.to_string()).collect();
     match zone {
-        Z_MAIN_CORRIDOR
-        | Z_WEST_CORRIDOR
-        | Z_MIDDLE_CORRIDOR
-        | Z_NORTH_WEST_CORRIDOR
-        | Z_LOCKERS_NORTH
-        | Z_LOCKERS_SOUTH
-        | Z_FOYER
-        | Z_STAGE
-        | Z_ELEVATOR => Vec::new(),
-        Z_CENTRE_DESKS | Z_WEST_DESKS | Z_EAST_DESKS => all(&["MESAS"]),
+        Z_MAIN_CORRIDOR | Z_WEST_CORRIDOR | Z_MIDDLE_CORRIDOR | Z_NORTH_WEST_CORRIDOR | Z_LOCKERS | Z_STAGE | Z_ELEVATOR => {
+            Vec::new()
+        }
+        Z_START_DESKS | Z_SOUTH_DESKS => all(&["MESAS"]),
         Z_IT => all(&["TI"]),
-        Z_WOMEN | Z_WOMEN_NORTH => all(&["BANHEIRO FEMININO", "BANHEIRO\nFEMININO", "WC FEM.", "WC"]),
-        Z_MEN | Z_MEN_NORTH => all(&["BANHEIRO MASCULINO", "BANHEIRO\nMASCULINO", "WC MASC.", "WC"]),
-        Z_ACCESSIBLE => all(&["BANHEIRO ACESSÍVEL", "BANHEIRO\nACESSÍVEL", "WC"]),
+        Z_BATHROOM => all(&["BANHEIRO", "WC"]),
         Z_STORAGE => all(&["DEPÓSITO", "DEP"]),
         Z_SERVERS => all(&["SERVIDORES", "SERV."]),
-        _ if (Z_HALL_1..Z_NORTH_WEST_CORRIDOR).contains(&zone) => {
+        _ if GLASS_ROOMS.contains(&zone) => {
             let n = zone_number(zone);
             vec![format!("SALA {n}"), n.to_string()]
         }
@@ -200,25 +211,69 @@ impl Office {
         self.player.paper.is_in_hand() && self.panel.is_none() && !self.pack.is_open && !self.chest.is_open
     }
 
-    /// Tudo o que ele já descobriu. Vale desde antes de achar a planta: ao pegá-la, ele anota o que lembra.
+    /// Tudo o que ele já sabe. Vale desde antes de achar a planta: ao pegá-la, ele anota o que lembra. As
+    /// sabotagens ele conhece desde o começo da noite. O lápis vem primeiro, para a tinta ficar por cima.
     pub fn plan_notes(&self) -> Vec<Note> {
-        let mut all: Vec<Note> = Vec::new();
-        let been = |at: Vec3| zone_of(at).is_some_and(|zone| self.visited[zone]);
-        for job in JOBS {
-            let done = self.sabotage.is_done(job);
-            if done || been(Errand::Task(job).stand(self)) {
-                all.push(Note::Job { job, done })
+        let flagged = |flags: &[bool]| flags.iter().enumerate().filter(|(_, on)| **on).map(|(i, _)| i).collect::<Vec<_>>();
+        let mut all: Vec<Note> = flagged(&self.visited).into_iter().map(Note::Been).collect();
+        all.extend(flagged(&self.searched).into_iter().map(Note::Searched));
+        for (i, door) in self.doors.iter().enumerate() {
+            let is_shut = door.locked || door.his_lock;
+            if door.tried && is_shut {
+                all.push(Note::Locked(i))
+            } else if door.crossed {
+                all.push(Note::Crossed(i))
             }
         }
-        let locked = self.doors.iter().enumerate().filter(|(_, door)| door.tried && (door.locked || door.his_lock));
-        all.extend(locked.map(|(i, _)| Note::Locked(i)));
+        let next = self.sabotage.next();
+        all.extend(JOBS.map(|job| Note::Job { job, done: self.sabotage.is_done(job), next: next == Some(job) }));
         all.extend(self.marks().into_iter().map(|(clue, _)| Note::Wanted(clue)));
         all.extend((0..HAVEN_ZONES.len()).filter(|i| self.visited[HAVEN_ZONES[*i]]).map(Note::Save));
-        if self.visited[Z_RECEPTION] {
-            all.push(Note::Exit)
+        if self.mission.case_open && self.showdown.stage == Stage::Peace {
+            all.push(Note::Gun)
+        }
+        let is_leaving = self.mission.has_badge;
+        if self.visited[Z_RECEPTION] || is_leaving {
+            all.push(Note::Exit { next: is_leaving })
         }
         all.extend(self.fire.as_ref().and_then(|fire| fire.blocked).map(Note::Fire));
         all
+    }
+
+    /// As portas que ele atravessa e as salas que ele revista, com a planta ou sem ela. `was` é onde ele estava.
+    pub fn tick_marks(&mut self, was: Vec3, delta: f32) {
+        let at = self.player.at;
+        for door in &mut self.doors {
+            if !door.crossed && door.has_in_doorway(at) && door.side_of(was) != door.side_of(at) {
+                door.crossed = true
+            }
+        }
+        let zone = zone_of(at);
+        let is_same = zone.is_some() && zone == zone_of(was);
+        self.lingered = if is_same && !self.is_hunted() { self.lingered + delta } else { 0.0 };
+        if let Some(zone) = zone
+            && self.lingered >= SEARCH_SECONDS
+            && !self.searched[zone]
+            && SEARCHED_ROOMS.contains(&zone)
+            && !self.has_something_in(zone)
+        {
+            self.searched[zone] = true;
+            if self.fire.is_none() && self.showdown.stage == Stage::Peace {
+                self.chat_any(Speaker::Leo, LEO_FINDS_NOTHING)
+            }
+        }
+    }
+
+    /// Se ainda há na sala algo que sirva: o que se leva, um papel por ler ou uma sabotagem por fazer.
+    pub fn has_something_in(&self, zone: usize) -> bool {
+        let here = |at: Vec3| zone_of(at) == Some(zone);
+        let keeps = |thing: Thing| !matches!(thing, Thing::Mug | Thing::Stapler);
+        self.pickups.iter().any(|p| !p.taken && here(p.spot.at))
+            || self.loose.iter().any(|l| keeps(l.thing) && here(l.at))
+            || STASHES.iter().zip(self.stashes).any(|(stash, open)| !open && here(stash.stand.point(v3(0.0, 0.0, 0.6))))
+            || FINDS.into_iter().filter_map(|find| self.find_at(find)).any(here)
+            || CLUES.into_iter().any(|clue| !self.puzzles.has_read(clue) && here(self.clue_place(clue).front))
+            || JOBS.into_iter().any(|job| !self.sabotage.is_done(job) && here(job.stand().point(v3(0.0, 0.0, 0.6))))
     }
 
     pub fn open_plan(&mut self) {

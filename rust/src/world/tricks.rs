@@ -65,23 +65,7 @@ const GRAVITY: f32 = 9.8;
 impl Plan {
     /// On desks and tables all over the floor. The first one is near where the player begins.
     pub fn loose_things(&mut self) {
-        let slots = [
-            slot(4, 2, 1),
-            slot(1, 1, 1),
-            slot(4, 4, -1),
-            slot(6, 0, 1),
-            slot(9, 3, 1),
-            slot(10, 2, -1),
-            slot(13, 1, 1),
-            slot(16, 2, -1),
-            slot(18, 3, 1),
-            slot(21, 1, -1),
-            slot(25, 1, 1),
-            slot(22, 0, 1),
-            slot(27, 1, 1),
-            slot(31, 0, -1),
-            slot(36, 2, -1),
-        ];
+        let slots = [slot(2, 2, 1), slot(0, 1, 1), slot(2, 4, -1), slot(1, 4, 1), slot(3, 1, 1), slot(4, 2, -1), slot(8, 1, 1)];
         for (i, slot) in slots.into_iter().enumerate() {
             let place = slot_place(slot);
             let thing = if i % 3 == 1 { Thing::Stapler } else { Thing::Mug };
@@ -93,42 +77,29 @@ impl Plan {
                 charge: 1.0,
             })
         }
-        let tables: [(Thing, f32, f32, f32); 34] = [
-            (Thing::Mug, 1.5, 0.77, -128.5),
-            (Thing::Mug, 2.0, 1.15, -77.0),
-            (Thing::Stapler, 0.9, 0.97, -81.2),
-            (Thing::Mug, -5.3, 0.41, -70.4),
+        let tables: [(Thing, f32, f32, f32); 21] = [
+            (Thing::Mug, 2.0, 1.15, -39.5),
+            (Thing::Stapler, 0.9, 0.97, -43.7),
+            (Thing::Mug, -5.3, 0.41, -32.9),
             (Thing::Mug, 12.4, 0.77, -23.3),
-            (Thing::Mug, 9.4, 0.87, -10.0),
-            (Thing::Stapler, 9.4, 0.87, -5.0),
-            (Thing::Mug, -10.0, 0.77, -91.0),
-            (Thing::Mug, 0.5, 0.77, -89.0),
-            (Thing::Stapler, -7.5, 0.77, -110.0),
-            (Thing::Mug, 1.5, 0.77, -119.5),
-            (Thing::Mug, -23.9, 0.77, -100.5),
-            (Thing::Mug, -23.9, 0.77, -113.5),
-            (Thing::Stapler, -23.9, 0.77, -126.0),
-            (Thing::Mug, -20.0, 0.77, -143.0),
-            (Thing::Mug, -14.0, 0.77, -146.5),
-            (Thing::Mug, -42.0, 0.97, -139.5),
-            (Thing::Mug, 14.0, 0.77, -71.6),
-            (Thing::Mug, 17.0, 1.11, -83.0),
-            (Thing::Stapler, -22.5, 0.63, -21.8),
-            (Thing::Mug, -18.6, 0.77, -10.3),
-            (Thing::Mug, 10.2, 0.02, -102.0),
-            (Thing::Mug, 17.5, 0.87, -85.4),
-            (Thing::Mug, 18.0, 0.87, -92.0),
-            (Thing::Mug, 20.0, 0.87, -102.5),
-            (Thing::Mug, -60.0, 0.83, -144.6),
-            (Thing::Mug, -2.0, 0.77, -151.0),
-            (Thing::Mug, -46.0, 0.02, -126.0),
-            (Thing::Mug, -6.0, 0.02, -95.0),
-            // By the wall of the north west corridor.
-            (Thing::Mug, -15.6, 0.02, -109.0),
-            (Thing::Mug, -12.6, 0.02, -60.0),
-            (Thing::Mug, 12.0, 0.02, -1.0),
-            (Thing::Mug, 12.0, 0.02, -14.0),
-            (Thing::Mug, -22.0, 0.02, -3.0),
+            (Thing::Stapler, 9.4, 0.87, -11.2),
+            (Thing::Mug, -10.0, 0.77, -53.6),
+            (Thing::Mug, 0.5, 0.77, -53.6),
+            // Fallen from the cart of the middle corridor.
+            (Thing::Mug, -4.0, 0.0, -58.9),
+            (Thing::Mug, -7.5, 0.77, -65.5),
+            (Thing::Stapler, 1.5, 0.77, -65.5),
+            (Thing::Mug, -24.4, 0.77, -63.2),
+            (Thing::Mug, -14.0, 0.77, -78.4),
+            (Thing::Mug, -3.0, 0.77, -71.4),
+            (Thing::Mug, -23.0, 0.83, -75.1),
+            (Thing::Mug, 15.5, 1.11, -45.5),
+            (Thing::Mug, 13.3, 0.77, -37.0),
+            (Thing::Stapler, -22.5, 0.63, -29.3),
+            (Thing::Mug, -18.6, 0.77, -17.8),
+            (Thing::Mug, -15.6, 0.02, -60.0),
+            (Thing::Mug, -2.0, 0.02, -9.0),
+            (Thing::Mug, 10.6, 0.02, -14.0),
         ];
         for (thing, x, y, z) in tables {
             self.loose.push(LooseSpot { thing, at: v3(x, y, z), yaw: x * 40.0, thrown: false, charge: 1.0 })

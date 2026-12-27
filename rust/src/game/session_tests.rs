@@ -450,12 +450,12 @@ fn phone_comes_up(frame: Frame) {
 fn map_remembers_every_place_that_was_visited() {
     let mut s = playing_session();
     s.advance(TICK, Input::default());
-    for at in [v3(12.0, 0.0, -20.0), v3(-6.0, 0.0, -72.0), v3(2.0, 0.0, -144.0)] {
+    for at in [v3(12.0, 0.0, -20.0), v3(-6.0, 0.0, -34.5), v3(2.0, 0.0, -75.0)] {
         s.office.player.at = at;
         s.advance(TICK, Input::default());
     }
     assert!(s.office.visited.iter().filter(|v| **v).count() == 4);
-    assert!([Z_HR, Z_RECEPTION, Z_KITCHEN, Z_CENTRE_DESKS].iter().all(|zone| s.office.visited[*zone]));
+    assert!([Z_HR, Z_RECEPTION, Z_KITCHEN, Z_START_DESKS].iter().all(|zone| s.office.visited[*zone]));
 }
 
 #[test]

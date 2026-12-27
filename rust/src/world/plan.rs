@@ -148,93 +148,66 @@ pub struct Area {
 }
 
 /// Where the Manager walks when nothing calls him.
-pub const PATROL: [(f32, f32); 86] = [
-    (7.5, -3.0),
-    (7.5, -13.0),
-    (7.5, -23.0),
-    (7.5, -32.0),
-    (7.5, -42.0),
-    (7.5, -52.0),
-    (7.5, -62.0),
-    (7.5, -71.0),
-    (7.5, -80.0),
-    (7.5, -90.0),
-    (7.5, -99.0),
-    (7.5, -108.0),
-    (7.5, -117.0),
-    (7.5, -126.0),
-    (7.5, -131.0),
-    (-13.5, -3.0),
-    (-13.5, -14.0),
+pub const PATROL: [(f32, f32); 59] = [
+    (7.5, -10.0),
+    (7.5, -17.0),
+    (7.5, -24.0),
+    (7.5, -28.5),
+    (7.5, -34.0),
+    (7.5, -42.5),
+    (7.5, -46.0),
+    (7.5, -51.0),
+    (7.5, -58.0),
+    (7.5, -65.0),
+    (-13.5, -10.0),
+    (-13.5, -17.0),
     (-13.5, -24.0),
-    (-13.5, -34.0),
-    (-13.5, -44.0),
-    (-13.5, -54.0),
-    (-13.5, -64.0),
-    (-13.5, -72.0),
-    (-13.5, -83.0),
-    (-14.0, -95.5),
-    (-13.5, -101.0),
-    (-13.5, -110.0),
-    (-13.5, -119.0),
-    (-13.5, -128.0),
-    (-2.0, -95.5),
-    (-8.0, -95.5),
-    (2.0, -135.5),
-    (-14.0, -135.0),
-    (-10.0, -143.0),
-    (-3.0, -0.8),
-    (-9.0, -5.5),
-    (2.0, -15.5),
-    (-8.0, -15.5),
+    (-13.5, -29.0),
+    (-14.0, -58.0),
+    (-14.0, -65.5),
+    (-9.0, -58.0),
+    (-2.0, -58.6),
+    (3.0, -58.0),
+    (-9.0, -10.0),
+    (2.0, -10.0),
+    (-3.0, -15.5),
+    (-8.0, -20.0),
+    (3.0, -20.0),
     (-3.0, -25.5),
     (3.0, -25.5),
-    (-8.0, -35.5),
-    (-2.0, -35.5),
-    (2.0, -45.5),
-    (-9.0, -50.5),
-    (-4.0, -60.5),
-    (2.0, -60.5),
-    (-9.0, -66.5),
-    (16.0, -35.5),
-    (24.0, -45.5),
-    (14.0, -45.5),
-    (22.0, -50.5),
-    (18.0, -66.5),
-    (-24.0, -25.5),
-    (-18.0, -30.5),
-    (-27.0, -40.5),
-    (-18.0, -50.5),
-    (-27.0, -60.5),
-    (-24.0, -66.5),
-    (-25.0, -11.0),
-    (-20.0, -2.0),
-    (12.0, -28.0),
+    (-24.0, -18.6),
+    (-20.0, -23.4),
+    (-18.0, -29.2),
+    (-20.0, -9.5),
+    (-25.0, -15.5),
     (12.0, -20.0),
-    (12.0, -10.0),
-    (12.0, -5.0),
-    (-5.0, -73.0),
-    (0.4, -73.0),
-    (2.0, -79.0),
-    (18.0, -72.0),
-    (10.5, -82.0),
-    (10.5, -95.0),
-    (16.0, -88.0),
-    (16.0, -100.5),
-    (-18.5, -97.0),
-    (-18.0, -110.0),
-    (-18.0, -127.0),
-    (-23.0, -134.2),
-    (-35.0, -136.0),
-    (-49.0, -151.0),
-    (-60.0, -141.0),
-    (-66.0, -148.0),
-    (-45.0, -145.0),
-    (-17.0, -135.0),
-    (-11.0, -148.2),
-    (1.0, -141.0),
-    (0.7, -149.0),
-    (-40.0, -127.0),
+    (12.0, -14.0),
+    (12.0, -10.5),
+    (-5.0, -35.5),
+    (0.4, -35.5),
+    (-13.5, -45.0),
+    (-13.5, -35.0),
+    (2.0, -42.0),
+    (-6.0, -45.7),
+    (16.0, -41.0),
+    (10.3, -36.0),
+    (20.0, -41.0),
+    (-1.0, -49.0),
+    (2.5, -54.0),
+    (-10.0, -61.0),
+    (-1.2, -61.0),
+    (-18.0, -64.0),
+    (-18.0, -58.0),
+    (-25.0, -73.0),
+    (-28.5, -76.0),
+    (-20.5, -74.5),
+    (-11.2, -76.7),
+    (-11.2, -70.0),
+    (-5.7, -73.2),
+    (0.5, -73.0),
+    (1.5, -79.0),
+    (6.0, -72.0),
+    (6.0, -78.0),
 ];
 
 pub fn patrol_points() -> Vec<Vec3> {
@@ -281,7 +254,7 @@ impl Plan {
     /// The navigation covers the whole floor, the elevator and the stairs behind the exit: a corner of
     /// them out of his reach would be a place to shoot him from.
     pub fn navigation(&self) -> NavGrid {
-        let mut grid = NavGrid::bake(&self.solids, v3(-72.0, 0.0, -153.4), v3(27.4, 0.0, 0.4), 0);
+        let mut grid = NavGrid::bake(&self.solids, v3(-30.4, 0.0, -81.4), v3(24.4, 0.0, -7.1), 0);
         // Between the walls that do not touch each other there is only the outside of the building.
         for cell in 0..grid.open.len() {
             let at = grid.center(cell);
@@ -599,23 +572,11 @@ impl Mesh {
 }
 
 /// The desks where the computer is still on, in the order of their texts.
-pub const LIT_SLOTS: [Slot; 12] = [
-    slot(1, 3, 1),
-    slot(3, 1, -1),
-    slot(6, 2, 1),
-    slot(8, 5, -1),
-    slot(12, 1, 1),
-    slot(15, 2, 1),
-    slot(19, 4, -1),
-    slot(24, 1, -1),
-    slot(33, 0, 1),
-    slot(36, 1, 1),
-    slot(37, 2, 1),
-    slot(39, 0, 1),
-];
+pub const LIT_SLOTS: [Slot; 8] =
+    [slot(0, 3, 1), slot(1, 1, -1), slot(2, 5, -1), slot(3, 0, -1), slot(1, 5, 1), slot(4, 1, 1), slot(5, 2, 1), slot(7, 0, 1)];
 
 /// The wall with the company's name, between the reception and the main corridor, on the corridor side.
-pub const LOGO: Stand = Stand { at: Vec3 { x: 6.11, y: 0.0, z: -77.0 }, yaw: 90.0 };
+pub const LOGO: Stand = Stand { at: Vec3 { x: 6.11, y: 0.0, z: -39.5 }, yaw: 90.0 };
 
 impl Plan {
     /// Few and short: they have to be read at 320x240. No desk or sector is named on the floor, and what
@@ -640,8 +601,15 @@ impl Plan {
             },
         );
         self.write(
-            &format!("Sala {}\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta", zone_number(Z_ROOM_1 + 2)),
-            Lettering { at: PLAN_TV.point(v3(-0.74, 1.9, 0.0)), yaw: PLAN_TV.yaw, pixel: 0.0142, color: pale, centered: false, ..plain },
+            &format!("Sala {}\nMarco 1: atrasado\nMarco 2: atrasado\nMarco 3: sexta", zone_number(Z_ROOM_3)),
+            Lettering {
+                at: PLAN_TV.point(v3(-0.74, 1.9, 0.0)),
+                yaw: PLAN_TV.yaw,
+                pixel: 0.0142,
+                color: pale,
+                centered: false,
+                ..plain
+            },
         );
         // Big, with a light of its own to be read through the fog.
         self.write(
@@ -655,14 +623,10 @@ impl Plan {
         self.case(v3(0.26, 0.03, 0.26), head.sub(v3(0.0, 0.075, 0.0)), SIGN_SPOT, L_OPEN);
         self.light(LOGO.point(v3(0.0, 2.9, 1.4)), v3(0.55, 0.7, 1.0), 1.0, 5.5, L_OPEN);
         // Lit monitors; an empty text is a screen of code, and only some give light.
-        let monitors: [(String, bool); 12] = [
+        let monitors: [(String, bool); 8] = [
             ("ATRASADO\nsem dono".to_string(), true),
             ("rolling".to_string(), true),
             (format!("{}\nERRO 500", n.deploy_system), true),
-            ("1 pendência".to_string(), false),
-            ("".to_string(), true),
-            ("atrasado".to_string(), false),
-            ("".to_string(), true),
             (format!("{}\n9 não lidas", n.meetings), true),
             ("vencido".to_string(), false),
             ("".to_string(), true),
@@ -716,7 +680,7 @@ pub struct RoomPlate {
 
 /// Por fora de cada sala de vidro e do lado do trinco, onde a folha aberta não a tapa.
 pub fn room_plates(doors: &[DoorSpot]) -> Vec<RoomPlate> {
-    let rooms = |zone: usize| (Z_HALL_1..Z_ROOM_1 + 10).contains(&zone);
+    let rooms = |zone: usize| GLASS_ROOMS.contains(&zone);
     let mut plates = Vec::new();
     for door in doors {
         let normal = turn_y(v3(0.0, 0.0, 1.0), radians(door.yaw));
@@ -759,9 +723,9 @@ impl Plan {
 }
 
 /// The screen of room 1, where the systems complain, by its face. See `glass_room_props`.
-pub const ROOM_TV: Stand = Stand { at: Vec3 { x: -4.65, y: 0.0, z: -89.5 }, yaw: -90.0 };
+pub const ROOM_TV: Stand = Stand { at: Vec3 { x: -4.65, y: 0.0, z: -52.0 }, yaw: -90.0 };
 /// The one of room 3, with what is late.
-pub const PLAN_TV: Stand = Stand { at: Vec3 { x: -3.15, y: 0.0, z: -101.5 }, yaw: -90.0 };
+pub const PLAN_TV: Stand = Stand { at: Vec3 { x: -3.15, y: 0.0, z: -64.0 }, yaw: -90.0 };
 
 impl Area {
     pub fn holds(&self, p: Vec3) -> bool {

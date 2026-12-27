@@ -21,13 +21,14 @@ pub const JOBS: [Job; 4] = [Job::Power, Job::Network, Job::Mail, Job::Screen];
 pub const JOBS_TO_ARM: usize = 3;
 
 /// Na parede oeste da copa, no fim do andar.
-pub const POWER_BOARD: Stand = Stand { at: Vec3 { x: -71.49, y: 0.0, z: -144.0 }, yaw: 90.0 };
+pub const POWER_BOARD: Stand = Stand { at: Vec3 { x: -29.99, y: 0.0, z: -75.0 }, yaw: 90.0 };
 /// Na parede oeste da sala dos servidores.
-pub const NETWORK_RACK: Stand = Stand { at: Vec3 { x: -11.89, y: 0.0, z: -82.6 }, yaw: 90.0 };
+pub const NETWORK_RACK: Stand = Stand { at: Vec3 { x: -11.89, y: 0.0, z: -45.1 }, yaw: 90.0 };
 /// O relógio de ponto, na parede leste do RH.
 pub const MAIL_DESK: Stand = Stand { at: Vec3 { x: 15.89, y: 0.0, z: -19.6 }, yaw: -90.0 };
-/// Para onde vai a atenção dele quando a rede cai: o meio do andar, esteja quem estiver onde estiver.
-const MIDDLE: Vec3 = Vec3 { x: -7.5, y: 0.0, z: -72.0 };
+/// Para onde vai a atenção dele quando a rede cai, esteja quem estiver onde estiver: a encruzilhada do norte,
+/// por onde passa quem vai ao quadro geral. No meio do andar ele deixava o último ato vazio.
+const MIDDLE: Vec3 = Vec3 { x: -3.0, y: 0.0, z: -58.0 };
 
 pub struct SabotageTuning {
     /// Sem o telão ele anda a esta fração.
@@ -111,6 +112,11 @@ impl Sabotage {
     /// Se o que foi feito abre o estojo.
     pub fn opens_case(&self) -> bool {
         self.is_done(Job::Power) && self.count() >= JOBS_TO_ARM
+    }
+
+    /// A que o andar pede agora: o crachá do ponto abre o centro, a rede abre o norte e lá está o quadro geral.
+    pub fn next(&self) -> Option<Job> {
+        [Job::Mail, Job::Network, Job::Power].into_iter().find(|job| !self.is_done(*job))
     }
 
     /// Quantas ainda faltam para isso.

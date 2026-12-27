@@ -84,15 +84,15 @@ fn grab_nobody_is_at_the_controls_during_the_struggle() {
 #[test]
 fn grab_pulled_out_of_a_hiding_place_the_player_ends_up_outside() {
     let mut o = new_office(5);
-    o.player.at = v3(-28.7, 0.0, -122.0);
-    o.summon(v3(-23.5, 0.0, -122.0), PI * 0.5);
+    o.player.at = v3(-28.7, 0.0, -58.0);
+    o.summon(v3(-23.5, 0.0, -58.0), PI * 0.5);
     for _ in 0..300 {
         if o.daniel.brain.mood == Mood::Chase {
             break;
         }
         o.tick(STEP, Controls::default())
     }
-    use_at(&mut o, v3(-29.6, 1.4, -122.0));
+    use_at(&mut o, v3(-29.6, 1.4, -58.0));
     finish_passage(&mut o);
     assert!(o.player.spot.is_some());
     for _ in 0..1200 {

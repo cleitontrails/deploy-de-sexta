@@ -200,3 +200,30 @@ fn medida_das_portas_para_nada() {
     }
     eprintln!("MEDIDA portas {}: {nothing} para nada, {only_hide} só para um esconderijo", o.doors.len());
 }
+
+/// Só mede: quantos segundos correndo, sem parar, há entre um objetivo da noite e o seguinte.
+#[test]
+#[ignore = "medida: cargo test --release medida_ -- --ignored --nocapture"]
+fn medida_da_corrida_entre_objetivos() {
+    let o = quiet_office(3);
+    let grid = empty_plan().navigation();
+    let stops = [
+        ("início", START_AT),
+        ("ponto", Job::Mail.stand().at),
+        ("rede", Job::Network.stand().at),
+        ("quadro geral", Job::Power.stand().at),
+        ("arma", GUN_CASE.at),
+        ("saída", EXIT.point(v3(0.0, 0.0, 0.7))),
+    ];
+    let seconds = |from: Vec3, to: Vec3| {
+        let mut way = vec![grid.nearest_point(from)];
+        way.extend(grid.path(from, to).into_iter().rev());
+        way.windows(2).map(|w| flat_distance(w[0], w[1])).sum::<f32>() / o.player.tuning.run_speed
+    };
+    for pair in stops.windows(2) {
+        eprintln!("MEDIDA corrida de {} a {}: {:.0} s", pair[0].0, pair[1].0, seconds(pair[0].1, pair[1].1));
+    }
+    let all = stops.iter().flat_map(|a| stops.iter().map(move |b| (a, b)));
+    let longest = all.map(|(a, b)| (seconds(a.1, b.1), a.0, b.0)).max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+    eprintln!("MEDIDA corrida mais longa entre dois objetivos: {:.0} s, {} a {}", longest.0, longest.1, longest.2);
+}

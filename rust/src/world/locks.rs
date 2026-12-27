@@ -12,21 +12,21 @@ const LEFT_BEHIND: f32 = 2.0;
 /// Quanto se ouve um armário ser forçado.
 const PRY_NOISE: f32 = 9.0;
 
-/// A porta da recepção, as corta-fogo das fronteiras e a do noroeste, por suas posições em `DOORS`.
-pub const D_FIRE_SOUTH: usize = FIRE_DOORS + 1;
-pub const D_FIRE_NORTH: usize = FIRE_DOORS + 2;
-pub const D_FIRE_WEST: usize = FIRE_DOORS + 4;
+/// As corta-fogo, por suas posições em `DOORS`, uma para cada ato: a do crachá, a da rede e a da barra.
+pub const D_FIRE_SOUTH: usize = FIRE_DOORS;
+pub const D_FIRE_NORTH: usize = FIRE_DOORS + 1;
+pub const D_FIRE_WEST: usize = FIRE_DOORS + 2;
 
-/// As barradas, e um ponto do lado que abre.
-pub const BARS: [(usize, f32, f32); 2] = [(D_RECEPTION, -10.5, -69.0), (D_FIRE_WEST, -14.0, -117.0)];
+/// As barradas, e um ponto do lado que abre: dos dois lados viram atalho.
+pub const BARS: [(usize, f32, f32); 2] = [(D_RECEPTION, -13.5, -32.0), (D_FIRE_WEST, -14.0, -70.0)];
 
 pub fn bolt_of(door: usize) -> Bolt {
     match door {
         D_STORAGE => Bolt::Key(Key::Storage),
         D_PANTRY => Bolt::Key(Key::Pantry),
-        D_WOMEN | D_ROOM_1 => Bolt::Key(Key::Offices),
+        D_ROOM_1 => Bolt::Key(Key::Offices),
         D_FIRE_SOUTH => Bolt::Badge,
-        D_FIRE_NORTH | D_ROOM_3..=D_HALL_3 => Bolt::Electronic,
+        D_FIRE_NORTH => Bolt::Electronic,
         _ if BARS.iter().any(|bar| bar.0 == door) => Bolt::Bar,
         _ => Bolt::Free,
     }
@@ -46,9 +46,9 @@ pub const ST_SERVERS: usize = 2;
 
 pub const STASHES: [Stash; 3] = [
     // Um dos gaveteiros do jurídico.
-    Stash { stand: Stand { at: Vec3 { x: -20.0, y: 0.0, z: -0.5 }, yaw: 180.0 }, is_jammed: false },
+    Stash { stand: Stand { at: Vec3 { x: -20.0, y: 0.0, z: -8.0 }, yaw: 180.0 }, is_jammed: false },
     Stash { stand: Stand { at: Vec3 { x: 15.66, y: 0.0, z: -16.6 }, yaw: -90.0 }, is_jammed: true },
-    Stash { stand: Stand { at: Vec3 { x: -2.84, y: 0.0, z: -83.2 }, yaw: -90.0 }, is_jammed: true },
+    Stash { stand: Stand { at: Vec3 { x: -2.84, y: 0.0, z: -45.7 }, yaw: -90.0 }, is_jammed: true },
 ];
 
 /// A altura da gaveta da chave, e quanto ela sai.
@@ -83,7 +83,6 @@ impl Office {
                     let room = match key {
                         Key::Storage => Z_STORAGE,
                         Key::Pantry => Z_PANTRY,
-                        Key::Offices if i == D_WOMEN => Z_WOMEN,
                         Key::Offices => Z_ROOM_1,
                     };
                     let a = ZONES[room].area;
@@ -111,8 +110,7 @@ impl Office {
         self.refresh_his_way()
     }
 
-    /// O alarme de incêndio solta tudo: o Daniel pode cair em qualquer lugar, com o crachá.
-    /// O alarme de incêndio: tudo destrava, e a porta de vidro da recepção, que é automática, abre.
+    /// O alarme de incêndio: tudo destrava, e a porta da recepção, que é automática, abre.
     pub fn release_all(&mut self) {
         for door in &mut self.doors {
             door.release()
@@ -232,9 +230,8 @@ impl Office {
             }
         }
         self.his_grid = grid;
-        let shut = [(D_WOMEN, Z_WOMEN), (D_ROOM_1, Z_ROOM_1)];
         let mut off = off_limits();
-        off.extend(shut.iter().filter(|(door, _)| self.doors[*door].locked).map(|(_, zone)| ZONES[*zone].area));
+        off.extend(self.doors[D_ROOM_1].locked.then(|| ZONES[Z_ROOM_1].area));
         self.daniel.brain.planner.off_limits = off;
         self.daniel.path_target = None
     }
@@ -253,7 +250,7 @@ impl Office {
             let leaves = match bolt {
                 Bolt::Key(Key::Storage) => here == Some(Z_STORAGE),
                 Bolt::Key(Key::Pantry) => here == Some(Z_PANTRY),
-                Bolt::Key(Key::Offices) => here == Some(Z_WOMEN) || here == Some(Z_ROOM_1),
+                Bolt::Key(Key::Offices) => here == Some(Z_ROOM_1),
                 _ => false,
             };
             door.locked && !door.is_open && !leaves && !self.pockets.opens(bolt)
@@ -324,6 +321,10 @@ impl Office {
             self.open_plan();
             self.player.paper.wing = Wing::Floor;
             self.notice(PLAN_FOUND);
+            // Quem a pega antes de tudo ouve por onde começar.
+            if self.sabotage.next() == Some(Job::Mail) {
+                self.chat(Speaker::Leo, LEO_READS_THE_PLAN, 0)
+            }
             return;
         }
         self.notice(&format!("{}: no bolso.", capital(find.name())))
@@ -347,10 +348,10 @@ pub fn close_doorway(grid: &mut NavGrid, spot: &DoorSpot) {
     }
 }
 
-/// Na ponta sul de uma mesa da sala sorteada, do outro lado dos papéis.
+/// Na ponta sul de uma mesa da sala sorteada, ao lado de onde fica o papel.
 pub fn pantry_key_at(room: u8) -> Vec3 {
     let (at, _) = table_of(room);
-    at.add(v3(-0.3, 0.02, 0.1))
+    at.add(v3(-0.6, 0.02, 0.1))
 }
 
 // --- O que se vê

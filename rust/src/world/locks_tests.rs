@@ -167,16 +167,16 @@ fn path_len(path: &[Vec3], from: Vec3) -> f32 {
 #[test]
 fn lock_he_goes_around_keys_and_bars_and_has_the_master_card() {
     let o = locked_office(3);
-    let (south, north) = (v3(7.5, 0.0, -60.0), v3(7.5, 0.0, -90.0));
+    let (south, north) = (v3(7.5, 0.0, -24.0), v3(7.5, 0.0, -36.0));
     let path = o.his_grid.path(south, north);
     assert!(flat_distance(path[0], north) < 0.5, "ele passa pelas portas de crachá");
-    let women = v3(12.0, 0.0, -10.0);
-    let path = o.his_grid.path(south, women);
-    assert!(path.is_empty() || flat_distance(path[0], women) > 1.0, "o banheiro trancado");
+    let locked = v3(-13.5, 0.0, -55.0);
+    let path = o.his_grid.path(south, locked);
+    assert!(path.is_empty() || flat_distance(path[0], locked) > 1.0, "a sala 1 trancada");
     // A recepção barrada: pela porta corta-fogo, mais longe.
-    let (desks, desk) = (v3(-10.5, 0.0, -66.5), v3(-10.5, 0.0, -70.0));
+    let (desks, desk) = (v3(-13.5, 0.0, -29.3), v3(-13.5, 0.0, -31.8));
     assert!(path_len(&o.his_grid.path(desks, desk), desks) > 20.0);
-    assert!(!o.daniel.brain.planner.off_limits.iter().all(|a| !a.holds(women)), "nem patrulha lá");
+    assert!(!o.daniel.brain.planner.off_limits.iter().all(|a| !a.holds(locked)), "nem patrulha lá");
 }
 
 #[test]
@@ -187,7 +187,7 @@ fn lock_after_the_first_sabotage_he_locks_fire_doors_behind_him() {
     o.unlock_door(D_FIRE_SOUTH);
     let pass = |o: &mut Office| {
         o.open_by_itself(D_FIRE_SOUTH);
-        o.daniel.at = v3(7.5, 0.0, -60.0);
+        o.daniel.at = v3(7.5, 0.0, -39.0);
         stay(o, 6.0);
     };
     pass(&mut o);
@@ -210,7 +210,7 @@ fn lock_he_does_not_lock_who_has_no_card() {
     o.he_locks = true;
     o.finish_job(Job::Mail);
     o.open_by_itself(D_FIRE_WEST - 1);
-    o.daniel.at = v3(7.5, 0.0, -60.0);
+    o.daniel.at = v3(7.5, 0.0, -39.0);
     stay(&mut o, 6.0);
     assert!(o.doors.iter().all(|d| !d.his_lock));
 }

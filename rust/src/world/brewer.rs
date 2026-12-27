@@ -4,9 +4,9 @@
 use crate::prelude::*;
 
 /// One on the counter of the reception, one on the counter of the kitchen.
-pub const BREWERS: [Vec3; 2] = [Vec3 { x: -1.6, y: 0.96, z: -81.4 }, Vec3 { x: 4.75, y: 0.96, z: -143.0 }];
+pub const BREWERS: [Vec3; 2] = [Vec3 { x: -1.6, y: 0.96, z: -43.9 }, Vec3 { x: 4.25, y: 0.96, z: -78.5 }];
 /// Where each cup is left, on the same counter.
-const CUPS: [Vec3; 2] = [Vec3 { x: -2.2, y: 0.97, z: -81.1 }, Vec3 { x: 4.6, y: 0.97, z: -142.0 }];
+const CUPS: [Vec3; 2] = [Vec3 { x: -2.2, y: 0.97, z: -43.6 }, Vec3 { x: 4.1, y: 0.97, z: -77.6 }];
 /// Between two noises of the grinding.
 const NOISE_EVERY: f32 = 1.0;
 

@@ -38,34 +38,20 @@ fn on_wall(x: f32, y: f32, z: f32, turn: f32, front: (f32, f32), hint: &'static 
 const ROOM_HINTS: [&str; ROOMS_FOR_PIECES] = [
     "Sala de vidro com o 3 na porta: mesa comprida.",
     "Sala de vidro com o 4 na porta: mesa comprida.",
-    "Sala de vidro com o 5 na porta: mesa comprida.",
-    "Sala de vidro com o 6 na porta: mesa comprida.",
-    "Sala de vidro com o 7 na porta: mesa comprida.",
-    "Sala de vidro com o 8 na porta: mesa comprida.",
-    "Sala de vidro com o 9 na porta: mesa comprida.",
-    "Sala de vidro com o 10 na porta: mesa comprida.",
-    "Sala grande com o 11 na porta: mesa comprida.",
-    "Sala grande com o 12 na porta: mesa comprida.",
-    "Sala grande com o 13 na porta: mesa comprida.",
+    "Sala grande com o 5 na porta: mesa comprida.",
 ];
 
-/// As salas atrás das fechaduras eletrônicas: as pequenas da terceira em diante e as três grandes.
+/// As salas do terceiro ato, atrás da fechadura eletrônica.
 pub fn piece_zone(room: u8) -> usize {
-    match room as usize {
-        i @ 0..8 => Z_ROOM_3 + i,
-        i => Z_HALL_1 + i - 8,
-    }
+    Z_ROOM_3 + room as usize
 }
 
 /// A ponta sul de uma mesa comprida da sala, longe das cadeiras, e quanto se fica ao sul dela.
 pub fn table_of(room: u8) -> (Vec3, f32) {
     let zone = piece_zone(room);
     let a = ZONES[zone].area;
-    if (Z_HALL_1..=Z_HALL_3).contains(&zone) {
-        (v3(a.x + 5.6, 0.76, a.z + 6.5 + 2.45), 1.1)
-    } else {
-        (v3(a.x + if a.width > 10.0 { 5.0 } else { 4.5 }, 0.76, a.z + 4.5 + 1.9), 1.1)
-    }
+    let at = if zone == Z_ROOM_5 { v3(a.x + 5.6, 0.76, a.z + 6.5 + 2.45) } else { v3(a.x + 4.5, 0.76, a.z + 4.5 + 1.9) };
+    (at, 1.1)
 }
 
 /// Os lugares dos papéis, todos alcançáveis antes do puzzle que ajudam.
@@ -76,9 +62,9 @@ pub fn clue_place(clue: Clue, rooms: [u8; 3]) -> CluePlace {
         // Dentro do armário emperrado do RH.
         Clue::MailEnd => on_wall(15.33, 1.2, -16.6, -90.0, (14.6, -16.6), "Armário de aço emperrado, com papel na fresta, a leste."),
         // Presa na frente da estante da TI.
-        Clue::Diagram => on_wall(-27.5, 1.3, -21.97, 0.0, (-27.5, -21.2), "Estante junto da mesa das quatro telas, a oeste."),
+        Clue::Diagram => on_wall(-27.5, 1.3, -29.47, 0.0, (-27.5, -28.7), "Estante junto da mesa das quatro telas, a oeste."),
         // A parede do palco.
-        Clue::PostIt => on_wall(12.55, 1.45, -84.88, 0.0, (12.55, -84.0), "Papel amarelo na parede do palco, ao norte."),
+        Clue::PostIt => on_wall(10.4, 1.45, -47.38, 0.0, (10.4, -46.5), "Papel amarelo na parede do palco, ao norte."),
         Clue::Order1 | Clue::Order2 | Clue::Order3 => {
             let piece = clue.piece().expect("é um dos três");
             let (at, south) = table_of(rooms[piece]);

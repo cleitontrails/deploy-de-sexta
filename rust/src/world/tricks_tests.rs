@@ -71,7 +71,7 @@ fn thrown_a_stapler_can_be_used_again_until_he_finds_it() {
     let fell = o.loose[left].at;
     assert!(fell.y < 0.1 && flat_distance(fell, AISLE) > 4.0);
     // He comes and looks: it is gone.
-    put(&mut o, v3(-30.0, 0.0, -45.6));
+    put(&mut o, v3(22.5, 0.0, -38.0));
     // On the side of the corridor door where it fell, for a shut door muffles.
     o.summon(v3(7.5, 0.0, -24.0), 180.0);
     o.make_noise(fell, 12.0);
@@ -241,7 +241,7 @@ fn an_open_desk(o: &Office) -> usize {
     (o.closed_hideouts..o.hideouts.len())
         .find(|&i| {
             let at = o.hideouts[i].place.at;
-            ZONES[Z_WEST_DESKS].area.holds(at) && flat_distance(at, o.hideouts[i].place.entrance) < 1.6
+            ZONES[Z_SOUTH_DESKS].area.holds(at) && flat_distance(at, o.hideouts[i].place.entrance) < 1.6
         })
         .unwrap()
 }
@@ -251,7 +251,7 @@ fn desks_any_of_them_takes_whoever_crouches_and_nobody_standing() {
     let mut o = quiet_office(3);
     let mut entered = 0;
     let all = o.closed_hideouts..o.hideouts.len();
-    assert!(all.len() > 100);
+    assert!(all.len() > 60);
     for i in all.clone() {
         let place = o.hideouts[i].place;
         put(&mut o, place.entrance);
@@ -356,7 +356,7 @@ fn slammed_with_him_on_the_same_side_it_is_not_offered_and_keeps_the_latch() {
 #[test]
 fn thrown_onto_a_table_he_puts_the_stapler_away_and_leaves_the_others() {
     // On a desk, and in the middle of the table of the big meeting room.
-    for at in [quiet_office(3).loose[1].at.add(v3(0.25, 0.0, 0.0)), v3(-21.6, 0.77, -99.0)] {
+    for at in [quiet_office(3).loose[1].at.add(v3(0.25, 0.0, 0.0)), v3(-21.6, 0.77, -62.5)] {
         let mut o = quiet_office(3);
         let left = o.loose.len();
         o.flight = Some(Flight {
@@ -368,7 +368,7 @@ fn thrown_onto_a_table_he_puts_the_stapler_away_and_leaves_the_others() {
         });
         let from = o.grid.nearest_point(at.add(v3(0.0, 0.0, 6.0)));
         o.summon(from, 0.0);
-        put(&mut o, v3(-30.0, 0.0, -45.6));
+        put(&mut o, v3(22.5, 0.0, -38.0));
         assert!(wait_for(&mut o, 2.0, |x| x.flight.is_none()));
         assert!(o.loose.len() == left + 1 && o.loose[left].at.y > 0.3, "{}", o.loose[left].at.y);
         o.make_noise(o.loose[left].at, 30.0);
@@ -453,10 +453,10 @@ fn thrown_the_stapler_does_not_stay_on_the_printer_or_the_chest() {
 #[test]
 fn thrown_the_stapler_on_the_middle_of_a_wide_table_is_within_the_hand() {
     let mut o = quiet_office(3);
-    for zone in (Z_ROOM_1..Z_ROOM_1 + 10).chain(Z_HALL_1..=Z_HALL_3) {
+    for zone in GLASS_ROOMS {
         let a = ZONES[zone].area;
         let (x, z) = match zone {
-            Z_HALL_1..=Z_HALL_3 => (a.x + 7.0, a.z + 6.5),
+            Z_ROOM_5 => (a.x + 5.6, a.z + 6.5),
             _ => (a.x + if a.width > 10.0 { 5.0 } else { 4.5 }, a.z + 4.5),
         };
         let at = v3(x, 0.9, z);

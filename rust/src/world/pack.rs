@@ -17,10 +17,10 @@ const SPRAY_REACH: f32 = 4.5;
 /// How many small clouds there may be in the air.
 const PUFFS: usize = 28;
 
-/// The rooms that ask for the key: the ladies' room and room 1. Nothing of the mission
-/// is in them. By their places in `DOORS` and in `ZONES`.
+/// The room that asks for the key: room 1. Nothing of the mission
+/// is in it. By their places in `DOORS` and in `ZONES`.
 #[cfg(test)]
-pub const KEY_DOORS: [(usize, usize); 2] = [(D_WOMEN, Z_WOMEN), (D_ROOM_1, Z_ROOM_1)];
+pub const KEY_DOORS: [(usize, usize); 1] = [(D_ROOM_1, Z_ROOM_1)];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Carried {
@@ -288,8 +288,7 @@ impl Office {
     /// Whether the point is in a room that the player cannot get into.
     #[cfg(test)]
     pub fn is_shut_away(&self, at: Vec3) -> bool {
-        const ROOMS: [(usize, usize); 4] =
-            [(D_WOMEN, Z_WOMEN), (D_ROOM_1, Z_ROOM_1), (D_STORAGE, Z_STORAGE), (D_PANTRY, Z_PANTRY)];
+        const ROOMS: [(usize, usize); 3] = [(D_ROOM_1, Z_ROOM_1), (D_STORAGE, Z_STORAGE), (D_PANTRY, Z_PANTRY)];
         let zone = zone_of(at);
         ROOMS.iter().any(|(door, room)| {
             zone == Some(*room) && self.doors[*door].locked && !self.doors[*door].is_open && !self.pockets.opens(bolt_of(*door))
@@ -317,20 +316,18 @@ impl Plan {
     /// The new things. The keys are places for the only one of each match.
     pub fn useful_things(&mut self) {
         for (thing, x, y, z) in [
-            (Thing::Extinguisher, 6.4, 0.0, -49.0),
-            (Thing::Extinguisher, -13.0, 0.0, -90.0),
-            (Thing::Extinguisher, 15.3, 0.0, -1.4),
-            (Thing::Fuse, 9.4, 0.87, -9.0),
-            (Thing::Fuse, -7.5, 0.77, -101.5),
-            (Thing::Fuse, -21.6, 0.77, -98.5),
-            (Thing::Coffee, -20.0, 0.77, -139.5),
-            (Thing::Coffee, -0.4, 0.97, -81.1),
-            (Thing::Coffee, -7.5, 0.77, -119.0),
-            (Thing::Coffee, -9.25, 0.77, -43.75),
-            (Thing::Key, 12.4, 0.77, -18.3),
-            (Thing::Key, 2.0, 1.15, -75.5),
-            (Thing::Key, -26.0, 0.77, -143.0),
-            (Thing::Key, 1.5, 0.77, -102.0),
+            (Thing::Extinguisher, 6.4, 0.0, -52.0),
+            (Thing::Extinguisher, -13.0, 0.0, -52.5),
+            (Thing::Extinguisher, 15.5, 0.0, -12.4),
+            (Thing::Fuse, 9.4, 0.87, -9.4),
+            (Thing::Fuse, 0.5, 0.77, -50.6),
+            (Thing::Coffee, -10.0, 0.77, -50.8),
+            (Thing::Coffee, 0.9, 0.77, -52.2),
+            (Thing::Coffee, -9.25, 0.77, -18.75),
+            (Thing::Coffee, -8.5, 0.77, -74.9),
+            (Thing::Key, -1.6, 0.77, -13.9),
+            (Thing::Key, -6.6, 0.77, -12.4),
+            (Thing::Key, 3.2, 0.77, -17.4),
             (Thing::Crowbar, 12.4, 0.0, -28.2),
         ] {
             self.loose.push(LooseSpot { thing, at: v3(x, y, z), yaw: x * 40.0, thrown: false, charge: 1.0 })

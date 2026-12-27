@@ -1,10 +1,22 @@
 //! The saved game, as text: `key=value` lines between `version=` and `end`, like the options. A new
 //! field is one line in `saved_fields!`, one in `Office::snapshot` and one in `Office::restore`; old files
-//! still load, with the default given here.
+//! still load, with the default given here. When the floor itself changes, so do the version and `OLDEST_VERSION`:
+//! the doors and the rooms are kept by their numbers, and the ones of another floor mean nothing.
 
 use crate::prelude::*;
 
-pub const SAVE_VERSION: u32 = 1;
+pub const SAVE_VERSION: u32 = 2;
+/// The first one of this floor.
+pub const OLDEST_VERSION: u32 = 2;
+
+fn version_of(text: &str) -> Option<u32> {
+    text.lines().next()?.strip_prefix("version=")?.parse().ok()
+}
+
+/// A night saved on a floor that no longer exists.
+pub fn is_of_another_floor(text: &str) -> bool {
+    version_of(text).is_some_and(|version| version < OLDEST_VERSION)
+}
 
 /// How one value is written and read back. `None` when the text is not one.
 pub trait Stored: Sized {
@@ -204,15 +216,13 @@ macro_rules! saved_fields {
                 text + "end\n"
             }
 
-            /// None for a file that is damaged, cut short or written by a newer game.
+            /// None for a file that is damaged, cut short, of another floor or written by a newer game.
             pub fn parse(text: &str) -> Option<Snapshot> {
-                let mut lines = text.lines();
-                let version: u32 = lines.next()?.strip_prefix("version=")?.parse().ok()?;
-                if version > SAVE_VERSION {
+                if !(OLDEST_VERSION..=SAVE_VERSION).contains(&version_of(text)?) {
                     return None;
                 }
                 let mut snapshot = Snapshot::default();
-                for line in lines {
+                for line in text.lines().skip(1) {
                     if line == "end" {
                         return Some(snapshot);
                     }
@@ -258,6 +268,8 @@ saved_fields! {
     /// A planta de papel, e as portas que ela mostra com um X.
     plan: bool = false,
     doors_tried: Vec<bool> = Vec::new(),
+    /// As que ela mostra com a seta.
+    doors_crossed: Vec<bool> = Vec::new(),
     stashes: [bool; 3] = [false; 3],
     hinted: [bool; 3] = [false; 3],
     pickups_taken: Vec<bool> = Vec::new(),
@@ -269,6 +281,7 @@ saved_fields! {
     brewer_progress: [f32; 2] = [0.0; 2],
     brewer_rest: [f32; 2] = [0.0; 2],
     visited: Vec<bool> = Vec::new(),
+    searched: Vec<bool> = Vec::new(),
     intro_sent: usize = 0,
     announced: bool = false,
     arrived: bool = false,
